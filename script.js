@@ -707,7 +707,7 @@
     }
 
     /* ---------------- 사진 갤러리 (gallery.js · 필요할 때만 불러옴) ---------------- */
-    var GAL_V = 4;
+    var GAL_V = 5;
     function gal() { return import('./gallery.js?v=' + GAL_V); }
     function loadGidx() {
         gal().then(function (g) { return g.loadIndex(); }).then(function (x) { GIDX = x; renderSide(); markSide(parseHash().route); }).catch(function (e) { console.warn('[gallery]', e); });

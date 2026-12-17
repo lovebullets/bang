@@ -530,7 +530,7 @@
 
     /* ---------------- 길 찾기 ---------------- */
     /* ---------------- 케덕 백업 (white category/caveduck 복사본 · caveduck/) ---------------- */
-    var CAVE_V = 9, caveFrag = null;
+    var CAVE_V = 10, caveFrag = null;
     function cave() { return import('./caveduck/caveduck.js?v=' + CAVE_V); }
     async function renderCave(only, opt) {
         var seq = ++viewSeq;

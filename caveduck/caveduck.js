@@ -665,6 +665,7 @@ function fmt(s, marks) {
         if (PM && !imCont) {
             const t = line.trim(), e0 = ls + line.replace(/\s+$/, '').length; let m;
             const cut = () => { flushIm(); flushUl(); prevK = null; const pb = blank ? ' pb' : ''; blank = false; return pb; };
+            if ((m = /^([^\s:：]{1,12})\s*[:：]\s*!\[[^\]]*\]\(([^)\s]+)\)$/.exec(t)) && PM.chars[m[1]] && PM.chars[m[1]].img === m[2]) continue;   // 옮길 때 대사마다 붙은 그 사람 프사 사진 줄 → 프사로 이미 나오니 숨김 (원본은 그대로)
             if ((m = /^\+\+\+(?:\s+(\S.*))?$/.exec(t))) { cut(); if (m[1]) { out.push(`<details class="tx-fold"><summary>${runs(s, e0 - m[1].length, e0, marks)}</summary><div class="tx-fold-in">`); PM.depth++; } else if (PM.depth) { out.push('</div></details>'); PM.depth--; } continue; }
             if ((m = /^@@(>?)\s*(.*)$/.exec(t))) { const pb = cut(); out.push(`<p class="tx-meta${m[1] ? ' r' : ''}${pb}" data-l="${ls}">${runs(s, e0 - m[2].length, e0, marks)}</p>`); continue; }
             if ((m = IMG_MD.exec(t)) || (m = /^(?:민트|핑크|모브)\s*[:：]\s*(!\[([^\]]*)\]\(([^)\s]+)\))$/.exec(t)) && (m = [m[0], m[2], m[3]])) { out.push(figHtml(m[2], m[1], cut(), ls)); continue; }

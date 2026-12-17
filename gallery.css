@@ -421,3 +421,49 @@ html.gv-on, html.gv-on body { overflow: hidden; }
 .gu-strip.pick img.cv { opacity: 1; outline: 2px solid #E58FAE; outline-offset: -2px; }
 .gl-sb-acts { gap: 0; }
 .gl-sb-acts button { flex: 1 1 0; min-width: 0; padding: 6px 0; white-space: nowrap; }
+
+/* 데일리 캡처: 달력 (동그라미 · 옅은 민트) */
+.gl-cal.solo { display: block; }
+.gl-cal.solo .gl-cal-box { max-width: 380px; }
+.gl-cal { --mint1: #E4F5EE; --mint2: #CDEDE0; --mint3: #A9DEC9; --mintR: #6CBFA1; --cdb: #F7F7F8; --cdl: #EEEEF0; }
+html[data-theme="dark"] .gl-cal { --mint1: rgba(108,200,165,.16); --mint2: rgba(108,200,165,.28); --mint3: rgba(108,200,165,.44); --cdb: rgba(255,255,255,.03); --cdl: rgba(255,255,255,.07); }
+.gl-cal .gl-cal-top { margin-bottom: 6px; }
+.gl-cal .gl-cal-ym { padding: 0; font-size: 15px !important; font-weight: 700; letter-spacing: -.01em; }
+.gl-cal .gl-cal-ym i { margin-left: 4px; font-size: 11px; font-weight: 400; color: var(--color-font-sub); opacity: .7; }
+.gl-cal-nav { display: flex; gap: 4px; }
+.gl-cal-nav button { width: 28px; justify-content: center; }
+.gl-cal .gl-cal-wd span { padding: 6px 0; font-size: 11.5px; color: var(--color-font-sub); }
+.gl-cal .gl-cal-grid { gap: 6px; }
+.gl-cd { display: flex; align-items: center; justify-content: center; width: 100%; aspect-ratio: 1; margin: 0; padding: 0; border: 1px solid var(--cdl); border-radius: 50%; background: var(--cdb); color: var(--color-font-sub); font: inherit; font-size: 11.5px; font-variant-numeric: tabular-nums; }
+.gl-cd.x { color: transparent; opacity: .6; }
+.gl-cd.l1 { background: var(--mint1); border-color: transparent; color: var(--color-font); }
+.gl-cd.l2 { background: var(--mint2); border-color: transparent; color: var(--color-font); }
+.gl-cd.l3 { background: var(--mint3); border-color: transparent; color: var(--color-font); font-weight: 600; }
+button.gl-cd { cursor: pointer; transition: transform .15s; }
+button.gl-cd:hover { transform: scale(1.06); }
+.gl-cd.today { border: 2px solid var(--mintR); }
+.gl-cd.on { box-shadow: 0 0 0 2px var(--color-bg), 0 0 0 3.5px var(--color-font-sub); }
+
+/* 접기: 달 목록 → 날짜 → 한 줄씩 */
+.gl-fold { margin-top: 8px; }
+.gl-fm { border-bottom: var(--border-solid); }
+.gl-fh, .gl-fdh { display: flex; align-items: center; gap: 7px; cursor: pointer; user-select: none; -webkit-tap-highlight-color: transparent; }
+.gl-fh { padding: 13px 2px; }
+.gl-fh b { font-size: 13.5px; font-weight: 600; }
+.gl-fh i, .gl-fdh i { font-style: normal; font-size: 11.5px; color: var(--color-font-sub); opacity: .65; font-variant-numeric: tabular-nums; }
+.gl-fhv { display: inline-flex; align-items: center; gap: 2px; margin-left: auto; font-size: 11px; color: var(--color-font-sub); opacity: .7; }
+.gl-fhv .gl-i { width: 12px; height: 12px; fill: var(--color-like); stroke: var(--color-like); }
+.gl-car { width: 13px; height: 13px; flex: none; color: var(--color-font-sub); transition: transform .18s; }
+.gl-fm.open > .gl-fh .gl-car, .gl-fd.open > .gl-fdh .gl-car { transform: rotate(90deg); }
+.gl-fb { padding: 0 0 14px; }
+.gl-fd { scroll-margin-top: 60px; }
+.gl-fm { scroll-margin-top: 60px; }
+.gl-fdh { padding: 9px 2px 9px 14px; font-size: 12.5px; }
+.gl-fdh b { font-weight: 500; font-variant-numeric: tabular-nums; }
+.gl-fdh span { font-size: 11.5px; color: var(--color-font-sub); }
+.gl-fdh .gl-dsel { margin-left: auto; }
+.gl-fd.flash, .gl-fm.flash { animation: glFlash 1.2s ease; }
+.gl-lines { display: flex; flex-direction: column; gap: 2px; max-width: 620px; margin: 2px auto 12px; }
+.gl-favs { margin: 0 auto 10px; padding-bottom: 10px; border-bottom: 1px dashed var(--color-border); }
+.gl-c.gl-ln { width: 100%; border-radius: 0; background: var(--color-content-sub); }
+.gl-c.gl-ln img { object-fit: contain; object-position: 50% 50%; }

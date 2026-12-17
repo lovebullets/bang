@@ -150,7 +150,7 @@ let ROOT = null, CTX = null, B = null;
 let ITEMS = [], BYID = {};
 const S = { trash: false, fav: false, tag: null, sel: new Set(), selecting: false, cal: true, tags: false, q: '', view: 'all', mon: null };
 let ALB = {};   // 사진첩 id → 사진들 (대표 먼저) · 지금 보이는 것 기준
-const VIEWS = { all: '전체', day: '일별', month: '월별', malb: '월별 앨범' };
+const VIEWS = { fold: '접기', all: '전체', day: '일별', month: '월별', malb: '월별 앨범' };
 const albN = it => (it.al && ALB[it.al] ? ALB[it.al].length : 1);
 const hay = i => ((i.title || '') + ' ' + (i.memo || '') + ' ' + (i.tags || []).map(t => '#' + t).join(' ') + ' ' + i.at.slice(0, 10) + ' ' + i.at.slice(0, 10).replace(/-/g, '.') + ' ' + (i.name || '')).toLowerCase();
 const LOCALT = {}, LOCALF = {};   // 방금 올린 것: 이 기기 파일로 바로 보임
@@ -162,7 +162,8 @@ const live = () => ITEMS.filter(i => S.trash ? i.del : !i.del);
 export async function mount(root, ctx) {
     ROOT = root; CTX = ctx; B = ctx.board;
     S.trash = false; S.fav = false; S.tag = null; S.sel.clear(); S.selecting = false; S.q = ''; S.mon = null; S.search = false;
-    S.view = lsGet('gl-view-' + B.id, B.style === 'ph-cap' ? 'day' : 'all'); if (!VIEWS[S.view]) S.view = 'all';
+    S.view = lsGet('gl-v-' + B.id, B.style === 'ph-cap' ? 'fold' : 'all'); if (!VIEWS[S.view]) S.view = 'all';
+    S.openM = null; S.openD = new Set(); S.calSel = null;
     S.order = lsGet('gl-order-' + B.id, 'desc');
     S.cal = lsGet('gl-cal', '1') === '1';
     if (!IDX) await loadIndex();
@@ -242,32 +243,36 @@ function draw() {
     drawUp();
 }
 
-/* 달력 (티스토리 달력 · 보관함 위젯처럼) */
+/* 달력: 동그라미 · 찍은 날은 옅은 민트 (많을수록 진하게) · 누르면 그 날로 */
+const MON_EN = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const WEEK_EN = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 function drawCal() {
     const el = $('#gl-cal', ROOT); if (!el) return;
     const y = S.calY, m = S.calM, ym = y + '-' + pad(m);
     const per = {}; live().forEach(i => { const d = i.at.slice(0, 10); per[d] = (per[d] || 0) + 1; });
     const first = new Date(y, m - 1, 1).getDay(), days = new Date(y, m, 0).getDate();
     const today = localISO(new Date()).slice(0, 10);
-    let cells = '';
-    for (let i = 0; i < first; i++) cells += '<span></span>';
+    let cells = '', mn = 0;
+    for (let i = 0; i < first; i++) cells += '<span class="gl-cd x"></span>';
     for (let d = 1; d <= days; d++) {
-        const k = ym + '-' + pad(d), n = per[k] || 0, wd = (first + d - 1) % 7;
-        cells += n ? '<button type="button" class="gl-day has' + (k === today ? ' today' : '') + (wd === 0 ? ' sun' : '') + '" data-a="day" data-d="' + k + '"><b>' + d + '</b><i>' + n + '</i></button>'
-                   : '<span class="gl-day' + (k === today ? ' today' : '') + (wd === 0 ? ' sun' : '') + '"><b>' + d + '</b></span>';
+        const k = ym + '-' + pad(d), n = per[k] || 0, lv = n >= 10 ? 3 : n >= 4 ? 2 : n ? 1 : 0; mn += n;
+        const cls = 'gl-cd' + (lv ? ' l' + lv : '') + (k === today ? ' today' : '') + (k === S.calSel ? ' on' : '');
+        cells += n ? '<button type="button" class="' + cls + '" data-a="day" data-d="' + k + '" title="' + n + '장">' + d + '</button>' : '<span class="' + cls + '">' + d + '</span>';
     }
-    // 보관함: 해마다 달별 장수
-    const mons = {}; live().forEach(i => { const k = i.at.slice(0, 7); mons[k] = (mons[k] || 0) + 1; });
-    const years = {}; Object.keys(mons).forEach(k => { (years[k.slice(0, 4)] = years[k.slice(0, 4)] || []).push(k); });
-    const arch = Object.keys(years).sort().reverse().map(yy => '<div class="gl-arch-y"><b>' + yy + '</b>' + years[yy].sort().map(k =>
-        '<button type="button" data-a="mon" data-m="' + k + '"' + (k === ym ? ' class="on"' : '') + '>' + (+k.slice(5)) + '월<i>' + num(mons[k]) + '</i></button>').join('') + '</div>').join('');
-    const mn = mons[ym] || 0;
+    for (let i = (7 - (first + days) % 7) % 7; i > 0; i--) cells += '<span class="gl-cd x"></span>';
+    let arch = '';
+    if (S.view !== 'fold') {   // 보관함: 해마다 달별 장수 (접기 보기에선 아래 목록이 그 역할)
+        const mons = {}; live().forEach(i => { const k = i.at.slice(0, 7); mons[k] = (mons[k] || 0) + 1; });
+        const years = {}; Object.keys(mons).forEach(k => { (years[k.slice(0, 4)] = years[k.slice(0, 4)] || []).push(k); });
+        arch = Object.keys(years).sort().reverse().map(yy => '<div class="gl-arch-y"><b>' + yy + '</b>' + years[yy].sort().map(k =>
+            '<button type="button" data-a="mon" data-m="' + k + '"' + (k === ym ? ' class="on"' : '') + '>' + (+k.slice(5)) + '월<i>' + num(mons[k]) + '</i></button>').join('') + '</div>').join('');
+    }
+    el.classList.toggle('solo', !arch);
     el.innerHTML =
         '<div class="gl-cal-box">' +
-          '<div class="gl-cal-top"><button type="button" data-a="cm" data-v="-1" aria-label="지난달">' + ic('left') + '</button>' +
-            '<button type="button" class="gl-cal-ym" data-a="mon" data-m="' + ym + '">' + y + '. ' + pad(m) + (mn ? '<i>' + num(mn) + '장</i>' : '') + '</button>' +
-            '<button type="button" data-a="cm" data-v="1" aria-label="다음달">' + ic('right') + '</button></div>' +
-          '<div class="gl-cal-wd">' + WEEK.map((w, i) => '<span' + (i === 0 ? ' class="sun"' : '') + '>' + w + '</span>').join('') + '</div>' +
+          '<div class="gl-cal-top"><button type="button" class="gl-cal-ym" data-a="mon" data-m="' + ym + '">' + MON_EN[m - 1] + ', ' + y + (mn ? '<i>' + num(mn) + '</i>' : '') + '</button>' +
+            '<span class="gl-cal-nav"><button type="button" data-a="cm" data-v="-1" aria-label="지난달">' + ic('left') + '</button><button type="button" data-a="cm" data-v="1" aria-label="다음달">' + ic('right') + '</button></span></div>' +
+          '<div class="gl-cal-wd">' + WEEK_EN.map(w => '<span>' + w + '</span>').join('') + '</div>' +
           '<div class="gl-cal-grid">' + cells + '</div>' +
         '</div>' +
         (arch ? '<div class="gl-arch">' + arch + '</div>' : '');
@@ -303,8 +308,40 @@ const feed = {
         this.more = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) this.step(); }, { rootMargin: '1200px 0px' });
         this.more.observe($('#gl-more', ROOT));
         if (S.view === 'malb' && !S.mon) return this.albums();
+        if (S.view === 'fold') return this.fold();
         this.step();
     },
+    // 접기 (데일리 캡처): 달 목록 → 누르면 그 달 하트 사진 + 날짜 목록 → 날짜 누르면 그 날 캡처가 한 줄씩 쭉 (케덕 백업처럼)
+    fold() {
+        const f = $('#gl-feed', ROOT), mons = {};
+        this.idx = {}; this.list.forEach((x, i) => { this.idx[x.id] = i; });
+        this.list.forEach(x => { const m = x.at.slice(0, 7), d = x.at.slice(0, 10); const M = mons[m] = mons[m] || { n: 0, days: {}, fav: [] }; M.n += albN(x); (M.days[d] = M.days[d] || []).push(x); if (x.fav) M.fav.push(x); });
+        this.mons = mons;
+        const mk = Object.keys(mons).sort(); if (S.order !== 'asc') mk.reverse();
+        if (!S.openM) S.openM = new Set(mk.slice(0, 1));
+        this.at = this.list.length;
+        f.innerHTML = '<div class="gl-fold">' + mk.map(m => this.monHtml(m)).join('') + '</div>';
+        this.watch();
+    },
+    watch() { $$('.gl-c:not([data-o])', $('#gl-feed', ROOT)).forEach(el => { el.dataset.o = 1; this.io.observe(el); }); },
+    monHtml(m) {
+        const M = this.mons[m], open = S.openM.has(m);
+        M.fav = [].concat(...Object.values(M.days)).filter(x => x.fav);   // 하트는 바로바로
+        return '<section class="gl-fm' + (open ? ' open' : '') + '" id="gl-m-' + m + '"><div class="gl-fh" data-a="fm" data-m="' + m + '" role="button">' + ic('right', 'gl-car') + '<b>' + m.slice(0, 4) + '년 ' + (+m.slice(5)) + '월</b><i>' + num(M.n) + '</i>' +
+            (M.fav.length ? '<span class="gl-fhv">' + ic('heart') + num(M.fav.length) + '</span>' : '') + '</div>' + (open ? this.monBody(m) : '') + '</section>';
+    },
+    monBody(m) {
+        const M = this.mons[m], dk = Object.keys(M.days).sort(); M.fav = [].concat(...Object.values(M.days)).filter(x => x.fav); if (S.order !== 'asc') dk.reverse();
+        return '<div class="gl-fb">' + (M.fav.length && !S.fav ? '<div class="gl-lines gl-favs">' + byTime(M.fav).map(lineHtml).join('') + '</div>' : '') + dk.map(d => this.dayHtml(d, M.days[d])).join('') + '</div>';
+    },
+    dayHtml(d, xs) {
+        const open = S.openD.has(d), dt = new Date(d + 'T12:00:00'), n = xs.reduce((a, x) => a + albN(x), 0);
+        return '<div class="gl-fd' + (open ? ' open' : '') + '" id="gl-d-' + d + '"><div class="gl-fdh" data-a="fd" data-d="' + d + '" role="button">' + ic('right', 'gl-car') + '<b>' + (+d.slice(5, 7)) + '. ' + (+d.slice(8)) + '.</b><span>' + WEEK[dt.getDay()] + '</span><i>' + num(n) + '</i>' +
+            '<button type="button" class="gl-dsel" data-a="dsel" data-d="' + d + '">' + (S.selecting ? '이 날 전부' : '') + '</button></div>' +
+            (open ? '<div class="gl-lines">' + byTime(xs).map(lineHtml).join('') + '</div>' : '') + '</div>';
+    },
+    swapM(m) { const el = document.getElementById('gl-m-' + m); if (el && this.mons[m]) { el.outerHTML = this.monHtml(m); this.watch(); } },
+    swapD(d) { const el = document.getElementById('gl-d-' + d), M = this.mons && this.mons[d.slice(0, 7)]; if (el && M && M.days[d]) { el.outerHTML = this.dayHtml(d, M.days[d]); this.watch(); } },
     // 월별 앨범: 달마다 한 장 (하트 사진이 있으면 그걸, 없으면 그 달 맨 앞)
     albums() {
         const f = $('#gl-feed', ROOT), mons = {}, order = [];
@@ -341,6 +378,12 @@ const feed = {
         this.at = end;
     }
 };
+const byTime = xs => xs.slice().sort((x, y) => x.at < y.at ? -1 : x.at > y.at ? 1 : 0);   // 한 날 안은 늘 시간 순 (위 → 아래로 읽기)
+function lineHtml(it) {
+    const n = albN(it), r = it.w && it.h ? Math.max(0.15, Math.min(4, it.w / it.h)) : 0.6;
+    return '<button type="button" class="gl-c gl-ln' + (S.sel.has(it.id) ? ' sel' : '') + '" data-id="' + it.id + '" data-i="' + feed.idx[it.id] + '" style="aspect-ratio:' + r.toFixed(4) + '"><img alt="" draggable="false">' +
+        (it.fav ? '<i class="gl-fav">' + ic('heart') + '</i>' : '') + (n > 1 ? '<i class="gl-alb">' + ic('stack') + '<b>' + n + '</b></i>' : '') + '<i class="gl-ck">' + ic('check') + '</i></button>';
+}
 function cell(it, i) {
     const r = it.w && it.h ? it.w / it.h : 0.7;
     const st = KIND() === 'wall' ? ' style="aspect-ratio:' + Math.max(0.3, Math.min(3, r)).toFixed(3) + '"' : '';
@@ -352,8 +395,10 @@ function cell(it, i) {
 }
 async function loadThumb(el) {
     const it = BYID[el.dataset.id]; if (!it) return;
-    try { const u = await thumbOf(it); const im = el.querySelector('img'); if (im && u) { im.onload = () => el.classList.add('ld'); im.src = u; } }
+    const im = el.querySelector('img');
+    try { const u = await thumbOf(it); if (im && u) { im.onload = () => el.classList.add('ld'); im.src = u; } }
     catch (e) { el.classList.add('bad'); }
+    if (im && el.classList.contains('gl-ln') && it.tp) { try { const u = await fullUrl(it); if (u) im.src = u; } catch (e) {} }   // 한 줄 보기: 글자 읽히게 큰 그림
 }
 function thumbOf(it) {
     if (LOCALT[it.id]) return Promise.resolve(LOCALT[it.id]);
@@ -403,8 +448,10 @@ function heartBurst(c) { const h = document.createElement('i'); h.className = 'g
 function act(a, el, e) {
     if (a === 'upload') return startPick();
     if (a === 'view') { const m = $('.gl-vmenu', ROOT); m.hidden = !m.hidden; return; }
-    if (a === 'vset') { S.view = el.dataset.v; S.mon = null; lsSet('gl-view-' + B.id, S.view); return draw(); }
+    if (a === 'vset') { S.view = el.dataset.v; S.mon = null; lsSet('gl-v-' + B.id, S.view); return draw(); }
     if (a === 'search') { const s = $('.gl-search', ROOT); S.search = s.hidden; s.hidden = !s.hidden; el.classList.toggle('on', !s.hidden); if (!s.hidden) $('#gl-q', ROOT).focus(); else if (S.q) { S.q = ''; $('#gl-q', ROOT).value = ''; feed.reset(); } return; }
+    if (a === 'fm') { const m = el.dataset.m; if (S.openM.has(m)) S.openM.delete(m); else { S.openM.add(m); S.calY = +m.slice(0, 4); S.calM = +m.slice(5, 7); drawCal(); } return feed.swapM(m); }
+    if (a === 'fd') { const d = el.dataset.d; if (S.openD.has(d)) S.openD.delete(d); else S.openD.add(d); return feed.swapD(d); }
     if (a === 'mopen' || a === 'mback') { S.mon = a === 'mopen' ? el.dataset.m : null; feed.reset(); const fd = $('#gl-feed', ROOT); if (fd && fd.getBoundingClientRect().top < 0) window.scrollTo(0, fd.getBoundingClientRect().top + window.scrollY - 70); return; }
     if (a === 'dups') return dupSheet();
     if (a === 'cal') { S.cal = !S.cal; lsSet('gl-cal', S.cal ? '1' : '0'); return draw(); }
@@ -418,12 +465,19 @@ function act(a, el, e) {
     if (a === 'purge') return purge(ITEMS.filter(i => i.del).map(i => i.id), true);
     if (a === 'cm') { S.calM += +el.dataset.v; if (S.calM < 1) { S.calM = 12; S.calY--; } if (S.calM > 12) { S.calM = 1; S.calY++; } return drawCal(); }
     if (a === 'mon') { S.calY = +el.dataset.m.slice(0, 4); S.calM = +el.dataset.m.slice(5, 7); drawCal(); if (S.view === 'malb') { S.mon = el.dataset.m; feed.reset(); } return jump(el.dataset.m); }
-    if (a === 'day') { if (S.view === 'malb' && S.mon !== el.dataset.d.slice(0, 7)) { S.mon = el.dataset.d.slice(0, 7); feed.reset(); } return jump(el.dataset.d); }
-    if (a === 'dsel') { if (!S.selecting) return; const ids = feed.list.filter(i => i.at.slice(0, 10) === el.dataset.d).map(i => i.id); const all = ids.every(id => S.sel.has(id)); ids.forEach(id => all ? S.sel.delete(id) : S.sel.add(id)); return refreshSel(); }
+    if (a === 'day') { S.calSel = el.dataset.d; drawCal(); if (S.view === 'malb' && S.mon !== el.dataset.d.slice(0, 7)) { S.mon = el.dataset.d.slice(0, 7); feed.reset(); } return jump(el.dataset.d); }
+    if (a === 'dsel') { if (!S.selecting) { const h = el.closest('[data-a="fd"]'); return h ? act('fd', h, e) : undefined; } const ids = feed.list.filter(i => i.at.slice(0, 10) === el.dataset.d).map(i => i.id); const all = ids.every(id => S.sel.has(id)); ids.forEach(id => all ? S.sel.delete(id) : S.sel.add(id)); return refreshSel(); }
     if (a.indexOf('s-') === 0) return selAct(a.slice(2));
 }
 // 그 날(달) 첫 사진으로 (아직 안 그렸으면 거기까지 그리고)
 function jump(key) {
+    if (S.view === 'fold') {   // 그 달 펼치고 (날짜면 그 날도) 거기로
+        const m = key.slice(0, 7); S.openM.add(m); if (key.length === 10) S.openD.add(key);
+        feed.reset();
+        const el = document.getElementById(key.length === 10 ? 'gl-d-' + key : 'gl-m-' + m);
+        if (el) { window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - 60, behavior: 'smooth' }); el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 1200); }
+        return;
+    }
     const i = feed.list.findIndex(it => it.at.indexOf(key) === 0);
     const near = i >= 0 ? i : feed.list.findIndex(it => S.order === 'asc' ? it.at > key : it.at < key);
     if (near < 0) return;

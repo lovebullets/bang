@@ -625,3 +625,7 @@ html[data-theme="dark"] .cv-vd-color .cv-x .t-p { color: #f3a5c3; }
 
 /* 화 글: 턴 정보(두 번 누르면) = 글 머리 날짜 · 카테고리와 같은 크기 */
 .cv-epm .cv-t > i { font-size: var(--font-size-xs, 11px); min-height: 22px; }
+
+/* 스크롤 내리면 ✎ 숨김 · 올리면 다시 (caveduck.js fabScroll) */
+.cv .cv-fab { transition: transform .25s ease, opacity .25s ease; }
+.cv.cv-sdown .cv-fab:not(.on) { transform: translateY(calc(100% + 40px)); opacity: 0; pointer-events: none; }

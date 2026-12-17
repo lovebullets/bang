@@ -709,7 +709,7 @@ async function render() {
                     <li>책갈피 목록에서 그 북마크를 <b>꾹 → 편집</b> → 주소를 다 지우고 <b>붙여넣기</b></li>
                     <li>케이브덕 대화방에서 주소창 → 북마크 <b>케덕 백업 1</b> (이미 있는 턴은 하나로 합쳐져요 · 내가 고친 건 안 덮어요)</li>
                 </ol>
-                <div class="cv-bmv"><b>1 · 최근 턴</b><span>기본 10턴 · 20 · 50 · 100 · 더보기 (평소엔 이걸로)</span><div class="cv-btns"><button data-act="loader" data-v="">북마크 1 복사</button><button data-act="full" data-v="" class="sub">전체 코드 1</button></div></div>
+                <div class="cv-bmv"><b>1 · 최근 턴</b><span>기본 10턴 · 케덕에서 위로 올려 불러온 만큼 · +10 더보기 (평소엔 이걸로)</span><div class="cv-btns"><button data-act="loader" data-v="">북마크 1 복사</button><button data-act="full" data-v="" class="sub">전체 코드 1</button></div></div>
                 <div class="cv-bmv"><b>2 · 대화 전부</b><span>처음 백업 · 빠진 거 채울 때 (턴이 많으면 나눠서 저장 · 몇 분)</span><div class="cv-btns"><button data-act="loader" data-v="all">북마크 2 복사</button><button data-act="full" data-v="all" class="sub">전체 코드 2</button></div></div>
                 <div class="cv-bmv"><b>3 · 새 턴만</b><span>이 기기에서 보낸 적 있는 글이 5턴 연속 나오면 그 위는 안 읽어요 · 분기 방도 같은 글에서 멈춤 (처음엔 2로 한 번 보내 두기)</span><div class="cv-btns"><button data-act="loader" data-v="new">북마크 3 복사</button><button data-act="full" data-v="new" class="sub">전체 코드 3</button></div></div>
                 <p class="cv-hint">북마크 코드는 늘 최신 버전을 불러와요. 케덕이 막으면 전체 코드로 (고칠 때마다 다시 붙여넣기). 둘 다 만들어 두고 이름을 '케덕 백업 1' · '2' · '3'으로.</p>
@@ -1137,7 +1137,7 @@ function setRole(l, k, on, part) {
     if (k === 'msg') return on ? x.lead + `[${chOf(part === 'q' ? 'p' : 'm').name}: ${unQuote(unNarr(x.body))}]` : l;
     if (k === 'plain') return x.lead + unQuote(unNarr(x.body));
     if (k === 'nar') return x.lead + (on ? `*${unQuote(unNarr(x.body))}*` : unNarr(x.body));
-    if (NAME[k]) return x.lead + (on ? `${NAME[k]}: ${unNarr(x.body)}` : x.body);
+    if (NAME[k]) { const b = unNarr(x.body); return x.lead + (on ? `${NAME[k]}: ${k !== 'mob' && !QO.includes(b[0]) ? `"${b}"` : b}` : x.body); }   // 민트 · 핑크 = 그 사람 대사 (큰따옴표 같이)
     if (k === 'talk') { const b = unNarr(x.body); return x.lead + pre + (on ? (QO.includes(b[0]) ? b : `"${b}"`) : unQuote(b)); }
     return l;
 }
@@ -1551,6 +1551,29 @@ function rowHtml(id, body, menu, badge) {
     return `<div class="cv-row${open ? ' open' : ''}" data-row="${esc(id)}"><div class="cv-rb">${body}${badge || ''}</div><div class="cv-rm">${menu}</div></div>`;
 }
 // 드래그 팝업: 턴 글 → [민트 형광] [핑크 형광] [♥]
+// 드래그 팝업 되돌리기 · 다시하기 (형광 · ♥ · M P · 상자) — 바로 저장되는 것들이라 반대로 한 번 더 저장
+const POPH = { back: [], fwd: [] };
+function popRec(label, undo, redo) { POPH.back.push({ label, undo, redo }); if (POPH.back.length > 30) POPH.back.shift(); POPH.fwd = []; }
+async function popHist(dir) {
+    const from = dir ? POPH.fwd : POPH.back, to = dir ? POPH.back : POPH.fwd, h = from.pop();
+    if (!h) return note(dir ? '다시 할 게 없어요' : '되돌릴 게 없어요');
+    try { await (dir ? h.redo : h.undo)(); } catch (e) { from.push(h); throw e; }
+    to.push(h); note((dir ? '다시 했어요 · ' : '되돌렸어요 · ') + h.label);
+}
+// 드래그 팝업 M · P: 고른 글에 색 (글이 바뀌니까 바로 저장 · 되돌리기 됨)
+async function popMP(k) {
+    const x = st.tsel; if (!x) return;
+    const [id, part] = x.key.split('|'), before = rawKey(x.key), after = wrapSel(before, x.a, x.b, k);
+    if (after === before) return popDone();
+    const put = async v => {
+        if (POST) { await POST.hooks.save(v); POST.text = v; st.data.turns[0].data.answer.ko = v; }   // 글 하나: 본문 파일 통째로
+        else await saveTexts([{ id, part, val: v }], '케덕 백업: 글 꾸밈');
+        redrawX(x.key);
+    };
+    await put(after);
+    popRec(k.toUpperCase(), () => put(before), () => put(after));
+    popDone();
+}
 function popShow(ctx) {
     const pop = root.querySelector('#cv-pop'); if (!pop) return;
     pop.hidden = !ctx; root.classList.toggle('cv-popon', !!ctx);
@@ -1576,19 +1599,34 @@ function memSelWatch() {
 function popDone() { try { getSelection().removeAllRanges(); } catch (e) {} st.tsel = null; popShow(''); }
 // 형광펜 (index.json hl · 보이는 것만 · 글은 안 바뀜)
 async function addHl(c) {
-    const x = st.tsel; if (!x) return;
-    const [tid, part] = x.key.split('|'), room = st.room, raw = rawKey(x.key), text = raw.slice(x.a, x.b);
-    if (!text.trim()) return;
-    const h = { id: 'h' + Date.now().toString(36), room, char: st.data.char || '', tid, part, a: x.a, text, vis: x.vis, c, d: st.sdMap.get(tid) || '', at: new Date().toISOString() };
-    await saveIdx(cur => { cur.hl = (cur.hl || []).filter(y => !(y.room === room && y.tid === tid && y.part === part && y.text === text)).concat(h); return cur; }, '케덕 형광펜 ' + (c === 'p' ? '핑크' : '민트'));
+    const x = st.tsel; if (!x) return [];
+    const hs = await addHls([x], c);
     popDone();
-    redrawX(x.key);
     note((c === 'p' ? '핑크' : '민트') + ' 형광펜 · 첫 화면 형광펜 모음에 있어요');
+    return hs;
+}
+async function addHls(sels, c, given) {
+    const room = st.room, now = Date.now();
+    const hs = given || sels.map((x, i) => {
+        const [tid, part] = x.key.split('|');
+        return { id: 'h' + (now + i).toString(36), room, char: st.data.char || '', tid, part, a: x.a, text: rawKey(x.key).slice(x.a, x.b), vis: x.vis, c, d: st.sdMap.get(tid) || '', at: new Date().toISOString() };
+    }).filter(h => h.text.trim());
+    if (!hs.length) return [];
+    const same = (y, h) => y.room === h.room && y.tid === h.tid && y.part === h.part && y.text === h.text;
+    await saveIdx(cur => { cur.hl = (cur.hl || []).filter(y => !hs.some(h => same(y, h))).concat(hs); return cur; }, '케덕 형광펜 ' + (hs[0].c === 'p' ? '핑크' : '민트'));
+    new Set(hs.map(h => h.tid + '|' + h.part)).forEach(redrawX);
+    return hs;
+}
+async function delHls(ids) {
+    const hs = ((st.idx && st.idx.hl) || []).filter(y => ids.includes(y.id));
+    await saveIdx(cur => { cur.hl = (cur.hl || []).filter(y => !ids.includes(y.id)); return cur; }, '케덕 형광펜 지움');
+    new Set(hs.filter(h => h.room === st.room).map(h => h.tid + '|' + h.part)).forEach(redrawX);
 }
 function redrawX(key) {
     const el = xEl(key); if (!el) return;
     const [tid, part] = key.split('|'), t = st.data.turns.find(y => String(y.id) === tid);
-    if (t) paint(el, fmt(view(t)[part] || '', marksFor(t, part, view(t)[part] || '')));
+    const txt = st.styling ? rawKey(key) : (t ? view(t)[part] || '' : '');
+    if (t) paint(el, fmt(txt, marksFor(t, part, txt)));
 }
 async function delHl(id) {
     const h = ((st.idx && st.idx.hl) || []).find(y => y.id === id);
@@ -1745,6 +1783,33 @@ async function dupClean() {
     if (!await ask({ title: '중복 턴 정리', msg: `글이 똑같은 턴 ${drop.length}개를 지우고 오래된 것 하나씩만 남겨요.\n(내가 고친 턴 · 하트 턴은 그대로)`, ok: `${drop.length}턴 지우기`, danger: true })) return;
     await work(null, `중복 ${drop.length}턴 지우는 중…`, async () => { endEdit(true); await delTurns(drop); st.onlyM = null; st.openFor = null; await render(); });
 }
+// 고친 글 저장: 턴마다 edit 에 (케덕 원본은 그대로) → 화면 데이터도 바꿈
+async function saveTexts(ch, msg) {
+    const byPath = {};
+    for (const c of ch) {
+        const t = st.data.turns.find(x => String(x.id) === c.id); if (!t) continue;
+        const path = st.legacy ? roomPath(st.room) : monthPath(st.room, monthOf(t));
+        (byPath[path] = byPath[path] || []).push(c);
+    }
+    const j = {};
+    for (const path in byPath) j[path] = { fallback: null, mutate: cur => {
+        for (const c of byPath[path]) {
+            const t = cur && cur.turns.find(x => String(x.id) === c.id);
+            if (!t) continue;
+            const orig = textOf(t.data)[c.part], ed = Object.assign({}, t.edit || {});
+            if (c.val === orig) delete ed[c.part]; else ed[c.part] = c.val;
+            ed.at = new Date().toISOString();
+            if (ed.q == null && ed.a == null && !ed.st && !ed.d) delete t.edit; else t.edit = ed;
+        }
+        return cur;
+    } };
+    const out = await (await R()).commit(msg, {}, j);
+    if (st.legacy) st.data = out[roomPath(st.room)];
+    else {
+        for (const path in out) { const m = path.split('/').pop().replace('.json', ''); st.mt[m] = out[path].turns; }
+        st.data.turns = Object.values(st.mt).flat().sort((a, b) => tKey(a) < tKey(b) ? -1 : 1);
+    }
+}
 async function saveEdit() {
     if (!st.editing && !st.styling) return;
     const ch = [];
@@ -1765,31 +1830,8 @@ async function saveEdit() {
     const y = window.scrollY;
     note('저장 중…');
     try {
-        const byPath = {};
-        for (const c of ch) {
-            const t = st.data.turns.find(x => String(x.id) === c.id); if (!t) continue;
-            const path = st.legacy ? roomPath(st.room) : monthPath(st.room, monthOf(t));
-            (byPath[path] = byPath[path] || []).push(c);
-        }
-        const j = {};
-        for (const path in byPath) j[path] = { fallback: null, mutate: cur => {
-            for (const c of byPath[path]) {
-                const t = cur && cur.turns.find(x => String(x.id) === c.id);
-                if (!t) continue;
-                const orig = textOf(t.data)[c.part], ed = Object.assign({}, t.edit || {});
-                if (c.val === orig) delete ed[c.part]; else ed[c.part] = c.val;
-                ed.at = new Date().toISOString();
-                if (ed.q == null && ed.a == null && !ed.st && !ed.d) delete t.edit; else t.edit = ed;
-            }
-            return cur;
-        } };
-        const out = await (await R()).commit('케덕 백업: 글 고침 ' + ch.length + '곳', {}, j);
+        await saveTexts(ch, '케덕 백업: 글 고침 ' + ch.length + '곳');
         endEdit(true); endStyle(true);
-        if (st.legacy) st.data = out[roomPath(st.room)];
-        else {
-            for (const path in out) { const m = path.split('/').pop().replace('.json', ''); st.mt[m] = out[path].turns; }
-            st.data.turns = Object.values(st.mt).flat().sort((a, b) => tKey(a) < tKey(b) ? -1 : 1);
-        }
         await render();
         window.scrollTo(0, y);
         note('고쳤어요 · ' + ch.length + '곳');
@@ -1913,7 +1955,7 @@ const rawKey = key => st.dirty && st.dirty.has(key) ? st.dirty.get(key) : origOf
 function startStyle() {
     if (!root.querySelector('.cv-day[open] .cv-t .cv-x')) return note('꾸밀 글이 없어요 · 날짜를 펼쳐 주세요');
     if (st.pick) { st.pick = null; markPick(); }
-    st.styling = true; st.dirty = new Map(); st.hist = []; st.sr = null; st.sl = null;
+    st.styling = true; st.dirty = new Map(); st.hist = []; st.fut = []; st.sr = null; st.sl = null;
     root.classList.add('cv-styling');
     root.querySelector('#cv-fab').classList.add('on');
     root.querySelector('#cv-fabx').hidden = false;
@@ -1942,7 +1984,7 @@ function markLine() {
 }
 function setRaw(key, raw) {
     const prev = rawKey(key); if (prev === raw) return;
-    st.hist.push([key, prev]);
+    st.hist.push([key, prev]); st.fut = [];
     st.dirty.set(key, raw);
     const el = xEl(key); if (el) paint(el, fmt(raw));
 }
@@ -2318,6 +2360,22 @@ function cropSquare(file, done) {
     img.src = url;
 }
 // 꾹 누르기 (0.45초) → 색 고르기 · 그때는 눌림(click) 안 함
+// 스크롤 내리면 떠 있는 ✎ 가 스르르 숨고 올리면 다시 (고치는 중 · 드래그 바 떠 있을 땐 그대로) — 케덕 백업 · MAIN · 글 본문 같이
+let fabY = null;
+function fabScroll() {
+    if (fabY != null) return;   // 한 번만 (화면을 다시 그려도 root 만 바뀜)
+    fabY = window.scrollY;
+    let touched = 0;   // 내가 직접 스크롤할 때만 (턴으로 가기 같은 자동 스크롤엔 안 숨김)
+    ['touchmove', 'wheel', 'keydown'].forEach(ev => window.addEventListener(ev, () => { touched = Date.now(); }, { passive: true }));
+    window.addEventListener('scroll', () => {
+        const y = window.scrollY;
+        if (!root || !root.isConnected) { fabY = y; return; }
+        const keep = st.styling || st.editing || root.classList.contains('cv-popon');
+        if (keep || y < 60 || y < fabY - 6) root.classList.remove('cv-sdown');
+        else if (y > fabY + 6 && Date.now() - touched < 1500) root.classList.add('cv-sdown');
+        if (Math.abs(y - fabY) > 6 || y < 60) fabY = y;
+    }, { passive: true });
+}
 function colInit() {
     let tm = null, x0 = 0, y0 = 0, fired = false;
     root.addEventListener('pointerdown', e => {
@@ -2351,27 +2409,75 @@ function wrapOnce(raw, ls, x, y, w) {
     }
     return raw.slice(0, X) + (same ? inner : w[0] + inner + w[1]) + raw.slice(Y);
 }
+// 꾸미기 범위: 이 줄(보이는 글 · 큰따옴표 안) · 이 턴 대사 줄 전부
+function lineEnd(raw, ls) { const e = raw.indexOf('\n', ls); return e < 0 ? raw.length : e; }
+function lineSpan(raw, ls, le) {
+    const p = lineParts(raw, ls, le); let x = p.i, y = p.e;
+    if (y - x > 1 && QO.includes(raw[x]) && QC.includes(raw[y - 1])) { x++; y--; }
+    return x < y ? [x, y] : null;
+}
+function talkSpans(raw) {
+    const out = []; let pos = 0;
+    for (const l of raw.split('\n')) {
+        const x = lineSplit(l);
+        if (l.trim() && (x.role || QO.includes(x.body[0]))) { const s = lineSpan(raw, pos, pos + l.length); if (s) out.push(s); }
+        pos += l.length + 1;
+    }
+    return out;
+}
+function wrapSpans(raw, spans, w) {   // 뒤에서부터 (위치 안 꼬이게)
+    for (const [x, y] of spans.slice().sort((a, b) => b[0] - a[0])) raw = wrapOnce(raw, raw.lastIndexOf('\n', x - 1) + 1, x, y, w);
+    return raw;
+}
+// 드래그한 범위에 서식 (줄마다 · 숨는 기호 밖으로 안 나감) — 꾸미기 · 드래그 팝업 같이 씀
+function wrapSel(before, a, b, k, val) {
+    const w = k === 'fg' ? [`<span style="color:${val}">`, '</span>'] : k === 'bg' ? [`<span style="background-color:${val};padding:0 2px;border-radius:2px">`, '</span>'] : WRAP[k];
+    return eachLine(before, (raw, ls, le) => {
+        const p = lineParts(raw, ls, le);
+        let x = Math.max(a, p.i), y = Math.min(b, p.e);
+        while (x < y && /\s/.test(raw[x])) x++;
+        while (y > x && /\s/.test(raw[y - 1])) y--;
+        if (x >= y) return raw;
+        if (k === 'clear') { const L = lineParts(raw, ls, le); return raw.slice(0, L.i) + raw.slice(L.i, L.e).replace(MARKUP, '') + raw.slice(L.e); }
+        return wrapOnce(raw, ls, x, y, w);
+    });
+}
+// 꾸미기 중 형광: 드래그한 글 / 이 줄 / 이 턴 대사 전부 (t…)
+async function styleHl(k) {
+    const c = k.endsWith('m') ? 'm' : 'p';
+    let sels = [];
+    if (st.sr) sels = [{ key: st.sr.key, a: st.sr.a, b: st.sr.b, vis: st.sr.vis }];
+    else if (st.sl) {
+        const { key } = st.sl, raw = rawKey(key);
+        const sp = k[0] === 't' ? talkSpans(raw) : [lineSpan(raw, st.sl.ls, st.sl.le != null ? st.sl.le : lineEnd(raw, st.sl.ls))].filter(Boolean);
+        sels = sp.map(([a, b]) => ({ key, a, b, vis: raw.slice(a, b).replace(MARKUP, '') }));
+    }
+    if (!sels.length) return note('글을 드래그하거나 줄을 먼저 눌러 주세요');
+    await addHls(sels, c);
+    if (st.sr) { st.sr = null; try { getSelection().removeAllRanges(); } catch (e) {} sbMode('none'); } else markLine();
+    note((c === 'p' ? '핑크' : '민트') + ' 형광펜 · 첫 화면 형광펜 모음에 있어요');
+}
 function styleOp(k, val) {
-    if (k === 'undo') {
-        const h = st.hist.pop(); if (!h) return note('되돌릴 게 없어요');
-        const [key, prev] = h;
+    if (k === 'undo' || k === 'redo') {   // 되돌리기 · 다시하기 (앞으로)
+        const from = k === 'undo' ? st.hist : st.fut, to = k === 'undo' ? st.fut : st.hist;
+        const h = from.pop(); if (!h) return note(k === 'undo' ? '되돌릴 게 없어요' : '다시 할 게 없어요');
+        const [key, prev] = h; to.push([key, rawKey(key)]);
         if (prev === origOf(key)) st.dirty.delete(key); else st.dirty.set(key, prev);
         const el = xEl(key); if (el) paint(el, fmt(prev));
         markLine(); return;
     }
+    if (/^t?hl[mp]$/.test(k)) return work(null, '형광펜 칠하는 중…', () => styleHl(k));   // 민트 · 핑크 형광 (표시만 · 글은 그대로)
+    const LW = /^([lt])(b|i|u|s|m|p)$/.exec(k);   // l = 이 줄 · t = 이 턴 대사 전부 → B I U S M P
+    if (LW && st.sl) {
+        const { key } = st.sl, raw = rawKey(key);
+        const sp = LW[1] === 'l' ? [lineSpan(raw, st.sl.ls, st.sl.le != null ? st.sl.le : lineEnd(raw, st.sl.ls))].filter(Boolean) : talkSpans(raw);
+        if (!sp.length) return note(LW[1] === 'l' ? '이 줄엔 글이 없어요' : '이 턴엔 대사 줄이 없어요');
+        setRaw(key, wrapSpans(raw, sp, WRAP[LW[2]]));
+        return markLine();
+    }
     if (st.sr && (WRAP[k] || k === 'fg' || k === 'bg' || k === 'clear')) {
-        const { key, a, b } = st.sr, before = rawKey(key);
-        const w = k === 'fg' ? [`<span style="color:${val}">`, '</span>'] : k === 'bg' ? [`<span style="background-color:${val};padding:0 2px;border-radius:2px">`, '</span>'] : WRAP[k];
-        const raw = eachLine(before, (raw, ls, le) => {
-            const p = lineParts(raw, ls, le);
-            let x = Math.max(a, p.i), y = Math.min(b, p.e);
-            while (x < y && /\s/.test(raw[x])) x++;
-            while (y > x && /\s/.test(raw[y - 1])) y--;
-            if (x >= y) return raw;
-            if (k === 'clear') { const L = lineParts(raw, ls, le); return raw.slice(0, L.i) + raw.slice(L.i, L.e).replace(MARKUP, '') + raw.slice(L.e); }
-            return wrapOnce(raw, ls, x, y, w);
-        });
-        setRaw(key, raw);
+        const { key, a, b } = st.sr;
+        setRaw(key, wrapSel(rawKey(key), a, b, k, val));
         st.sr = null; try { getSelection().removeAllRanges(); } catch (e) {}
         return sbMode('none');
     }
@@ -2390,14 +2496,57 @@ function styleOp(k, val) {
         }
         if (['nar', 'mint', 'pink', 'mob', 'talk', 'msg', 'plain'].includes(k) && st.sl.le != null) {   // 나눠 보인 조각: 그 조각을 제 줄로 꺼내서 바꿈
             const pre = raw.slice(0, ls).replace(/[ \t]+$/, ''), post = raw.slice(le).replace(/^[ \t]+/, '');
-            setRaw(key, pre + (pre && !pre.endsWith('\n') ? '\n' : '') + roleLines(raw.slice(ls, le), k, key.split('|')[1]) + (post && !post.startsWith('\n') ? '\n' : '') + post);
-            st.sl = null; markLine(); return sbMode('none');
+            const nl = pre && !pre.endsWith('\n') ? '\n' : '';
+            setRaw(key, pre + nl + roleLines(raw.slice(ls, le), k, key.split('|')[1]) + (post && !post.startsWith('\n') ? '\n' : '') + post);
+            st.sl = { key, ls: pre.length + nl.length }; return markLine();   // 꺼낸 줄을 계속 고른 채로 (이어서 서식)
         }
         if (['nar', 'mint', 'pink', 'mob', 'talk', 'msg', 'plain'].includes(k)) { setRaw(key, raw.slice(0, ls) + roleLines(raw.slice(ls, le), k, key.split('|')[1]) + raw.slice(le)); return markLine(); }
     }
     note('글을 드래그하거나 줄을 먼저 눌러 주세요');
 }
+const BAR = { clip: false, mem: false };   // 이 사이트 툴바에 있는 것: 모은 글 상자 · 시온 기억 (bang 은 안 씀)
+/* ---------------- 툴바 (드래그 바 · 꾸미기) ----------------
+   한 곳에서 만듦 → 케덕 백업 · MAIN · 글 본문 어디든 같은 툴바 (하나 고치면 다 바뀜)
+   white 와 bang 은 이 함수가 똑같음 · 다른 건 위 BAR 값만 (bang 은 모은 글 상자 · 시온 기억 없음) */
+const IC_UNDO = '<svg viewBox="0 0 24 24"><path d="M9 7L5 11l4 4"/><path d="M5 11h9a5 5 0 0 1 0 10h-2"/></svg>';
+const IC_REDO = '<svg viewBox="0 0 24 24"><path d="M15 7l4 4-4 4"/><path d="M19 11h-9a5 5 0 0 0 0 10h2"/></svg>';
+const IC_DEL = '<svg viewBox="0 0 24 24"><path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 12.5h9l1-12.5M10.2 10.5v6M13.8 10.5v6"/></svg>';
+function barsHtml() {
+    // a: 'act' (드래그 바 · 바로 저장) / 's' (꾸미기 · ✓ 로 저장) · pre: 키 앞에 붙는 글자 (l = 이 줄 · t = 이 턴 대사 전부)
+    const B = (a, k, lbl, cls, extra) => `<button type="button" data-${a}="${k}"${cls ? ` class="${cls}"` : ''}${extra || ''}>${lbl}</button>`;
+    const undo = a => B(a, a === 's' ? 'undo' : 'pundo', IC_UNDO, '', ' aria-label="되돌리기"') + B(a, a === 's' ? 'redo' : 'predo', IC_REDO, '', ' aria-label="다시하기"');
+    const fmt = (pre, hl) => B('s', pre + 'b', '<b>B</b>') + B('s', pre + 'i', '<em>I</em>') + B('s', pre + 'u', '<u>U</u>') + B('s', pre + 's', '<s>S</s>') + '<i></i>' +
+        B('s', pre + 'm', 'M', 'mi', ' data-col="m"') + B('s', pre + 'p', 'P', 'pk', ' data-col="p"') + '<i></i>' +
+        B('s', hl + 'm', '민트 형광', 'mi', ' data-col="hm"') + B('s', hl + 'p', '핑크 형광', 'pk', ' data-col="hp"');
+    const pop = (BAR.mem ? `<div class="cv-sbr" data-ctx="mem">${B('act', 'selmem', '고른 글 시온 기억에 넣기')}</div>` : '') +
+        `<div class="cv-sbr" data-ctx="turn">${undo('act')}<i></i>` +
+        (BAR.clip ? B('act', 'clip', '기억 상자', '', ' data-v="mem"') + B('act', 'clip', '대사 예시', '', ' data-v="ex"') + '<i></i>' : '') +
+        B('act', 'pm', 'M', 'mi', ' data-col="m"') + B('act', 'pp', 'P', 'pk', ' data-col="p"') + '<i></i>' +
+        B('act', 'hlm', '민트 형광', 'mi', ' data-col="hm"') + B('act', 'hlp', '핑크 형광', 'pk', ' data-col="hp"') + '<i></i>' +
+        B('act', 'theart', '♥', 'hh', ' aria-label="이 턴 하트"') + '</div>';
+    const sb = `<div class="cv-sbr" data-for="none">${undo('s')}<span>글을 드래그하거나 줄을 눌러요 · M P · 형광은 꾹 누르면 색 바꾸기</span></div>
+        <div class="cv-sbr" data-for="sel">${undo('s')}<i></i>
+            ${B('s', 'b', '<b>B</b>')}${B('s', 'i', '<em>I</em>')}${B('s', 'u', '<u>U</u>')}${B('s', 's', '<s>S</s>')}<i></i>
+            ${B('s', 'm', 'M', 'mi', ' data-col="m"')}${B('s', 'p', 'P', 'pk', ' data-col="p"')}${B('s', 'hl', '형광', 'hlb', ' data-col="hl"')}${B('s', 'hlm', '민트 형광', 'mi', ' data-col="hm"')}${B('s', 'hlp', '핑크 형광', 'pk', ' data-col="hp"')}<b class="cv-br"></b>
+            <span class="cv-sbt">색</span><label class="cv-col"><span class="a">A</span><input type="color" data-s="fg" value="#d04978"></label>
+            <label class="cv-col"><span class="bgc"></span><input type="color" data-s="bg" value="#fff3a8"></label><i></i>${B('s', 'clear', '지우개')}
+            ${BAR.clip ? `<b class="cv-br"></b><span class="cv-sbt">넣기</span>${B('s', 'clipmem', '기억 상자')}${B('s', 'clipex', '대사 예시')}` : ''}
+        </div>
+        <div class="cv-sbr" data-for="line">${undo('s')}<i></i>
+            ${B('s', 'nar', '나레')}${B('s', 'mint', '민트', 'mi')}${B('s', 'pink', '핑크', 'pk')}${B('s', 'mob', '모브')}${B('s', 'talk', '대사')}${B('s', 'msg', '메시지')}${B('s', 'plain', '보통')}
+            ${B('s', 'del', IC_DEL, 'del', ' aria-label="이 줄 지우기"')}
+            <b class="cv-br"></b><span class="cv-sbt">이 줄</span>${fmt('l', 'hl')}
+            <b class="cv-br"></b><span class="cv-sbt">이 턴 대사 전부</span>${B('s', 'allmint', '민트로', 'mi')}${B('s', 'allpink', '핑크로', 'pk')}<i></i>${fmt('t', 'thl')}
+        </div>`;
+    return { pop, sb };
+}
+function barsMount() {
+    const h = barsHtml(), p = root.querySelector('#cv-pop'), s = root.querySelector('#cv-sb');
+    if (p) p.innerHTML = h.pop;
+    if (s) s.innerHTML = h.sb;
+}
 function sbInit() {
+    barsMount();
     const sb = root.querySelector('#cv-sb');
     if (window.ResizeObserver) { const r0 = root; new ResizeObserver(() => r0.style.setProperty('--cv-sbh', (sb.hidden ? 0 : sb.offsetHeight) + 'px')).observe(sb); }
     ['pointerdown', 'mousedown'].forEach(ev => sb.addEventListener(ev, e => { if (e.target.closest('button')) e.preventDefault(); }));   // 드래그한 글 안 풀리게 (색 고르기 칸은 그대로)
@@ -2459,7 +2608,7 @@ export function init(opt) {
     listen();
     kbInit();
     sbInit();
-    colInit(); applyCols(); applyView();
+    colInit(); applyCols(); applyView(); fabScroll();
     root.querySelector('#cv-back').addEventListener('click', () => { if (MODE === 'inbox' && !SRC) { location.hash = 'inbox'; return; } st.room = null; st.data = null; st.open = null; st.onlyM = null; st.openFor = null; st.pane = null; st.q = ''; st.res = null; st.pick = null; markPick(); render(); });
     root.querySelector('#cv-fab').addEventListener('click', e => {
         if (st.editing || st.styling) return work(e.currentTarget, '고친 글 저장 중…', saveEdit);
@@ -2538,8 +2687,10 @@ export function init(opt) {
         const again = async () => { const y = window.scrollY; await render(); window.scrollTo(0, y); };
         if (a === 'del-day') e.preventDefault();   // 접는 줄 안 버튼: 펼치고 접히지 않게
         if ((st.editing || st.styling) && ['heart', 'pane', 'plain', 'jump', 'ep-new', 'ep-copy', 'ep-memo', 'ep-del'].includes(a)) return note('고치는 중이에요 · ✓ 저장이나 ✕ 하고 눌러 주세요');
-        if (a === 'theart') { const x = st.tsel; if (!x) return; const tid = x.key.split('|')[0]; return work(b, '저장 중…', async () => { await toggleHeart(tid); popDone(); note((st.data.hearts || {})[tid] ? '이 턴에 ♥ · 위 ♥ 칸에 모여요' : '♥ 뺐어요'); }); }
-        if (a === 'hlm' || a === 'hlp') return work(b, '형광펜 칠하는 중…', () => addHl(a === 'hlm' ? 'm' : 'p'));
+        if (a === 'theart') { const x = st.tsel; if (!x) return; const tid = x.key.split('|')[0]; return work(b, '저장 중…', async () => { await toggleHeart(tid); popRec('♥', () => toggleHeart(tid), () => toggleHeart(tid)); popDone(); note((st.data.hearts || {})[tid] ? '이 턴에 ♥ · 위 ♥ 칸에 모여요' : '♥ 뺐어요'); }); }
+        if (a === 'hlm' || a === 'hlp') return work(b, '형광펜 칠하는 중…', async () => { const hs = await addHl(a === 'hlm' ? 'm' : 'p'); if (hs.length) popRec(a === 'hlm' ? '민트 형광' : '핑크 형광', () => delHls(hs.map(h => h.id)), () => addHls(null, null, hs)); });
+        if (a === 'pundo' || a === 'predo') return work(b, a === 'pundo' ? '되돌리는 중…' : '다시 하는 중…', () => popHist(a === 'predo'));
+        if (a === 'pm' || a === 'pp') return work(b, '저장 중…', () => popMP(a === 'pm' ? 'm' : 'p'));
         if (a === 'hgo') { const v = b.dataset.v, i = v.indexOf('|'); return jumpTo(v.slice(0, i), v.slice(i + 1)); }
         if (['hlf', 'hl-go', 'hl-del', 'hl-swap'].includes(a)) return homeAct(a, b);
         if (a === 'tno') { const t = st.data.turns.find(x => String(x.id) === b.dataset.v); if (!t) return; const no = (b.dataset.lbl || b.textContent).replace(/\D/g, ''), ok = await copy(JSON.stringify({ id: t.id, at: t.at, edit: t.edit, data: t.data }, null, 1)); flashBtn(b, ok); return note(ok ? `${no}번째 턴 원문 복사했어요 · Claude 한테 붙여넣기` : '복사가 안 됐어요'); }

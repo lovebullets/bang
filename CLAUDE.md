@@ -14,6 +14,7 @@ GitHub Pages 정적 사이트 (lovebullets.github.io/bang). 빌드·테스트 �
   - **MAIN** (`#main` · `#main/YYYY-MM`) = white 저장소 `minjung/caveduck/` 메인 방을 직접 읽고 씀 (`caveduck/white.js` · white 비밀번호로 푼 키는 기기 IndexedDB · white 토큰 `white_gh_token`). 복사본 없음 → 양쪽 동기화. 보기 설정 · 색은 bang 색인.
   - **미분류함** (`#inbox` · `#inbox/<방>`): 북마클릿 → 드림홈 보내기 (메모 · 메인/다른 방과 같은 턴은 안 받음, `data/caveduck/sigs.json`) → 남은 턴 오래된 순 → ✎ 화로 묶기 (시작 턴 → 끝 턴 · 제목 · 시리즈 · 카테고리). 화 = posts.json 글 `{cave:{room,k1,k2,from,to,n}, series, no}` (본문 파일 없음 · `#p=` 에서 같은 틀로 그 턴만). 시리즈 = posts.json `series`. 카테고리 ⊃ 시리즈 ⊃ 화 · 태그 따로. 글 주소 `#카테고리/(시리즈/)YYMMDD-번호` = 같은 카테고리·시리즈·날짜 안 시간 순 (예전 #p=<id> 도 열림) (script.js slugs · id 는 그대로).
 - `.github/workflows/vault.yml` + `.github/scripts/vault.py` — 외부 사진 옮기기 · 메타데이터 제거 · 암호화
+- `cave-ai.yml` (AI 제안) 도 VAULT_KEY 로 잠긴 방 파일을 풀어 읽고 결과도 잠가서 씀 (vault.py 사용).
 
 ## 보안 규칙 (반드시)
 1. **data/ 는 README.md 빼고 전부 암호화.** 잠금이 켜진 뒤(`vault.json` 있음)에는 data/ 를 git 으로 평문 커밋하지 말 것 → 기록(history)에 평문이 남음. 글·사진 추가/수정은 사이트(토큰 + 잠금 풀린 상태)에서 하거나, 사용자에게 방법을 물을 것.

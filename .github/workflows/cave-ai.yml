@@ -23,11 +23,13 @@ jobs:
       GEMINI_API_KEY_4: ${{ secrets.GEMINI_API_KEY_4 }}
       GEMINI_API_KEY_3: ${{ secrets.GEMINI_API_KEY_3 }}
       GEMINI_API_KEY_2: ${{ secrets.GEMINI_API_KEY_2 }}
+      VAULT_KEY: ${{ secrets.VAULT_KEY }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - run: pip install --quiet cryptography
       - name: AI 제안
         run: python .github/scripts/cave_ai.py
       - name: 올리기

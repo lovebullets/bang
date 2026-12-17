@@ -12,15 +12,22 @@ MODELS = ['gemini-3.6-flash', 'gemini-3.5-flash', 'gemini-2.5-flash']
 UUID = re.compile(r'^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$')
 
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import vault as VLT   # 저장소 잠금 (VAULT_KEY) · 잠긴 파일 풀고 결과도 잠금
+
+
 def load(p, fb=None):
     try:
-        with open(p, encoding='utf-8') as f:
-            s = f.read()
+        with open(p, 'rb') as f:
+            b = f.read()
     except FileNotFoundError:
         return fb
-    if s.startswith('WENC1'):
-        raise RuntimeError('잠긴 파일이라 못 읽어요')
-    return json.loads(s)
+    if VLT.is_sealed(b):
+        try:
+            b = VLT.open_bytes(b)
+        except Exception:
+            raise RuntimeError('잠긴 파일을 못 풀었어요 (VAULT_KEY 확인)')
+    return json.loads(b.decode('utf-8'))
 
 
 def pick(o, prefer):
@@ -178,8 +185,11 @@ def main():
         res['err'] = str(e)[:80] if isinstance(e, RuntimeError) else 'AI 처리 실패'
         print('err', type(e).__name__)
     os.makedirs(os.path.dirname(out_p), exist_ok=True)
-    with open(out_p, 'w', encoding='utf-8') as f:
-        json.dump(res, f, ensure_ascii=False)
+    body = json.dumps(res, ensure_ascii=False).encode('utf-8')
+    if VLT.enabled():
+        body = VLT.seal_text(body)   # 잠금 켜져 있으면 제안도 잠가서 (공개 저장소)
+    with open(out_p, 'wb') as f:
+        f.write(body)
     print('items', len(res['items']))
 
 

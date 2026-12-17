@@ -29,29 +29,36 @@
 
     /* ---------------- 모양 ---------------- */
     var css = document.createElement('style');
+    // 깔끔한 대문: 사이트 글씨체 · 흰 바탕 · 가운데 작은 자물쇠 · 잠겨 있는 동안 사이트는 하나도 안 보임
     css.textContent =
-        'html.vault-wait #wrap,html.vault-locked #wrap{visibility:hidden}' +
-        '.vl-bg{position:fixed;inset:0;z-index:40000;background:var(--back-color,#fafafa);color:var(--main-color,#2c2c2e);display:flex;align-items:center;justify-content:center;padding:24px 16px;font-family:"Noto Serif KR",serif;overflow-y:auto;box-sizing:border-box}' +
-        '.vl-bg.vl-modal{background:rgba(0,0,0,.28);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}' +
-        '.vl-card{width:100%;max-width:330px;text-align:center;margin:auto}' +
-        '.vl-modal .vl-card{background:var(--dropdown-bg,#fff);border-radius:14px;padding:24px 20px 18px;box-shadow:0 14px 40px rgba(0,0,0,.14);box-sizing:border-box}' +
-        '.vl-title{font-size:15px;font-weight:600;letter-spacing:.08em;margin:0 0 18px;color:var(--title-color,#1c1c1e)}' +
-        '.vl-text{font-size:12px;line-height:1.7;color:var(--sub-color,#8e8e93);margin:0 0 16px;word-break:keep-all;text-align:left}' +
-        '.vl-text b{color:var(--main-color,#2c2c2e)}' +
-        '.vl-input{display:block;width:100%;box-sizing:border-box;font:inherit;font-size:16px;padding:11px 12px;margin:0 0 9px;border:1px solid var(--divider-bg,rgba(0,0,0,.08));border-radius:10px;background:var(--input-bg,rgba(0,0,0,.03));color:inherit;outline:none;text-align:center}' +
-        '.vl-input:focus{border-color:var(--point-color,#7a9c8d)}' +
-        '.vl-btn{display:block;width:100%;font:inherit;font-size:13.5px;font-weight:600;padding:11px;margin-top:4px;border:none;border-radius:10px;background:var(--point-color,#7a9c8d);color:#fff;cursor:pointer}' +
-        '.vl-btn[disabled]{opacity:.45;cursor:default}' +
-        '.vl-btn.ghost{background:none;color:var(--sub-color,#8e8e93);font-weight:400}' +
-        '.vl-err{color:#c0504d;font-size:12px;min-height:18px;margin-top:8px;line-height:1.5}' +
-        '.vl-hint{font-size:12px;color:var(--sub-color,#8e8e93);margin-top:12px;line-height:1.6;word-break:keep-all;white-space:pre-wrap}' +
-        '.vl-link{background:none;border:none;color:var(--sub-color,#8e8e93);font:inherit;font-size:11.5px;text-decoration:underline;cursor:pointer;margin-top:16px;padding:4px}' +
-        '.vl-key{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px;word-break:break-all;padding:12px;border-radius:10px;background:var(--input-bg,rgba(0,0,0,.03));border:1px dashed var(--point-color,#7a9c8d);user-select:all;-webkit-user-select:all;margin-bottom:8px}' +
-        '.vl-steps{text-align:left;font-size:12px;line-height:1.7;padding-left:18px;margin:14px 0;color:var(--main-color,#2c2c2e);word-break:keep-all}' +
-        '.vl-steps a{color:var(--point-color,#7a9c8d)}' +
+        'html.vault-wait body>*:not(.vl-bg),html.vault-locked body>*:not(.vl-bg){visibility:hidden!important}' +
+        'html.vault-wait,html.vault-locked{background:var(--color-bg,#fff)}' +
+        '.vl-bg{position:fixed;inset:0;z-index:40000;background:var(--color-bg,#fff);color:var(--color-font,#2c2c2e);display:flex;align-items:center;justify-content:center;padding:24px 20px;font-family:var(--font-family,"Pretendard Variable",-apple-system,sans-serif);overflow-y:auto;box-sizing:border-box;-webkit-font-smoothing:antialiased}' +
+        '.vl-bg.vl-modal{background:rgba(0,0,0,.22);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}' +
+        '.vl-card{width:100%;max-width:300px;text-align:center;margin:auto}' +
+        '.vl-modal .vl-card{max-width:330px;background:var(--color-bg,#fff);border-radius:16px;padding:24px 20px 16px;box-shadow:0 0 0 1px rgba(0,0,0,.05),0 18px 48px rgba(0,0,0,.16);box-sizing:border-box}' +
+        '.vl-ic{display:flex;align-items:center;justify-content:center;width:44px;height:44px;margin:0 auto 14px;border-radius:50%;background:rgba(120,120,128,.1);color:var(--color-font-sub,#8e8e93)}' +
+        '.vl-ic svg{width:18px;height:18px}' +
+        '.vl-title{font-size:13px;font-weight:600;letter-spacing:.22em;margin:0 0 22px;color:var(--color-font,#1c1c1e)}' +
+        '.vl-modal .vl-title{letter-spacing:.02em;font-size:14px;margin-bottom:14px}' +
+        '.vl-text{font-size:12px;line-height:1.7;color:var(--color-font-sub,#8e8e93);margin:0 0 16px;word-break:keep-all;text-align:left}' +
+        '.vl-text b{color:var(--color-font,#2c2c2e)}' +
+        '.vl-input{display:block;width:100%;box-sizing:border-box;font:inherit;font-size:16px;padding:12px 14px;margin:0 0 8px;border:0;border-radius:12px;background:rgba(120,120,128,.1);color:inherit;outline:none;text-align:center;letter-spacing:.04em;transition:box-shadow .15s}' +
+        '.vl-input::placeholder{color:var(--color-font-sub,#aeaeb2);letter-spacing:0}' +
+        '.vl-input:focus{box-shadow:0 0 0 1.5px var(--color-font-sub,#aeaeb2)}' +
+        '.vl-btn{display:block;width:100%;font:inherit;font-size:13px;font-weight:600;padding:12px;margin-top:4px;border:none;border-radius:12px;background:var(--color-font,#1c1c1e);color:var(--color-bg,#fff);cursor:pointer;transition:transform .12s,opacity .15s;-webkit-tap-highlight-color:transparent}' +
+        '.vl-btn:active:not([disabled]){transform:scale(.97)}' +
+        '.vl-btn[disabled]{opacity:.4;cursor:default}' +
+        '.vl-btn.ghost{background:none;color:var(--color-font-sub,#8e8e93);font-weight:400}' +
+        '.vl-err{color:#e5484d;font-size:11.5px;min-height:16px;margin-top:8px;line-height:1.5}' +
+        '.vl-hint{font-size:11.5px;color:var(--color-font-sub,#8e8e93);margin-top:6px;line-height:1.6;word-break:keep-all;white-space:pre-wrap}' +
+        '.vl-link{background:none;border:none;color:var(--color-font-sub,#aeaeb2);font:inherit;font-size:11px;cursor:pointer;margin-top:18px;padding:4px}' +
+        '.vl-key{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12.5px;word-break:break-all;padding:12px;border-radius:12px;background:rgba(120,120,128,.1);user-select:all;-webkit-user-select:all;margin-bottom:8px}' +
+        '.vl-steps{text-align:left;font-size:12px;line-height:1.7;padding-left:18px;margin:14px 0;color:var(--color-font,#2c2c2e);word-break:keep-all}' +
+        '.vl-steps a{color:inherit;text-decoration:underline}' +
         '.vl-check{display:flex;gap:8px;align-items:center;justify-content:center;font-size:12px;margin:6px 0 10px}' +
         '.vl-row{display:flex;gap:8px}.vl-row .vl-btn{flex:1}' +
-        '.vl-bg.vl-lock{animation:vlkIn .5s ease both;transition:opacity .3s}.vl-lock.out{opacity:0}' +
+        '.vl-bg.vl-lock{animation:vlkIn .4s ease both;transition:opacity .3s}.vl-lock.out{opacity:0}' +
         '.vl-lock .vl-form.shake{animation:vlkShake .4s}' +
         '@keyframes vlkIn{from{opacity:0}}' +
         '@keyframes vlkShake{20%,60%{transform:translateX(-6px)}40%,80%{transform:translateX(6px)}}';
@@ -148,13 +155,14 @@
         var mode = 'pw';
         var bg = screen(
             '<form class="vl-form" autocomplete="on">' +
+                '<div class="vl-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8.5 10.5V7.5a3.5 3.5 0 0 1 7 0v3"/></svg></div>' +
                 '<div class="vl-title">BANG</div>' +
                 '<input type="text" name="username" autocomplete="username" value="bang" style="display:none">' +
                 '<input class="vl-input" id="vl-pw" type="password" name="password" autocomplete="current-password" placeholder="비밀번호">' +
                 '<button class="vl-btn" type="submit">열기</button>' +
                 '<div class="vl-err" id="vl-err"></div>' +
                 (cfg.hint ? '<div class="vl-hint">힌트 · ' + esc(cfg.hint) + '</div>' : '') +
-                '<button type="button" class="vl-link" id="vl-mode">비밀번호를 잊었어요 (복구 키로 열기)</button>' +
+                '<button type="button" class="vl-link" id="vl-mode">복구 키로 열기</button>' +
             '</form>');
         bg.classList.add('vl-lock');
         var form = bg.querySelector('form'), inp = $('vl-pw'), err = $('vl-err'), btn = form.querySelector('[type=submit]');
@@ -164,7 +172,7 @@
             inp.type = mode === 'pw' ? 'password' : 'text';
             inp.placeholder = mode === 'pw' ? '비밀번호' : '복구 키';
             inp.autocomplete = mode === 'pw' ? 'current-password' : 'off';
-            this.textContent = mode === 'pw' ? '비밀번호를 잊었어요 (복구 키로 열기)' : '비밀번호로 열기';
+            this.textContent = mode === 'pw' ? '복구 키로 열기' : '비밀번호로 열기';
             inp.focus();
         };
         form.onsubmit = async function (e) {

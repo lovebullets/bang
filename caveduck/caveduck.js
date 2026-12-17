@@ -789,7 +789,15 @@ async function render() {
         </details>`;
     if (MODE) {   // 미분류함 · 화: 달 막대 없이 오래된 순으로 쭉
         const n = keys.reduce((a, k) => a + groups.get(k).length, 0);
-        main.innerHTML = (MODE === 'inbox' ? `<div class="cv-ibh"><span>${n}턴 남음</span><button type="button" data-act="ibx-ai">AI 제안</button><button type="button" data-act="ibx-all">남은 턴 한 화로</button></div>${aiBox()}` : '') +
+        let epInfo = '';
+        if (MODE === 'ep') {   // 화 = 소설 본문: 날짜 막대 없이 · 맨 위에 이야기 속 날짜 · 턴 수 · 글자 수
+            const ts = keys.slice().reverse().flatMap(k => groups.get(k));
+            const sds = ts.map(t => st.stMap.get(String(t.id))).filter(Boolean), fd = d => /^\d{4}-\d{2}-\d{2}$/.test(d) ? d.slice(0, 4) + '. ' + (+d.slice(5, 7)) + '. ' + (+d.slice(8)) : d;
+            const d1 = sds[0] || '', d2 = sds[sds.length - 1] || '';
+            const chars = ts.reduce((a, t) => { const x = view(t); return a + ((x.q && x.q.trim() !== '...' ? x.q : '') + (x.a || '')).replace(/<[^>]*>|```[\s\S]*?```|[*_~]/g, '').replace(/\s+/g, ' ').trim().length; }, 0);
+            epInfo = `<p class="cv-epinfo">${[d1 ? fd(d1) + (d2 && d2 !== d1 ? ' ~ ' + fd(d2) : '') : '', n + '턴', chars.toLocaleString() + '자'].filter(Boolean).map(esc).join('<i>·</i>')}</p>`;
+        }
+        main.innerHTML = epInfo + (MODE === 'inbox' ? `<div class="cv-ibh"><span>${n}턴 남음</span><button type="button" data-act="ibx-ai">AI 제안</button><button type="button" data-act="ibx-all">남은 턴 한 화로</button></div>${aiBox()}` : '') +
             (keys.slice().reverse().map(dayHtml).join('') || `<p class="cv-empty">${MODE === 'inbox' ? '이 방은 다 묶었어요' : '턴이 없어요'}</p>`);
         if (st.pick) markPick();
         applyCols(); applyView(); watchStatus();

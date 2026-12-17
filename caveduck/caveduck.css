@@ -657,3 +657,8 @@ html[data-theme="dark"] .cv-vd-color .cv-x .t-p { color: #f3a5c3; }
 .cv-aiing { animation: cvBlink 1.2s ease-in-out infinite; }
 @keyframes cvBlink { 50% { opacity: .45; } }
 .cv-epm .cv-top, .cv-epm #cv-menu [data-mode="ep"], .cv-epm #cv-menu [data-mode="dup"], .cv-epm .cv-roomdel { display: none !important; }
+/* 화 글 = 소설 본문: 날짜 막대 · 구분선 없이 쭉 · 맨 위 작은 정보 줄 */
+.cv-epm .cv-day { border: 0; padding: 0; }
+.cv-epm .cv-day > summary { display: none; }
+.cv-epinfo { margin: 0 0 18px !important; font-size: .78em; color: var(--ink-2); }
+.cv-epinfo i { font-style: normal; margin: 0 6px; opacity: .6; }

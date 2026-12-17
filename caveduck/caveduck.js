@@ -35,6 +35,9 @@ function pick(obj, prefer) {
     for (const l of prefer) if (l && typeof obj[l] === 'string' && obj[l].trim()) return obj[l];
     return Object.values(obj).find(v => typeof v === 'string' && v.trim()) || '';
 }
+// 본문 칸 다시 그리기 · 글 화면이면 사진 · 접기 · html 블록도 다시 붙임
+function paint(el, html) { el.innerHTML = html; if (POST && POST.hooks.after) POST.hooks.after(el, (PM && PM.blocks) || []); }
+let POST = null;   // 글 화면 (bang 글 하나): { text, post, opt, hooks:{ after, save, view }, keep(VIEW) }
 function textOf(d) {
     d = d || {};
     const sp = (d.structured_answer || []).find(s => s && s.speaker && s.speaker.type === 'char');
@@ -361,6 +364,16 @@ async function copy(t) {
 }
 
 /* ---------------- 화면 ---------------- */
+// 글 화면: 본문 하나를 턴 하나처럼 (✎ 꾸미기 · 고치기 · 드래그 형광펜이 케덕 백업과 같은 코드)
+async function renderPost() {
+    root.querySelector('#cv-back').hidden = true; root.querySelector('.cv-top').hidden = true;
+    root.querySelector('#cv-fab').hidden = false;
+    if (!st.idx) st.idx = await (await R()).readJSON(IDX, { rooms: {} }).catch(() => ({ rooms: {} }));
+    if (!POST) return;
+    const t = st.data.turns[0];
+    await postRender(main, POST.text, POST.post, POST.opt, marksFor(t, 'a', POST.text));
+    if (POST.hooks.after) POST.hooks.after(main, PM ? PM.blocks : []);
+}
 async function render() {
     const back = root.querySelector('#cv-back'), title = root.querySelector('#cv-title');
     back.hidden = !st.room || FIX;
@@ -368,6 +381,7 @@ async function render() {
     if (st.editing) endEdit();
     if (st.styling) endStyle();
     root.querySelector('#cv-menu').hidden = true;
+    if (POST) return renderPost();
     if (ONLY) {   // bang 메뉴: 보기 설정 · 상태창 (모든 글 · 케덕 백업 공통)
         back.hidden = true; root.querySelector('#cv-fab').hidden = true;
         title.textContent = ONLY === 'view' ? '보기 설정' : '상태창';
@@ -389,7 +403,7 @@ async function render() {
         if (!FIX) return;
         const top = Object.entries((st.idx && st.idx.rooms) || {}).sort((a, b) => (b[1].count || 0) - (a[1].count || 0))[0];
         if (!top) { main.innerHTML = '<p class="cv-empty">갠홈에 케덕 백업이 아직 없어요</p>'; return; }
-        st.room = top[0];
+        st.room = top[0]; root.querySelector('#cv-fab').hidden = false;
         if (!SRC.hasToken()) note('보기만 돼요 · 형광펜 · 하트 · 고치기는 처음 할 때 white 토큰을 물어봐요');
     }
     if (!st.room) {
@@ -1481,7 +1495,7 @@ async function addHl(c) {
 function redrawX(key) {
     const el = xEl(key); if (!el) return;
     const [tid, part] = key.split('|'), t = st.data.turns.find(y => String(y.id) === tid);
-    if (t) el.innerHTML = fmt(view(t)[part] || '', marksFor(t, part, view(t)[part] || ''));
+    if (t) paint(el, fmt(view(t)[part] || '', marksFor(t, part, view(t)[part] || '')));
 }
 async function delHl(id) {
     const h = ((st.idx && st.idx.hl) || []).find(y => y.id === id);
@@ -1693,7 +1707,7 @@ function startEdit() {
 }
 function endEdit(keep) {
     if (!st.editing) return;
-    root.querySelectorAll('.cv-t .cv-x[contenteditable]').forEach(el => { el.innerHTML = fmt(keep ? el.innerText : el.dataset.orig); el.removeAttribute('contenteditable'); delete el.dataset.orig; });
+    root.querySelectorAll('.cv-t .cv-x[contenteditable]').forEach(el => { paint(el, fmt(keep ? el.innerText : el.dataset.orig)); el.removeAttribute('contenteditable'); delete el.dataset.orig; });
     root.classList.remove('cv-editing');
     st.editing = false;
     root.querySelector('#cv-fab').classList.remove('on');
@@ -1722,6 +1736,13 @@ async function saveEdit() {
         if (val !== el.dataset.orig) { const w = el.closest('.cv-t'); ch.push({ id: w.dataset.tid, part: w.dataset.part, val }); }
     });
     if (!ch.length) { endEdit(); endStyle(); return note(''); }
+    if (POST) return work(root.querySelector('#cv-fab'), '글 저장 중…', async () => {   // 글 하나: 본문 파일 통째로
+        const val = ch[ch.length - 1].val, y = window.scrollY;
+        await POST.hooks.save(val);
+        POST.text = val; st.data.turns[0].data.answer.ko = val;
+        endEdit(true); endStyle(true); await render(); window.scrollTo(0, y);
+        note('저장했어요');
+    });
     if (!canW()) return note(noTok());
     const y = window.scrollY;
     note('저장 중…');
@@ -1884,7 +1905,7 @@ function startStyle() {
 }
 function endStyle(keep) {
     if (!st.styling) return;
-    if (!keep) st.dirty.forEach((raw, key) => { const el = xEl(key); if (el) el.innerHTML = fmt(origOf(key)); });
+    if (!keep) st.dirty.forEach((raw, key) => { const el = xEl(key); if (el) paint(el, fmt(origOf(key))); });
     st.styling = false; st.sr = null; st.sl = null;
     root.classList.remove('cv-styling');
     root.querySelectorAll('.cv-x .on-l').forEach(x => x.classList.remove('on-l'));
@@ -1906,7 +1927,7 @@ function setRaw(key, raw) {
     const prev = rawKey(key); if (prev === raw) return;
     st.hist.push([key, prev]);
     st.dirty.set(key, raw);
-    const el = xEl(key); if (el) el.innerHTML = fmt(raw);
+    const el = xEl(key); if (el) paint(el, fmt(raw));
 }
 function styleSel() {
     if (!st.styling) return;
@@ -2014,23 +2035,24 @@ function viewMerge(base, over) {
     ['ch', 'av'].forEach(k => { if (over && over[k] && base[k]) { v[k] = Object.assign({}, base[k]); Object.keys(over[k]).forEach(w => { v[k][w] = Object.assign({}, base[k][w] || {}, over[k][w]); }); } });
     return v;
 }
-export async function postRender(box, text, post, opt) {
+export async function postRender(box, text, post, opt, marks) {
     await loadView();
-    const keep = VIEW; VIEW = viewMerge(postBase(post), post && post.view);
+    const keep = POST ? POST.keep : VIEW; VIEW = viewMerge(postBase(post), post && post.view);
     const chars = (post && post.chars) || {}, labs = Object.keys(chars).filter(k => !/^(민트|핑크|모브)$/.test(k) && /^[^\s:：\[\]*#>@]{1,12}$/.test(k));
     PM = { me: ((opt && opt.me) || []).map(x => String(x).replace(/\s/g, '')), chars, blocks: [], depth: 0,
         re: labs.length ? new RegExp('^(\\s*(' + labs.map(x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|') + ')\\s*[:：]\\s*)') : null };
     try {
-        const html = fmt(text);
-        box.innerHTML = `<div class="cv cv-post"><div class="cv-t"><div class="cv-x">${html || '<p class="tx-meta">본문이 비어 있어요.</p>'}</div></div></div>`;
+        const html = fmt(text, marks);
+        box.innerHTML = `<div class="cv cv-post"><div class="cv-day cv-pday" open><div class="cv-t" data-tid="post" data-part="a"><div class="cv-x">${html || '<p class="tx-meta">본문이 비어 있어요.</p>'}</div></div></div></div>`;
         applyView(box.firstChild);
+        if (POST) applyView();
         return { blocks: PM.blocks };
-    } finally { PM = null; VIEW = keep; }
+    } finally { if (!POST) { PM = null; VIEW = keep; } }   // 글 화면: 꾸미기 중 다시 그릴 때도 같은 모양
 }
 // 글마다 보기 설정 (팝업 카드 그대로) → onSave(diff: 모든 글 기본과 다른 것만)
 export async function postViewSheet(post, onSave) {
     await loadView();
-    const G = VIEW, base = postBase(post);
+    const G = POST ? POST.keep : VIEW, base = postBase(post);
     VIEW = viewMerge(base, post.view);
     LOCALV = true;
     viewSheet({ title: '이 글 보기 설정', sub: '이 글만 · 다른 글은 메뉴의 보기 설정 그대로', reset: base, done: async v => {
@@ -2039,7 +2061,8 @@ export async function postViewSheet(post, onSave) {
         VIEW = Object.assign({}, G); if (v.imgs) VIEW.imgs = v.imgs;
         const diff = {}; Object.keys(v).forEach(k => { if (k !== 'imgs' && k !== 'set' && JSON.stringify(v[k]) !== JSON.stringify(base[k])) diff[k] = v[k]; });
         if (imgs && window.ghdb && window.ghdb.hasToken()) { const im = VIEW.imgs; await saveIdx(cur => { cur.view = Object.assign({}, cur.view || {}, { imgs: im }); return cur; }, '보기 설정: 사진', 1).catch(() => {}); }
-        if (JSON.stringify(diff) !== JSON.stringify(post.view || {})) await onSave(diff);
+        if (JSON.stringify(diff) !== JSON.stringify(post.view || {})) { await onSave(diff); post.view = Object.keys(diff).length ? diff : undefined; }
+        if (POST && POST.post.id === post.id) { POST.post.view = post.view; const y = window.scrollY; await render(); window.scrollTo(0, y); }
     } });
 }
 let LOCALV = false;   // 글 하나 보기 설정 중 (색인 view 에는 사진 목록만)
@@ -2068,7 +2091,7 @@ function inkOn(hex) {
 }
 function applyView(el) {
     el = el || root; if (!el) return;
-    if (el === root && vIdx() && vIdx().view && !applyView.mine) VIEW = vIdx().view;
+    if (el === root && !POST && vIdx() && vIdx().view && !applyView.mine) VIEW = vIdx().view;
     const set = (v, x) => x == null ? el.style.removeProperty(v) : el.style.setProperty(v, x);
     set('--cv-fs', VIEW.fs != null ? VIEW.fs + 'px' : null); set('--cv-lh', VIEW.lh != null ? String(VIEW.lh) : null);
     set('--cv-ls', VIEW.ls ? VIEW.ls + 'em' : null); ['g1', 'gn', 'gd', 'gp', 'g2'].forEach(k => set('--cv-' + k, VIEW[k] != null ? VIEW[k] + 'em' : null)); el.classList.toggle('cv-vgp', VIEW.gp != null);
@@ -2149,15 +2172,16 @@ function viewSheet(o = {}) {
     const prev = () => applyView(w.querySelector('.cv-vprev'));
     const put = (k, v) => { VIEW = Object.assign({}, VIEW, { [k]: v }); if (v === '' || v == null) delete VIEW[k]; applyView.mine = true; applyView(); prev(); };
     const putCh = (who, f, v) => { const ch = Object.assign({}, VIEW.ch || {}); ch[who] = Object.assign({}, ch[who] || {}, { [f]: v }); VIEW = Object.assign({}, VIEW, { ch }); applyView.mine = true; applyView(); prev(); };
-    const close = async (save = true) => {
+    const close = async (save = true, btn) => {
         if (document.querySelector('.cv-crop, .cv-ipk')) return;
         if (!o.page) { w.classList.add('out'); setTimeout(() => w.remove(), 170); document.removeEventListener('pointerdown', away, true); }
-        if (o.done) { if (!save) VIEW = JSON.parse(before); const v = VIEW; return work(null, '저장 중…', () => o.done(v)); }
+        if (o.done) { if (!save) VIEW = JSON.parse(before); const v = VIEW; return work(btn || null, '저장 중…', () => o.done(v)); }
         if (JSON.stringify(VIEW) === before) return o.page ? note('바뀐 게 없어요') : undefined;
+        const was = before;
         if (o.page) before = JSON.stringify(VIEW);
         try { localStorage.setItem('cvd_view', JSON.stringify(VIEW)); } catch (e) {}
-        const o = JSON.parse(before || '{}');
-        if (st.room && st.data && ['ds', 'ch', 'av', 'pre'].some(k => JSON.stringify(o[k]) !== JSON.stringify(VIEW[k]))) { const y = window.scrollY; await render(); window.scrollTo(0, y); }   // 말풍선 · 프사 · 이름은 다시 그림
+        const ov = JSON.parse(was || '{}');
+        if (st.room && st.data && ['ds', 'ch', 'av', 'pre'].some(k => JSON.stringify(ov[k]) !== JSON.stringify(VIEW[k]))) { const y = window.scrollY; await render(); window.scrollTo(0, y); }   // 말풍선 · 프사 · 이름은 다시 그림
         if (window.ghdb && window.ghdb.hasToken()) { const v = VIEW; await saveIdx(cur => { cur.view = v; return cur; }, '케덕 백업: 보기 설정', 1).catch(() => {}); }
         note('보기 설정 저장했어요');
     };
@@ -2167,10 +2191,10 @@ function viewSheet(o = {}) {
         const pk = e.target.closest('[data-pick]'); if (pk) return imgPicker(pk.dataset.pick, vOf('pre'), src => { const av = Object.assign({}, VIEW.av || {}); av[vOf('pre')] = Object.assign({}, av[vOf('pre')] || {}, { [pk.dataset.pick]: src }); put('av', av); draw(); });
         const b = e.target.closest('button[data-k]');
         if (b) { const k = b.dataset.k, v = b.dataset.v; put(k, k === 'ni' ? +v : v); return draw(); }
-        if (e.target.closest('.cancel')) return close(false);
+        if (e.target.closest('.cancel')) return close(false, e.target.closest('.cancel'));
         if (e.target.closest('.reset') && o.reset) { const im = VIEW.imgs; VIEW = JSON.parse(JSON.stringify(o.reset)); if (im) VIEW.imgs = im; return draw(); }
         if (e.target.closest('.reset')) { const keep = { ch: VIEW.ch, av: VIEW.av, imgs: VIEW.imgs }; VIEW = {}; Object.keys(keep).forEach(k => { if (keep[k]) VIEW[k] = keep[k]; }); applyView.mine = true; applyView(); return draw(); }   // 캐릭터 · 프사 · 올린 사진은 남김
-        if (e.target.closest('.ok')) close();
+        if (e.target.closest('.ok')) close(true, e.target.closest('.ok'));
     });
     w.addEventListener('input', e => {
         const t = e.target;
@@ -2312,7 +2336,7 @@ function styleOp(k, val) {
         const h = st.hist.pop(); if (!h) return note('되돌릴 게 없어요');
         const [key, prev] = h;
         if (prev === origOf(key)) st.dirty.delete(key); else st.dirty.set(key, prev);
-        const el = xEl(key); if (el) el.innerHTML = fmt(prev);
+        const el = xEl(key); if (el) paint(el, fmt(prev));
         markLine(); return;
     }
     if (st.sr && (WRAP[k] || k === 'fg' || k === 'bg' || k === 'clear')) {
@@ -2370,7 +2394,7 @@ function sbInit() {
         if (m === 'style') return startStyle();
         if (m === 'edit') return startEdit();
         if (m === 'msel') { root.querySelector('.cv-mems') && (root.querySelector('.cv-mems').open = true); if (st.pick) { st.pick = null; markPick(); } st.msel = new Set(); markSel(); redrawMem(); return note('넣을 턴을 하나씩 눌러요 (여러 개 가능 · 날짜 펼쳐서)'); }
-        if (m === 'view') return viewSheet();
+        if (m === 'view') return POST ? POST.hooks.view() : viewSheet();
         if (m === 'dup') return dupClean();
         if (m === 'ep') { if (st.msel) { st.msel = null; markSel(); } st.pane = 'ep'; st.pick = {}; markPick(); redrawTools(); return note('에피소드 시작 턴을 눌러요'); }
     });
@@ -2389,11 +2413,24 @@ function setSrc(w) {
     CB = SRC ? SRC.base : LOCAL; IDX = CB + 'index.json';
     MEMF = CB + 'mem.json'; CLIPS = CB + 'clips.json'; LETTERS = SRC ? SRC.letters : LOCAL + 'letters.json';
 }
+// bang 글 하나: 케덕 백업 틀(✎ · 툴바)을 넣고 본문을 그 안에
+export async function postMount(box, frag, text, post, opt, hooks) {
+    box.innerHTML = frag;
+    init({ post: { text, post, opt, hooks } });
+}
 export function init(opt) {
+    if (POST) { VIEW = POST.keep; PM = null; POST = null; Object.assign(st, { room: null, data: null, sdMap: null, open: null, onlyM: null, openFor: null }); }
+    if (opt && opt.post) {
+        setSrc('');
+        POST = Object.assign({}, opt.post); POST.keep = VIEW;
+        const p = POST.post;
+        Object.assign(st, { room: 'p:' + p.id, data: { char: p.title || '', turns: [{ id: 'post', at: '', data: { answer: { ko: POST.text } } }] }, sdMap: new Map([['post', p.date || '']]), onlyM: null, open: null, pick: null, msel: null });
+    }
     ONLY = (opt && opt.only) || '';
-    setSrc(ONLY ? '' : (opt && opt.src) || '');
+    if (!POST) setSrc(ONLY ? '' : (opt && opt.src) || '');
     if (FIX) { st.onlyM = (opt && opt.mon) || null; st.openFor = null; }   // #main/2026-01 → 그 달
     root = document.getElementById('cv'); main = root.querySelector('#cv-main');
+    root.classList.toggle('cv-pm', !!POST);
     listen();
     kbInit();
     sbInit();

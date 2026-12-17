@@ -35,9 +35,10 @@ i.solar-icon svg { width: var(--svg-m, 16px); height: var(--svg-m, 16px); }
 
 /* 글 위 버튼: 목록(뒤로) · 수정 · 삭제 (스킨 article-admin-actions 모양) */
 .article-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 0 6px; }
-.article-back { display: inline-flex; align-items: center; gap: 4px; padding: 4px 12px 4px 8px; border: var(--border-solid); border-radius: var(--round-xl); color: var(--color-font-sub); font-size: var(--font-size-s); transition: color var(--transition), border-color var(--transition); }
-.article-back:hover { color: var(--color-primary); border-color: var(--color-primary); }
-.article-back svg { width: 14px; height: 14px; }
+.article-back { display: inline-flex; align-items: center; padding: 4px; color: var(--color-font-sub); transition: color var(--transition); }
+.article-back:hover, .article-back:active { color: var(--color-primary); }
+.article-back svg { width: 18px; height: 18px; }
+.article-back span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }   /* 글자 없이 < 아이콘만 (수정 · 삭제 아이콘과 같은 모양) */
 .article-top .article-admin-actions { padding: 0; }
 .article-admin-actions a { display: inline-flex; padding: 4px; cursor: pointer; }
 
@@ -124,10 +125,38 @@ i.solar-icon svg { width: var(--svg-m, 16px); height: var(--svg-m, 16px); }
 /* 스크롤 내리면 위 메뉴 막대 · 떠 있는 버튼이 스르르 숨고 올리면 다시 (script.js 가 html.scroll-down) */
 #tab-m, .top-btn, .cv .cv-fab, .cv .cv-fabx { transition: transform .35s cubic-bezier(.23, 1, .32, 1), opacity .35s ease, border-color var(--transition), background-color var(--transition); }
 html.scroll-down #tab-m { transform: translateY(-100%); }
-html.scroll-down .top-btn, html.scroll-down .cv .cv-fab:not(.on) { transform: translateY(calc(100% + 40px)); opacity: 0; pointer-events: none; }
+html.scroll-down .top-btn { transform: translateY(calc(100% + 40px)); opacity: 0; pointer-events: none; }
 
 /* 카테고리: MAIN(갠홈 메인 방) 이 전체 위에 */
 .tt_category { display: flex; flex-direction: column; gap: 6px; }
 
 /* 프로필 아래 자물쇠 숨김 (글쓰기 누르면 토큰 물어봄) */
-.sb-profile .hd-acts { display: none; }
+.sb-profile .hd-acts, #btn-key, #btn-vault { display: none !important; }
+
+/* 글: 제목 · 날짜 · 구분선 아래 본문은 띄워서 */
+.article-header + .post-body { margin-top: 32px; }
+
+/* 누르면 티 나게: 모든 버튼 · 아이콘 링크 잠깐 눌림 (아이폰은 script.js touchstart 로 :active 켜짐) */
+button, .write-btn, .article-admin-actions a, .article-back, .menu-item, .nav-item, .link_item, .link_sub_item, .link_tit, .post-nav a { transition: transform .12s ease, filter .12s ease, background-color .15s, color .15s; -webkit-tap-highlight-color: transparent; }
+button:active:not(:disabled), .write-btn:active, .article-admin-actions a:active, .article-back:active, .menu-item:active, .nav-item:active, .post-nav a:active { transform: scale(.93); filter: brightness(.88); }
+.link_item:active, .link_sub_item:active, .link_tit:active { filter: brightness(.88); }
+
+/* 카테고리 편집 (#cats) */
+.sb-title--cats { display: flex; align-items: center; justify-content: space-between; }
+.cats-edit { display: inline-flex; padding: 2px; color: var(--color-font-sub); }
+.cats-edit svg { width: 14px; height: 14px; }
+.cats-edit:hover, .cats-edit:active { color: var(--color-primary); }
+.cats-h { margin: 8px 0 4px; font-size: var(--font-size-xl, 20px); }
+.cats-hint { margin: 0 0 16px; color: var(--color-font-sub); font-size: var(--font-size-s); }
+.cats-b { padding: 10px 0; border-bottom: var(--border-solid); }
+.cats-row { display: flex; align-items: center; gap: 6px; }
+.cats-sub { margin: 6px 0 0 22px; }
+.cats-in { flex: 1; min-width: 0; padding: 8px 10px; border: var(--border-solid); border-radius: 8px; background: var(--color-bg); color: var(--color-font); font: inherit; font-size: 16px; }
+.cats-n { min-width: 22px; text-align: right; color: var(--color-font-sub); font-size: var(--font-size-s); }
+.cats-row button, .cats-add { flex: none; padding: 6px 9px; border: var(--border-solid); border-radius: 8px; background: var(--color-bg); color: var(--color-font); font: inherit; font-size: var(--font-size-s); cursor: pointer; white-space: nowrap; }
+.cats-row button:disabled { opacity: .35; cursor: default; }
+.cats-add { margin: 14px 0; width: 100%; padding: 10px; }
+.cats-bar { position: sticky; bottom: 0; display: flex; justify-content: flex-end; align-items: center; gap: 14px; padding: 12px 0 calc(12px + env(safe-area-inset-bottom)); background: var(--color-bg); }
+.cats-cancel { color: var(--color-font-sub); font-size: var(--font-size-s); }
+.cats-save { padding: 10px 22px; border: 0; border-radius: 10px; background: var(--color-font); color: var(--color-bg); font: inherit; font-weight: 600; cursor: pointer; }
+.cats-save.busy { opacity: .6; }

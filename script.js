@@ -279,10 +279,32 @@
     // 본문 글 → 화면. 사진은 풀어서 · html 블록만 따로 막힌 iframe (스크립트는 되지만 이 사이트엔 손 못 댐)
     function charsOf(p) { return Object.assign({}, SITE.chars || {}, (p && p.chars) || {}); }
     // 그리는 건 케덕 백업과 같은 엔진 (caveduck.js postRender) · 보기 설정 = 메뉴 보기 설정(모든 글) ← 글마다 (p.view)
+    // 글 화면 = 케덕 백업 틀 안에 본문 (떠 있는 ✎ · 꾸미기 · 고치기 · 드래그 형광펜 — caveduck.js 하나만 고치면 다 같이)
+    async function caveFragment() {
+        if (caveFrag == null) {
+            var r = await fetch('caveduck/index.html?v=' + CAVE_V);
+            if (!r.ok) throw new Error('caveduck/index.html ' + r.status);
+            caveFrag = await r.text();
+        }
+        return caveFrag;
+    }
     async function mountText(box, text, p) {
-        var r = await (await cave()).postRender(box, text, Object.assign({}, p, { chars: charsOf(p) }), { me: SITE.me || [] });
+        var m = await cave(), frag = await caveFragment();
+        await m.postMount(box, frag, text, Object.assign({}, p, { chars: charsOf(p) }), { me: SITE.me || [] }, {
+            after: afterPaint,
+            view: function () { postView(p); },
+            save: async function (val) {
+                var repo = needRepo(); if (!repo) throw new Error('글쓰기를 켜 주세요');
+                var t = {}; t[p.file] = val;
+                await repo.commit('글: 꾸미기', {}, {}, null, t);
+                FRESH[p.file] = val;
+            }
+        });
+    }
+    function afterPaint(box, blocks) {
         fillMedia(box);
         $$('.tx-fold-in', box).forEach(function (f) {
+            if (f.querySelector(':scope > .tx-copy')) return;
             var b = document.createElement('button'); b.type = 'button'; b.className = 'tx-copy'; b.textContent = '복사';
             b.addEventListener('click', function () {
                 var t = Array.prototype.filter.call(f.children, function (c) { return c !== b; }).map(function (c) { return c.innerText; }).join('\n');
@@ -290,7 +312,7 @@
             });
             f.insertBefore(b, f.firstChild);
         });
-        $$('.tx-html', box).forEach(function (el) { mountBlock(el, r.blocks[+el.dataset.b] || ''); });
+        $$('.tx-html', box).forEach(function (el) { if (!el.firstChild) mountBlock(el, blocks[+el.dataset.b] || ''); });
     }
     // 이 글 보기 설정 (팝업 카드) → posts.json 의 그 글 view (모든 글 기본과 다른 것만)
     async function postView(p) {
@@ -301,9 +323,7 @@
                 db.posts.forEach(function (x) { if (x.id === p.id) { if (Object.keys(diff).length) x.view = diff; else delete x.view; } });
                 return db;
             } } }, null, {});
-            DB = res['data/posts.json'];
-            var q = DB.posts.find(function (x) { return x.id === p.id; });
-            if (q && location.hash === '#p=' + p.id) { var body = $('.post-body'); if (body) await mountText(body, await loadText(q.file), q); }
+            DB = res['data/posts.json'];   // 화면은 caveduck.js 가 바로 다시 그림
         });
     }
     function fillMedia(root) {
@@ -427,6 +447,71 @@
             back: function (h) { if (location.hash === h || (h === '#' && !location.hash)) route(); else location.hash = h; }
         });
     }
+    /* ---------------- 카테고리 편집 (#cats) ----------------
+       posts.json boards [{id, name, cats:{키: 이름}}] · 이름 · 순서 · 하위 · 추가 · 글 없는 것만 지우기 */
+    function renderCats() {
+        ++viewSeq;
+        $('.section-container').id = 'article';
+        $('#pagination').parentNode.parentNode.style.display = 'none';
+        markSide('');
+        window.scrollTo(0, 0);
+        var B = JSON.parse(JSON.stringify(DB.boards || []));
+        var n = function (b, c) { return DB.posts.filter(function (p) { return p.board === b && (c == null || p.category === c); }).length; };
+        var uid = function (pre) { return pre + Date.now().toString(36) + Math.random().toString(36).slice(2, 4); };
+        function draw() {
+            $('#page').innerHTML = '<section class="section-article cats">' +
+                '<div class="article-top"><a class="article-back" href="#" aria-label="뒤로">' + icon('left') + '<span>뒤로</span></a></div>' +
+                '<h2 class="cats-h">카테고리 편집</h2><p class="cats-hint">이름은 바로 고치고 · 화살표로 순서 · 글이 들어 있는 건 못 지워요 · 다 하면 저장</p>' +
+                B.map(function (b, i) {
+                    var cs = b.cats ? Object.keys(b.cats) : [];
+                    return '<div class="cats-b" data-i="' + i + '"><div class="cats-row">' +
+                        '<input class="cats-in" data-f="b" value="' + esc(b.name || '') + '" placeholder="카테고리 이름"><span class="cats-n">' + n(b.id) + '</span>' +
+                        '<button type="button" data-a="up" aria-label="위로"' + (i ? '' : ' disabled') + '>↑</button><button type="button" data-a="down" aria-label="아래로"' + (i < B.length - 1 ? '' : ' disabled') + '>↓</button>' +
+                        '<button type="button" data-a="sub">+ 하위</button><button type="button" data-a="del" aria-label="지우기"' + (n(b.id) ? ' disabled' : '') + '>×</button></div>' +
+                        cs.map(function (c) {
+                            return '<div class="cats-row cats-sub" data-c="' + esc(c) + '"><input class="cats-in" data-f="c" value="' + esc(b.cats[c]) + '" placeholder="하위 이름"><span class="cats-n">' + n(b.id, c) + '</span>' +
+                                '<button type="button" data-a="cdel" aria-label="지우기"' + (n(b.id, c) ? ' disabled' : '') + '>×</button></div>';
+                        }).join('') + '</div>';
+                }).join('') +
+                '<button type="button" class="cats-add" data-a="add">+ 카테고리 추가</button>' +
+                '<div class="cats-bar"><a class="cats-cancel" href="#">취소</a><button type="button" class="cats-save" data-a="save">저장</button></div></section>';
+        }
+        draw();
+        var box = $('#page');
+        box.oninput = function (e) {
+            var t = e.target; if (!t.classList.contains('cats-in')) return;
+            var b = B[+t.closest('.cats-b').dataset.i];
+            if (t.dataset.f === 'b') b.name = t.value; else b.cats[t.closest('.cats-sub').dataset.c] = t.value;
+        };
+        box.onclick = async function (e) {
+            var btn = e.target.closest('[data-a]'); if (!btn || btn.disabled || btn.classList.contains('busy')) return;
+            var a = btn.dataset.a, w = btn.closest('.cats-b'), i = w ? +w.dataset.i : -1;
+            if (a === 'up' || a === 'down') { var j = a === 'up' ? i - 1 : i + 1; var x = B[i]; B[i] = B[j]; B[j] = x; return draw(); }
+            if (a === 'add') { B.push({ id: uid('b'), name: '' }); draw(); var ins = $$('.cats-b .cats-in[data-f="b"]'); ins[ins.length - 1].focus(); return; }
+            if (a === 'sub') { B[i].cats = B[i].cats || {}; B[i].cats[uid('c')] = ''; draw(); var si = $$('.cats-b')[i].querySelectorAll('.cats-sub .cats-in'); si[si.length - 1].focus(); return; }
+            if (a === 'del') { if (!confirm('\'' + (B[i].name || '이름 없음') + '\' 카테고리를 지울까요?')) return; B.splice(i, 1); return draw(); }
+            if (a === 'cdel') { var c = e.target.closest('.cats-sub').dataset.c; delete B[i].cats[c]; if (!Object.keys(B[i].cats).length) delete B[i].cats; return draw(); }
+            if (a === 'save') {
+                if (B.some(function (b) { return !String(b.name || '').trim(); })) return alert('이름이 빈 카테고리가 있어요');
+                B.forEach(function (b) { b.name = b.name.trim(); if (b.cats) Object.keys(b.cats).forEach(function (c) { b.cats[c] = String(b.cats[c] || '').trim() || '이름 없음'; }); });
+                var repo; try { repo = needRepo(); } catch (er) { return alert(er.message); }
+                if (!repo) return;
+                btn.classList.add('busy'); btn.disabled = true; btn.textContent = '저장 중…';
+                try {
+                    var res = await repo.commit('글: 카테고리', {}, { 'data/posts.json': { fallback: { boards: [], posts: [] }, mutate: function (db) {
+                        var used = {}; db.posts.forEach(function (p) { used[p.board] = 1; });
+                        var keep = (db.boards || []).filter(function (b) { return used[b.id] && !B.some(function (x) { return x.id === b.id; }); });   // 다른 기기에서 그사이 글이 생긴 카테고리는 남김
+                        db.boards = B.concat(keep);
+                        return db;
+                    } } }, null, {});
+                    DB = res['data/posts.json'];
+                    renderSide();
+                    location.hash = '';
+                } catch (er) { alert('저장 실패: ' + (er.message || er)); btn.classList.remove('busy'); btn.disabled = false; btn.textContent = '저장'; }
+            }
+        };
+    }
+
     async function delPost(p) {
         if (!confirm('「' + (p.title || '') + '」 지울까요?\n(GitHub 기록에는 남아서 나중에 되살릴 수 있어요)')) return;
         var repo; try { repo = needRepo(); } catch (er) { alert(er.message); return; }
@@ -445,7 +530,7 @@
 
     /* ---------------- 길 찾기 ---------------- */
     /* ---------------- 케덕 백업 (white category/caveduck 복사본 · caveduck/) ---------------- */
-    var CAVE_V = 7, caveFrag = null;
+    var CAVE_V = 8, caveFrag = null;
     function cave() { return import('./caveduck/caveduck.js?v=' + CAVE_V); }
     async function renderCave(only, opt) {
         var seq = ++viewSeq;
@@ -454,11 +539,7 @@
         markSide((opt && opt.mark) || only || 'caveduck');
         window.scrollTo(0, 0);
         try {
-            if (caveFrag == null) {
-                var r = await fetch('caveduck/index.html?v=' + CAVE_V);
-                if (!r.ok) throw new Error('caveduck/index.html ' + r.status);
-                caveFrag = await r.text();
-            }
+            await caveFragment();
             if (seq !== viewSeq) return;
             $('#page').innerHTML = caveFrag;
             (await cave()).init(Object.assign({ only: only }, opt || {}));
@@ -473,6 +554,7 @@
         if (window.bangWrite && window.bangWrite.isOpen() && !/^(write$|edit=)/.test(o.route)) window.bangWrite.shut();
         document.body.classList.remove('sb-open');
         $('#sb--1').classList.remove('active');
+        if (o.route === 'cats') return renderCats();
         if (o.route === 'caveduck') return renderCave('');
         var mm = /^main(?:\/(.+))?$/.exec(o.route);   // MAIN · MAIN/달
         if (mm) return renderCave('', { src: 'white', mon: mm[1] || '', mark: o.route });
@@ -536,5 +618,6 @@
         route();
     }
     window.addEventListener('bang-main-months', function () { renderSide(); markSide(parseHash().route); });   // MAIN 달 목록 바뀜
+    document.addEventListener('touchstart', function () {}, { passive: true });
     start();
 })();

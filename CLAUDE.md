@@ -9,6 +9,8 @@ GitHub Pages 정적 사이트 (lovebullets.github.io/bang). 빌드·테스트 �
 - `vault-core.js` `vault.js` `sw.js` — 잠금(암호화) · `ghdb.js` — GitHub 토큰으로 커밋
 - `data/posts.json` — 글 목록 (형식은 `data/README.md`) · `data/post/<게시판>/<id>.txt` — 본문 (글 기호, 형식은 README) · `data/images/` — 사진
 - `caveduck/` — 케덕 백업 (white 에서 복사 · `#caveduck` · 데이터 `data/caveduck/`) · 보기 설정 `#view` · 상태창 `#skins`
+  - **글 화면도 같은 틀**: `.txt` 본문은 `caveduck.js postMount` 로 케덕 틀(#cv) 안에 그림 → 떠 있는 ✎ · 꾸미기 · 고치기 · 드래그 형광펜 · 되돌리기 공유 (한 곳 고치면 다 같이). 형광펜은 `data/caveduck/index.json` hl (room `p:<글id>`).
+  - 카테고리 편집 `#cats` (posts.json boards)
   - **MAIN** (`#main` · `#main/YYYY-MM`) = white 저장소 `minjung/caveduck/` 메인 방을 직접 읽고 씀 (`caveduck/white.js` · white 비밀번호로 푼 키는 기기 IndexedDB · white 토큰 `white_gh_token`). 복사본 없음 → 양쪽 동기화. 보기 설정 · 색은 bang 색인.
 - `.github/workflows/vault.yml` + `.github/scripts/vault.py` — 외부 사진 옮기기 · 메타데이터 제거 · 암호화
 

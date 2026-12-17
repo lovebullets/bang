@@ -619,3 +619,10 @@ html[data-theme="dark"] .cv-vd-color .cv-x .t-p { color: #f3a5c3; }
 .cv-unlock { display: grid; gap: 10px; max-width: 420px; margin: 24px auto; }
 .cv-unlock p { margin: 0; line-height: 1.6; font-size: 14px; }
 .cv-unlock input { width: 100%; box-sizing: border-box; padding: 10px 12px; font: inherit; font-size: 16px; border: 1px solid var(--cw-line, #ddd); border-radius: 10px; background: transparent; color: inherit; }
+
+/* bang 글 화면 (본문 하나를 턴처럼 · 떠 있는 ✎ · 꾸미기 · 드래그 형광펜) — 케덕 백업 전용 버튼은 숨김 */
+.cv.cv-pm .cv-top { display: none; }
+.cv.cv-pm .cv-pday { border: 0; padding: 0; }
+.cv-pm .cv-menu [data-mode="msel"], .cv-pm .cv-menu [data-mode="ep"], .cv-pm .cv-menu [data-mode="dup"],
+.cv-pm #cv-pop [data-act="clip"], .cv-pm #cv-pop [data-act="theart"], .cv-pm #cv-pop [data-ctx="turn"] > i:first-of-type,
+.cv-pm #cv-sb [data-s="clipmem"], .cv-pm #cv-sb [data-s="clipex"], .cv-pm #cv-sb .cv-sbt:has(+ [data-s="clipmem"]) { display: none !important; }

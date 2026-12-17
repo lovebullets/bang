@@ -21,6 +21,8 @@
         sun: '<circle cx="12" cy="12" r="3.6"/><path d="M12 3.5v1.6M12 18.9v1.6M3.5 12h1.6M18.9 12h1.6M6 6l1.1 1.1M16.9 16.9 18 18M6 18l1.1-1.1M16.9 7.1 18 6"/>',
         moon: '<path d="M19.5 14.6A7.6 7.6 0 0 1 9.4 4.5a7.6 7.6 0 1 0 10.1 10.1z"/>',
         home: '<path d="M4 10.5 12 4l8 6.5V19a1 1 0 0 1-1 1h-4.5v-5h-5v5H5a1 1 0 0 1-1-1z"/>',
+        sliders: '<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>',
+        box: '<rect x="4" y="5" width="16" height="14" rx="2"/><path d="M4 10h16M9 14h6"/>',
         chat: '<path d="M5 5h14a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1h-8l-4 3.5V16H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z"/>',
         document: '<path d="M7 3.5h7l4 4V20a.5.5 0 0 1-.5.5h-10A.5.5 0 0 1 7 20z"/><path d="M14 3.5V8h4M9.5 12.5h5M9.5 16h5"/>',
         folder: '<path d="M3.5 7.5a2 2 0 0 1 2-2h4l2 2h7a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/>',
@@ -229,7 +231,7 @@
         $('#page').innerHTML =
             '<section class="section-article">' +
             '<div class="article-top"><a class="article-back" href="' + esc(list) + '">' + icon('left') + '<span>목록</span></a>' +
-                '<div class="article-admin-actions"><a href="#edit=' + esc(p.id) + '" title="수정" aria-label="수정">' + icon('edit') + '</a>' +
+                '<div class="article-admin-actions"><a href="#" class="act-view" title="이 글 보기 설정" aria-label="이 글 보기 설정">' + icon('sliders') + '</a><a href="#edit=' + esc(p.id) + '" title="수정" aria-label="수정">' + icon('edit') + '</a>' +
                 '<a href="#" class="act-del" title="삭제" aria-label="삭제">' + icon('trash') + '</a></div></div>' +
             '<article class="article article-wrap">' +
                 '<header class="article-header"><div class="article-title-section">' +
@@ -248,12 +250,13 @@
             '</nav></section>';
         window.scrollTo(0, 0);
         $('.act-del').addEventListener('click', function (e) { e.preventDefault(); delPost(p); });
+        $('.act-view').addEventListener('click', function (e) { e.preventDefault(); postView(p); });
         var body = $('.post-body');
         if (!p.file) { body.innerHTML = '<div class="post-loading">본문 파일이 없어요.</div>'; return; }
         try {
             var html = await loadText(p.file);
             if (seq !== viewSeq) return;
-            if (/\.txt$/.test(p.file)) mountText(body, html, p);
+            if (/\.txt$/.test(p.file)) await mountText(body, html, p);
             else await mountDoc(body, html);
         } catch (e) {
             console.error('[post]', e);
@@ -263,9 +266,9 @@
 
     // 본문 글 → 화면. 사진은 풀어서 · html 블록만 따로 막힌 iframe (스크립트는 되지만 이 사이트엔 손 못 댐)
     function charsOf(p) { return Object.assign({}, SITE.chars || {}, (p && p.chars) || {}); }
-    function mountText(box, text, p) {
-        var r = window.bangText.render(text, { chars: charsOf(p), me: SITE.me || [] });
-        box.innerHTML = '<div class="tx">' + (r.html || '<p class="tx-meta">본문이 비어 있어요.</p>') + '</div>';
+    // 그리는 건 케덕 백업과 같은 엔진 (caveduck.js postRender) · 보기 설정 = 메뉴 보기 설정(모든 글) ← 글마다 (p.view)
+    async function mountText(box, text, p) {
+        var r = await (await cave()).postRender(box, text, Object.assign({}, p, { chars: charsOf(p) }), { me: SITE.me || [] });
         fillMedia(box);
         $$('.tx-fold-in', box).forEach(function (f) {
             var b = document.createElement('button'); b.type = 'button'; b.className = 'tx-copy'; b.textContent = '복사';
@@ -277,7 +280,22 @@
         });
         $$('.tx-html', box).forEach(function (el) { mountBlock(el, r.blocks[+el.dataset.b] || ''); });
     }
+    // 이 글 보기 설정 (팝업 카드) → posts.json 의 그 글 view (모든 글 기본과 다른 것만)
+    async function postView(p) {
+        var m = await cave();
+        m.postViewSheet(Object.assign({}, p, { chars: charsOf(p) }), async function (diff) {
+            var repo = needRepo(); if (!repo) throw new Error('글쓰기를 켜 주세요 (자물쇠)');
+            var res = await repo.commit('글: 보기 설정', {}, { 'data/posts.json': { fallback: { boards: [], posts: [] }, mutate: function (db) {
+                db.posts.forEach(function (x) { if (x.id === p.id) { if (Object.keys(diff).length) x.view = diff; else delete x.view; } });
+                return db;
+            } } }, null, {});
+            DB = res['data/posts.json'];
+            var q = DB.posts.find(function (x) { return x.id === p.id; });
+            if (q && location.hash === '#p=' + p.id) { var body = $('.post-body'); if (body) await mountText(body, await loadText(q.file), q); }
+        });
+    }
     function fillMedia(root) {
+        $$('img[src^="data/images/"]', root).forEach(function (im) { imgUrl(im.getAttribute('src')).then(function (u) { if (u) im.src = u; }); });
         $$('img[data-src]', root).forEach(function (im) {
             im.referrerPolicy = 'no-referrer'; im.loading = 'lazy';
             imgUrl(im.getAttribute('data-src')).then(function (u) { if (u) im.src = u; });
@@ -513,12 +531,14 @@
 
     /* ---------------- 길 찾기 ---------------- */
     /* ---------------- 케덕 백업 (white category/caveduck 복사본 · caveduck/) ---------------- */
-    var CAVE_V = 2, caveFrag = null;
-    async function renderCave() {
+    var CAVE_V = 4, caveFrag = null;
+    function cave() { return import('./caveduck/caveduck.js?v=' + CAVE_V); }
+    async function renderCave(only) {
         var seq = ++viewSeq;
         $('.section-container').id = 'cave';
         $('#pagination').parentNode.parentNode.style.display = 'none';
-        markSide('caveduck');
+        markSide(only || 'caveduck');
+        window.scrollTo(0, 0);
         try {
             if (caveFrag == null) {
                 var r = await fetch('caveduck/index.html?v=' + CAVE_V);
@@ -527,7 +547,7 @@
             }
             if (seq !== viewSeq) return;
             $('#page').innerHTML = caveFrag;
-            (await import('./caveduck/caveduck.js?v=' + CAVE_V)).init();
+            (await cave()).init({ only: only });
         } catch (e) {
             console.error('[caveduck]', e);
             if (seq === viewSeq) $('#page').innerHTML = '<div class="not-found element"><div class="not-found-text">케덕 백업을 못 열었어요 · ' + esc(e.message || e) + '</div></div>';
@@ -538,7 +558,8 @@
         var o = parseHash();
         document.body.classList.remove('sb-open');
         $('#sb--1').classList.remove('active');
-        if (o.route === 'caveduck') return renderCave();
+        if (o.route === 'caveduck') return renderCave('');
+        if (o.route === 'view' || o.route === 'skins') return renderCave(o.route);
         if (/^p=/.test(o.route)) return renderPost(o.route.slice(2));
         if (o.route === 'write') return renderEditor(null);
         if (/^edit=/.test(o.route)) return renderEditor(o.route.slice(5));

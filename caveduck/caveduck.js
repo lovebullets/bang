@@ -292,7 +292,7 @@ function listen() {
     // 북마클릿이 연 창이면 먼저 '준비됐어요'
     try { if (window.opener) window.opener.postMessage({ type: 'cvd-ready' }, 'https://caveduck.io'); } catch (e) {}
 }
-function note(t) { const m = root.querySelector('#cv-msg'); m.hidden = !t; m.textContent = t || ''; }
+function note(t) { const m = root && root.isConnected ? root.querySelector('#cv-msg') : null; if (!m) { if (t && /실패|못 |없어요/.test(t)) alert(t); return; } m.hidden = !t; m.textContent = t || ''; }
 // 한 번에 하나만: 요청이 끝날 때까지 다른 버튼은 안 먹고, 위에 '저장 중' 동그라미 · 누른 버튼에도 동그라미
 let BUSY = false;
 const DONE = {};   // 방금 끝난 버튼: 1.5초 안에 또 눌린 건 무시 (끝나자마자 한 번 더 눌러 두 번 저장되는 것 막기)
@@ -301,13 +301,14 @@ async function work(btn, label, fn) {
     const key = btn && btn.dataset ? (btn.dataset.act || btn.id || '') + '|' + (btn.dataset.v || '') : '';
     if (key && Date.now() - (DONE[key] || 0) < 1500) return;
     BUSY = true;
-    const ld = root.querySelector('#cv-load');
+    const on = root && root.isConnected, ld = on ? root.querySelector('#cv-load') : document.createElement('div');
+    if (!on) { ld.className = 'cv-load'; ld.innerHTML = '<i></i><span></span>'; document.body.appendChild(ld); }
     ld.querySelector('span').textContent = label || '저장 중…'; ld.hidden = false;
-    root.classList.add('cv-busy');
+    if (on) root.classList.add('cv-busy');
     if (btn) btn.classList.add('busy');
     try { return await fn(); }
     catch (er) { note('실패: ' + (er && er.message || er)); }
-    finally { BUSY = false; if (key) DONE[key] = Date.now(); ld.hidden = true; root.classList.remove('cv-busy'); if (btn && btn.isConnected) btn.classList.remove('busy'); }
+    finally { BUSY = false; if (key) DONE[key] = Date.now(); ld.hidden = true; if (!on) ld.remove(); if (on) root.classList.remove('cv-busy'); if (btn && btn.isConnected) btn.classList.remove('busy'); }
 }
 
 /* ---------------- 북마클릿 코드 ---------------- */
@@ -355,6 +356,14 @@ async function render() {
     if (st.editing) endEdit();
     if (st.styling) endStyle();
     root.querySelector('#cv-menu').hidden = true;
+    if (ONLY) {   // bang 메뉴: 보기 설정 · 상태창 (모든 글 · 케덕 백업 공통)
+        back.hidden = true; root.querySelector('#cv-fab').hidden = true;
+        title.textContent = ONLY === 'view' ? '보기 설정' : '상태창';
+        main.innerHTML = '<p class="cv-empty">불러오는 중…</p>';
+        st.idx = await (await R()).readJSON(IDX, { rooms: {} }).catch(() => ({ rooms: {} }));
+        if (ONLY === 'view') { if (st.idx.view) VIEW = st.idx.view; viewLoaded = Promise.resolve(); applyView.mine = true; applyView(); main.innerHTML = ''; viewSheet({ page: main }); return; }
+        st.skinOpen = true; main.innerHTML = skinBar(); return;
+    }
     if (!st.room) {
         title.textContent = '케덕 백업';
         main.innerHTML = '<p class="cv-empty">불러오는 중…</p>';
@@ -364,7 +373,7 @@ async function render() {
         main.innerHTML = `
             <section class="cv-list">${rooms.length ? homeCards(rooms)
                 : '<p class="cv-empty">아직 백업이 없어요.<br>아래 [북마크 만들기]부터 해 주세요.</p>'}</section>
-            ${homeHl()}${homeClips()}<button type="button" class="cv-box cv-vbtn" data-act="view"><b>보기 설정</b><span>글자 크기 · 행간 · 자간 · 대사 모양 · 간격</span><i>›</i></button>${skinBar()}
+            ${homeHl()}${homeClips()}
             <details class="cv-box cv-bm"><summary>북마크 만들기 (아이폰 · 아이패드 사파리)</summary>
                 <ol>
                     <li>아래 <b>[북마크 1 복사]</b> (또는 2)</li>
@@ -559,6 +568,7 @@ const IM_DIARY = new RegExp('^(\\s*[\\[(]\\s*' + IM_TM + '\\s*[\\])]\\s*)(\\S.*)
 function imWho(n) {
     const k = x => String(x || '').replace(/\s/g, '');
     const v = k(n); if (!v) return null;
+    if (PM) return PM.me.concat(PM_ME, [chOf('p').name]).map(k).includes(v) ? 'me' : 'pt';
     if ([chOf('p').name, '민정', '김민정', st.data && st.data.user].some(x => x && k(x) === v)) return 'me';
     if ([chOf('m').name, '시온', '하시온', st.data && st.data.char].some(x => x && k(x) === v)) return 'pt';
     return null;
@@ -626,6 +636,7 @@ function fenceHtml(body, at, base, marks) {
     const t = body.replace(/^\n+|\n+$/g, '');
     if (!t.trim()) return '';
     if (!isHtml(t)) return `<div class="cv-fence"${at}>${esc(t)}</div>`;
+    if (PM) { PM.blocks.push(t); return `<div class="tx-html"${at} data-b="${PM.blocks.length - 1}"></div>`; }
     if (base == null || /<style\b/i.test(t)) return `<div class="cv-fence html"${at}><cv-html data-src="${esc(t)}"></cv-html></div>`;
     return `<div class="cv-fence html lt"${at}>${cleanHtml(htmlRuns(t, base + lead, marks))}</div>`;
 }
@@ -651,22 +662,53 @@ function fmt(s, marks) {
         if (FENCE.test(line)) { flushIm(); flushUl(); fence = { at: ls, b0: pos, lines: [] }; prevK = null; blank = false; continue; }
         if (/^\s*(document|markdown|html|code|css)\s*[:：]\s*$/i.test(line) && FENCE.test(LS.slice(li + 1).find(x => x.trim()) || '')) continue;   // 울타리 바로 위 'document:' 같은 이름표 줄은 숨김
         if (!line.trim()) { imCont = null; if (im) continue; if (out.length || ul) blank = true; continue; }
+        if (PM && !imCont) {
+            const t = line.trim(), e0 = ls + line.replace(/\s+$/, '').length; let m;
+            const cut = () => { flushIm(); flushUl(); prevK = null; const pb = blank ? ' pb' : ''; blank = false; return pb; };
+            if ((m = /^\+\+\+(?:\s+(\S.*))?$/.exec(t))) { cut(); if (m[1]) { out.push(`<details class="tx-fold"><summary>${runs(s, e0 - m[1].length, e0, marks)}</summary><div class="tx-fold-in">`); PM.depth++; } else if (PM.depth) { out.push('</div></details>'); PM.depth--; } continue; }
+            if ((m = /^@@(>?)\s*(.*)$/.exec(t))) { const pb = cut(); out.push(`<p class="tx-meta${m[1] ? ' r' : ''}${pb}" data-l="${ls}">${runs(s, e0 - m[2].length, e0, marks)}</p>`); continue; }
+            if ((m = IMG_MD.exec(t)) || (m = /^(?:민트|핑크|모브)\s*[:：]\s*(!\[([^\]]*)\]\(([^)\s]+)\))$/.exec(t)) && (m = [m[0], m[2], m[3]])) { out.push(figHtml(m[2], m[1], cut(), ls)); continue; }
+            if ((m = /^♪\s*(.*?)\s*\|\s*(https?:\/\/\S+)$/.exec(t))) { const pb = cut(); out.push(`<p class="tx-bgm${pb}" data-l="${ls}"><a href="${esc(m[2])}" target="_blank" rel="noopener noreferrer">♪ ${esc(m[1] || 'BGM')}</a></p>`); continue; }
+            if (/^>(\s|$)/.test(t)) {
+                const pb = cut(), ps = []; let L2 = line, s2 = ls;
+                for (;;) {
+                    const lead = /^\s*>\s?/.exec(L2)[0].length, e2 = s2 + L2.replace(/\s+$/, '').length;
+                    ps.push(s2 + lead < e2 ? `<p data-l="${s2}">${runs(s, s2 + lead, e2, marks)}</p>` : '<p class="sp"></p>');
+                    const nx = LS[li + 1]; if (nx == null || !/^\s*>(\s|$)/.test(nx)) break;
+                    li++; s2 = pos; L2 = nx; pos = s2 + nx.length + 1;
+                }
+                out.push(`<div class="tx-box${pb}">${ps.join('')}</div>`); continue;
+            }
+            const cm = PM.re && PM.re.exec(line);
+            if (cm) {   // 등장인물 이름표 (방송: …) · 프사 있으면 말풍선 모드에서 말풍선
+                flushIm(); flushUl(); const pb = blank ? ' pb' : ''; blank = false;
+                const lab = cm[2], c = PM.chars[lab] || {}, nm = c.name || lab, a = ls + cm[1].length;
+                const im2 = IMG_MD.exec(s.slice(a, e0).trim()); if (im2) { prevK = null; out.push(figHtml(im2[2], im2[1], pb, ls)); continue; }
+                if (bub && c.img) {
+                    let i2 = a, e2 = e0; const qi = QO.indexOf(s[i2]); if (qi >= 0 && e2 - i2 > 2 && s[e2 - 1] === QC[qi]) { i2++; e2--; }
+                    const k = 'x:' + lab, same = prevK === k; prevK = k;
+                    out.push(`<div class="cv-bb w-o${same ? ' same' : ''}${pb}">${same ? '' : `<i class="av"><img class="ao" src="${esc(c.img)}" alt="" loading="lazy"></i><span class="nm"><span class="nm-o">${esc(nm)}</span></span>`}<p class="t-o" data-l="${ls}">${runs(s, i2, e2, marks)}</p></div>`);
+                    continue;
+                }
+                prevK = null; out.push(`<p class="t-o${pb}" data-l="${ls}"><b class="tx-name">${esc(nm)}</b> ${runs(s, a, e0, marks)}</p>`); continue;
+            }
+        }
         { const r = imParse(line, imCont);
-          if (r) { flushUl(); im = im || []; imCont = r.cont; const h = r.b > r.a ? runs(s, ls + r.a, ls + r.b, marks) : ''; if (h) im.push({ who: r.who, html: h, t: r.t || imT, at: ls }); continue; }
+          if (r) { flushUl(); im = im || []; imCont = r.cont; const mi = PM && IMG_MD.exec(line.slice(r.a, r.b).trim()); const h = mi ? `<img class="imimg" data-src="${esc(mi[2])}" alt="">` : r.b > r.a ? runs(s, ls + r.a, ls + r.b, marks) : ''; if (h) im.push({ who: r.who, html: h, t: r.t || imT, at: ls }); continue; }
           if (im) flushIm(); }
-        if (EMO.test(line) || /^\s*(<!--[\s\S]*?-->|\{\{\s*img::[^}]*\}\})\s*$/i.test(line)) continue;
+        if ((!PM && EMO.test(line)) || /^\s*(<!--[\s\S]*?-->|\{\{\s*img::[^}]*\}\})\s*$/i.test(line)) continue;
         const p = lineParts(s, ls, le);
         if (p.kind === 'hr') { flushUl(); out.push('<hr>'); blank = false; continue; }
         const html = runs(s, p.i, p.e, marks);
         if (!html) continue;
         const body = s.slice(p.i, p.e).trim();
-        const cls = p.role ? ROLE_CLS[p.role] : p.narr ? 't-n' : QO.includes(body[0]) ? 't-d' : plainTalk && !/[*"“「『]/.test(body) ? 't-d t-pl' : 't-x';
+        const cls = p.role ? ROLE_CLS[p.role] : p.narr ? 't-n' : QO.includes(body[0]) ? 't-d' : plainTalk && !/[*"“「『]/.test(body) ? 't-d t-pl' : PM ? 't-n' : 't-x';
         const at = ` data-l="${ls}"`;
         if (p.kind === 'li') { (ul = ul || []).push(`<li class="${cls}"${at}>${html}</li>`); blank = false; continue; }
         flushUl();
         const pb = blank ? ' pb' : ''; blank = false;
         const ln = `<p class="${cls}${p.h ? ' h' + p.h : ''}${pb}"${at}>${html}</p>`;
-        if (bub && !p.h && /^t-[dmp]\b/.test(cls)) {
+        if (bub && !p.h && /^t-[dmp]\b/.test(cls) && !(PM && /^t-d/.test(cls))) {   // 글: 이름 없는 "대사" 는 말풍선 안 함 (누구 말인지 몰라서)
             const k = cls === 't-m' ? 'm' : cls === 't-p' ? 'p' : '';
             let i2 = p.i, e2 = p.e, h2 = html; while (i2 < e2 && /\s/.test(s[i2])) i2++; while (e2 > i2 && /\s/.test(s[e2 - 1])) e2--;
             const qi = QO.indexOf(s[i2]);
@@ -677,6 +719,7 @@ function fmt(s, marks) {
     }
     if (fence) out.push(fenceHtml(fence.lines.join('\n'), ` data-l="${fence.at}"`, fence.b0, marks));
     flushIm(); flushUl();
+    if (PM) while (PM.depth > 0) { out.push('</div></details>'); PM.depth--; }
     return out.join('');
 }
 // 화면 위치(꾸미기에서 드래그한 곳) → 원문 글자 위치
@@ -1896,8 +1939,8 @@ function colorSheet(k) {
    대사 주인: 민트:/핑크: 줄은 그대로 · 아니면 케덕 답(시온) = 민트 · 내 말 = 핑크
    프사: 기본 · 일상 두 벌 · 내가 올린 사진(data/caveduck/img/ · 1:1 로 잘라서) 중에서 고름 */
 const IBB = { m: 'https://i.ibb.co/VYrHdHd8/IMG-6825.jpg', p: 'https://i.ibb.co/Rkb6NzhF/IMG-0550.jpg' };
-const VDEF = { fs: 15, lh: 1.6, ls: 0, g1: .8, gn: .8, gd: .8, gp: .8, g2: 1.15, nc: '', ni: 0, ds: 'bold', ff: 'sans', ta: 'left', pre: 'base' };
-const CHDEF = { m: { name: '하시온', nc: '#237768', bt: '#1d6f60', bb: '#eef8f3' }, p: { name: '김민정', nc: '#f5bdcc', bt: '#9b3e61', bb: '#fdf2f6' } };
+const VDEF = { fs: 15, lh: 1.6, ls: 0, g1: .8, gn: .8, gd: .8, gp: .8, g2: 1.15, nc: '', ni: 0, ds: 'color', ff: 'sans', ta: 'left', pre: 'base' };
+const CHDEF = { m: { name: '하시온', nc: '#237768', bt: '#1d6f60', bb: '#eef8f3' }, p: { name: '김민정', nc: '#b5476f', bt: '#9b3e61', bb: '#fdf2f6' } };
 const PRES = [['base', '기본'], ['daily', '일상']];
 const VNC = ['#6b6b70', '#8a7a6a', '#5b6b82', '#6f7f6a', '#8a6a7c'];
 let VIEW = (() => { try { return JSON.parse(localStorage.getItem('cvd_view') || '{}'); } catch (e) { return {}; } })();
@@ -1907,6 +1950,69 @@ const avOf = (w, pre) => (((VIEW.av || {})[pre || vOf('pre')] || {})[w]) || IBB[
 const LOCALIMG = {};   // 방금 올린 사진 (사이트에 올라가기 전까지 이 기기 blob 으로)
 const imgSrc = p => LOCALIMG[p] || p;
 const bubMode = () => /^b[12]$/.test(vOf('ds'));
+/* ---------------- bang 글 보기 (script.js 가 부름) ----------------
+   케덕 백업과 같은 엔진(fmt) · 같은 보기 설정: 색인 view = 모든 글 기본 ← 글의 등장인물(post.chars 민트·핑크 이름·프사) ← 글마다 고친 것(post.view)
+   글 기호(+++ 접기 · @@ · 사진 · ♪ · > 상자 · 등장인물 이름표 · ``` html)는 글 그릴 때만 (PM) */
+let PM = null;
+const PM_ME = ['민정', '김민정', '유이', '나'];
+const IMG_MD = /^!\[([^\]]*)\]\(([^)\s]+)\)$/;
+const figHtml = (u, cap, pb, ls) => `<figure class="tx-fig${pb || ''}" data-l="${ls}">${/^(https?:\/\/|data\/images\/)/.test(u) ? `<img data-src="${esc(u)}" alt="">` : ''}${cap ? `<figcaption>${esc(cap)}</figcaption>` : ''}</figure>`;
+let viewLoaded = null;
+function loadView() {
+    if (!viewLoaded) viewLoaded = (async () => { try { const idx = await (await R()).readJSON(IDX, { rooms: {} }); if (!st.idx) st.idx = idx; if (idx && idx.view) VIEW = idx.view; } catch (e) {} })();
+    return viewLoaded;
+}
+function postBase(post) {
+    const v = JSON.parse(JSON.stringify(VIEW)), c = (post && post.chars) || {};
+    [['민트', 'm'], ['핑크', 'p']].forEach(([lab, w]) => {
+        const x = c[lab]; if (!x) return;
+        if (x.name) { v.ch = Object.assign({}, v.ch || {}); v.ch[w] = Object.assign({}, v.ch[w] || {}, { name: x.name }); }
+        if (x.img) { const pre = v.pre || VDEF.pre; v.av = Object.assign({}, v.av || {}); v.av[pre] = Object.assign({}, v.av[pre] || {}, { [w]: x.img }); }
+    });
+    return v;
+}
+function viewMerge(base, over) {
+    const v = Object.assign({}, base, over || {});
+    ['ch', 'av'].forEach(k => { if (over && over[k] && base[k]) { v[k] = Object.assign({}, base[k]); Object.keys(over[k]).forEach(w => { v[k][w] = Object.assign({}, base[k][w] || {}, over[k][w]); }); } });
+    return v;
+}
+export async function postRender(box, text, post, opt) {
+    await loadView();
+    const keep = VIEW; VIEW = viewMerge(postBase(post), post && post.view);
+    const chars = (post && post.chars) || {}, labs = Object.keys(chars).filter(k => !/^(민트|핑크|모브)$/.test(k) && /^[^\s:：\[\]*#>@]{1,12}$/.test(k));
+    PM = { me: ((opt && opt.me) || []).map(x => String(x).replace(/\s/g, '')), chars, blocks: [], depth: 0,
+        re: labs.length ? new RegExp('^(\\s*(' + labs.map(x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|') + ')\\s*[:：]\\s*)') : null };
+    try {
+        const html = fmt(text);
+        box.innerHTML = `<div class="cv cv-post"><div class="cv-t"><div class="cv-x">${html || '<p class="tx-meta">본문이 비어 있어요.</p>'}</div></div></div>`;
+        applyView(box.firstChild);
+        return { blocks: PM.blocks };
+    } finally { PM = null; VIEW = keep; }
+}
+// 글마다 보기 설정 (팝업 카드 그대로) → onSave(diff: 모든 글 기본과 다른 것만)
+export async function postViewSheet(post, onSave) {
+    await loadView();
+    const G = VIEW, base = postBase(post);
+    VIEW = viewMerge(base, post.view);
+    LOCALV = true;
+    viewSheet({ title: '이 글 보기 설정', sub: '이 글만 · 다른 글은 메뉴의 보기 설정 그대로', reset: base, done: async v => {
+        LOCALV = false;
+        const imgs = JSON.stringify(v.imgs || []) !== JSON.stringify(G.imgs || []);
+        VIEW = Object.assign({}, G); if (v.imgs) VIEW.imgs = v.imgs;
+        const diff = {}; Object.keys(v).forEach(k => { if (k !== 'imgs' && k !== 'set' && JSON.stringify(v[k]) !== JSON.stringify(base[k])) diff[k] = v[k]; });
+        if (imgs && window.ghdb && window.ghdb.hasToken()) { const im = VIEW.imgs; await saveIdx(cur => { cur.view = Object.assign({}, cur.view || {}, { imgs: im }); return cur; }, '보기 설정: 사진').catch(() => {}); }
+        if (JSON.stringify(diff) !== JSON.stringify(post.view || {})) await onSave(diff);
+    } });
+}
+let LOCALV = false;   // 글 하나 보기 설정 중 (색인 view 에는 사진 목록만)
+// 글꼴: 고르면 그때 글꼴 파일을 불러옴
+const FONTS = { sans: ['고딕', ''], serif: ['명조', "'Noto Serif KR', 'Nanum Myeongjo', serif"], gowun: ['고운바탕', "'Gowun Batang', serif"], dodum: ['고운돋움', "'Gowun Dodum', sans-serif"], ridi: ['리디바탕', "'RIDIBatang', serif"], maru: ['마루부리', "'MaruBuri', serif"] };
+const FONT_CSS = { serif: 'https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@400;600&display=swap', gowun: 'https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&display=swap', dodum: 'https://fonts.googleapis.com/css2?family=Gowun+Dodum&display=swap', maru: 'https://hangeul.pstatic.net/hangeul_static/css/maru-buri.css' };
+function fontLoad(k) {
+    if (k === 'ridi') { if (!document.getElementById('cv-font-ridi')) { const x = document.createElement('style'); x.id = 'cv-font-ridi'; x.textContent = "@font-face{font-family:'RIDIBatang';src:url('https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_twelve@1.0/RIDIBatang.woff') format('woff');font-weight:normal;font-display:swap}"; document.head.appendChild(x); } return; }
+    const u = FONT_CSS[k]; if (!u || document.querySelector(`link[data-cvf="${k}"]`)) return;
+    const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = u; l.dataset.cvf = k; document.head.appendChild(l);
+}
 // 대사 줄 → 말풍선 틀 (말풍선 모드일 때만) · same: 바로 앞 줄도 같은 사람 대사면 프사 · 이름 생략
 function bubWrap(line, k, same, pb) {
     const av = same ? '' : `<i class="av"><img class="am" src="${esc(imgSrc(avOf('m')))}" alt="" loading="lazy"><img class="ap" src="${esc(imgSrc(avOf('p')))}" alt="" loading="lazy"></i><span class="nm"><span class="nm-m">${esc(chOf('m').name)}</span><span class="nm-p">${esc(chOf('p').name)}</span></span>`;
@@ -1931,7 +2037,7 @@ function applyView(el) {
     set('--cv-nc', VIEW.nc || null); set('--cv-imc', VIEW.imc || null); set('--cv-imt', VIEW.imc ? inkOn(VIEW.imc) : null);
     ['m', 'p'].forEach(w => { const c = chOf(w); set(`--cv-${w}-nc`, c.nc); set(`--cv-${w}-bt`, c.bt); set(`--cv-${w}-bb`, c.bb); });
     ['plain', 'color', 'b1', 'b2'].forEach(d => el.classList.toggle('cv-vd-' + d, vOf('ds') === d));
-    el.classList.toggle('cv-vn-i', !!VIEW.ni); el.classList.toggle('cv-vf-serif', vOf('ff') === 'serif'); el.classList.toggle('cv-vt-j', vOf('ta') === 'justify');
+    el.classList.toggle('cv-vn-i', !!VIEW.ni); const ff = FONTS[vOf('ff')] ? vOf('ff') : 'sans'; if (ff !== 'sans') fontLoad(ff); set('--cv-ff', FONTS[ff][1] || null); el.classList.toggle('cv-vff', ff !== 'sans'); el.classList.toggle('cv-vt-j', vOf('ta') === 'justify');
 }
 const VSAMPLE_Q = '[김민정: 거의 다 왔어!\n5분만]\n*문을 열고 들어오며 숨을 고른다.*\n"늦어서 미안. 길이 막혀서."';
 const VSAMPLE = '*시온이 커피잔을 내려놓고 창밖을 본다. 햇살이 테이블 위로 길게 늘어진다.*\n*잠깐 말이 없다가, 민정 쪽으로 고개를 돌린다.*\n\n"오늘은 좀 늦었네."\n"기다렸어. 많이."\n*그가 웃으며 의자를 빼 준다.*\n[하시온: 천천히 와. 안 가]';
@@ -1956,10 +2062,10 @@ async function setAct(act, id, redraw) {
     applyView.mine = true;
     await work(null, '설정 저장 중…', async () => { await saveIdx(cur => { cur.viewSets = fn(cur.viewSets || []); return cur; }, '케덕 백업: 보기 설정 ' + msg); redraw(); note('설정 ' + msg + '했어요'); });
 }
-function viewSheet() {
+function viewSheet(o = {}) {
     document.querySelectorAll('.cv-vw').forEach(x => x.remove());
-    const before = JSON.stringify(VIEW), dark = document.documentElement.getAttribute('data-theme') === 'dark';
-    const w = document.createElement('div'); w.className = 'cv-vw' + (dark ? ' dark' : '');
+    let before = JSON.stringify(VIEW); const dark = document.documentElement.getAttribute('data-theme') === 'dark';
+    const w = document.createElement('div'); w.className = 'cv-vw' + (dark ? ' dark' : '') + (o.page ? ' page' : '');
     const num = (k, v) => { const sp = { fs: .5, lh: .05, ls: .01 }[k] || .05; return (+v).toFixed(sp < 1 ? (sp < .1 ? 2 : 1) : 0) + (k === 'fs' ? 'px' : k === 'lh' ? '' : 'em'); };
     const rng = (k, lbl, min, max, step) => `<label class="cv-vr"><span>${lbl}</span><input type="range" data-k="${k}" min="${min}" max="${max}" step="${step}" value="${vOf(k)}"><em data-o="${k}">${num(k, vOf(k))}</em></label>`;
     const seg = (k, lbl, opts) => `<div class="cv-vr"><span>${lbl}</span><div class="cv-vseg">${opts.map(([v, t]) => `<button type="button" data-k="${k}" data-v="${v}"${String(vOf(k)) === String(v) ? ' class="on"' : ''}>${t}</button>`).join('')}</div></div>`;
@@ -1970,7 +2076,7 @@ function viewSheet() {
         <div class="cv-vcols">${col(who, 'nc', '소설 색')}${col(who, 'bt', '말풍선 글자')}${col(who, 'bb', '말풍선 배경')}</div></div></div>`; };
     const draw = () => {
         const y = (w.querySelector('.cv-vbody') || {}).scrollTop || 0;
-        w.innerHTML = `<div class="cv-vwh"><b>보기 설정</b><span>글 · 원본은 그대로 · 보이는 모양만</span></div>
+        w.innerHTML = `<div class="cv-vwh"><b>${esc(o.title || '보기 설정')}</b><span>${esc(o.sub || '모든 글 기본 · 원본은 그대로 · 보이는 모양만')}</span></div>
             <div class="cv-vprev cv">${vprevIn()}</div>
             <div class="cv-vbody">
                 <h4>대사</h4>
@@ -1981,7 +2087,7 @@ function viewSheet() {
                 ${chRow('m', '민트')}${chRow('p', '핑크')}
                 <h4>글자</h4>
                 ${rng('fs', '크기', 12, 21, 0.5)}
-                ${seg('ff', '글꼴', [['sans', '고딕'], ['serif', '명조']])}
+                ${seg('ff', '글꼴', Object.entries(FONTS).map(([k, x]) => [k, x[0]]))}
                 ${seg('ta', '정렬', [['left', '왼쪽'], ['justify', '양쪽']])}
                 ${rng('lh', '행간', 1.2, 2.4, 0.05)}
                 ${rng('ls', '자간', -0.08, 0.12, 0.01)}
@@ -1998,17 +2104,19 @@ function viewSheet() {
                 <div class="cv-vsets">${vSets().map(x => `<div class="cv-vset${x.id === VIEW.set ? ' on' : ''}"><button type="button" data-set="use" data-id="${esc(x.id)}">${esc(x.name)}</button><button type="button" data-set="over" data-id="${esc(x.id)}">덮어쓰기</button><button type="button" data-set="ren" data-id="${esc(x.id)}" aria-label="이름 바꾸기">✎</button><button type="button" data-set="del" data-id="${esc(x.id)}" aria-label="지우기">✕</button></div>`).join('')}
                     <button type="button" class="cv-vsadd" data-set="add">＋ 지금 설정 저장</button></div>
             </div>
-            <div class="cv-csb"><button type="button" class="reset">기본으로</button><button type="button" class="ok">완료</button></div>`;
+            <div class="cv-csb"><button type="button" class="reset">${o.reset ? '기본 따라가기' : '기본으로'}</button>${o.done ? '<button type="button" class="cancel">닫기</button>' : ''}<button type="button" class="ok">${o.page || o.done ? '저장' : '완료'}</button></div>`;
         applyView(w.querySelector('.cv-vprev'));
         w.querySelector('.cv-vbody').scrollTop = y;
     };
     const prev = () => applyView(w.querySelector('.cv-vprev'));
     const put = (k, v) => { VIEW = Object.assign({}, VIEW, { [k]: v }); if (v === '' || v == null) delete VIEW[k]; applyView.mine = true; applyView(); prev(); };
     const putCh = (who, f, v) => { const ch = Object.assign({}, VIEW.ch || {}); ch[who] = Object.assign({}, ch[who] || {}, { [f]: v }); VIEW = Object.assign({}, VIEW, { ch }); applyView.mine = true; applyView(); prev(); };
-    const close = async () => {
+    const close = async (save = true) => {
         if (document.querySelector('.cv-crop, .cv-ipk')) return;
-        w.classList.add('out'); setTimeout(() => w.remove(), 170); document.removeEventListener('pointerdown', away, true);
-        if (JSON.stringify(VIEW) === before) return;
+        if (!o.page) { w.classList.add('out'); setTimeout(() => w.remove(), 170); document.removeEventListener('pointerdown', away, true); }
+        if (o.done) { if (!save) VIEW = JSON.parse(before); const v = VIEW; return work(null, '저장 중…', () => o.done(v)); }
+        if (JSON.stringify(VIEW) === before) return o.page ? note('바뀐 게 없어요') : undefined;
+        if (o.page) before = JSON.stringify(VIEW);
         try { localStorage.setItem('cvd_view', JSON.stringify(VIEW)); } catch (e) {}
         const o = JSON.parse(before || '{}');
         if (st.room && st.data && ['ds', 'ch', 'av', 'pre'].some(k => JSON.stringify(o[k]) !== JSON.stringify(VIEW[k]))) { const y = window.scrollY; await render(); window.scrollTo(0, y); }   // 말풍선 · 프사 · 이름은 다시 그림
@@ -2021,6 +2129,8 @@ function viewSheet() {
         const pk = e.target.closest('[data-pick]'); if (pk) return imgPicker(pk.dataset.pick, vOf('pre'), src => { const av = Object.assign({}, VIEW.av || {}); av[vOf('pre')] = Object.assign({}, av[vOf('pre')] || {}, { [pk.dataset.pick]: src }); put('av', av); draw(); });
         const b = e.target.closest('button[data-k]');
         if (b) { const k = b.dataset.k, v = b.dataset.v; put(k, k === 'ni' ? +v : v); return draw(); }
+        if (e.target.closest('.cancel')) return close(false);
+        if (e.target.closest('.reset') && o.reset) { const im = VIEW.imgs; VIEW = JSON.parse(JSON.stringify(o.reset)); if (im) VIEW.imgs = im; return draw(); }
         if (e.target.closest('.reset')) { const keep = { ch: VIEW.ch, av: VIEW.av, imgs: VIEW.imgs }; VIEW = {}; Object.keys(keep).forEach(k => { if (keep[k]) VIEW[k] = keep[k]; }); applyView.mine = true; applyView(); return draw(); }   // 캐릭터 · 프사 · 올린 사진은 남김
         if (e.target.closest('.ok')) close();
     });
@@ -2033,8 +2143,8 @@ function viewSheet() {
         const o = w.querySelector(`[data-o="${k}"]`); if (o) o.textContent = num(k, t.value);
     });
     w.addEventListener('change', e => { if (e.target.type === 'color' && e.target.dataset.k) draw(); });
-    draw(); document.body.appendChild(w);
-    setTimeout(() => document.addEventListener('pointerdown', away, true), 0);
+    draw(); (o.page || document.body).appendChild(w);
+    if (!o.page) setTimeout(() => document.addEventListener('pointerdown', away, true), 0);
 }
 // 프사 고르기: 에디터 기본 사진 + 내가 올린 사진 (＋ 올리기 → 1:1 자르기)
 function imgPicker(who, pre, done) {
@@ -2061,7 +2171,7 @@ function imgPicker(who, pre, done) {
             applyView.mine = true; draw();
             if (window.ghdb.hasToken() && !/^https?:/.test(src)) {   // 저장소에서도 파일 지우고 색인 view 도 바로 저장
                 const v = VIEW; try { localStorage.setItem('cvd_view', JSON.stringify(v)); } catch (er) {}
-                await work(null, '사진 지우는 중…', () => (async () => { const repo = await R(); await repo.commit('케덕 백업: 프사 사진 지움', { [src]: null }, { [IDX]: { fallback: { rooms: {} }, mutate: cur => { cur = cur || { rooms: {} }; cur.view = v; return cur; } } }); })()).catch(() => note('저장소에서 못 지웠어요'));
+                await work(null, '사진 지우는 중…', () => (async () => { const repo = await R(); await repo.commit('케덕 백업: 프사 사진 지움', { [src]: null }, { [IDX]: { fallback: { rooms: {} }, mutate: cur => { cur = cur || { rooms: {} }; cur.view = LOCALV ? Object.assign({}, cur.view || {}, { imgs: v.imgs }) : v; return cur; } } }); })()).catch(() => note('저장소에서 못 지웠어요'));
                 if (LOCALIMG[src]) { URL.revokeObjectURL(LOCALIMG[src]); delete LOCALIMG[src]; }
             }
             return;
@@ -2229,7 +2339,9 @@ function sbInit() {
     document.addEventListener('click', e => { if (!menu.hidden && !e.target.closest('#cv-menu, #cv-fab')) menu.hidden = true; }, true);
 }
 
-export function init() {
+let ONLY = '';
+export function init(opt) {
+    ONLY = (opt && opt.only) || '';
     root = document.getElementById('cv'); main = root.querySelector('#cv-main');
     listen();
     kbInit();

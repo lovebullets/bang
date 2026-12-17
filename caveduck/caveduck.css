@@ -557,3 +557,60 @@ html[data-theme="dark"] :is(.cv-t.me .cv-im .imr, .cv-t .cv-im .imr.w-me) .imb {
 .cv .cv-tno { margin-left: 5px; padding: 0 5px; border-radius: 99px; background: var(--fill); color: var(--ink-2); font-size: .92em; font-variant-numeric: tabular-nums; line-height: 1.5; }
 .cv .cv-tno.cv-ok { background: var(--ink); color: var(--cw-color-bg, #fff); }
 .cv .cv-tno.cv-no { background: #e5484d; color: #fff; }
+
+/* ---------- bang: 글꼴 여러 개 · 보기 설정 페이지 ---------- */
+.cv.cv-vff .cv-t .cv-x, .cv.cv-vff .cv-t .cv-x * { font-family: var(--cv-ff); }
+.cv-vseg { flex-wrap: wrap; }
+.cv-vseg button { flex: 1 0 auto; padding-left: 6px; padding-right: 6px; }
+.cv-vw.page .cv-vwh { display: none; }
+.cv-vw.page { position: static; transform: none; width: auto; max-height: none; margin: 0; padding: 0; border-radius: 0; background: none; -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none; color: var(--ink); font-size: 13px; animation: none; }
+.cv-vw.page .cv-vwh { margin: 0 0 10px; }
+.cv-vw.page .cv-vwh span, .cv-vw.page .cv-vbody h4, .cv-vw.page .cv-vr > span { color: var(--ink-2); }
+.cv-vw.page .cv-vprev { position: sticky; top: 8px; z-index: 2; max-height: 38vh; background: var(--cw-color-bg, #fff); box-shadow: 0 0 0 1px var(--line), 0 6px 18px rgba(0,0,0,.06); }
+.cv-vw.page .cv-vbody { overflow: visible; margin: 12px 0 14px; }
+.cv-vw.page .cv-vseg button { color: var(--ink); }
+.cv-vw.page .cv-csb { position: sticky; bottom: calc(10px + env(safe-area-inset-bottom)); z-index: 2; padding: 6px; border-radius: 14px; background: var(--cw-color-bg, #fff); box-shadow: 0 0 0 1px var(--line), 0 6px 18px rgba(0,0,0,.08); }
+.cv-vw.page .cv-csb button { padding: 10px 0; }
+html[data-theme="dark"] .cv-vw.page .cv-csb button { color: #f4f4f5; }
+html[data-theme="dark"] .cv-vw.page .cv-csb .ok { background: #f4f4f5; color: #111; }
+
+/* ---------- bang 글 (script.js → postRender) ---------- */
+.cv.cv-post { max-width: none; margin: 0; padding: 0; overflow-x: visible; }
+.cv.cv-post .cv-t { margin: 0; }
+.cv-post .cv-x > * + :is(.tx-meta, .tx-box, .tx-fig, .tx-bgm, .tx-fold, .tx-html, .cv-fence, hr, ul, .h1, .h2, .h3) , .cv-post .cv-x > :is(.tx-meta, .tx-box, .tx-fig, .tx-bgm, .tx-fold, .tx-html, .cv-fence, hr, ul) + * { margin-top: 1em; }
+.cv-post .cv-x > .h1, .cv-post .cv-x > .h2, .cv-post .cv-x > .h3 { margin-top: 1.6em; }
+.cv-post .tx-name { font-size: .82em; font-weight: 700; opacity: .85; margin-right: 2px; }
+.cv-post .tx-meta { text-align: center; font-size: 12px; color: var(--ink-2); line-height: 1.5; }
+.cv-post .tx-meta.r { text-align: right; }
+.cv-post .tx-box { padding: 12px 16px; border-radius: 10px; background: var(--fill); color: var(--ink-2); font-size: .9em; line-height: 1.7; }
+.cv-post .tx-box p + p { margin-top: .3em; } .cv-post .tx-box .sp { height: .4em; }
+.cv-post .tx-fig { margin-left: 0; margin-right: 0; text-align: center; }
+.cv-post .tx-fig img { max-width: 100%; height: auto; border-radius: 8px; }
+.cv-post .tx-fig img:not([src]) { min-height: 60px; }
+.cv-post figcaption { margin-top: 6px; font-size: 12px; color: var(--ink-2); }
+.cv-post .tx-bgm { text-align: center; font-size: 12px; }
+.cv-post .tx-bgm a { display: inline-block; padding: 3px 12px; border: 1px solid var(--line); border-radius: 20px; color: var(--ink-2); text-decoration: none; }
+.cv-post .tx-fold { border: 1px solid var(--line); border-radius: 12px; padding: 10px 16px; }
+.cv-post .tx-fold > summary { cursor: pointer; font-weight: 600; color: var(--ink-2); list-style: none; }
+.cv-post .tx-fold > summary::-webkit-details-marker { display: none; }
+.cv-post .tx-fold > summary::before { content: '+'; display: inline-block; width: 1.2em; }
+.cv-post .tx-fold[open] > summary::before { content: '−'; }
+.cv-post .tx-fold-in { position: relative; padding-top: 10px; }
+.cv-post .tx-fold-in > * + * { margin-top: .7em; }
+.cv-post .tx-copy { position: absolute; top: 6px; right: 0; padding: 2px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--cw-color-bg); color: var(--ink-2); font: inherit; font-size: 11px; cursor: pointer; }
+.cv-post .tx-html iframe { display: block; width: 100%; min-height: 40px; border: 0; }
+.cv-post .cv-im .imb:has(> .imimg) { padding: 0; background: none; }
+.cv-post .cv-im .imimg { display: block; max-width: 220px; width: 100%; border-radius: 14px; }
+/* 등장인물 이름표 말풍선 (방송: …) */
+.cv-bb.w-o { --bt: var(--ink); --bg: var(--fill); }
+.cv-bb.w-o .nm-o { display: inline; }
+.cv-post .cv-bb.w-o .t-o { font-weight: inherit; }
+/* 소설 색: 이름 붙은 대사는 그 사람 색 (진한 색이라 읽기 쉽게) · 이름 없는 "대사" 는 본문 색 */
+.cv-vd-color .cv-x .t-m { color: var(--cv-m-nc, #237768); }
+.cv-vd-color .cv-x .t-p { color: var(--cv-p-nc, #b5476f); }
+html[data-theme="dark"] .cv-vd-color .cv-x .t-m { color: #7fd6bf; }
+html[data-theme="dark"] .cv-vd-color .cv-x .t-p { color: #f3a5c3; }
+.cv-post.cv-vd-color .cv-x .t-d .r.q { color: inherit; }
+.cv-post .cv-x .t-n { color: var(--cv-nc, var(--ink)); }
+:is(.cv-vd-plain, .cv-vd-color, .cv-vd-b1, .cv-vd-b2) .cv-x :is(.t-m, .t-p, .t-o) { font-weight: inherit; }   /* 굵게 모드 말고는 이름 붙은 대사도 굵게 안 함 (읽기 쉽게) */
+.cv-vw.page .cv-vr > span { white-space: nowrap; }

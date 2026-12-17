@@ -2,7 +2,7 @@
    script.js — bang 메인 화면 (임시 스킨: GRAVITY 32 를 정적 사이트로)
    - 글 목록: data/posts.json  { boards:[{id,name,cats}], posts:[{id,board,category,tags,title,summary,date,img,img_pos,file}] }
    - 본문:   data/post/<게시판>/<id>.txt  글 기호(text.js 가 그림 · 형식은 data/README.md) · 예전 .html 은 iframe
-   - 주소(#):  (빈칸)=전체 · #memory · #memory/au · #tag=OOC · #q=검색어 · #p=memory/260117-1 (카테고리/날짜-그날 시간 순 번호) · #write · #edit=<id> · 뒤에 &page=2
+   - 주소(#):  (빈칸)=전체 · #memory · #memory/au · #tag=OOC · #q=검색어 · #memory/260117-1 (카테고리/(시리즈/)날짜-그날 시간 순 번호 · 예전 #p=<id> 도 열림) · #write · #edit=<id> · 뒤에 &page=2
    - 글쓰기 · 수정 · 삭제: ghdb(토큰) 로 posts.json 과 본문을 한 커밋에
    - 화면은 window.vault.ready 가 끝난 뒤에 그림 (white 와 같은 규칙)
    ========================================================================== */
@@ -77,13 +77,14 @@
         var sr = p.series && (DB.series || []).find(function (x) { return x.id === p.series; });
         return b.name + (c ? ' · ' + c : '') + (sr ? ' · ' + sr.name + (p.no ? ' ' + p.no + '화' : '') : '');
     }
-    // 글 주소: 카테고리/날짜-번호 (예: memory/261215-1) · 같은 카테고리 · 같은 날짜 글을 시간 순으로 1, 2, 3
+    // 글 주소: #카테고리/날짜-번호 (예: #memory/261215-1) · 시리즈 있으면 #카테고리/시리즈/날짜-번호 · 같은 카테고리 · 같은 날짜 글을 시간 순으로 1, 2, 3
     // 카테고리 · 날짜를 고치면 번호도 저절로 다시 매겨짐 · 저장소 속 파일 · 글 id 는 그대로 (예전 #p=<id> 주소도 열림)
     var SLUG = null, SLUG_DB = null;
     function slugs() {
         if (SLUG && SLUG_DB === DB) return SLUG;
         var g = {}; SLUG = { by: {}, of: {} }; SLUG_DB = DB;
-        DB.posts.forEach(function (p) { var k = p.board + '/' + (p.date ? p.date.replace(/-/g, '').slice(2) : 'nodate'); (g[k] = g[k] || []).push(p); });
+        var sers = {}; (DB.series || []).forEach(function (x) { sers[x.id] = String(x.name || '').trim().replace(/[\s\/?#&%]+/g, '-'); });
+        DB.posts.forEach(function (p) { var k = p.board + '/' + (p.series && sers[p.series] ? sers[p.series] + '/' : '') + (p.date ? p.date.replace(/-/g, '').slice(2) : 'nodate'); (g[k] = g[k] || []).push(p); });
         Object.keys(g).forEach(function (k) {
             g[k].slice().sort(function (a, b) { var x = (a.at || a.date || ''), y = (b.at || b.date || ''); return x < y ? -1 : x > y ? 1 : (a.id < b.id ? -1 : 1); })
                 .forEach(function (p, i) { var s = k + '-' + (i + 1); SLUG.of[p.id] = s; SLUG.by[s] = p; });
@@ -186,7 +187,7 @@
 
     /* ---------------- 목록 ---------------- */
     function itemHtml(p, style) {
-        var href = '#p=' + slugOf(p), title = esc(p.title || '(제목 없음)'), date = esc(fmtDate(p.date)), cat = esc(catName(p));
+        var href = '#' + slugOf(p), title = esc(p.title || '(제목 없음)'), date = esc(fmtDate(p.date)), cat = esc(catName(p));
         if (style === 'list') {
             return '<li><div class="list"><a class="list-wrap" href="' + href + '"><div class="list-info">' +
                 '<h3 class="list-title"><span class="line-clamp line--1">' + title + '</span></h3>' +
@@ -273,7 +274,7 @@
     async function renderPost(id) {
         var seq = ++viewSeq;
         var p = postBy(id);
-        if (p && slugOf(p) !== id) { try { history.replaceState(null, '', '#p=' + slugOf(p)); } catch (e) {} }   // 예전 주소 · id 로 들어와도 새 주소로
+        if (p && slugOf(p) !== id || p && /^p=/.test(location.hash.slice(1))) { try { history.replaceState(null, '', '#' + slugOf(p)); } catch (e) {} }   // 예전 주소 · id 로 들어와도 새 주소로
         var sec = $('.section-container');
         sec.id = 'article';
         $('#pagination').parentNode.parentNode.style.display = 'none';
@@ -299,9 +300,9 @@
             ((p.tags || []).length ? '<div class="article-tag"><div class="article-tag-wrap"><ul class="article-tag-list">' +
                 p.tags.map(function (t) { return '<li><a href="#tag=' + encodeURIComponent(t) + '">#' + esc(t) + '</a></li>'; }).join('') + '</ul></div></div>' : '') +
             '<nav class="post-nav">' +
-                (older ? '<a href="#p=' + esc(slugOf(older)) + '">' + icon('left') + '<span>' + esc(older.title) + '</span></a>' : '<span></span>') +
+                (older ? '<a href="#' + esc(slugOf(older)) + '">' + icon('left') + '<span>' + esc(older.title) + '</span></a>' : '<span></span>') +
                 '<a class="post-nav-list" href="' + esc(list) + '">목록</a>' +
-                (newer ? '<a href="#p=' + esc(slugOf(newer)) + '"><span>' + esc(newer.title) + '</span>' + icon('right') + '</a>' : '<span></span>') +
+                (newer ? '<a href="#' + esc(slugOf(newer)) + '"><span>' + esc(newer.title) + '</span>' + icon('right') + '</a>' : '<span></span>') +
             '</nav></section>';
         window.scrollTo(0, 0);
         $('.act-del').addEventListener('click', function (e) { e.preventDefault(); delPost(p); });
@@ -685,7 +686,8 @@
         if (o.route === 'view' || o.route === 'skins' || o.route === 'hl' || o.route === 'hearts') return renderCave(o.route);
         var ib = /^inbox(?:\/(.+))?$/.exec(o.route);   // 미분류함 · 미분류함/방
         if (ib) return renderCave('', { inbox: true, room: ib[1] || null, db: DB, mark: 'inbox' });
-        if (/^p=/.test(o.route)) return renderPost(o.route.slice(2));
+        if (/^p=/.test(o.route)) return renderPost(o.route.slice(2));   // 예전 주소 · 글 id
+        if (/(^|\/)(\d{6}|nodate)-\d+$/.test(o.route)) return renderPost(o.route);   // #카테고리/(시리즈/)날짜-번호
         if (o.route === 'write') return renderEditor(null);
         if (/^edit=/.test(o.route)) return renderEditor(o.route.slice(5));
         renderList(o);

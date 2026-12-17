@@ -48,11 +48,12 @@ async function unseal(req, url, p) {
     if (!res.ok || res.type === 'opaque') return res;
     const buf = new Uint8Array(await res.clone().arrayBuffer());
     if (!VaultCore.isSealed(buf)) return res;
+    // 키를 못 읽으면(아이폰 · 아이패드 사파리는 일꾼이 기억한 키를 못 읽을 때가 있음) 잠긴 그대로 넘김 → 화면(vault.js)이 직접 풂
     const key = await getKey();
-    if (!key) return new Response('locked', { status: 423, headers: { 'Content-Type': 'text/plain' } });
+    if (!key) { keyC = null; return res; }
     let out;
     try { out = await VaultCore.open(key, buf); }
-    catch (err) { return new Response('cannot open', { status: 500, headers: { 'Content-Type': 'text/plain' } }); }
+    catch (err) { keyC = null; return res; }
     const ext = (p.split('?')[0].split('.').pop() || '').toLowerCase();
     return new Response(out, { status: 200, headers: { 'Content-Type': TYPES[ext] || res.headers.get('Content-Type') || 'application/octet-stream', 'Cache-Control': 'no-store' } });
 }

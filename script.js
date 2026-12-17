@@ -48,8 +48,13 @@
     function fillIcons(el) { $$('[data-ic]', el).forEach(function (i) { if (!i.firstChild) i.innerHTML = icon(i.dataset.ic); }); }
 
     /* ---------------- 잠긴 파일 읽기 ---------------- */
-    async function loadBytes(path) {
+    async function loadBytes(path, again) {
         var r = await fetch(ROOT + path.split('/').map(encodeURIComponent).join('/') + '?t=' + Date.now(), { cache: 'no-store' });
+        if ((r.status === 423 || r.status === 500) && !again && navigator.serviceWorker) {   // 예전 일꾼이 키를 못 읽음 → 새 일꾼으로 바꾸고 한 번 더
+            try { var reg = await navigator.serviceWorker.getRegistration(); if (reg) await reg.update(); } catch (e) {}
+            await new Promise(function (ok) { setTimeout(ok, 1500); });
+            return loadBytes(path, true);
+        }
         if (!r.ok) throw new Error(path + ' ' + r.status);
         var b = new Uint8Array(await r.arrayBuffer());
         return window.vault ? window.vault.open(b) : b;

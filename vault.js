@@ -90,7 +90,8 @@
     async function ensureSW() {
         if (!('serviceWorker' in navigator)) return;
         try {
-            await navigator.serviceWorker.register(SCOPE + 'sw.js', { scope: SCOPE });
+            var reg = await navigator.serviceWorker.register(SCOPE + 'sw.js', { scope: SCOPE, updateViaCache: 'none' });
+            reg.update().catch(function () {});   // 일꾼이 바뀌었으면 바로 새 걸로
             await Promise.race([navigator.serviceWorker.ready, wait(5000)]);
             if (!navigator.serviceWorker.controller) await waitController(4000);
             var c = navigator.serviceWorker.controller;

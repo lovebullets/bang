@@ -477,18 +477,6 @@
     /* ---------------- 글쓰기 · 수정 · 삭제 (ghdb · 토큰) ---------------- */
     var LOCAL = {};   // 방금 올린 사진: 저장소 경로 → 이 기기 미리보기 주소
     function today() { var d = new Date(), z = function (n) { return (n < 10 ? '0' : '') + n; }; return d.getFullYear() + '-' + z(d.getMonth() + 1) + '-' + z(d.getDate()); }
-    function charsText(c) {
-        return Object.keys(c || {}).map(function (k) { return [k, c[k].name || '', c[k].img || ''].join(' | ').replace(/( \| )+$/, ''); }).join('\n');
-    }
-    function parseChars(t) {
-        var o = {};
-        String(t || '').split('\n').forEach(function (l) {
-            var a = l.split('|').map(function (x) { return x.trim(); });
-            if (!a[0]) return;
-            o[a[0]] = {}; if (a[1]) o[a[0]].name = a[1]; if (a[2]) o[a[0]].img = a[2];
-        });
-        return o;
-    }
     function needRepo() {
         if (!window.ghdb) throw new Error('ghdb 없음');
         if (!window.ghdb.hasToken() && !window.ghdb.askToken()) return null;
@@ -651,7 +639,7 @@
 
     /* ---------------- 길 찾기 ---------------- */
     /* ---------------- 케덕 백업 (white category/caveduck 복사본 · caveduck/) ---------------- */
-    var CAVE_V = 14, caveFrag = null, CIDX = null;
+    var CAVE_V = 15, caveFrag = null, CIDX = null;
     function loadCidx() {
         if (!window.ghdb) return;
         window.ghdb.repo().readJSON('data/caveduck/index.json', { rooms: {} }).then(function (x) { CIDX = x || { rooms: {} }; renderSide(); markSide(parseHash().route); }).catch(function () {});

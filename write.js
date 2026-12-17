@@ -180,7 +180,6 @@
             var x = sel(), pre = x.a > 0 && x.v[x.a - 1] !== '\n' ? '\n\n' : (x.a > 1 && x.v[x.a - 2] !== '\n' ? '\n' : ''), post = x.v[x.b] && x.v[x.b] !== '\n' ? '\n\n' : '\n';
             put(pre + t + post, x.a, x.b, x.a + pre.length + t.length, x.a + pre.length + t.length);
         }
-        var ROLE = /^(\s*)(민트|핑크|모브|[^\s:：\[\]*#>@]{1,12})\s*[:：]\s*/;
         function role(k) {
             eachLine(function (l) {
                 if (!l.trim()) return l;

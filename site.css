@@ -107,21 +107,13 @@ i.solar-icon svg { width: var(--svg-m, 16px); height: var(--svg-m, 16px); }
 /* 글쓰기 · 수정 */
 .ed { display: flex; flex-direction: column; gap: 12px; padding: 4px 0 24px; font-size: 14px; }
 .ed h2 { font-size: 1.2em; font-weight: 700; }
-.ed .ed-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .ed label { display: flex; flex-direction: column; gap: 4px; color: var(--color-font-sub); font-size: 12px; }
 .ed input, .ed select, .ed textarea { width: 100%; padding: 8px 10px; border: var(--border-solid); border-radius: 8px; background: var(--color-bg); color: var(--color-font); font: inherit; font-size: 14px; }
 .ed textarea { min-height: 55vh; line-height: 1.7; resize: vertical; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, 'Noto Sans KR', monospace; font-size: 13.5px; }
-.ed textarea.ed-chars { min-height: 70px; }
-.ed .ed-tools, .ed .ed-btns { display: flex; flex-wrap: wrap; gap: 6px; }
-.ed .ed-btns { justify-content: flex-end; }
 .ed button { padding: 7px 14px; border: var(--border-solid); border-radius: 8px; background: var(--color-bg); color: var(--color-font); font: inherit; font-size: 13px; cursor: pointer; }
 .ed button.pri { background: var(--color-primary); border-color: var(--color-primary); color: #fff; }
 .ed button:disabled { opacity: .5; cursor: default; }
-.ed .ed-help { color: var(--color-font-sub); font-size: 12px; line-height: 1.7; }
-.ed .ed-help code { padding: 0 4px; border-radius: 4px; background: var(--color-content-sub); }
-.ed .ed-msg { min-height: 1.4em; color: var(--color-font-sub); font-size: 12px; text-align: right; }
-.ed .ed-prev { border: var(--border-solid); border-radius: 10px; padding: 8px 16px; }
-@media (max-width: 600px) { .ed .ed-row { grid-template-columns: 1fr; } }
+
 
 /* 스크롤 내리면 위 메뉴 막대 · 떠 있는 버튼이 스르르 숨고 올리면 다시 (script.js 가 html.scroll-down) */
 #tab-m, .top-btn, .cv .cv-fab, .cv .cv-fabx { transition: transform .35s cubic-bezier(.23, 1, .32, 1), opacity .35s ease, border-color var(--transition), background-color var(--transition); }

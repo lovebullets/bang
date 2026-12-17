@@ -13,17 +13,14 @@
     <!-- 바로 고치기: 스크롤 따라 떠 있음 · 누르면 화면 가운데 글을 그 자리에서 고침 → ✓ 저장 -->
     <button class="cv-fabx" id="cv-fabx" type="button" aria-label="고치기 취소" hidden><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
     <button class="cv-fab" id="cv-fab" type="button" aria-label="고치기" hidden><svg class="pen" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg><svg class="ok" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button>
-    <!-- 케덕 메모리 글을 드래그하면 뜨는 버튼 · 턴 골라 넣기 막대 -->
+    <!-- 턴 글을 드래그하면 뜨는 버튼 -->
     <div class="cv-sb cv-pop" id="cv-pop" hidden>
-        <div class="cv-sbr" data-ctx="mem"><button type="button" data-act="selmem">고른 글 시온 기억에 넣기</button></div>
-        <div class="cv-sbr" data-ctx="turn"><button type="button" data-act="clip" data-v="mem">기억 상자</button><button type="button" data-act="clip" data-v="ex">대사 예시</button><i></i><button type="button" data-act="hlm" class="mi" data-col="hm">민트 형광</button><button type="button" data-act="hlp" class="pk" data-col="hp">핑크 형광</button><i></i><button type="button" data-act="theart" class="hh" aria-label="이 턴 하트">♥</button></div>
+        <div class="cv-sbr" data-ctx="turn"><button type="button" data-act="hlm" class="mi" data-col="hm">민트 형광</button><button type="button" data-act="hlp" class="pk" data-col="hp">핑크 형광</button><i></i><button type="button" data-act="theart" class="hh" aria-label="이 턴 하트">♥</button></div>
     </div>
-    <div class="cv-selbar" id="cv-selbar" hidden><span>넣을 턴을 눌러요</span><button type="button" class="sub" data-act="msel-off">취소</button><button type="button" data-act="msel-put">시온 기억에 넣기</button></div>
     <!-- ✎ 누르면 뜨는 메뉴 -->
     <div class="cv-menu" id="cv-menu" hidden>
         <button type="button" data-mode="style"><b>꾸미기</b><span>드래그 → 색·형광 · 줄 → 민트/핑크</span></button>
         <button type="button" data-mode="edit"><b>글 고치기</b><span>키보드로 직접</span></button>
-        <button type="button" data-mode="msel"><b>턴 골라 시온 기억</b><span>제목만 늘 · 얘기 나오면 원문</span></button>
         <button type="button" data-mode="ep"><b>에피소드 만들기</b><span>시작 턴 → 끝 턴</span></button>
         <button type="button" data-mode="view"><b>보기 설정</b><span>글자 · 행간 · 대사 모양 · 미리보기</span></button>
         <button type="button" data-mode="dup"><b>중복 턴 정리</b><span>글이 똑같은 턴 하나만 남기기</span></button>
@@ -37,8 +34,7 @@
             <button data-s="m" class="mi" data-col="m">M</button><button data-s="p" class="pk" data-col="p">P</button><button data-s="hl" class="hlb" data-col="hl">형광</button><b class="cv-br"></b>
             <span class="cv-sbt">색</span><label class="cv-col"><span class="a">A</span><input type="color" data-s="fg" value="#d04978"></label>
             <label class="cv-col"><span class="bgc"></span><input type="color" data-s="bg" value="#fff3a8"></label><i></i>
-            <button data-s="clear">지우개</button><b class="cv-br"></b>
-            <span class="cv-sbt">넣기</span><button data-s="clipmem">기억 상자</button><button data-s="clipex">대사 예시</button>
+            <button data-s="clear">지우개</button>
         </div>
         <div class="cv-sbr" data-for="line">
             <button data-s="undo" aria-label="되돌리기"><svg viewBox="0 0 24 24"><path d="M9 7L5 11l4 4"/><path d="M5 11h9a5 5 0 0 1 0 10h-2"/></svg></button><i></i>

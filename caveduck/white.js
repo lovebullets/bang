@@ -85,16 +85,14 @@ const repo = {
         files = files || {}; json = json || {}; text = text || {};
         for (let attempt = 0; attempt < 4; attempt++) {
             const head = (await this.api('/git/ref/heads/' + BRANCH, { onWait })).object.sha;
-            const baseTree = (await this.api('/git/commits/' + head, { onWait })).tree.sha;
-            const tree = [], results = {};
+            const jks = Object.keys(json), tks = Object.keys(text);   // 한꺼번에 (하나씩 기다리면 느림)
+            const [cm, curs, txs] = await Promise.all([this.api('/git/commits/' + head, { onWait }), Promise.all(jks.map(p => this.readJSON(p, json[p].fallback, head))), Promise.all(tks.map(p => sealText(p, text[p])))]);
+            const baseTree = cm.tree.sha, tree = [], results = {};
             for (const p in files) tree.push({ path: p, mode: '100644', type: 'blob', sha: files[p] });
-            for (const p in text) tree.push({ path: p, mode: '100644', type: 'blob', content: await sealText(p, text[p]) });
-            for (const p in json) {
-                const cur = await this.readJSON(p, json[p].fallback, head);
-                const next = json[p].mutate(JSON.parse(JSON.stringify(cur)));
-                results[p] = next;
-                tree.push({ path: p, mode: '100644', type: 'blob', content: await sealText(p, JSON.stringify(next, null, 1) + '\n') });
-            }
+            tks.forEach((p, i) => tree.push({ path: p, mode: '100644', type: 'blob', content: txs[i] }));
+            jks.forEach((p, i) => { results[p] = json[p].mutate(JSON.parse(JSON.stringify(curs[i]))); });
+            const sealed = await Promise.all(jks.map(p => sealText(p, JSON.stringify(results[p], null, 1) + '\n')));
+            jks.forEach((p, i) => tree.push({ path: p, mode: '100644', type: 'blob', content: sealed[i] }));
             try {
                 const t = await this.api('/git/trees', { method: 'POST', body: { base_tree: baseTree, tree }, onWait });
                 const c = await this.api('/git/commits', { method: 'POST', body: { message: safeMsg(message), tree: t.sha, parents: [head] }, onWait });

@@ -10,7 +10,7 @@ GitHub Pages 정적 사이트 (lovebullets.github.io/bang). 빌드·테스트 �
 - `data/posts.json` — 글 목록 (형식은 `data/README.md`) · `data/post/<게시판>/<id>.txt` — 본문 (글 기호, 형식은 README) · `data/images/` — 사진
 - `caveduck/` — 케덕 백업 (white 에서 복사 · `#caveduck` · 데이터 `data/caveduck/`) · 보기 설정 `#view` · 상태창 `#skins`
   - **글 화면도 같은 틀**: `.txt` 본문은 `caveduck.js postMount` 로 케덕 틀(#cv) 안에 그림 → 떠 있는 ✎ · 꾸미기 · 고치기 · 드래그 형광펜 · 되돌리기 공유 (한 곳 고치면 다 같이). 형광펜은 `data/caveduck/index.json` hl (room `p:<글id>`).
-  - 카테고리 편집 `#cats` (posts.json boards)
+  - 카테고리 편집 `#cats` (posts.json boards · 순서 · 하위↔카테고리 · fold) · 메뉴 형광펜 `#hl` · 하트 `#hearts` (케덕 백업 첫 화면에서 뺌)
   - **MAIN** (`#main` · `#main/YYYY-MM`) = white 저장소 `minjung/caveduck/` 메인 방을 직접 읽고 씀 (`caveduck/white.js` · white 비밀번호로 푼 키는 기기 IndexedDB · white 토큰 `white_gh_token`). 복사본 없음 → 양쪽 동기화. 보기 설정 · 색은 bang 색인.
   - **미분류함** (`#inbox` · `#inbox/<방>`): 북마클릿 → 드림홈 보내기 (메모 · 메인/다른 방과 같은 턴은 안 받음, `data/caveduck/sigs.json`) → 남은 턴 오래된 순 → ✎ 화로 묶기 (시작 턴 → 끝 턴 · 제목 · 시리즈 · 카테고리). 화 = posts.json 글 `{cave:{room,k1,k2,from,to,n}, series, no}` (본문 파일 없음 · `#p=` 에서 같은 틀로 그 턴만). 시리즈 = posts.json `series`. 카테고리 ⊃ 시리즈 ⊃ 화 · 태그 따로.
 - `.github/workflows/vault.yml` + `.github/scripts/vault.py` — 외부 사진 옮기기 · 메타데이터 제거 · 암호화

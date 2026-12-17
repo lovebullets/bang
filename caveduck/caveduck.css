@@ -662,3 +662,8 @@ html[data-theme="dark"] .cv-vd-color .cv-x .t-p { color: #f3a5c3; }
 .cv-epm .cv-day > summary { display: none; }
 .cv-epinfo { margin: 0 0 18px !important; font-size: .78em; color: var(--ink-2); }
 .cv-epinfo i { font-style: normal; margin: 0 6px; opacity: .6; }
+
+/* 화로 묶기 카드: 빈칸이면 빨갛게 */
+.cv-askc label.bad span { color: #e5484d; }
+.cv-askc label.bad input, .cv-askc label.bad select { box-shadow: 0 0 0 2px #e5484d; animation: cvShake .3s; }
+@keyframes cvShake { 25% { translate: -4px 0; } 75% { translate: 4px 0; } }

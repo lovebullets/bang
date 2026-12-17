@@ -11,7 +11,7 @@ const CAVE = /^https:\/\/([a-z0-9-]+\.)?caveduck\.io$/;
 const LOCAL = 'data/caveduck/', LIDX = LOCAL + 'index.json';   // 드림홈 자기 백업 · 보기 설정은 늘 여기
 let CB = LOCAL, IDX = LIDX;   // MAIN 이면 white 의 minjung/caveduck/ (setSrc)
 const roomPath = uuid => `${CB}${uuid}.json`;
-import { white } from './white.js?v=1';
+import { white } from './white.js?v=2';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 let root, main, st = { room: null, data: null, idx: null };
 
@@ -363,10 +363,11 @@ function note(t) { const m = root && root.isConnected ? root.querySelector('#cv-
 let BUSY = false;
 const DONE = {};   // 방금 끝난 버튼: 1.5초 안에 또 눌린 건 무시 (끝나자마자 한 번 더 눌러 두 번 저장되는 것 막기)
 async function work(btn, label, fn) {
-    if (BUSY) { note('앞에 누른 게 아직 처리 중이에요 · 잠깐만요'); return; }
     const key = btn && btn.dataset ? (btn.dataset.act || btn.id || '') + '|' + (btn.dataset.v || '') : '';
+    if (BUSY && key && key === work.k) return;   // 같은 버튼 두 번 → 한 번만
+    if (BUSY) { note('앞에 것 저장 끝나면 바로 이어서 할게요'); while (BUSY) await new Promise(r => setTimeout(r, 120)); }   // 다른 버튼은 줄 서서 (안 버림)
     if (key && Date.now() - (DONE[key] || 0) < 1500) return;
-    BUSY = true;
+    BUSY = true; work.k = key;
     const on = root && root.isConnected, ld = on ? root.querySelector('#cv-load') : document.createElement('div');
     if (!on) { ld.className = 'cv-load'; ld.innerHTML = '<i></i><span></span>'; document.body.appendChild(ld); }
     ld.querySelector('span').textContent = label || '저장 중…'; ld.hidden = false;
@@ -477,10 +478,11 @@ function bundleCard(o) {
             if (e.target === w || e.target.closest('.no')) return done(null);
             if (!e.target.closest('.ok')) return;
             const v = { title: F('title').value.trim(), sid: F('sid').value, sname: F('sname').value.trim(), cat: F('cat').value, bname: F('bname').value.trim() };
-            if (!v.title) return F('title').focus();
-            if (v.sid === '+' && !v.sname) return F('sname').focus();
-            if (!v.cat) return F('cat').focus();
-            if (v.cat === '+' && !v.bname) return F('bname').focus();
+            const bad = k => { const el = F(k), lb = el.closest('label'); el.focus(); lb.classList.remove('bad'); void lb.offsetWidth; lb.classList.add('bad'); return false; };   // 빈칸 빨갛게
+            if (!v.title) return bad('title');
+            if (v.sid === '+' && !v.sname) return bad('sname');
+            if (!v.cat) return bad('cat');
+            if (v.cat === '+' && !v.bname) return bad('bname');
             done(v);
         });
         setTimeout(() => F('title').focus(), 60);
@@ -669,10 +671,12 @@ async function render() {
     if (POST) return renderPost();
     if (ONLY) {   // bang 메뉴: 보기 설정 · 상태창 (모든 글 · 케덕 백업 공통)
         back.hidden = true; root.querySelector('#cv-fab').hidden = true;
-        title.textContent = ONLY === 'view' ? '보기 설정' : '상태창';
+        title.textContent = { view: '보기 설정', hl: '형광펜', hearts: '하트' }[ONLY] || '상태창';
         main.innerHTML = '<p class="cv-empty">불러오는 중…</p>';
         st.idx = await (await R()).readJSON(IDX, { rooms: {} }).catch(() => ({ rooms: {} }));
         if (ONLY === 'view') { if (st.idx.view) VIEW = st.idx.view; viewLoaded = Promise.resolve(); applyView.mine = true; applyView(); main.innerHTML = ''; viewSheet({ page: main }); return; }
+        if (ONLY === 'hl') { st.hlOpen = true; main.innerHTML = homeHl(); applyCols(); applyView(); return; }
+        if (ONLY === 'hearts') { main.innerHTML = await heartsHtml(); applyCols(); applyView(); return; }
         st.skinOpen = true; main.innerHTML = skinBar(); return;
     }
     if (MODE === 'inbox' && !st.room) return renderInbox();
@@ -701,7 +705,7 @@ async function render() {
         main.innerHTML = `
             <section class="cv-list">${rooms.length ? homeCards(rooms)
                 : '<p class="cv-empty">아직 백업이 없어요.<br>아래 [북마크 만들기]부터 해 주세요.</p>'}</section>
-            ${homeHl()}${homeClips()}
+            ${homeClips()}
             <details class="cv-box cv-bm"><summary>북마크 만들기 (아이폰 · 아이패드 사파리)</summary>
                 <ol>
                     <li>아래 <b>[북마크 1 복사]</b> (또는 2)</li>
@@ -795,7 +799,10 @@ async function render() {
             const sds = ts.map(t => st.stMap.get(String(t.id))).filter(Boolean), fd = d => /^\d{4}-\d{2}-\d{2}$/.test(d) ? d.slice(0, 4) + '. ' + (+d.slice(5, 7)) + '. ' + (+d.slice(8)) : d;
             const d1 = sds[0] || '', d2 = sds[sds.length - 1] || '';
             const chars = ts.reduce((a, t) => { const x = view(t); return a + ((x.q && x.q.trim() !== '...' ? x.q : '') + (x.a || '')).replace(/<[^>]*>|```[\s\S]*?```|[*_~]/g, '').replace(/\s+/g, ' ').trim().length; }, 0);
-            epInfo = `<p class="cv-epinfo">${[d1 ? fd(d1) + (d2 && d2 !== d1 ? ' ~ ' + fd(d2) : '') : '', n + '턴', chars.toLocaleString() + '자'].filter(Boolean).map(esc).join('<i>·</i>')}</p>`;
+            const info = [d1 ? fd(d1) + (d2 && d2 !== d1 ? ' ~ ' + fd(d2) : '') : '', n + '턴', chars.toLocaleString() + '자'].filter(Boolean).map(esc).join('<i>·</i>');
+            const hd = document.querySelector('.article-header');   // 글 머리 구분선 위 오른쪽 (본문 말고)
+            if (hd) { let m = hd.querySelector('.ep-meta'); if (!m) { m = document.createElement('div'); m.className = 'ep-meta'; hd.appendChild(m); } m.innerHTML = info; }
+            else epInfo = `<p class="cv-epinfo">${info}</p>`;
         }
         main.innerHTML = epInfo + (MODE === 'inbox' ? `<div class="cv-ibh"><span>${n}턴 남음</span><button type="button" data-act="ibx-ai">AI 제안</button><button type="button" data-act="ibx-all">남은 턴 한 화로</button></div>${aiBox()}` : '') +
             (keys.slice().reverse().map(dayHtml).join('') || `<p class="cv-empty">${MODE === 'inbox' ? '이 방은 다 묶었어요' : '턴이 없어요'}</p>`);
@@ -1881,11 +1888,27 @@ async function clipPoll(prev) {
     }
     st.aiClip = 0; if (!st.room) redrawHome('cv-clips', homeClips());
 }
+// 메뉴 하트: 드림홈 방들의 하트 턴 모아 보기 (방 파일 hearts · 최근 것 위)
+async function heartsHtml() {
+    const repo = await R(), rooms = Object.entries((st.idx && st.idx.rooms) || {});
+    const all = (await Promise.all(rooms.map(async ([u, r]) => {
+        const d = await repo.readJSON(roomPath(u), null).catch(() => null);
+        return Object.entries((d && d.hearts) || {}).map(([id, h]) => ({ u, id, k: h.k || '', d: h.d, x: h.x || '', name: r.memo || r.char || '' }));
+    }))).flat().sort((a, b) => b.k < a.k ? -1 : 1);
+    return `<p class="cv-hint">${all.length}개 · 방에서 턴을 두 번 눌러 하트를 누르면 여기 모여요 · 누르면 그 턴으로</p>` +
+        all.map(h => `<button class="cv-hit" data-act="hgo" data-v="${esc(h.u + '|' + h.id)}"><i>${esc(h.d && h.d !== '날짜 없음' ? kDate(h.d) : '')}${h.name ? ' · ' + esc(h.name) : ''}</i><span>${esc(h.x)}</span></button>`).join('');
+}
+// 메뉴(형광펜 · 하트)에서 턴으로: 케덕 백업 화면으로 가서 그 턴 · 글 형광펜이면 그 글
+let JUMP = null;
+function jumpTo(room, tid) {
+    if (/^p:/.test(room)) { location.hash = 'p=' + encodeURIComponent(room.slice(2)); return; }
+    JUMP = { room, tid }; location.hash = 'caveduck';
+}
 async function homeAct(a, b) {
     const id = b.dataset.v;
     if (a === 'hlf') { st.hlF = id; return redrawHome('cv-hls', homeHl()); }
     const h = ((st.idx && st.idx.hl) || []).find(y => y.id === id), c = st.clips && (st.clips.items || []).find(y => y.id === id);
-    if (a === 'hl-go' && h) return openTurn(h.room, h.tid);
+    if (a === 'hl-go' && h) return ONLY ? jumpTo(h.room, h.tid) : openTurn(h.room, h.tid);
     if (a === 'clip-go' && c) return openTurn(c.room, c.tid);
     if (a === 'hl-del' && h) return work(b, '지우는 중…', async () => { await delHl(id); st.rowOpen = null; redrawHome('cv-hls', homeHl()); });
     if (a === 'hl-swap' && h) return work(b, '저장 중…', async () => { await saveIdx(cur => { const y = (cur.hl || []).find(z => z.id === id); if (y) y.c = y.c === 'p' ? 'm' : 'p'; return cur; }, '케덕 형광펜 색'); redrawHome('cv-hls', homeHl()); });
@@ -2071,13 +2094,13 @@ async function saveEdit() {
         if (val !== el.dataset.orig) { const w = el.closest('.cv-t'); ch.push({ id: w.dataset.tid, part: w.dataset.part, val }); }
     });
     if (!ch.length) { endEdit(); endStyle(); return note(''); }
-    if (POST) return work(root.querySelector('#cv-fab'), '글 저장 중…', async () => {   // 글 하나: 본문 파일 통째로
+    if (POST) {   // 글 하나: 본문 파일 통째로 (✎ 버튼 work 안에서 불림 → 또 work 로 감싸면 스스로 막혀서 저장 안 됐음)
         const val = ch[ch.length - 1].val, y = window.scrollY;
         await POST.hooks.save(val);
         POST.text = val; st.data.turns[0].data.answer.ko = val;
         endEdit(true); endStyle(true); await render(); window.scrollTo(0, y);
-        note('저장했어요');
-    });
+        return note('저장했어요');
+    }
     if (!canW()) return note(noTok());
     const y = window.scrollY;
     note('저장 중…');
@@ -2880,6 +2903,7 @@ export function init(opt) {
         if (a === 'clip') return work(b, '상자에 넣는 중…', () => addClip(b.dataset.v));
         if (a === 'theart') { const x = st.tsel; if (!x) return; const tid = x.key.split('|')[0]; return work(b, '저장 중…', async () => { await toggleHeart(tid); popDone(); note((st.data.hearts || {})[tid] ? '이 턴에 ♥ · 위 ♥ 칸에 모여요' : '♥ 뺐어요'); }); }
         if (a === 'hlm' || a === 'hlp') return work(b, '형광펜 칠하는 중…', () => addHl(a === 'hlm' ? 'm' : 'p'));
+        if (a === 'hgo') { const v = b.dataset.v, i = v.indexOf('|'); return jumpTo(v.slice(0, i), v.slice(i + 1)); }
         if (['hlf', 'hl-go', 'clip-go', 'hl-del', 'hl-swap', 'clip-del', 'clip-swap', 'clip-ai'].includes(a)) return homeAct(a, b);
         if (a === 'tmem') return work(b, '시온 기억 저장 중…', async () => {
             if (!st.cm) await loadCm();
@@ -2966,5 +2990,6 @@ export function init(opt) {
             return work(b, '케덕 백업 저장 중…', async () => { pk = await branchOf(pk); const r = await save(pk); ta.value = ''; note(`저장했어요 · 새로 ${r.added}턴${r.changed ? ` · 바뀐 ${r.changed}턴` : ''} · 중복 ${r.same}턴`); st.room = pk.uuid; st.data = null; st.open = null; st.onlyM = null; st.openFor = null; await render(); });
         }
     });
-    render();
+    if (JUMP && !ONLY && !MODE && !SRC && !POST) { const j = JUMP; JUMP = null; openTurn(j.room, j.tid); }
+    else render();
 }

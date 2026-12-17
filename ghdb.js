@@ -283,17 +283,21 @@
         for (var attempt = 0; attempt < 4; attempt++) {
             var ref = await this.api('/git/ref/heads/' + BRANCH, { onWait: onWait });
             var head = ref.object.sha;
-            var baseTree = (await this.api('/git/commits/' + head, { onWait: onWait })).tree.sha;
+            // 한꺼번에 (하나씩 기다리면 느림): 커밋 정보 · 고칠 JSON 읽기 · 글 잠그기
+            var self = this, jks = Object.keys(json), tks = Object.keys(text);
+            var got = await Promise.all([
+                this.api('/git/commits/' + head, { onWait: onWait }),
+                Promise.all(jks.map(function (jp) { return self.readJSON(jp, json[jp].fallback, head); })),
+                Promise.all(tks.map(function (tp) { return sealText(tp, text[tp]); }))
+            ]);
+            var baseTree = got[0].tree.sha;
             var tree = [];
             for (var p in files) tree.push({ path: p, mode: '100644', type: 'blob', sha: files[p] });
-            for (var tp in text) tree.push({ path: tp, mode: '100644', type: 'blob', content: await sealText(tp, text[tp]) });
+            tks.forEach(function (tp, i) { tree.push({ path: tp, mode: '100644', type: 'blob', content: got[2][i] }); });
             var results = {};
-            for (var jp in json) {
-                var cur = await this.readJSON(jp, json[jp].fallback, head);
-                var next = json[jp].mutate(JSON.parse(JSON.stringify(cur)));
-                results[jp] = next;
-                tree.push({ path: jp, mode: '100644', type: 'blob', content: await sealText(jp, JSON.stringify(next, null, 1) + '\n') });
-            }
+            jks.forEach(function (jp, i) { results[jp] = json[jp].mutate(JSON.parse(JSON.stringify(got[1][i]))); });
+            var sealed = await Promise.all(jks.map(function (jp) { return sealText(jp, JSON.stringify(results[jp], null, 1) + '\n'); }));
+            jks.forEach(function (jp, i) { tree.push({ path: jp, mode: '100644', type: 'blob', content: sealed[i] }); });
             try {
                 var newTree = await this.api('/git/trees', { method: 'POST', body: { base_tree: baseTree, tree: tree }, onWait: onWait });
                 var newCommit = await this.api('/git/commits', { method: 'POST', body: { message: safeMsg(message), tree: newTree.sha, parents: [head] }, onWait: onWait });

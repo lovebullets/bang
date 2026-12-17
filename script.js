@@ -33,6 +33,7 @@
         'arrow-right': '<path d="M5 12h14M13 6l6 6-6 6"/>',
         left: '<path d="m15 5-7 7 7 7"/>',
         down: '<path d="m6 9 6 6 6-6"/>',
+        marker: '<path d="m15 5 4 4-9 9H6v-4z"/><path d="M4 20h16"/>',
         heart: '<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>',
         right: '<path d="m9 5 7 7-7 7"/>',
         tag: '<path d="M3.5 12.2V5a1.5 1.5 0 0 1 1.5-1.5h7.2l8.3 8.3a1.5 1.5 0 0 1 0 2.1l-6.4 6.4a1.5 1.5 0 0 1-2.1 0z"/><circle cx="8.5" cy="8.5" r="1.3"/>',
@@ -608,7 +609,8 @@
                     DB = res['data/posts.json'];
                     FOLD = {}; try { localStorage.removeItem('bang_fold'); } catch (er) {}   // 편집에서 정한 펼침 · 접힘이 기준
                     renderSide();
-                    location.hash = '';
+                    renderCats();   // 저장해도 이 화면 그대로
+                    var ok = $('.cats-save'); if (ok) { ok.textContent = '저장됨 ✓'; setTimeout(function () { if (ok.isConnected) ok.textContent = '저장'; }, 1500); }
                 } catch (er) { alert('저장 실패: ' + (er.message || er)); btn.classList.remove('busy'); btn.disabled = false; btn.textContent = '저장'; }
             }
         };
@@ -632,7 +634,7 @@
 
     /* ---------------- 길 찾기 ---------------- */
     /* ---------------- 케덕 백업 (white category/caveduck 복사본 · caveduck/) ---------------- */
-    var CAVE_V = 12, caveFrag = null, CIDX = null;
+    var CAVE_V = 13, caveFrag = null, CIDX = null;
     function loadCidx() {
         if (!window.ghdb) return;
         window.ghdb.repo().readJSON('data/caveduck/index.json', { rooms: {} }).then(function (x) { CIDX = x || { rooms: {} }; renderSide(); markSide(parseHash().route); }).catch(function () {});
@@ -664,7 +666,7 @@
         if (o.route === 'caveduck') return renderCave('');
         var mm = /^main(?:\/(.+))?$/.exec(o.route);   // MAIN · MAIN/달
         if (mm) return renderCave('', { src: 'white', mon: mm[1] || '', mark: o.route });
-        if (o.route === 'view' || o.route === 'skins') return renderCave(o.route);
+        if (o.route === 'view' || o.route === 'skins' || o.route === 'hl' || o.route === 'hearts') return renderCave(o.route);
         var ib = /^inbox(?:\/(.+))?$/.exec(o.route);   // 미분류함 · 미분류함/방
         if (ib) return renderCave('', { inbox: true, room: ib[1] || null, db: DB, mark: 'inbox' });
         if (/^p=/.test(o.route)) return renderPost(o.route.slice(2));

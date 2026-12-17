@@ -176,5 +176,5 @@ button:active:not(:disabled), .write-btn:active, .article-admin-actions a:active
 .cate-fold svg { width: 14px; height: 14px; }
 li.cate-sub--fold > .cate-fold { transform: rotate(-90deg); }
 /* 화 글: 이야기 날짜 · 턴 · 글자 수 = 구분선 위 오른쪽 */
-.article-header .ep-meta { align-self: flex-end; flex: none; font-size: 11px; color: var(--color-font-sub); white-space: nowrap; }
+.article-header .ep-meta { align-self: flex-end; flex: none; font-size: var(--font-size-xs); color: var(--color-font-sub); white-space: nowrap; }
 .article-header .ep-meta i { font-style: normal; margin: 0 5px; opacity: .6; }

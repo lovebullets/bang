@@ -667,3 +667,6 @@ html[data-theme="dark"] .cv-vd-color .cv-x .t-p { color: #f3a5c3; }
 .cv-askc label.bad span { color: #e5484d; }
 .cv-askc label.bad input, .cv-askc label.bad select { box-shadow: 0 0 0 2px #e5484d; animation: cvShake .3s; }
 @keyframes cvShake { 25% { translate: -4px 0; } 75% { translate: 4px 0; } }
+
+/* 화 글: 턴 정보(두 번 누르면) = 글 머리 날짜 · 카테고리와 같은 크기 */
+.cv-epm .cv-t > i { font-size: var(--font-size-xs, 11px); min-height: 22px; }

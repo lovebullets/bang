@@ -60,7 +60,11 @@
             '→ Permissions: Contents = Read and write, Actions = Read and write\n\n' +
             '만든 토큰을 붙여 넣어 주세요.'
         );
-        if (t && t.trim()) { setToken(t.trim()); updateKeyIcon(); return t.trim(); }
+        if (t && t.trim()) {
+            setToken(t.trim()); updateKeyIcon();
+            if (window.vault && window.vault.afterToken) window.vault.afterToken();   // 방패 바로 보이기 · 잠금 전이면 설정 화면 열기
+            return t.trim();
+        }
         return '';
     }
     function requireToken() {

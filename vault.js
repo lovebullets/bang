@@ -532,6 +532,7 @@
         },
         openText: async function (bytes) { return new TextDecoder().decode(await window.vault.open(bytes)); },
         pageUrl: pageUrl,           // 잠긴 파일 경로 → 화면에서 푼 blob 주소 (Promise)
+        afterToken: function () { updateButton(); if (!cfg && token()) setTimeout(setup, 300); },   // 토큰을 넣은 직후 (ghdb.js)
         lock: lockNow,
         open_panel: openPanel
     };

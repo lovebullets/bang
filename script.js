@@ -314,6 +314,10 @@
         var sb = $('#sb--1');
         $$('.hd-btn, .sb-btn').forEach(function (b) { b.addEventListener('click', function () { sb.classList.toggle('active'); }); });
         $$('.sb-close-btn, .sidebar-overlay').forEach(function (b) { b.addEventListener('click', function () { sb.classList.remove('active'); }); });
+        // 방패 · 자물쇠: 휴대폰(900px 이하)에서는 사이드바가 숨어 있으니 위쪽 프로필 아래로 옮김
+        var acts = $('.hd-acts'), actsHome = acts.parentNode, mq = window.matchMedia('(max-width: 900px)');
+        var placeActs = function () { (mq.matches ? $('.profile-m') : actsHome).appendChild(acts); };
+        if (mq.addEventListener) mq.addEventListener('change', placeActs); placeActs();
         var top = $('.top-btn');
         top.addEventListener('click', function () { window.scrollTo({ top: 0, behavior: 'smooth' }); });
         var onScroll = function () { top.style.display = window.scrollY > 150 ? 'flex' : 'none'; };

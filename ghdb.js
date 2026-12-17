@@ -83,7 +83,7 @@
         var msg = '';
         try { msg = (await res.json()).message || ''; } catch (e) {}
         if (res.status === 401) { setToken(''); updateKeyIcon(); msg = '토큰이 올바르지 않거나 만료됐어요. 다시 넣어 주세요.'; }
-        else if (res.status === 403 && /not accessible by personal access token/i.test(msg)) msg = '이 토큰엔 bang 저장소 쓰기 권한이 없어요. 자물쇠 → 해제 후, lovebullets 계정에서 만든 토큰(저장소 bang · Contents 읽기/쓰기) 또는 클래식 토큰(repo)을 넣어 주세요.';
+        else if (res.status === 403 && /not accessible by personal access token/i.test(msg)) msg = '이 토큰엔 bang 저장소 쓰기 권한이 없어요. 자물쇠 → 드림홈 칸에 lovebullets 계정에서 만든 토큰(저장소 bang · Contents 읽기/쓰기)을 넣어 주세요. (갠홈 토큰은 갠홈 칸에)';
         var err = new Error(what + ' 실패 (' + res.status + ') ' + msg);
         err.status = res.status;
         return err;
@@ -140,7 +140,7 @@
               '<div style="font-size:12.5px;font-weight:600;margin-bottom:12px">다른 기기</div>' +
               '<div id="gh-qr" style="display:flex;justify-content:center;min-height:200px;align-items:center"></div>' +
               '<div style="display:flex;justify-content:space-between;margin-top:16px;padding-top:12px;border-top:1px solid rgba(0,0,0,.08)">' +
-                '<button data-k="off" style="background:none;border:none;color:inherit;opacity:.6;font:inherit;font-size:11px;cursor:pointer">해제</button>' +
+                '<span></span>' +
                 '<button data-k="close" style="background:none;border:none;color:inherit;font-weight:600;font:inherit;font-size:11.5px;cursor:pointer">닫기</button>' +
               '</div>' +
             '</div>';
@@ -157,7 +157,53 @@
             if (box) box.innerHTML = qr.createSvgTag({ cellSize: 4, margin: 2, scalable: true }).replace('<svg ', '<svg style="width:200px;height:200px" ');
         });
     }
-    function onKeyClick() { if (getToken()) keyPanel(); else askToken(); }
+    // 자물쇠 → 토큰 두 칸: 드림홈(bang) 글쓰기 · 갠홈(white) MAIN 고치기 (따로 저장 · 섞이면 403)
+    var WTK = 'white_gh_token';
+    function wTok() { try { return localStorage.getItem(WTK) || ''; } catch (e) { return ''; } }
+    function setWTok(t) { try { t ? localStorage.setItem(WTK, t) : localStorage.removeItem(WTK); } catch (e) {} }
+    function tokPanel() {
+        var old = document.getElementById('gh-key-panel'); if (old) old.remove();
+        var bg = document.createElement('div');
+        bg.id = 'gh-key-panel';
+        bg.style.cssText = 'position:fixed;inset:0;z-index:30000;background:rgba(0,0,0,.25);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;padding:20px;';
+        var tail = function (t) { return t ? '들어 있음 ··· ' + t.slice(-4) : '없음'; };
+        var row = function (k, name, sub, t) {
+            return '<div style="text-align:left;padding:12px 0;border-top:1px solid rgba(128,128,128,.18)">' +
+                '<div style="display:flex;align-items:baseline;gap:6px;white-space:nowrap"><b style="font-size:12.5px">' + name + '</b><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;font-size:11px;opacity:.55">' + sub + '</span>' +
+                '<span data-st="' + k + '" style="font-size:11px;opacity:.7">' + tail(t) + '</span></div>' +
+                '<div style="display:flex;gap:6px;margin-top:8px;align-items:center">' +
+                    '<span style="flex:1;min-width:0;height:30px;overflow:hidden;border-radius:8px;background:rgba(120,120,128,.12)"><input data-in="' + k + '" type="password" autocomplete="off" placeholder="' + (t ? '새 토큰으로 바꾸기' : '토큰 붙여 넣기') + '" style="display:block;width:calc(100% / .8125);height:calc(30px / .8125);padding:0 12px;border:0;background:transparent;color:inherit;font:inherit;font-size:16px;outline:none;transform:scale(.8125);transform-origin:0 0"></span>' +
+                    '<button data-k="save-' + k + '" style="flex:none;height:30px;padding:0 12px;border:0;border-radius:8px;background:currentColor;cursor:pointer"><span style="color:var(--back-color,#fff);font-size:12px;font-weight:600">저장</span></button>' +
+                    (t ? '<button data-k="off-' + k + '" style="flex:none;height:30px;padding:0 8px;border:0;background:none;color:inherit;opacity:.6;font:inherit;font-size:11.5px;cursor:pointer">해제</button>' : '') +
+                '</div></div>';
+        };
+        bg.innerHTML =
+            '<div style="background:var(--back-color,#fff);color:var(--main-color,#333);border-radius:12px;padding:18px 18px 12px;max-width:340px;width:100%;box-shadow:0 14px 40px rgba(0,0,0,.14);font-size:13px">' +
+              '<div style="font-size:13px;font-weight:600;margin-bottom:4px">GitHub 토큰</div>' +
+              '<div style="font-size:11px;opacity:.6;line-height:1.5;margin-bottom:10px">저장소마다 따로 넣어요. 세분화 토큰은 그 저장소를 가진 계정에서 만들어야 해요 (Contents 읽기/쓰기).</div>' +
+              row('bang', '드림홈', REPO + ' · 글쓰기', getToken()) +
+              row('white', '갠홈', 'white · MAIN 고치기', wTok()) +
+              '<div style="display:flex;justify-content:space-between;padding-top:10px;border-top:1px solid rgba(128,128,128,.18)">' +
+                '<span></span>' +
+                '<button data-k="close" style="background:none;border:none;color:inherit;font:inherit;font-weight:600;font-size:12px;cursor:pointer">닫기</button>' +
+              '</div>' +
+            '</div>';
+        document.body.appendChild(bg);
+        bg.addEventListener('click', function (e) {
+            var b = e.target.closest ? e.target.closest('[data-k]') : null, k = b && b.getAttribute('data-k');
+            if (e.target === bg || k === 'close') return bg.remove();
+            if (k === 'save-bang' || k === 'save-white') {
+                var w = k === 'save-white', v = (bg.querySelector('[data-in="' + (w ? 'white' : 'bang') + '"]').value || '').trim();
+                if (!v) return;
+                if (w) setWTok(v); else { setToken(v); updateKeyIcon(); if (window.vault && window.vault.afterToken) window.vault.afterToken(); }
+                b.querySelector('span').textContent = '저장됨';
+                setTimeout(tokPanel, 500);
+            }
+            if (k === 'off-bang' && confirm('드림홈 토큰을 이 기기에서 지울까요?')) { setToken(''); updateKeyIcon(); tokPanel(); }
+            if (k === 'off-white' && confirm('갠홈 토큰을 이 기기에서 지울까요?')) { setWTok(''); tokPanel(); }
+        });
+    }
+    function onKeyClick() { tokPanel(); }
     document.addEventListener('DOMContentLoaded', function () {
         var btn = document.getElementById('btn-key');
         if (btn) { btn.addEventListener('click', onKeyClick); updateKeyIcon(); }

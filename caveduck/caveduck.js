@@ -8,13 +8,25 @@
 import { esc, KDOW } from './common.js?v=1';
 
 const CAVE = /^https:\/\/([a-z0-9-]+\.)?caveduck\.io$/;
-const IDX = 'data/caveduck/index.json';
-const roomPath = uuid => `data/caveduck/${uuid}.json`;
+const LOCAL = 'data/caveduck/', LIDX = LOCAL + 'index.json';   // 드림홈 자기 백업 · 보기 설정은 늘 여기
+let CB = LOCAL, IDX = LIDX;   // MAIN 이면 white 의 minjung/caveduck/ (setSrc)
+const roomPath = uuid => `${CB}${uuid}.json`;
+import { white } from './white.js?v=1';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 let root, main, st = { room: null, data: null, idx: null };
 
 // 저장소: 사이트 저장소(white)의 data/caveduck/ 폴더 (잠금 대상 · 암호화)
-const R = async () => window.ghdb.repo();
+let SRC = null, FIX = false;   // SRC: MAIN(white 저장소 · white.js) · FIX: 방 하나 고정(메인 방 · 뒤로 · 방 지우기 없음)
+const R = async () => SRC ? SRC.repo : window.ghdb.repo();
+const LR = async () => window.ghdb.repo();   // 보기 설정 · 프사 사진: 늘 드림홈
+const canW = () => {
+    if (!SRC) return !!(window.ghdb && window.ghdb.hasToken());
+    if (!SRC.hasToken()) { const t = prompt('MAIN 을 고치려면 white(갠홈) 저장소 GitHub 토큰이 필요해요\n(usagiarchiving/white · Contents 읽기/쓰기)\n토큰 붙여넣기:'); if (t) { SRC.setToken(t); note(''); } }
+    return SRC.hasToken();
+};
+const noTok = () => SRC ? 'white 토큰이 없어요' : '이 기기에 GitHub 토큰이 없어요';
+let LV = null;   // MAIN 일 때 드림홈 색인 (보기 설정 · 색 · 저장한 설정)
+const vIdx = () => SRC ? LV : st.idx;
 
 /* ---------------- 턴 → 글 (grab.js 와 같게) ---------------- */
 function pick(obj, prefer) {
@@ -108,7 +120,7 @@ const tKey = t => { const s = kst(t.at); return (s || '9999') + '|' + String(t.i
    턴은 달별 파일(data/caveduck/<방>/<YYYY-MM>.json · 케덕에 저장된 실제 날짜 기준) → 백업할 때 바뀐 달만 다시 저장
    글(내 말 · 답 · 상태창 값)은 그대로, 매 턴 반복되는 글 아닌 것만 덜어 냄 (slim) · 케덕 장기기억 요약은 바뀔 때만 */
 const monthOf = t => (kst(t.at) || '').slice(0, 7) || 'none';
-const monthPath = (uuid, m) => `data/caveduck/${uuid}/${m}.json`;
+const monthPath = (uuid, m) => `${CB}${uuid}/${m}.json`;
 const DROP = ['stream_request_id', 'client_request_id', 'original_answer_length', 'original_ltm_length', 'original_stm_length', 'player_widget_template_original_lengths', 'post_process_completed', 'dice_rolled', 'ltm_cadence', 'player_widget_template', 'player_widget_template_labels'];
 function slim(d) {
     if (!d || typeof d !== 'object') return d;
@@ -170,7 +182,7 @@ const save = (pk, onProg) => saveIn(pk, onProg);
 const sigOf = t => { const x = textOf(t.data || {}), s = ((x.q || '') + '\u0001' + (x.a || '')).replace(/\s+/g, ' ').trim(); return s.length >= 20 ? s : ''; };
 async function saveIn(pk, onProg) {
     if (!pk || pk.type !== 'cvd-data' || !UUID.test(pk.uuid || '') || !Array.isArray(pk.turns)) throw new Error('케덕 백업 내용이 아니에요');
-    if (!window.ghdb || !window.ghdb.hasToken()) throw new Error('이 기기에 GitHub 토큰이 없어요');
+    if (!canW()) throw new Error(noTok());
     const repo = (await R()), now = new Date().toISOString(), uuid = pk.uuid;
     const resM = {};   // 달별로 따로 셈 (커밋이 다시 시도돼도 두 번 안 셈)
     // 받은 턴 다듬기 (상태창 틀은 방에 하나만)
@@ -351,7 +363,7 @@ async function copy(t) {
 /* ---------------- 화면 ---------------- */
 async function render() {
     const back = root.querySelector('#cv-back'), title = root.querySelector('#cv-title');
-    back.hidden = !st.room;
+    back.hidden = !st.room || FIX;
     root.querySelector('#cv-fab').hidden = !st.room;
     if (st.editing) endEdit();
     if (st.styling) endStyle();
@@ -363,6 +375,22 @@ async function render() {
         st.idx = await (await R()).readJSON(IDX, { rooms: {} }).catch(() => ({ rooms: {} }));
         if (ONLY === 'view') { if (st.idx.view) VIEW = st.idx.view; viewLoaded = Promise.resolve(); applyView.mine = true; applyView(); main.innerHTML = ''; viewSheet({ page: main }); return; }
         st.skinOpen = true; main.innerHTML = skinBar(); return;
+    }
+    if (SRC && !await SRC.ready()) {   // MAIN: white 비밀번호 한 번 (이 기기에 키 기억)
+        back.hidden = true; root.querySelector('#cv-fab').hidden = true; title.textContent = 'MAIN';
+        main.innerHTML = `<form class="cv-box cv-unlock" data-form="white-key"><p>MAIN 은 갠홈(white)의 메인 방을 그대로 보여 줘요<br>갠홈 잠금 비밀번호를 이 기기에서 한 번만 넣어 주세요</p><input type="password" autocomplete="current-password" placeholder="갠홈 비밀번호" required><div class="cv-btns"><button data-v="unlock">열기</button></div></form>`;
+        return;
+    }
+    if (FIX && !st.room) {   // MAIN: 턴 제일 많은 방 = 메인 방
+        title.textContent = 'MAIN';
+        main.innerHTML = '<p class="cv-empty">불러오는 중…</p>';
+        try { st.idx = await (await R()).readJSON(IDX, { rooms: {} }); }
+        catch (er) { main.innerHTML = `<p class="cv-empty">갠홈 백업을 못 불러왔어요<br>${esc(er.message || er)}</p>`; return; }
+        if (!FIX) return;
+        const top = Object.entries((st.idx && st.idx.rooms) || {}).sort((a, b) => (b[1].count || 0) - (a[1].count || 0))[0];
+        if (!top) { main.innerHTML = '<p class="cv-empty">갠홈에 케덕 백업이 아직 없어요</p>'; return; }
+        st.room = top[0];
+        if (!SRC.hasToken()) note('보기만 돼요 · 형광펜 · 하트 · 고치기는 처음 할 때 white 토큰을 물어봐요');
     }
     if (!st.room) {
         title.textContent = '케덕 백업';
@@ -452,10 +480,14 @@ async function render() {
             ${statusHtml(t) || emoHtml(x)}`; }).join('')}
         </details>`;
     const allM = [...new Set([...(fileM.length ? fileM : Object.keys(roomMons(rIdx))), ...months, st.onlyM].filter(Boolean))].sort().reverse(), mk = keys.filter(k => mOf(k) === st.onlyM);
+    if (FIX && fileM.length) {   // 드림홈 사이드바 MAIN 아래 달 목록 (white 가 잠겨 있어서 열어 본 기기에 기억)
+        const ml = JSON.stringify(Object.keys(st.data.months || {}).sort().reverse().map(m => ({ m: m === 'none' ? '날짜 없음' : m, n: (st.data.months[m] || {}).count || 0 })));
+        try { if (localStorage.getItem('bang_main_months') !== ml) { localStorage.setItem('bang_main_months', ml); window.dispatchEvent(new Event('bang-main-months')); } } catch (e) {}
+    }
     const bar = allM.length > 1 ? `<div class="cv-mons cv-mbar">${allM.map(m => `<button data-mon="${esc(m)}"${m === st.onlyM ? ' class="on"' : ''}>${m === '날짜 없음' ? m : `${m.slice(2, 4)}.${+m.slice(5, 7)}월`}</button>`).join('')}</div>` : '';
     main.innerHTML = toolsHtml() + memBox() + bar + `<div class="cv-mhead"><span>${esc(char)} · ${mk.length}일 · ${mk.reduce((a, k) => a + groups.get(k).length, 0)}턴</span><button class="cv-sort" data-act="sort" aria-label="정렬 바꾸기">${SVG.sort}<b>${sortOld() ? '오래된순' : '최신순'}</b></button></div>` +
         ((sortOld() ? mk.slice().reverse() : mk).map(dayHtml).join('') || '<p class="cv-empty">이 달엔 턴이 없어요</p>') +
-        `<div class="cv-btns cv-roomdel"><button class="sub" data-act="del-room">이 방 백업 전부 지우기</button></div>`;
+        (FIX ? '' : `<div class="cv-btns cv-roomdel"><button class="sub" data-act="del-room">이 방 백업 전부 지우기</button></div>`);
     if (st.pick) markPick();
     if (st.msel) markSel();
     applyCols(); applyView();
@@ -901,7 +933,7 @@ async function jump(id) {
     });
 }
 async function saveRoom(fn, msg) {
-    if (!window.ghdb.hasToken()) throw new Error('이 기기에 GitHub 토큰이 없어요');
+    if (!canW()) throw new Error(noTok());
     const p = roomPath(st.room), uuid = st.room;
     const out = await (await R()).commit(msg, {}, { [p]: { fallback: null, mutate: cur => { cur = cur || { uuid }; fn(cur); return cur; } } });
     ['hearts', 'eps', 'ltmEdit', 'ltmHide'].forEach(k => { st.data[k] = out[p][k]; });
@@ -1128,8 +1160,13 @@ async function skinSave(form) {
 }
 // 날 · 메모리 정렬 (이 기기 기억): 최신순(기본) / 오래된순
 const sortOld = () => { try { return localStorage.getItem('cvd_sort') === 'old'; } catch (e) { return false; } };
-async function saveIdx(fn, msg) {
-    if (!window.ghdb.hasToken()) throw new Error('이 기기에 GitHub 토큰이 없어요');
+async function saveIdx(fn, msg, loc) {
+    if (loc && SRC) {   // MAIN 에서 보기 설정 · 색 → 드림홈 색인
+        if (!canW()) throw new Error(noTok());
+        const out = await (await LR()).commit(msg, {}, { [LIDX]: { fallback: { rooms: {} }, mutate: cur => fn(cur || { rooms: {} }) } });
+        LV = out[LIDX]; return;
+    }
+    if (!canW()) throw new Error(noTok());
     const out = await (await R()).commit(msg, {}, { [IDX]: { fallback: { rooms: {} }, mutate: cur => fn(cur || { rooms: {} }) } });
     st.idx = out[IDX];
 }
@@ -1138,7 +1175,7 @@ async function saveIdx(fn, msg) {
    케덕 '대화 메모리'(자동요약 · inline_long_term_memory) 최신본을 [날짜] · [이름] 칸으로 나눠 보여 줌
    고른 칸만 드림홈 시온 기억(사이트 저장소 minjung/letters.json cave_mem)에 그대로 넣음 (AI 안 씀 · 글 안 바꿈)
    letter.py memory() 가 '# 케덕에서 있었던 일' 로 시온한테 붙여 줌 */
-const LETTERS = 'data/caveduck/letters.json';
+let LETTERS = LOCAL + 'letters.json';
 function latestLtm() {
     const t = [...(st.data.turns || [])].reverse().find(x => x.data && typeof x.data.inline_long_term_memory === 'string' && x.data.inline_long_term_memory.trim());
     return t ? t.data.inline_long_term_memory : '';
@@ -1239,7 +1276,7 @@ function memBox() {
     </details>`;
 }
 async function loadCm() {
-    const L = await window.ghdb.repo().readJSON(LETTERS, {}).catch(() => ({}));
+    const L = await (await R()).readJSON(LETTERS, {}).catch(() => ({}));
     st.cm = (L.cave_mem || []).filter(x => x && x.room === st.room);
 }
 const bare = x => { const o = Object.assign({}, x); ['room', 'char', 'key', 'at'].forEach(k => delete o[k]); return o; };
@@ -1274,7 +1311,7 @@ function memPlan(list, room, key, entry) {
     const sub = x => x.type !== 'turns' && nrm(x.text) && t.includes(nrm(x.text));
     return { skip: mine.find(x => x.type !== 'turns' && !sub(x) && nrm(x.text).includes(t)) || null, drop: mine.filter(sub) };
 }
-async function memFull(key) { const m = await window.ghdb.repo().readJSON(MEMF, { items: {} }).catch(() => ({ items: {} })); const x = (m.items || {})[st.room + '|' + key]; return x ? x.text : null; }
+async function memFull(key) { const m = await (await R()).readJSON(MEMF, { items: {} }).catch(() => ({ items: {} })); const x = (m.items || {})[st.room + '|' + key]; return x ? x.text : null; }
 async function toggleMem(key) {
     const sec = ltmItems().find(x => x.key === key); if (!sec) return;
     const h = st.cm.find(y => y.key === key), off = h && h.text === sec.text;
@@ -1283,9 +1320,9 @@ async function toggleMem(key) {
 }
 // 시온 기억(letters.json cave_mem)에 넣기/빼기 · entry 가 null 이면 뺌
 // 턴 기억(type turns)은 원문을 mem.json 에 따로 (letters.json 은 가볍게 · letter.py 가 얘기 나올 때만 읽음)
-const MEMF = 'data/caveduck/mem.json';
+let MEMF = LOCAL + 'mem.json';
 async function putMem(key, entry, title, full) {
-    if (!window.ghdb.hasToken()) throw new Error('이 기기에 GitHub 토큰이 없어요');
+    if (!canW()) throw new Error(noTok());
     const room = st.room, char = st.data.char || '', at = new Date().toISOString();
     const old = (st.cm || []).find(y => y.key === key);
     const j = {};
@@ -1304,7 +1341,7 @@ async function putMem(key, entry, title, full) {
         cur.cave_mem = list.sort((a, b) => (a.d || '9') < (b.d || '9') ? -1 : 1);
         return cur;
     } };
-    const out = await window.ghdb.repo().commit(`케덕 기억 ${entry ? '넣음' : '뺌'} ${title}`, {}, j);
+    const out = await (await R()).commit(`케덕 기억 ${entry ? '넣음' : '뺌'} ${title}`, {}, j);
     st.cm = (out[LETTERS].cave_mem || []).filter(x => x && x.room === room);
     note(entry ? `시온 기억에 넣었어요 · ${title}` : `뺐어요 · ${title}`);
 }
@@ -1410,10 +1447,10 @@ async function memSelPut() {
     redrawMem();
 }
 // 모은 글 상자 (data/caveduck/clips.json): 기억 · 대사 예시 → 첫 화면에서 AI(무료 키)가 분류 → letter.py 가 시온한테
-const CLIPS = 'data/caveduck/clips.json';
+let CLIPS = LOCAL + 'clips.json';
 async function addClip(want) {
     const x = st.tsel; if (!x) return;
-    if (!window.ghdb.hasToken()) throw new Error('이 기기에 GitHub 토큰이 없어요');
+    if (!canW()) throw new Error(noTok());
     const [tid, part] = x.key.split('|'), room = st.room, char = st.data.char || '';
     if (want === 'mem') {   // 이미 시온 기억(케덕 메모리 · 고른 부분)에 있는 글이면 또 안 넣음
         if (!st.cm) await loadCm().catch(() => {});
@@ -1685,7 +1722,7 @@ async function saveEdit() {
         if (val !== el.dataset.orig) { const w = el.closest('.cv-t'); ch.push({ id: w.dataset.tid, part: w.dataset.part, val }); }
     });
     if (!ch.length) { endEdit(); endStyle(); return note(''); }
-    if (!window.ghdb.hasToken()) return note('이 기기에 GitHub 토큰이 없어요');
+    if (!canW()) return note(noTok());
     const y = window.scrollY;
     note('저장 중…');
     try {
@@ -1893,7 +1930,7 @@ const SW = { bg: ['#E1F9F1', '#eef8f3', '#C4F0E9', '#FDEDF4', '#fdf2f6', '#FFF3A
 let COLS = (() => { try { return JSON.parse(localStorage.getItem('cvd_colors') || '{}'); } catch (e) { return {}; } })();
 const colOf = k => Object.assign({}, COLDEF[k], COLS[k] || {});
 function applyCols() {
-    if (st.idx && st.idx.colors && !applyCols.mine) COLS = st.idx.colors;
+    if (vIdx() && vIdx().colors && !applyCols.mine) COLS = vIdx().colors;
     const m = colOf('m'), p = colOf('p'), h = colOf('hl');
     MP.m = `color:${m.fg};background-color:${m.bg};padding:0 2px;border-radius:3px`; MP.p = `color:${p.fg};background-color:${p.bg};padding:0 2px;border-radius:3px`;
     WRAP.m = [`<span style="${MP.m}">`, '</span>']; WRAP.p = [`<span style="${MP.p}">`, '</span>'];
@@ -1919,7 +1956,7 @@ function colorSheet(k) {
         w.classList.add('out'); setTimeout(() => w.remove(), 170); document.removeEventListener('pointerdown', away, true);
         if (JSON.stringify(COLS[k] || null) === before) return;
         try { localStorage.setItem('cvd_colors', JSON.stringify(COLS)); } catch (e) {}
-        if (window.ghdb.hasToken()) { const cols = COLS; await saveIdx(cur => { cur.colors = cols; return cur; }, '케덕 백업: 색 바꿈').catch(() => {}); }
+        if (window.ghdb.hasToken()) { const cols = COLS; await saveIdx(cur => { cur.colors = cols; return cur; }, '케덕 백업: 색 바꿈', 1).catch(() => {}); }
         note(`${COLNAME[k]} 색 바꿨어요`);
     };
     const away = e => { if (!w.contains(e.target)) close(); };
@@ -1960,7 +1997,7 @@ const IMG_MD = /^!\[([^\]]*)\]\(([^)\s]+)\)$/;
 const figHtml = (u, cap, pb, ls) => `<figure class="tx-fig${pb || ''}" data-l="${ls}">${/^(https?:\/\/|data\/images\/)/.test(u) ? `<img data-src="${esc(u)}" alt="">` : ''}${cap ? `<figcaption>${esc(cap)}</figcaption>` : ''}</figure>`;
 let viewLoaded = null;
 function loadView() {
-    if (!viewLoaded) viewLoaded = (async () => { try { const idx = await (await R()).readJSON(IDX, { rooms: {} }); if (!st.idx) st.idx = idx; if (idx && idx.view) VIEW = idx.view; } catch (e) {} })();
+    if (!viewLoaded) viewLoaded = (async () => { try { const idx = await (await LR()).readJSON(LIDX, { rooms: {} }); if (SRC) LV = idx; else if (!st.idx) st.idx = idx; if (idx && idx.view) VIEW = idx.view; } catch (e) {} })();
     return viewLoaded;
 }
 function postBase(post) {
@@ -2001,7 +2038,7 @@ export async function postViewSheet(post, onSave) {
         const imgs = JSON.stringify(v.imgs || []) !== JSON.stringify(G.imgs || []);
         VIEW = Object.assign({}, G); if (v.imgs) VIEW.imgs = v.imgs;
         const diff = {}; Object.keys(v).forEach(k => { if (k !== 'imgs' && k !== 'set' && JSON.stringify(v[k]) !== JSON.stringify(base[k])) diff[k] = v[k]; });
-        if (imgs && window.ghdb && window.ghdb.hasToken()) { const im = VIEW.imgs; await saveIdx(cur => { cur.view = Object.assign({}, cur.view || {}, { imgs: im }); return cur; }, '보기 설정: 사진').catch(() => {}); }
+        if (imgs && window.ghdb && window.ghdb.hasToken()) { const im = VIEW.imgs; await saveIdx(cur => { cur.view = Object.assign({}, cur.view || {}, { imgs: im }); return cur; }, '보기 설정: 사진', 1).catch(() => {}); }
         if (JSON.stringify(diff) !== JSON.stringify(post.view || {})) await onSave(diff);
     } });
 }
@@ -2031,7 +2068,7 @@ function inkOn(hex) {
 }
 function applyView(el) {
     el = el || root; if (!el) return;
-    if (el === root && st.idx && st.idx.view && !applyView.mine) VIEW = st.idx.view;
+    if (el === root && vIdx() && vIdx().view && !applyView.mine) VIEW = vIdx().view;
     const set = (v, x) => x == null ? el.style.removeProperty(v) : el.style.setProperty(v, x);
     set('--cv-fs', VIEW.fs != null ? VIEW.fs + 'px' : null); set('--cv-lh', VIEW.lh != null ? String(VIEW.lh) : null);
     set('--cv-ls', VIEW.ls ? VIEW.ls + 'em' : null); ['g1', 'gn', 'gd', 'gp', 'g2'].forEach(k => set('--cv-' + k, VIEW[k] != null ? VIEW[k] + 'em' : null)); el.classList.toggle('cv-vgp', VIEW.gp != null);
@@ -2044,11 +2081,11 @@ const VSAMPLE_Q = '[김민정: 거의 다 왔어!\n5분만]\n*문을 열고 들�
 const VSAMPLE = '*시온이 커피잔을 내려놓고 창밖을 본다. 햇살이 테이블 위로 길게 늘어진다.*\n*잠깐 말이 없다가, 민정 쪽으로 고개를 돌린다.*\n\n"오늘은 좀 늦었네."\n"기다렸어. 많이."\n*그가 웃으며 의자를 빼 준다.*\n[하시온: 천천히 와. 안 가]';
 const vprevIn = () => `<div class="cv-t me" style="--hm:'21:04'"><div class="cv-x">${fmt(VSAMPLE_Q)}</div></div><div class="cv-t" style="--hm:'21:05'"><div class="cv-x">${fmt(VSAMPLE)}</div></div>`;
 // 저장한 보기 설정: 색인 viewSets [{id, name, v, at}] · v = 그때 VIEW (올린 사진 목록 · 고른 세트 표시는 빼고)
-const vSets = () => (st.idx && st.idx.viewSets) || [];
+const vSets = () => (vIdx() && vIdx().viewSets) || [];
 const vSnap = () => { const v = JSON.parse(JSON.stringify(VIEW)); delete v.imgs; delete v.set; return v; };
 async function setAct(act, id, redraw) {
     if (!window.ghdb || !window.ghdb.hasToken()) return note('이 기기에 GitHub 토큰이 없어요');
-    if (!st.idx) st.idx = await (await R()).readJSON(IDX, { rooms: {} }).catch(() => ({ rooms: {} }));
+    if (SRC) await loadView(); else if (!st.idx) st.idx = await (await R()).readJSON(IDX, { rooms: {} }).catch(() => ({ rooms: {} }));
     const x = vSets().find(s => s.id === id), at = new Date().toISOString();
     if (act === 'use' && x) { VIEW = Object.assign({}, x.v, { imgs: VIEW.imgs, set: x.id }); if (!VIEW.imgs) delete VIEW.imgs; applyView.mine = true; applyView(); redraw(); return note(`'${x.name}' 설정으로 바꿨어요`); }
     let msg = '', fn = null;
@@ -2061,7 +2098,7 @@ async function setAct(act, id, redraw) {
     else if (act === 'ren') { const r = await ask({ title: '이름 바꾸기', fields: [{ label: '이름', value: x.name }], ok: '저장' }); if (!r || !r[0].trim()) return; const nm = r[0].trim().slice(0, 30); fn = list => list.map(s => s.id === id ? Object.assign({}, s, { name: nm }) : s); msg = '이름 바꿈'; }
     else if (act === 'del') { if (!await ask(`저장한 설정 '${x.name}'을 지울까요? (지금 보이는 모양은 그대로)`)) return; fn = list => list.filter(s => s.id !== id); msg = '지움'; if (VIEW.set === id) { VIEW = Object.assign({}, VIEW); delete VIEW.set; } }
     applyView.mine = true;
-    await work(null, '설정 저장 중…', async () => { await saveIdx(cur => { cur.viewSets = fn(cur.viewSets || []); return cur; }, '케덕 백업: 보기 설정 ' + msg); redraw(); note('설정 ' + msg + '했어요'); });
+    await work(null, '설정 저장 중…', async () => { await saveIdx(cur => { cur.viewSets = fn(cur.viewSets || []); return cur; }, '케덕 백업: 보기 설정 ' + msg, 1); redraw(); note('설정 ' + msg + '했어요'); });
 }
 function viewSheet(o = {}) {
     document.querySelectorAll('.cv-vw').forEach(x => x.remove());
@@ -2121,7 +2158,7 @@ function viewSheet(o = {}) {
         try { localStorage.setItem('cvd_view', JSON.stringify(VIEW)); } catch (e) {}
         const o = JSON.parse(before || '{}');
         if (st.room && st.data && ['ds', 'ch', 'av', 'pre'].some(k => JSON.stringify(o[k]) !== JSON.stringify(VIEW[k]))) { const y = window.scrollY; await render(); window.scrollTo(0, y); }   // 말풍선 · 프사 · 이름은 다시 그림
-        if (window.ghdb && window.ghdb.hasToken()) { const v = VIEW; await saveIdx(cur => { cur.view = v; return cur; }, '케덕 백업: 보기 설정').catch(() => {}); }
+        if (window.ghdb && window.ghdb.hasToken()) { const v = VIEW; await saveIdx(cur => { cur.view = v; return cur; }, '케덕 백업: 보기 설정', 1).catch(() => {}); }
         note('보기 설정 저장했어요');
     };
     const away = e => { if (!w.contains(e.target) && !e.target.closest('.cv-crop, .cv-ipk, .cv-ask')) close(); };
@@ -2172,7 +2209,7 @@ function imgPicker(who, pre, done) {
             applyView.mine = true; draw();
             if (window.ghdb.hasToken() && !/^https?:/.test(src)) {   // 저장소에서도 파일 지우고 색인 view 도 바로 저장
                 const v = VIEW; try { localStorage.setItem('cvd_view', JSON.stringify(v)); } catch (er) {}
-                await work(null, '사진 지우는 중…', () => (async () => { const repo = await R(); await repo.commit('케덕 백업: 프사 사진 지움', { [src]: null }, { [IDX]: { fallback: { rooms: {} }, mutate: cur => { cur = cur || { rooms: {} }; cur.view = LOCALV ? Object.assign({}, cur.view || {}, { imgs: v.imgs }) : v; return cur; } } }); })()).catch(() => note('저장소에서 못 지웠어요'));
+                await work(null, '사진 지우는 중…', () => (async () => { const repo = await LR(); await repo.commit('케덕 백업: 프사 사진 지움', { [src]: null }, { [LIDX]: { fallback: { rooms: {} }, mutate: cur => { cur = cur || { rooms: {} }; cur.view = LOCALV ? Object.assign({}, cur.view || {}, { imgs: v.imgs }) : v; return cur; } } }); })()).catch(() => note('저장소에서 못 지웠어요'));
                 if (LOCALIMG[src]) { URL.revokeObjectURL(LOCALIMG[src]); delete LOCALIMG[src]; }
             }
             return;
@@ -2186,7 +2223,7 @@ function imgPicker(who, pre, done) {
             await work(null, '사진 올리는 중…', async () => {
                 const path = 'data/caveduck/img/' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5) + '.jpg';
                 LOCALIMG[path] = URL.createObjectURL(blob);
-                const repo = await R(), sha = await repo.putBlob(new Uint8Array(await blob.arrayBuffer()));
+                const repo = await LR(), sha = await repo.putBlob(new Uint8Array(await blob.arrayBuffer()));
                 await repo.commit('케덕 백업: 프사 사진 올림', { [path]: sha }, {});
                 VIEW = Object.assign({}, VIEW, { imgs: (VIEW.imgs || []).concat(path) }); applyView.mine = true;
                 shut(); done(path);
@@ -2341,8 +2378,21 @@ function sbInit() {
 }
 
 let ONLY = '';
+// 어디 백업을 보나: '' = 드림홈(data/caveduck/) · 'white' = MAIN (갠홈 저장소 메인 방 · 양쪽 같은 파일)
+function setSrc(w) {
+    const nx = w === 'white' ? white : null;
+    if (nx !== SRC) {
+        Object.assign(st, { room: null, data: null, idx: null, open: null, onlyM: null, openFor: null, cm: null, clips: null, pane: null, q: '', res: null, pick: null, msel: null, aiEp: 0, hw: undefined, mt: null, legacy: false });
+        viewLoaded = null; LV = null;
+    }
+    SRC = nx; FIX = !!nx;
+    CB = SRC ? SRC.base : LOCAL; IDX = CB + 'index.json';
+    MEMF = CB + 'mem.json'; CLIPS = CB + 'clips.json'; LETTERS = SRC ? SRC.letters : LOCAL + 'letters.json';
+}
 export function init(opt) {
     ONLY = (opt && opt.only) || '';
+    setSrc(ONLY ? '' : (opt && opt.src) || '');
+    if (FIX) { st.onlyM = (opt && opt.mon) || null; st.openFor = null; }   // #main/2026-01 → 그 달
     root = document.getElementById('cv'); main = root.querySelector('#cv-main');
     listen();
     kbInit();
@@ -2355,6 +2405,12 @@ export function init(opt) {
     });
     root.querySelector('#cv-fabx').addEventListener('click', async () => { if (st.styling && st.dirty.size && !await ask('꾸민 것을 버릴까요?')) return; endEdit(); endStyle(); note(''); });
     root.addEventListener('submit', e => {
+        if (e.target.matches('[data-form="white-key"]')) {
+            e.preventDefault();
+            const f = e.target, pw = f.querySelector('input').value;
+            if (!pw || !SRC) return;
+            return work(f.querySelector('button'), '여는 중…', async () => { await SRC.unlock(pw); f.querySelector('input').value = ''; note(''); await render(); });
+        }
         if (!e.target.matches('[data-form="search"]')) return;
         e.preventDefault();
         if (st.editing) return note('고치는 중이에요 · ✓ 저장이나 ✕ 하고 찾아 주세요');

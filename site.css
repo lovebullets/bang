@@ -125,3 +125,6 @@ i.solar-icon svg { width: var(--svg-m, 16px); height: var(--svg-m, 16px); }
 #tab-m, .top-btn, .cv .cv-fab, .cv .cv-fabx { transition: transform .35s cubic-bezier(.23, 1, .32, 1), opacity .35s ease, border-color var(--transition), background-color var(--transition); }
 html.scroll-down #tab-m { transform: translateY(-100%); }
 html.scroll-down .top-btn, html.scroll-down .cv .cv-fab:not(.on) { transform: translateY(calc(100% + 40px)); opacity: 0; pointer-events: none; }
+
+/* 카테고리: MAIN(갠홈 메인 방) 이 전체 위에 */
+.tt_category { display: flex; flex-direction: column; gap: 6px; }

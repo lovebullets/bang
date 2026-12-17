@@ -22,6 +22,7 @@
         moon: '<path d="M19.5 14.6A7.6 7.6 0 0 1 9.4 4.5a7.6 7.6 0 1 0 10.1 10.1z"/>',
         home: '<path d="M4 10.5 12 4l8 6.5V19a1 1 0 0 1-1 1h-4.5v-5h-5v5H5a1 1 0 0 1-1-1z"/>',
         sliders: '<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>',
+        star: '<path d="M12 3.8l2.5 5.1 5.6.8-4 3.9.9 5.6L12 16.6l-5 2.6.9-5.6-4-3.9 5.6-.8z"/>',
         box: '<rect x="4" y="5" width="16" height="14" rx="2"/><path d="M4 10h16M9 14h6"/>',
         chat: '<path d="M5 5h14a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1h-8l-4 3.5V16H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z"/>',
         document: '<path d="M7 3.5h7l4 4V20a.5.5 0 0 1-.5.5h-10A.5.5 0 0 1 7 20z"/><path d="M14 3.5V8h4M9.5 12.5h5M9.5 16h5"/>',
@@ -106,7 +107,15 @@
             return '<div class="cate-wrap' + cls + '">' + (ic ? '<span class="cate-icon"><i class="solar-icon">' + icon(ic) + '</i></span>' : '') +
                 '<span class="cate-title">' + esc(title) + '</span><span class="cate-cnt">' + n + '</span></div>';
         };
-        var html = '<ul class="tt_category"><li><a class="link_tit" href="#" data-route="">' + wrap(' cate--main', 'folder', '전체', posts.length) + '</a><ul class="category_list">';
+        // MAIN: 갠홈(white) 메인 방 · 달 목록은 MAIN 을 한 번 열면 이 기기에 기억 (white 가 잠겨 있어서)
+        var mons = []; try { mons = JSON.parse(localStorage.getItem('bang_main_months') || '[]'); } catch (e) {}
+        var mainN = mons.reduce(function (a, x) { return a + (x.n || 0); }, 0);
+        var html = '<ul class="tt_category"><li><a class="link_tit" href="#main" data-route="main">' + wrap(' cate--main', 'star', 'MAIN', mainN || '') + '</a>' +
+            (mons.length ? '<ul class="sub_category_list">' + mons.map(function (x) {
+                var lb = /^\d{4}-\d{2}$/.test(x.m) ? x.m.slice(0, 4) + '년 ' + (+x.m.slice(5)) + '월' : x.m;
+                return '<li><a class="link_sub_item" href="#main/' + esc(x.m) + '" data-route="main/' + esc(x.m) + '">' + wrap(' cate-sub', '', lb, x.n || '') + '</a></li>';
+            }).join('') + '</ul>' : '') + '</li>';
+        html += '<li><a class="link_tit" href="#" data-route="">' + wrap(' cate--main', 'folder', '전체', posts.length) + '</a><ul class="category_list">';
         DB.boards.forEach(function (b) {
             var n = count(function (p) { return p.board === b.id; });
             if (!n) return;
@@ -436,13 +445,13 @@
 
     /* ---------------- 길 찾기 ---------------- */
     /* ---------------- 케덕 백업 (white category/caveduck 복사본 · caveduck/) ---------------- */
-    var CAVE_V = 6, caveFrag = null;
+    var CAVE_V = 7, caveFrag = null;
     function cave() { return import('./caveduck/caveduck.js?v=' + CAVE_V); }
-    async function renderCave(only) {
+    async function renderCave(only, opt) {
         var seq = ++viewSeq;
         $('.section-container').id = 'cave';
         $('#pagination').parentNode.parentNode.style.display = 'none';
-        markSide(only || 'caveduck');
+        markSide((opt && opt.mark) || only || 'caveduck');
         window.scrollTo(0, 0);
         try {
             if (caveFrag == null) {
@@ -452,7 +461,7 @@
             }
             if (seq !== viewSeq) return;
             $('#page').innerHTML = caveFrag;
-            (await cave()).init({ only: only });
+            (await cave()).init(Object.assign({ only: only }, opt || {}));
         } catch (e) {
             console.error('[caveduck]', e);
             if (seq === viewSeq) $('#page').innerHTML = '<div class="not-found element"><div class="not-found-text">케덕 백업을 못 열었어요 · ' + esc(e.message || e) + '</div></div>';
@@ -465,6 +474,8 @@
         document.body.classList.remove('sb-open');
         $('#sb--1').classList.remove('active');
         if (o.route === 'caveduck') return renderCave('');
+        var mm = /^main(?:\/(.+))?$/.exec(o.route);   // MAIN · MAIN/달
+        if (mm) return renderCave('', { src: 'white', mon: mm[1] || '', mark: o.route });
         if (o.route === 'view' || o.route === 'skins') return renderCave(o.route);
         if (/^p=/.test(o.route)) return renderPost(o.route.slice(2));
         if (o.route === 'write') return renderEditor(null);
@@ -524,5 +535,6 @@
         renderSide();
         route();
     }
+    window.addEventListener('bang-main-months', function () { renderSide(); markSide(parseHash().route); });   // MAIN 달 목록 바뀜
     start();
 })();

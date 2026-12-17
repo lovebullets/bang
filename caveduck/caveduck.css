@@ -614,3 +614,8 @@ html[data-theme="dark"] .cv-vd-color .cv-x .t-p { color: #f3a5c3; }
 .cv-post .cv-x .t-n { color: var(--cv-nc, var(--ink)); }
 :is(.cv-vd-plain, .cv-vd-color, .cv-vd-b1, .cv-vd-b2) .cv-x :is(.t-m, .t-p, .t-o) { font-weight: inherit; }   /* 굵게 모드 말고는 이름 붙은 대사도 굵게 안 함 (읽기 쉽게) */
 .cv-vw.page .cv-vr > span { white-space: nowrap; }
+
+/* MAIN: 갠홈 비밀번호 한 번 */
+.cv-unlock { display: grid; gap: 10px; max-width: 420px; margin: 24px auto; }
+.cv-unlock p { margin: 0; line-height: 1.6; font-size: 14px; }
+.cv-unlock input { width: 100%; box-sizing: border-box; padding: 10px 12px; font: inherit; font-size: 16px; border: 1px solid var(--cw-line, #ddd); border-radius: 10px; background: transparent; color: inherit; }

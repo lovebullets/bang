@@ -148,7 +148,7 @@
         if (CIDX) {
             var left = 0;
             Object.keys(CIDX.rooms || {}).forEach(function (u) {
-                var r = CIDX.rooms[u], used = DB.posts.reduce(function (a, p) { return a + (p.cave && p.cave.room === u ? (p.cave.n || 0) : 0); }, 0);
+                var r = CIDX.rooms[u], used = DB.posts.reduce(function (a, p) { return a + (p.cave && p.cave.room === u && !p.cave.src ? (p.cave.n || 0) : 0); }, 0);
                 left += Math.max(0, (r.count || 0) - used);
             });
             html += '<li><a class="link_tit" href="#inbox" data-route="inbox">' + wrap(' cate--main', 'inbox', '미분류', left || '') + '</a></li>';
@@ -325,7 +325,7 @@
                 var fr = await caveFragment();
                 if (seq !== viewSeq) return;
                 body.innerHTML = fr;
-                (await cave()).init({ ep: p, db: DB });
+                (await cave()).init({ ep: p, db: DB, src: p.cave.src || '' });
             } catch (e) {
                 console.error('[ep]', e);
                 if (seq === viewSeq) body.innerHTML = '<div class="post-loading">본문을 불러오지 못했어요.</div>';
@@ -639,13 +639,13 @@
             DB = res['data/posts.json'];
             if (p.file) delete FRESH[p.file];
             renderSide();
-            location.hash = p.cave ? 'inbox/' + p.cave.room : p.board;
+            location.hash = p.cave ? (p.cave.src ? 'main' : 'inbox/' + p.cave.room) : p.board;
         } catch (er) { console.error('[del]', er); alert('지우지 못했어요: ' + er.message); }
     }
 
     /* ---------------- 길 찾기 ---------------- */
     /* ---------------- 케덕 백업 (white category/caveduck 복사본 · caveduck/) ---------------- */
-    var CAVE_V = 19, caveFrag = null, CIDX = null;
+    var CAVE_V = 20, caveFrag = null, CIDX = null;
     function loadCidx() {
         if (!window.ghdb) return;
         window.ghdb.repo().readJSON('data/caveduck/index.json', { rooms: {} }).then(function (x) { CIDX = x || { rooms: {} }; renderSide(); markSide(parseHash().route); }).catch(function () {});
@@ -677,6 +677,8 @@
         if (o.route === 'caveduck') return renderCave('');
         var mm = /^main(?:\/(.+))?$/.exec(o.route);   // MAIN · MAIN/달
         if (mm) return renderCave('', { src: 'white', mon: mm[1] || '', mark: o.route });
+        var se = /^sendep=(.+\/.+)$/.exec(o.route);   // white 케덕 백업 에피소드 → 화 (방/에피소드 id)
+        if (se) return renderCave('', { src: 'white', sendEp: se[1], mark: 'main' });
         if (o.route === 'view' || o.route === 'skins' || o.route === 'hl' || o.route === 'hearts') return renderCave(o.route);
         var ib = /^inbox(?:\/(.+))?$/.exec(o.route);   // 미분류함 · 미분류함/방
         if (ib) return renderCave('', { inbox: true, room: ib[1] || null, db: DB, mark: 'inbox' });

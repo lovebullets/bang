@@ -24,6 +24,14 @@
   {
    "id": "backup",
    "name": "백업"
+  },
+  {
+   "id": "bmxrimm1ybh",
+   "name": "OOC"
+  },
+  {
+   "id": "bmxriwqkmgd",
+   "name": "IF"
   }
  ],
  "posts": [
@@ -854,6 +862,21 @@
    "title": "잠금화면",
    "date": "2026-08-22",
    "file": "data/post/backup/screen.txt"
+  },
+  {
+   "id": "bmxriwqkmgd/cvmxriwqkmzk",
+   "board": "bmxriwqkmgd",
+   "title": "다른 평화로운 세계",
+   "date": "2026-12-15",
+   "cave": {
+    "room": "758ce5c3-a452-44ce-9caf-36050bd3922d",
+    "k1": "2026-12-15T16:38:30.000Z|0000000646666282",
+    "k2": "2026-12-15T16:38:30.000Z|0000000646666282",
+    "from": "646666282",
+    "to": "646666282",
+    "n": 1
+   },
+   "at": "2026-12-17T12:16:16.122Z"
   }
  ]
 }

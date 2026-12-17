@@ -33,6 +33,7 @@
         'arrow-right': '<path d="M5 12h14M13 6l6 6-6 6"/>',
         left: '<path d="m15 5-7 7 7 7"/>',
         down: '<path d="m6 9 6 6 6-6"/>',
+        heart: '<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>',
         right: '<path d="m9 5 7 7-7 7"/>',
         tag: '<path d="M3.5 12.2V5a1.5 1.5 0 0 1 1.5-1.5h7.2l8.3 8.3a1.5 1.5 0 0 1 0 2.1l-6.4 6.4a1.5 1.5 0 0 1-2.1 0z"/><circle cx="8.5" cy="8.5" r="1.3"/>',
         back: '<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>',
@@ -114,7 +115,9 @@
         // MAIN: 갠홈(white) 메인 방 · 달 목록은 MAIN 을 한 번 열면 이 기기에 기억 (white 가 잠겨 있어서)
         var mons = []; try { mons = JSON.parse(localStorage.getItem('bang_main_months') || '[]'); } catch (e) {}
         var mainN = mons.reduce(function (a, x) { return a + (x.n || 0); }, 0);
-        var html = '<ul class="tt_category"><li><a class="link_tit" href="#main" data-route="main">' + wrap(' cate--main', 'star', 'MAIN', mainN || '') + '</a>' +
+        var mFold = '@main' in FOLD ? FOLD['@main'] : true;   // MAIN 달 목록: 기본 접힘 · 화살표로 펼침
+        var html = '<ul class="tt_category"><li class="' + (mons.length ? 'has-sub' + (mFold ? ' cate-sub--fold' : '') : '') + '" data-b="@main"><a class="link_tit" href="#main" data-route="main">' + wrap(' cate--main', 'heart', 'MAIN', mainN || '') + '</a>' +
+            (mons.length ? '<button type="button" class="cate-fold" aria-label="달 목록 펼치기 · 접기">' + icon('down') + '</button>' : '') +
             (mons.length ? '<ul class="sub_category_list">' + mons.map(function (x) {
                 var lb = /^\d{4}-\d{2}$/.test(x.m) ? x.m.slice(0, 4) + '년 ' + (+x.m.slice(5)) + '월' : x.m;
                 return '<li><a class="link_sub_item" href="#main/' + esc(x.m) + '" data-route="main/' + esc(x.m) + '">' + wrap(' cate-sub', '', lb, x.n || '') + '</a></li>';

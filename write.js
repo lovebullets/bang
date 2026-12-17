@@ -63,7 +63,7 @@
         W.innerHTML =
             '<button type="button" class="wr-x" data-a="close" aria-label="닫기">' + ic('x') + '</button>' +
             '<div class="wr-in">' +
-            '<nav class="wr-tabs"><button type="button" class="on" data-tab="write">' + (old ? '글 수정' : '새 글') + '</button><button type="button" data-tab="gal">갤러리</button></nav>' +
+            '<nav class="wr-tabs"><button type="button" class="on" data-tab="write">' + (old ? '글 수정' : '새 글') + '</button><button type="button" data-tab="galup">갤러리</button><button type="button" data-tab="gal">글 사진</button></nav>' +
             '<div class="wr-pane" data-pane="write">' +
                 '<input class="wr-title" placeholder="이름" value="' + esc(p.title || '') + '" autocomplete="off">' +
                 '<input class="wr-sum" placeholder="한 줄 소개 (선택) — 목록에 보여요" value="' + esc(p.summary || '') + '" autocomplete="off">' +
@@ -298,7 +298,12 @@
         /* ---------- 눌렀을 때 ---------- */
         W.addEventListener('click', function (e) {
             if (!e.target.closest('.wr-pop') && !e.target.closest('[data-a="size"],[data-a="color"],[data-a="hl"],[data-a="talk"],[data-a="align"],[data-a="deco"],[data-a="help"]')) closePop();
-            var t = e.target.closest('[data-tab]'); if (t) return tab(t.getAttribute('data-tab'));
+            var t = e.target.closest('[data-tab]');
+            if (t && t.getAttribute('data-tab') === 'galup') {   // 갤러리 = 사진 갤러리에 올리기 화면 (쓰던 글은 이 기기에 임시 저장)
+                if (dirty && !confirm('갤러리 올리기로 갈까요?\n(쓰던 글은 이 기기에 임시 저장돼서 다음에 이어 쓸 수 있어요)')) return;
+                close(true); location.hash = 'upload'; return;
+            }
+            if (t) return tab(t.getAttribute('data-tab'));
             var b = e.target.closest('[data-a]'); if (!b) return;
             var a = b.getAttribute('data-a'), x;
             if (a === 'close') return close();

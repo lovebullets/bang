@@ -707,13 +707,13 @@
     }
 
     /* ---------------- 사진 갤러리 (gallery.js · 필요할 때만 불러옴) ---------------- */
-    var GAL_V = 1;
+    var GAL_V = 2;
     function gal() { return import('./gallery.js?v=' + GAL_V); }
     function loadGidx() {
         gal().then(function (g) { return g.loadIndex(); }).then(function (x) { GIDX = x; renderSide(); markSide(parseHash().route); }).catch(function (e) { console.warn('[gallery]', e); });
     }
     window.addEventListener('bang-gallery', function (e) { if (e.detail) GIDX = e.detail; renderSide(); markSide(parseHash().route); });
-    async function renderGallery(b, sub) {
+    async function renderGallery(b, sub, up) {
         var seq = ++viewSeq;
         $('.section-container').id = 'photo';
         $('#pagination').parentNode.parentNode.style.display = 'none';
@@ -724,7 +724,7 @@
         try {
             var g = await gal();
             if (seq !== viewSeq) return;
-            await g.mount($('#page'), { board: b, sub: sub, db: function () { return DB; }, setDb: function (d) { DB = d; renderSide(); }, alive: function () { return seq === viewSeq; } });
+            await g.mount($('#page'), { board: b, sub: sub, up: !!up, db: function () { return DB; }, setDb: function (d) { DB = d; renderSide(); }, alive: function () { return seq === viewSeq; } });
         } catch (e) {
             console.error('[gallery]', e);
             if (seq === viewSeq) $('#page').innerHTML = '<div class="not-found element"><div class="not-found-text">갤러리를 못 열었어요 · ' + esc(e.message || e) + '</div></div>';
@@ -774,6 +774,12 @@
         if (/(^|\/)(\d{6}|nodate)-\d+$/.test(o.route)) return renderPost(o.route);   // #카테고리/(시리즈/)날짜-번호
         if (o.route === 'write') return renderEditor(null);
         if (/^edit=/.test(o.route)) return renderEditor(o.route.slice(5));
+        if (o.route === 'upload') {   // 글쓰기 → 갤러리 탭: 마지막에 본 사진 갤러리에서 올리기 화면
+            var phs = DB.boards.filter(isPhoto), last = localStorage.getItem('gl-last');
+            var ub = phs.find(function (b) { return b.id === last; }) || phs[0];
+            if (!ub) { $('#page').innerHTML = '<div class="not-found element"><div class="not-found-text">사진 갤러리 카테고리가 아직 없어요 · <a href="#cats">카테고리 편집</a>에서 목록 모양을 \'사진 갤러리\'로 골라 만들어 주세요</div></div>'; return; }
+            return renderGallery(ub, '', true);
+        }
         var gb = DB.boards.find(function (b) { return b.id === o.route.split('/')[0]; }), rest = o.route.split('/').slice(1).join('/');
         if (gb && (rest === '@photos' || (isPhoto(gb) && rest !== '@posts'))) return renderGallery(gb, rest);
         renderList(o);

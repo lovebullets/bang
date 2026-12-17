@@ -170,7 +170,9 @@ export async function mount(root, ctx) {
     S.calY = last ? +last.slice(0, 4) : new Date().getFullYear();
     S.calM = last ? +last.slice(5, 7) : new Date().getMonth() + 1;
     draw();
+    lsSet('gl-last', B.id);
     autoPurge();
+    if (ctx.up) { try { history.replaceState(null, '', location.pathname + location.search + '#' + B.id); } catch (e) {} startPick(); }
 }
 
 /* ---------------- 그리기 ---------------- */

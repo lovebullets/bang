@@ -213,3 +213,13 @@ html[data-theme="dark"] .wr-helpbox { color: #d1d1d6; } html[data-theme="dark"] 
     .wr .wr-ta { font-size: 14px; }
     .wr.html .wr-ta { font-size: 12px; }
 }
+
+/* PC: 화면 꽉 말고 가운데 큰 창 (휴대폰 · 좁은 화면은 그대로 전체 화면) */
+@media (min-width: 900px) {
+    :root { --wr-side: max(28px, calc((100vw - 1120px) / 2)); --wr-top: 4vh; }
+    html.wr-open body::before { content: ''; position: fixed; inset: 0; z-index: 999999; background: rgba(20,20,24,.32); }
+    .wr { inset: var(--wr-top) var(--wr-side); border-radius: 14px; box-shadow: 0 24px 70px rgba(0,0,0,.22); }
+    .wr-x { top: calc(var(--wr-top) + 14px); right: calc(var(--wr-side) + 14px); }
+    .wr-in { padding-top: 34px; padding-bottom: 120px; }
+    .wr-bar { bottom: calc(var(--wr-top) + 14px); width: min(1060px, calc(100vw - var(--wr-side) * 2 - 32px)); }
+}

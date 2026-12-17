@@ -1,0 +1,15 @@
+{
+ "v": 1,
+ "kdf": {
+  "name": "PBKDF2-SHA256",
+  "iter": 1000000,
+  "salt": "UsavsKILhae7m8Q6Sxan5A=="
+ },
+ "wrap": {
+  "iv": "1G95jAMx7ZF2L7E+",
+  "ct": "m6+IJOCWx5BE4TfG5j47W3K/Dlftue288rHKN506HNdoF7aXJnDY9KzqOJDjAdZR"
+ },
+ "hint": "k",
+ "check": "WENC1.Qiw/80p3lCKe4OG8eFll/HfHBleUaLiEC/ADN9GN0Ra++s2z6ByG7bA=",
+ "created_at": "2026-12-17T12:41:27.011Z"
+}

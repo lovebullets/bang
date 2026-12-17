@@ -83,6 +83,7 @@
         var msg = '';
         try { msg = (await res.json()).message || ''; } catch (e) {}
         if (res.status === 401) { setToken(''); updateKeyIcon(); msg = '토큰이 올바르지 않거나 만료됐어요. 다시 넣어 주세요.'; }
+        else if (res.status === 403 && /not accessible by personal access token/i.test(msg)) msg = '이 토큰엔 bang 저장소 쓰기 권한이 없어요. 자물쇠 → 해제 후, lovebullets 계정에서 만든 토큰(저장소 bang · Contents 읽기/쓰기) 또는 클래식 토큰(repo)을 넣어 주세요.';
         var err = new Error(what + ' 실패 (' + res.status + ') ' + msg);
         err.status = res.status;
         return err;

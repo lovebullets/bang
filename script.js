@@ -21,6 +21,7 @@
         sun: '<circle cx="12" cy="12" r="3.6"/><path d="M12 3.5v1.6M12 18.9v1.6M3.5 12h1.6M18.9 12h1.6M6 6l1.1 1.1M16.9 16.9 18 18M6 18l1.1-1.1M16.9 7.1 18 6"/>',
         moon: '<path d="M19.5 14.6A7.6 7.6 0 0 1 9.4 4.5a7.6 7.6 0 1 0 10.1 10.1z"/>',
         home: '<path d="M4 10.5 12 4l8 6.5V19a1 1 0 0 1-1 1h-4.5v-5h-5v5H5a1 1 0 0 1-1-1z"/>',
+        chat: '<path d="M5 5h14a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1h-8l-4 3.5V16H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z"/>',
         document: '<path d="M7 3.5h7l4 4V20a.5.5 0 0 1-.5.5h-10A.5.5 0 0 1 7 20z"/><path d="M14 3.5V8h4M9.5 12.5h5M9.5 16h5"/>',
         folder: '<path d="M3.5 7.5a2 2 0 0 1 2-2h4l2 2h7a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/>',
         search: '<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/>',
@@ -511,10 +512,33 @@
     }
 
     /* ---------------- 길 찾기 ---------------- */
+    /* ---------------- 케덕 백업 (white category/caveduck 복사본 · caveduck/) ---------------- */
+    var CAVE_V = 1, caveFrag = null;
+    async function renderCave() {
+        var seq = ++viewSeq;
+        $('.section-container').id = 'cave';
+        $('#pagination').parentNode.parentNode.style.display = 'none';
+        markSide('caveduck');
+        try {
+            if (caveFrag == null) {
+                var r = await fetch('caveduck/index.html?v=' + CAVE_V);
+                if (!r.ok) throw new Error('caveduck/index.html ' + r.status);
+                caveFrag = await r.text();
+            }
+            if (seq !== viewSeq) return;
+            $('#page').innerHTML = caveFrag;
+            (await import('./caveduck/caveduck.js?v=' + CAVE_V)).init();
+        } catch (e) {
+            console.error('[caveduck]', e);
+            if (seq === viewSeq) $('#page').innerHTML = '<div class="not-found element"><div class="not-found-text">케덕 백업을 못 열었어요 · ' + esc(e.message || e) + '</div></div>';
+        }
+    }
+
     function route() {
         var o = parseHash();
         document.body.classList.remove('sb-open');
         $('#sb--1').classList.remove('active');
+        if (o.route === 'caveduck') return renderCave();
         if (/^p=/.test(o.route)) return renderPost(o.route.slice(2));
         if (o.route === 'write') return renderEditor(null);
         if (/^edit=/.test(o.route)) return renderEditor(o.route.slice(5));
@@ -541,7 +565,16 @@
         if (mq.addEventListener) mq.addEventListener('change', placeActs); placeActs();
         var top = $('.top-btn');
         top.addEventListener('click', function () { window.scrollTo({ top: 0, behavior: 'smooth' }); });
-        var onScroll = function () { top.style.display = window.scrollY > 150 ? 'flex' : 'none'; };
+        // 스크롤 내리면 위 메뉴 막대 · 떠 있는 버튼(✎ · 맨 위로)이 스르르 숨고, 올리면 다시 (html.scroll-down)
+        var lastY = window.scrollY, rootEl = document.documentElement;
+        var onScroll = function () {
+            var y = window.scrollY;
+            top.style.display = y > 150 ? 'flex' : 'none';
+            if (y < 60 || sb.classList.contains('active')) rootEl.classList.remove('scroll-down');
+            else if (y > lastY + 6) rootEl.classList.add('scroll-down');
+            else if (y < lastY - 6) rootEl.classList.remove('scroll-down');
+            if (Math.abs(y - lastY) > 6 || y < 60) lastY = y;
+        };
         document.addEventListener('scroll', onScroll); onScroll();
         $('#search-form').addEventListener('submit', function (e) {
             e.preventDefault();

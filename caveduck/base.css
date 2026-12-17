@@ -1,0 +1,24 @@
+/* 케덕 백업 (white 에서 복사) 이 쓰는 디자인 값 — white theme.css 값 그대로 · bang 스킨 값과 안 섞이게 --cw- 로 */
+:root {
+    --cw-font: 'Inter', 'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif;
+    --cw-font-size: 14px;
+    --cw-fs-xl: calc(var(--cw-font-size) + 5px);
+    --cw-w-bold: 600;
+    --cw-round-s: 4px;
+    --cw-color-bg: #ffffff;
+    --cw-color-content: #ffffff;
+    --cw-color-content-sub: #f8f8f8;
+    --cw-color-font: #534f5e;
+    --cw-color-font-sub: #8b939b;
+    --cw-color-primary: #7bad38;
+    --cw-color-border: #edeff3;
+}
+html[data-theme="dark"] {
+    --cw-color-bg: #272727;
+    --cw-color-content: #272727;
+    --cw-color-content-sub: #2f2f2f;
+    --cw-color-font: #ececec;
+    --cw-color-font-sub: #9a9a9a;
+    --cw-color-primary: #8fbf4d;
+    --cw-color-border: #3c3c3c;
+}

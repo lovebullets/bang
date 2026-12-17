@@ -72,7 +72,10 @@
         return b.name + (c ? ' · ' + c : '');
     }
     function fmtDate(d) { return d ? d.replace(/-/g, '. ') : ''; }
-    function visible() { return DB.posts.filter(function (p) { return p.file; }); }
+    function visible() {
+        var me = !!(window.ghdb && window.ghdb.hasToken()), now = new Date().toISOString().slice(0, 16);
+        return DB.posts.filter(function (p) { return p.file && (me || (!p.hidden && !(p.at && p.at > now))); });
+    }
 
     function parseHash() {
         var h = decodeURIComponent(location.hash.replace(/^#/, '')), parts = h.split('&'), o = { route: parts[0] || '', page: 1 };
@@ -188,7 +191,7 @@
             title = b.name + (bc[1] && b.cats ? ' · ' + (b.cats[bc[1]] || bc[1]) : '');
             style = SITE.listStyle[bc[0]] || 'webzine';
         }
-        posts.sort(function (a, b) { return (b.date || '').localeCompare(a.date || ''); });
+        posts.sort(function (a, b) { return (b.pin ? 1 : 0) - (a.pin ? 1 : 0) || (b.date || '').localeCompare(a.date || ''); });   // 고정 글 먼저
         var pages = Math.max(1, Math.ceil(posts.length / SITE.perPage)), page = Math.min(Math.max(1, o.page), pages);
         var slice = posts.slice((page - 1) * SITE.perPage, page * SITE.perPage);
 
@@ -399,118 +402,20 @@
         if (!window.ghdb.hasToken() && !window.ghdb.askToken()) return null;
         return window.ghdb.repo();
     }
-    async function renderEditor(id) {
-        var seq = ++viewSeq, old = id ? DB.posts.find(function (x) { return x.id === id; }) : null;
-        $('.section-container').id = 'article';
-        $('#pagination').parentNode.parentNode.style.display = 'none';
-        if (id && !old) { $('#page').innerHTML = '<div class="not-found element"><div class="not-found-text">글을 찾지 못했어요</div></div>'; return; }
-        var cur = parseHash().route, from = old ? '#p=' + old.id : '#';
-        var p = old || { board: (DB.boards[0] || {}).id, date: today() };
-        var bopts = DB.boards.map(function (b) { return '<option value="' + esc(b.id) + '"' + (b.id === p.board ? ' selected' : '') + '>' + esc(b.name) + '</option>'; }).join('');
-        $('#page').innerHTML =
-            '<section class="section-article"><div class="article-top"><a class="article-back" href="' + esc(from) + '">' + icon('left') + '<span>' + (old ? '글로' : '목록') + '</span></a></div>' +
-            '<form class="ed" autocomplete="off"><h2>' + (old ? '글 수정' : '글쓰기') + '</h2>' +
-            '<div class="ed-row"><label>게시판<select name="board">' + bopts + '</select></label><label>분류<select name="category"></select></label></div>' +
-            '<label>제목<input name="title" value="' + esc(p.title || '') + '"></label>' +
-            '<div class="ed-row"><label>날짜<input type="date" name="date" value="' + esc(p.date || '') + '"></label><label>태그 (쉼표로)<input name="tags" value="' + esc((p.tags || []).join(', ')) + '"></label></div>' +
-            '<label>목록 요약 (없어도 됨)<input name="summary" value="' + esc(p.summary || '') + '"></label>' +
-            '<div class="ed-row"><label>목록 사진 (주소 또는 올리기)<input name="img" value="' + esc(p.img || '') + '"></label><label>&nbsp;<button type="button" data-act="thumb">사진 올리기</button></label></div>' +
-            '<label>등장인물 — 한 줄에 하나: 이름표 | 보이는 이름 | 프사 주소 (예: 민트 | 하시온 | https://…)<textarea class="ed-chars" name="chars">' + esc(charsText(p.chars)) + '</textarea></label>' +
-            '<div class="ed-tools"><button type="button" data-act="img">사진 넣기</button><button type="button" data-act="html">html 블록</button><button type="button" data-act="prev">미리보기</button></div>' +
-            '<textarea name="body" placeholder="불러오는 중…" spellcheck="false"></textarea>' +
-            '<div class="ed-prev" hidden></div>' +
-            '<p class="ed-help">나레이션은 그냥 쓰기 (기울임은 <code>*나레이션*</code>) · 대사 <code>민트: 대사</code> <code>핑크: 대사</code> <code>모브: 대사</code> · 메시지 <code>[민정: 내용]</code> <code>[시온: 내용]</code> · ' +
-            '<code>**굵게**</code> <code>++밑줄++</code> <code>~~취소~~</code> <code>==형광==</code> · <code># 소제목</code> <code>---</code> <code>&gt; 상자</code> <code>@@ 가운데 작은 글</code> · <code>+++ 접기 제목</code> … <code>+++</code> · <code>![설명](사진주소)</code> · <code>```</code> 사이는 html 블록</p>' +
-            '<div class="ed-msg"></div><div class="ed-btns"><a class="ed-cancel" href="' + esc(from) + '"><button type="button">취소</button></a><button type="submit" class="pri">저장</button></div>' +
-            '</form></section>';
-        window.scrollTo(0, 0);
-        var f = $('.ed'), body = f.body, msg = $('.ed-msg'), newFiles = {};
-        var fillCats = function () {
-            var b = boardOf(f.board.value), cats = b.cats || {};
-            f.category.innerHTML = '<option value="">(없음)</option>' + Object.keys(cats).map(function (c) { return '<option value="' + esc(c) + '"' + (c === p.category ? ' selected' : '') + '>' + esc(cats[c]) + '</option>'; }).join('');
-            f.category.disabled = !Object.keys(cats).length;
-        };
-        f.board.addEventListener('change', fillCats); fillCats();
-        if (old && old.file) {
-            try {
-                var t = await loadText(old.file);
-                if (seq !== viewSeq) return;
-                body.value = /\.txt$/.test(old.file) ? t : '```\n' + t + '\n```\n';
-            } catch (e) { msg.textContent = '본문을 불러오지 못했어요.'; }
-        }
-        body.placeholder = '여기에 글';
-        var insert = function (t) {
-            var a = body.selectionStart, b = body.selectionEnd, v = body.value;
-            var pre = a > 0 && v.charAt(a - 1) !== '\n' ? '\n' : '';
-            body.value = v.slice(0, a) + pre + t + v.slice(b);
-            body.selectionStart = body.selectionEnd = a + pre.length + t.length; body.focus();
-        };
-        var pick = function (cb) {
-            var inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*'; inp.multiple = true;
-            inp.onchange = function () { cb([].slice.call(inp.files)); }; inp.click();
-        };
-        var upload = async function (files) {
-            var repo = needRepo(); if (!repo) return [];
-            var out = [];
-            for (var i = 0; i < files.length; i++) {
-                msg.textContent = '사진 정리해서 올리는 중… (' + (i + 1) + '/' + files.length + ')';
-                var r = await repo.putImage(files[i], function (s) { msg.textContent = 'GitHub 대기 ' + s + '초…'; });
-                newFiles[r.path] = r.sha; LOCAL[r.path] = URL.createObjectURL(files[i]); out.push(r.path);
-            }
-            msg.textContent = '사진은 저장할 때 같이 올라가요. (정보 지우고 이름 바꿈)';
-            return out;
-        };
-        f.addEventListener('click', function (e) {
-            var b = e.target.closest('button[data-act]'); if (!b) return;
-            var act = b.dataset.act;
-            if (act === 'html') insert('```\n<div>\n\n</div>\n```\n');
-            if (act === 'img') pick(function (fs) { upload(fs).then(function (ps) { if (ps.length) insert(ps.map(function (x) { return '![](' + x + ')'; }).join('\n') + '\n'); }).catch(function (er) { msg.textContent = '사진 실패: ' + er.message; }); });
-            if (act === 'thumb') pick(function (fs) { upload(fs.slice(0, 1)).then(function (ps) { if (ps[0]) f.img.value = ps[0]; }).catch(function (er) { msg.textContent = '사진 실패: ' + er.message; }); });
-            if (act === 'prev') {
-                var pv = $('.ed-prev'), on = pv.hidden;
-                pv.hidden = !on; body.hidden = on; b.textContent = on ? '글 고치기' : '미리보기';
-                if (on) mountText(pv, body.value, { chars: parseChars(f.chars.value) });
-            }
-        });
-        f.addEventListener('submit', async function (e) {
-            e.preventDefault();
-            var repo; try { repo = needRepo(); } catch (er) { msg.textContent = er.message; return; }
-            if (!repo) { msg.textContent = '토큰이 있어야 저장돼요.'; return; }
-            var board = f.board.value, date = f.date.value || today(), title = f.title.value.trim() || '(제목 없음)';
-            var nid = old ? old.id : (function () {
-                var base = board + '/' + date.replace(/-/g, '').slice(2), n = base, k = 2;
-                while (DB.posts.some(function (x) { return x.id === n; })) n = base + '_' + (k++);
-                return n;
-            })();
-            var file = old && old.file && /\.txt$/.test(old.file) ? old.file : 'data/post/' + nid + '.txt';
-            if (!old) file = 'data/post/' + board + '/' + nid.split('/').pop() + '.txt';
-            var tags = f.tags.value.split(',').map(function (x) { return x.trim().replace(/^#/, ''); }).filter(Boolean);
-            var entry = { id: nid, board: board, category: f.category.disabled ? '' : f.category.value, tags: tags, title: title, summary: f.summary.value.trim(), date: date, img: f.img.value.trim(), chars: parseChars(f.chars.value), file: file };
-            var files = Object.assign({}, newFiles), text = {};
-            text[file] = body.value.replace(/\r/g, '').replace(/\s+$/, '') + '\n';
-            if (old && old.file && old.file !== file) files[old.file] = null;   // 예전 .html 은 지움
-            $$('button', f).forEach(function (x) { x.disabled = true; }); msg.textContent = '저장 중…';
-            try {
-                var res = await repo.commit((old ? '글' : '새 글') + ': 저장', files, { 'data/posts.json': { fallback: { boards: [], posts: [] }, mutate: function (db) {
-                    var i = db.posts.findIndex(function (x) { return x.id === nid; });
-                    var next = Object.assign({}, i > -1 ? db.posts[i] : {}, entry);
-                    ['category', 'summary', 'img'].forEach(function (k) { if (!next[k]) delete next[k]; });
-                    if (!next.tags.length) delete next.tags;
-                    if (!Object.keys(next.chars).length) delete next.chars;
-                    if (next.img !== (old && old.img)) delete next.img_pos;
-                    if (!next.img) delete next.img_pos;
-                    if (i > -1) db.posts[i] = next; else db.posts.unshift(next);
-                    return db;
-                } } }, function (s) { msg.textContent = 'GitHub 대기 ' + s + '초…'; }, text);
-                DB = res['data/posts.json'];
-                FRESH[file] = text[file];
-                renderSide();
-                if (cur === parseHash().route) location.hash = 'p=' + nid;
-            } catch (er) {
-                console.error('[save]', er);
-                msg.textContent = '저장 못 했어요: ' + er.message;
-                $$('button', f).forEach(function (x) { x.disabled = false; });
-            }
+    // 글쓰기 · 수정 화면은 write.js (화면 통째 · 흰 바탕) — 여기서는 필요한 기능만 넘겨 줌
+    function renderEditor(id) {
+        if (!window.bangWrite) { $('#page').innerHTML = '<div class="not-found element"><div class="not-found-text">글쓰기 화면을 못 불러왔어요</div></div>'; return; }
+        window.bangWrite.open(id, {
+            db: function () { return DB; },
+            today: today,
+            fail: function (t) { $('#page').innerHTML = '<div class="not-found element"><div class="not-found-text">' + esc(t) + '</div></div>'; },
+            repo: needRepo,
+            imgUrl: imgUrl,
+            local: function (path, url) { LOCAL[path] = url; },
+            loadText: loadText,
+            mount: function (box, text, p) { return mountText(box, text, p); },
+            saved: function (db, file, text) { DB = db; FRESH[file] = text; renderSide(); },
+            back: function (h) { if (location.hash === h || (h === '#' && !location.hash)) route(); else location.hash = h; }
         });
     }
     async function delPost(p) {
@@ -556,6 +461,7 @@
 
     function route() {
         var o = parseHash();
+        if (window.bangWrite && window.bangWrite.isOpen() && !/^(write$|edit=)/.test(o.route)) window.bangWrite.shut();
         document.body.classList.remove('sb-open');
         $('#sb--1').classList.remove('active');
         if (o.route === 'caveduck') return renderCave('');

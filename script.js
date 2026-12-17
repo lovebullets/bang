@@ -530,7 +530,7 @@
 
     /* ---------------- 길 찾기 ---------------- */
     /* ---------------- 케덕 백업 (white category/caveduck 복사본 · caveduck/) ---------------- */
-    var CAVE_V = 8, caveFrag = null;
+    var CAVE_V = 9, caveFrag = null;
     function cave() { return import('./caveduck/caveduck.js?v=' + CAVE_V); }
     async function renderCave(only, opt) {
         var seq = ++viewSeq;
@@ -579,10 +579,6 @@
         var sb = $('#sb--1');
         $$('.hd-btn, .sb-btn').forEach(function (b) { b.addEventListener('click', function () { sb.classList.toggle('active'); }); });
         $$('.sb-close-btn, .sidebar-overlay').forEach(function (b) { b.addEventListener('click', function () { sb.classList.remove('active'); }); });
-        // 방패 · 자물쇠: 휴대폰(900px 이하)에서는 사이드바가 숨어 있으니 위쪽 프로필 아래로 옮김
-        var acts = $('.hd-acts'), actsHome = acts.parentNode, mq = window.matchMedia('(max-width: 900px)');
-        var placeActs = function () { (mq.matches ? $('.profile-m') : actsHome).appendChild(acts); };
-        if (mq.addEventListener) mq.addEventListener('change', placeActs); placeActs();
         var top = $('.top-btn');
         top.addEventListener('click', function () { window.scrollTo({ top: 0, behavior: 'smooth' }); });
         // 스크롤 내리면 위 메뉴 막대 · 떠 있는 버튼(✎ · 맨 위로)이 스르르 숨고, 올리면 다시 (html.scroll-down)

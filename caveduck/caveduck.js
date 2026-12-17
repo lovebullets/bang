@@ -1998,7 +1998,7 @@ function colorSheet(k) {
    대사 주인: 민트:/핑크: 줄은 그대로 · 아니면 케덕 답(시온) = 민트 · 내 말 = 핑크
    프사: 기본 · 일상 두 벌 · 내가 올린 사진(data/caveduck/img/ · 1:1 로 잘라서) 중에서 고름 */
 const IBB = { m: 'https://i.ibb.co/VYrHdHd8/IMG-6825.jpg', p: 'https://i.ibb.co/Rkb6NzhF/IMG-0550.jpg' };
-const VDEF = { fs: 15, lh: 1.6, ls: 0, g1: .8, gn: .8, gd: .8, gp: .8, g2: 1.15, nc: '', ni: 0, ds: 'color', ff: 'sans', ta: 'left', pre: 'base' };
+const VDEF = { fs: 15, lh: 1.6, ls: 0, g1: .8, gn: .8, gd: .8, gp: .8, g2: 1.15, nc: '', ni: 0, ds: 'color', ff: 'sans', ta: 'left', pre: 'base', mb: 'on', ti: 'tap' };
 const CHDEF = { m: { name: '하시온', nc: '#237768', bt: '#1d6f60', bb: '#eef8f3' }, p: { name: '김민정', nc: '#b5476f', bt: '#9b3e61', bb: '#fdf2f6' } };
 const PRES = [['base', '기본'], ['daily', '일상']];
 const VNC = ['#6b6b70', '#8a7a6a', '#5b6b82', '#6f7f6a', '#8a6a7c'];
@@ -2098,6 +2098,7 @@ function applyView(el) {
     set('--cv-nc', VIEW.nc || null); set('--cv-imc', VIEW.imc || null); set('--cv-imt', VIEW.imc ? inkOn(VIEW.imc) : null);
     ['m', 'p'].forEach(w => { const c = chOf(w); set(`--cv-${w}-nc`, c.nc); set(`--cv-${w}-bt`, c.bt); set(`--cv-${w}-bb`, c.bb); });
     ['plain', 'color', 'b1', 'b2'].forEach(d => el.classList.toggle('cv-vd-' + d, vOf('ds') === d));
+    el.classList.toggle('cv-mb-off', vOf('mb') === 'off'); el.classList.toggle('cv-ti-tap', vOf('ti') === 'tap');   // 내 입력 회색 배경 · 턴 정보(이름 · 시간 · 턴수 · 버튼)는 눌러야
     el.classList.toggle('cv-vn-i', !!VIEW.ni); const ff = FONTS[vOf('ff')] ? vOf('ff') : 'sans'; if (ff !== 'sans') fontLoad(ff); set('--cv-ff', FONTS[ff][1] || null); el.classList.toggle('cv-vff', ff !== 'sans'); el.classList.toggle('cv-vt-j', vOf('ta') === 'justify');
 }
 const VSAMPLE_Q = '[김민정: 거의 다 왔어!\n5분만]\n*문을 열고 들어오며 숨을 고른다.*\n"늦어서 미안. 길이 막혀서."';
@@ -2142,6 +2143,8 @@ function viewSheet(o = {}) {
             <div class="cv-vbody">
                 <h4>대사</h4>
                 ${seg('ds', '모양', [['bold', '굵게'], ['plain', '보통'], ['color', '소설 색'], ['b1', '말풍선1'], ['b2', '말풍선2']])}
+                ${seg('mb', '내 입력 배경', [['on', '회색'], ['off', '없음']])}
+                ${seg('ti', '턴 정보', [['tap', '누르면 보기'], ['on', '늘 보기']])}
                 ${sw('imc', '내 메시지', ['#007aff', '#34c759', '#ffd3df', '#ffe1cc', '#fff1b8', '#d3f1e3', '#d6e8ff', '#e5dcff'])}
                 <h4>캐릭터 <small>답은 민트 · 내 말은 핑크 (민트:/핑크: 줄은 그대로)</small></h4>
                 ${seg('pre', '프사', PRES)}
@@ -2439,6 +2442,15 @@ export function init(opt) {
     root.querySelector('#cv-fab').addEventListener('click', e => {
         if (st.editing || st.styling) return work(e.currentTarget, '고친 글 저장 중…', saveEdit);
         const m = root.querySelector('#cv-menu'); m.hidden = !m.hidden;
+    });
+    // 소설 모양 · 턴 정보 '누르면 보기': 채팅을 누르면 이름 · 시간 · 턴수 · 하트 · 버튼, 다시 누르면 숨김 (같은 턴의 내 입력 · 답 같이)
+    root.addEventListener('click', e => {
+        if (POST || st.styling || st.editing || st.pick || st.msel) return;
+        if (!root.classList.contains('cv-ti-tap') || root.matches('.cv-vd-b1, .cv-vd-b2')) return;
+        const t = e.target.closest('#cv-main .cv-t[data-tid]'); if (!t || e.target.closest('button, a, input, textarea, summary, label, .cv-st')) return;
+        const s = getSelection(); if (s && !s.isCollapsed) return;
+        const on = !t.classList.contains('tap');
+        root.querySelectorAll(`#cv-main .cv-t[data-tid="${CSS.escape(t.dataset.tid)}"]`).forEach(x => x.classList.toggle('tap', on));
     });
     root.querySelector('#cv-fabx').addEventListener('click', async () => { if (st.styling && st.dirty.size && !await ask('꾸민 것을 버릴까요?')) return; endEdit(); endStyle(); note(''); });
     root.addEventListener('submit', e => {

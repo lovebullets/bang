@@ -2197,7 +2197,7 @@ function colorSheet(k) {
    대사 주인: 민트:/핑크: 줄은 그대로 · 아니면 케덕 답(시온) = 민트 · 내 말 = 핑크
    프사: 기본 · 일상 두 벌 · 내가 올린 사진(data/caveduck/img/ · 1:1 로 잘라서) 중에서 고름 */
 const IBB = { m: 'https://i.ibb.co/VYrHdHd8/IMG-6825.jpg', p: 'https://i.ibb.co/Rkb6NzhF/IMG-0550.jpg' };
-const VDEF = { fs: 15, lh: 1.6, ls: 0, g1: .8, gn: .8, gd: .8, gp: .8, g2: 1.15, bw: 90, s1: 18, s2: 12, m1: 14, m2: 14, nc: '', ni: 0, ds: 'color', ff: 'sans', ta: 'left', pre: 'base', mb: 'on', ti: 'tap' };
+const VDEF = { fs: 15, lh: 1.6, ls: 0, g1: .8, gn: .8, gd: .8, gp: .8, g2: 1.15, bw: 90, sg: 16, mg: 14, nc: '', ni: 0, ds: 'color', ff: 'sans', ta: 'left', pre: 'base', mb: 'on', ti: 'tap' };
 const CHDEF = { m: { name: '하시온', nc: '#237768', bt: '#1d6f60', bb: '#eef8f3' }, p: { name: '김민정', nc: '#b5476f', bt: '#9b3e61', bb: '#fdf2f6' } };
 const PRES = [['base', '기본'], ['daily', '일상']];
 const VNC = ['#6b6b70', '#8a7a6a', '#5b6b82', '#6f7f6a', '#8a6a7c'];
@@ -2294,7 +2294,7 @@ function applyView(el) {
     const set = (v, x) => x == null ? el.style.removeProperty(v) : el.style.setProperty(v, x);
     set('--cv-fs', VIEW.fs != null ? VIEW.fs + 'px' : null); set('--cv-lh', VIEW.lh != null ? String(VIEW.lh) : null);
     set('--cv-ls', VIEW.ls ? VIEW.ls + 'em' : null); ['g1', 'gn', 'gd', 'gp', 'g2'].forEach(k => set('--cv-' + k, VIEW[k] != null ? VIEW[k] + 'em' : null)); el.classList.toggle('cv-vgp', VIEW.gp != null);
-    set('--cv-bw', VIEW.bw != null ? VIEW.bw + '%' : null); ['s1', 's2', 'm1', 'm2'].forEach(k => set('--cv-' + k, VIEW[k] != null ? VIEW[k] + 'px' : null));   // 말풍선 너비 · 상태창/마크다운 위아래 여백
+    set('--cv-bw', VIEW.bw != null ? VIEW.bw + '%' : null); ['sg', 'mg'].forEach(k => set('--cv-' + k, VIEW[k] != null ? VIEW[k] + 'px' : null));   // 말풍선 너비 · 상태창/마크다운 위아래 여백
     set('--cv-nc', VIEW.nc || null); set('--cv-imc', VIEW.imc || null); set('--cv-imt', VIEW.imc ? inkOn(VIEW.imc) : null);
     ['m', 'p'].forEach(w => { const c = chOf(w); set(`--cv-${w}-nc`, c.nc); set(`--cv-${w}-bt`, c.bt); set(`--cv-${w}-bb`, c.bb); });
     ['plain', 'color', 'b1', 'b2'].forEach(d => el.classList.toggle('cv-vd-' + d, vOf('ds') === d));
@@ -2331,7 +2331,7 @@ function viewSheet(o = {}) {
     document.querySelectorAll('.cv-vw').forEach(x => x.remove());
     let before = JSON.stringify(VIEW);
     const w = document.createElement('div'); w.className = 'cv-vw' + (isDark() ? ' dark' : '') + (o.page ? ' page' : '');
-    const num = (k, v) => { const sp = { fs: .5, lh: .05, ls: .01, bw: 1, s1: 1, s2: 1, m1: 1, m2: 1 }[k] || .05; return (+v).toFixed(sp < 1 ? (sp < .1 ? 2 : 1) : 0) + (k === 'bw' ? '%' : /^(fs|s1|s2|m1|m2)$/.test(k) ? 'px' : k === 'lh' ? '' : 'em'); };
+    const num = (k, v) => { const sp = { fs: .5, lh: .05, ls: .01, bw: 1, sg: 1, mg: 1 }[k] || .05; return (+v).toFixed(sp < 1 ? (sp < .1 ? 2 : 1) : 0) + (k === 'bw' ? '%' : /^(fs|sg|mg)$/.test(k) ? 'px' : k === 'lh' ? '' : 'em'); };
     const rng = (k, lbl, min, max, step) => `<label class="cv-vr"><span>${lbl}</span><input type="range" data-k="${k}" min="${min}" max="${max}" step="${step}" value="${vOf(k)}"><em data-o="${k}">${num(k, vOf(k))}</em></label>`;
     const seg = (k, lbl, opts) => `<div class="cv-vr"><span>${lbl}</span><div class="cv-vseg">${opts.map(([v, t]) => `<button type="button" data-k="${k}" data-v="${v}"${String(vOf(k)) === String(v) ? ' class="on"' : ''}>${t}</button>`).join('')}</div></div>`;
     const sw = (k, lbl, list) => `<div class="cv-vr"><span>${lbl}</span><div class="cv-vsw"><button type="button" class="cv-csw none${!VIEW[k] ? ' on' : ''}" data-k="${k}" data-v="" aria-label="기본"></button>${list.map(c => `<button type="button" class="cv-csw${String(VIEW[k] || '').toLowerCase() === c.toLowerCase() ? ' on' : ''}" data-k="${k}" data-v="${c}" style="background:${c}"></button>`).join('')}<label class="cv-csw add"><input type="color" data-k="${k}" value="${/^#[0-9a-f]{6}$/i.test(VIEW[k] || '') ? VIEW[k] : '#6b6b70'}"></label></div></div>`;
@@ -2366,10 +2366,8 @@ function viewSheet(o = {}) {
                 ${rng('gd', '대사↔대사', 0, 2.5, 0.05)}
                 ${rng('g2', '나레↔대사', 0, 2.5, 0.05)}
                 ${rng('gp', '문단 사이', 0, 3, 0.05)}
-                ${rng('s1', '상태창 위', 0, 48, 1)}
-                ${rng('s2', '상태창 아래', 0, 48, 1)}
-                ${rng('m1', '마크다운 위', 0, 48, 1)}
-                ${rng('m2', '마크다운 아래', 0, 48, 1)}
+                ${rng('sg', '상태창 위아래', 0, 48, 1)}
+                ${rng('mg', '마크다운 위아래', 0, 48, 1)}
                 <p class="cv-hint" style="margin:2px 2px 0;font-size:10.5px">행간 = 한 줄 안에서 넘어간 줄 사이 · 문단 사이 = 원문에 빈 줄이 있던 곳</p>
                 <h4>저장한 설정 <small>서버에 저장 · 어느 기기에서나 같이</small></h4>
                 <div class="cv-vsets">${vSets().map(x => `<div class="cv-vset${x.id === VIEW.set ? ' on' : ''}"><button type="button" data-set="use" data-id="${esc(x.id)}">${esc(x.name)}</button><button type="button" data-set="over" data-id="${esc(x.id)}">덮어쓰기</button><button type="button" data-set="ren" data-id="${esc(x.id)}" aria-label="이름 바꾸기">✎</button><button type="button" data-set="del" data-id="${esc(x.id)}" aria-label="지우기">✕</button></div>`).join('')}

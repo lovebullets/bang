@@ -27,3 +27,7 @@ GitHub Pages 정적 사이트 (lovebullets.github.io/bang). 빌드·테스트 �
 5. `.js`/`.css` 고치면 불러오는 HTML 의 `?v=` 숫자 +1 (캐시).
 6. 답변은 짧게: 바꾼 것만 한두 줄.
 7. git: **수정이 끝나면 묻지 말고 바로 main 에도 올림** (white 와 같음). 작업 브랜치 커밋·push → `git fetch origin main && git merge --no-edit FETCH_HEAD` (사이트·암호화 봇이 쌓은 커밋 합치기) → 브랜치 push → `git push origin <브랜치>:main`. 강제 push 금지.
+
+## AI (Gemini)
+- 무료 키: Actions secrets `GEMINI_API_KEY_5` → `_4` → `_3` → `_2` 순서로 씀 (한도 차거나 실패하면 다음 키). 다른 키 이름 쓰지 말 것.
+- AI 는 분류 · 제목 제안만. 대화 원문은 절대 안 바꿈.

@@ -128,3 +128,6 @@ html.scroll-down .top-btn, html.scroll-down .cv .cv-fab:not(.on) { transform: tr
 
 /* 카테고리: MAIN(갠홈 메인 방) 이 전체 위에 */
 .tt_category { display: flex; flex-direction: column; gap: 6px; }
+
+/* 프로필 아래 자물쇠 숨김 (글쓰기 누르면 토큰 물어봄) */
+.sb-profile .hd-acts { display: none; }

@@ -41,6 +41,10 @@ const ICON = {
     save: '<path d="M12 4v11M7.5 10.5L12 15l4.5-4.5"/><path d="M5 19h14"/>',
     copy: '<rect x="8.5" y="8.5" width="11" height="11" rx="2"/><path d="M15.5 8.5V6a1.5 1.5 0 0 0-1.5-1.5H6A1.5 1.5 0 0 0 4.5 6v8A1.5 1.5 0 0 0 6 15.5h2.5"/>',
     more: '<circle cx="6" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="18" cy="12" r="1.2"/>',
+    stack: '<rect x="4" y="8" width="12" height="12" rx="2"/><path d="M8 5h10a2 2 0 0 1 2 2v10"/>',
+    search: '<circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/>',
+    view: '<rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/>',
+    pen: '<path d="M5 19l1.2-4.2L15.5 5.5l3 3-9.3 9.3z"/><path d="M13.5 7.5l3 3"/>',
     restore: '<path d="M5 12a7 7 0 1 0 2.1-5"/><path d="M5 4.5V8h3.5"/>',
     move: '<path d="M4 7.5h11M11.5 4L15 7.5 11.5 11"/><path d="M20 16.5H9M12.5 13L9 16.5l3.5 3.5"/>',
     dup: '<rect x="3.5" y="7.5" width="11" height="13" rx="2"/><path d="M8.5 4.5h10a2 2 0 0 1 2 2v10"/><path d="M6.5 14h5"/>',
@@ -144,7 +148,11 @@ let onWaitGlobal = null;
 /* ---------------- 상태 ---------------- */
 let ROOT = null, CTX = null, B = null;
 let ITEMS = [], BYID = {};
-const S = { trash: false, fav: false, tag: null, sel: new Set(), selecting: false, cal: true, tags: false };
+const S = { trash: false, fav: false, tag: null, sel: new Set(), selecting: false, cal: true, tags: false, q: '', view: 'all', mon: null };
+let ALB = {};   // 사진첩 id → 사진들 (대표 먼저) · 지금 보이는 것 기준
+const VIEWS = { all: '전체', day: '일별', month: '월별', malb: '월별 앨범' };
+const albN = it => (it.al && ALB[it.al] ? ALB[it.al].length : 1);
+const hay = i => ((i.title || '') + ' ' + (i.memo || '') + ' ' + (i.tags || []).map(t => '#' + t).join(' ') + ' ' + i.at.slice(0, 10) + ' ' + i.at.slice(0, 10).replace(/-/g, '.') + ' ' + (i.name || '')).toLowerCase();
 const LOCALT = {}, LOCALF = {};   // 방금 올린 것: 이 기기 파일로 바로 보임
 const THUMB = {}, PACK = {}, FULL = {};
 const KIND = () => (B.style === 'ph-cap' ? 'cap' : B.style === 'ph-wall' ? 'wall' : 'grid');
@@ -153,7 +161,8 @@ const live = () => ITEMS.filter(i => S.trash ? i.del : !i.del);
 
 export async function mount(root, ctx) {
     ROOT = root; CTX = ctx; B = ctx.board;
-    S.trash = false; S.fav = false; S.tag = null; S.sel.clear(); S.selecting = false;
+    S.trash = false; S.fav = false; S.tag = null; S.sel.clear(); S.selecting = false; S.q = ''; S.mon = null; S.search = false;
+    S.view = lsGet('gl-view-' + B.id, B.style === 'ph-cap' ? 'day' : 'all'); if (!VIEWS[S.view]) S.view = 'all';
     S.order = lsGet('gl-order-' + B.id, 'desc');
     S.cal = lsGet('gl-cal', '1') === '1';
     if (!IDX) await loadIndex();
@@ -182,8 +191,14 @@ function filtered() {
     let a = live();
     if (S.fav) a = a.filter(i => i.fav);
     if (S.tag) a = a.filter(i => (i.tags || []).includes(S.tag));
+    if (S.q) a = a.filter(i => hay(i).includes(S.q));
+    if (S.view === 'malb' && S.mon) a = a.filter(i => i.at.slice(0, 7) === S.mon);
     a.sort((x, y) => (x.at < y.at ? -1 : x.at > y.at ? 1 : 0) * (S.order === 'asc' ? 1 : -1));
-    return a;
+    // 사진첩: 한 칸 (대표 사진) · 누르면 그 안 사진들
+    ALB = {};
+    a.forEach(i => { if (i.al) (ALB[i.al] = ALB[i.al] || []).push(i); });
+    Object.keys(ALB).forEach(k => ALB[k].sort((x, y) => (y.ac ? 1 : 0) - (x.ac ? 1 : 0) || (x.at < y.at ? -1 : x.at > y.at ? 1 : 0)));
+    return a.filter(i => !i.al || ALB[i.al][0] === i);
 }
 function draw() {
     const c = counts(), kind = KIND(), all = ITEMS.filter(i => !i.del).map(i => i.at).sort();
@@ -201,11 +216,14 @@ function draw() {
           (postsN() ? '<a class="gl-swap" href="#' + esc(B.id) + '/@posts">' + ic('doc') + '이 카테고리의 글 ' + num(postsN()) + '개 보기</a>' : '') +
           '<nav class="gl-bar">' +
             (kind === 'cap' ? tb('cal', 'cal', '달력', S.cal) : '') +
+            tb('view', 'view', '보기 방식', false, '<span class="gl-tbt">' + VIEWS[S.view] + '</span>') + tb('search', 'search', '찾기', S.search || S.q) +
             tb('heart', 'fav', '하트만', S.fav) + tb('tag', 'tags', '태그', S.tags || S.tag) + tb('sort', 'order', S.order === 'asc' ? '오래된 순' : '최신 순', false, '<span class="gl-tbt">' + (S.order === 'asc' ? '과거' : '최신') + '</span>') +
             '<span class="gl-sp"></span>' +
             tb('dup', 'dups', '중복 정리', false) + tb('check', 'select', '여러 장 고르기', S.selecting) + tb('trash', 'trash', '휴지통', S.trash, c.t ? '<i class="gl-tbn">' + num(c.t) + '</i>' : '') +
             '<button type="button" class="gl-upbtn" data-a="upload">' + ic('up') + '<span>올리기</span></button>' +
+            '<div class="gl-vmenu" hidden>' + Object.keys(VIEWS).map(k => '<button type="button" data-a="vset" data-v="' + k + '"' + (k === S.view ? ' class="on"' : '') + '>' + VIEWS[k] + '</button>').join('') + '</div>' +
           '</nav>' +
+          '<div class="gl-search"' + (S.search || S.q ? '' : ' hidden') + '>' + ic('search') + '<input id="gl-q" type="search" placeholder="제목 · 글 · #태그 · 날짜 (2025.03)" autocomplete="off" value="' + esc(S.q) + '"><span class="gl-qn"></span></div>' +
           (kind === 'cap' && S.cal && !S.trash ? '<div class="gl-cal" id="gl-cal"></div>' : '') +
           '<div class="gl-tags" id="gl-tags"' + (S.tags || S.tag ? '' : ' hidden') + '></div>' +
           (S.trash ? '<div class="gl-trashnote">휴지통 · ' + TRASH_DAYS + '일 지나면 저절로 지워져요 (그때 사진 저장소 용량도 돌아와요)' +
@@ -215,6 +233,8 @@ function draw() {
           '<div class="gl-more" id="gl-more"></div>' +
         '</section>';
     ROOT.onclick = onClick;
+    const q = $('#gl-q', ROOT); let qT = null;
+    if (q) q.oninput = () => { clearTimeout(qT); qT = setTimeout(() => { S.q = q.value.trim().toLowerCase(); feed.reset(); }, 200); };
     if ($('#gl-cal', ROOT)) drawCal();
     drawTags();
     feed.reset();
@@ -266,6 +286,11 @@ const feed = {
     reset() {
         this.list = filtered(); this.at = 0; this.lastDay = '';
         const f = $('#gl-feed', ROOT); f.innerHTML = '';
+        const total = this.list.reduce((s, x) => s + albN(x), 0);
+        const qn = $('.gl-qn', ROOT); if (qn) qn.textContent = S.q ? num(total) + '장' : '';
+        this.per = {};
+        this.list.forEach(x => { const n = albN(x); [x.at.slice(0, 10), x.at.slice(0, 7)].forEach(k => { this.per[k] = (this.per[k] || 0) + n; }); });
+        if (S.view === 'malb' && S.mon) f.innerHTML = '<button type="button" class="gl-mback" data-a="mback">' + ic('left') + '<b>' + (+S.mon.slice(5)) + '월</b><span>' + S.mon.slice(0, 4) + '</span><i>' + num(total) + '장</i></button>';
         if (!this.list.length) {
             f.innerHTML = '<div class="gl-empty">' + (S.trash ? '휴지통이 비어 있어요' : S.fav || S.tag ? '맞는 사진이 없어요' :
                 '아직 사진이 없어요<br><button type="button" class="gl-upbtn" data-a="upload">' + ic('up') + '<span>사진 올리기</span></button><small>' +
@@ -277,7 +302,16 @@ const feed = {
         if (this.more) this.more.disconnect();
         this.more = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) this.step(); }, { rootMargin: '1200px 0px' });
         this.more.observe($('#gl-more', ROOT));
+        if (S.view === 'malb' && !S.mon) return this.albums();
         this.step();
+    },
+    // 월별 앨범: 달마다 한 장 (하트 사진이 있으면 그걸, 없으면 그 달 맨 앞)
+    albums() {
+        const f = $('#gl-feed', ROOT), mons = {}, order = [];
+        this.list.forEach(it => { const k = it.at.slice(0, 7); let a = mons[k]; if (!a) { a = mons[k] = { k, cover: it, n: 0 }; order.push(k); } a.n += albN(it); if (it.fav && !a.cover.fav) a.cover = it; });
+        this.at = this.list.length;
+        f.innerHTML = '<div class="gl-albs">' + order.map(k => { const a = mons[k]; return '<button type="button" class="gl-alc" data-a="mopen" data-m="' + k + '" data-id="' + a.cover.id + '"><img alt="" draggable="false"><span class="gl-alc-t"><b>' + (+k.slice(5)) + '월</b><span>' + k.slice(0, 4) + '</span><i>' + num(a.n) + '</i></span></button>'; }).join('') + '</div>';
+        $$('.gl-alc', f).forEach(el => this.io.observe(el));
     },
     step(upto) {
         const f = $('#gl-feed', ROOT); if (!f) return;
@@ -287,10 +321,15 @@ const feed = {
         let grid = f.lastElementChild && f.lastElementChild.classList.contains('gl-grid') ? f.lastElementChild : null;
         const flush = () => { if (!html) return; if (!grid) { grid = document.createElement('div'); grid.className = 'gl-grid'; f.appendChild(grid); } grid.insertAdjacentHTML('beforeend', html); html = ''; };
         for (let i = this.at; i < end; i++) {
-            const it = this.list[i], d = it.at.slice(0, 10);
-            if (kind === 'cap' && d !== this.lastDay) {
+            const it = this.list[i], d = it.at.slice(0, 10), mk = it.at.slice(0, 7);
+            if (S.view === 'month' && mk !== this.lastDay) {
                 flush(); grid = null;
-                const n = this.list.filter(x => x.at.slice(0, 10) === d).length, dt = new Date(d + 'T12:00:00');
+                f.insertAdjacentHTML('beforeend', '<div class="gl-dayh gl-monh" id="gl-m-' + mk + '"><time>' + mk.slice(0, 4) + '. ' + mk.slice(5) + '.</time><span class="gl-dn">' + num(this.per[mk] || 0) + '장</span></div>');
+                this.lastDay = mk;
+            }
+            if (S.view === 'day' && d !== this.lastDay) {
+                flush(); grid = null;
+                const n = this.per[d] || 0, dt = new Date(d + 'T12:00:00');
                 f.insertAdjacentHTML('beforeend', '<div class="gl-dayh" id="gl-d-' + d + '"><time>' + d.replace(/-/g, '. ') + '.</time><span class="gl-wd">' + WEEK[dt.getDay()] + '요일</span><span class="gl-dn">' + n + '장</span>' +
                     '<button type="button" class="gl-dsel" data-a="dsel" data-d="' + d + '">' + (S.selecting ? '이 날 전부' : '') + '</button></div>');
                 this.lastDay = d;
@@ -306,8 +345,10 @@ function cell(it, i) {
     const r = it.w && it.h ? it.w / it.h : 0.7;
     const st = KIND() === 'wall' ? ' style="aspect-ratio:' + Math.max(0.3, Math.min(3, r)).toFixed(3) + '"' : '';
     const pos = it.pos != null ? ' style="object-position:50% ' + it.pos + '%"' : '';
+    const n = albN(it);
     return '<button type="button" class="gl-c' + (S.sel.has(it.id) ? ' sel' : '') + '" data-id="' + it.id + '" data-i="' + i + '"' + st + (it.title ? ' title="' + esc(it.title) + '"' : '') + '><img alt=""' + pos + ' draggable="false">' +
-        (it.fav ? '<i class="gl-fav">' + ic('heart') + '</i>' : '') + '<i class="gl-ck">' + ic('check') + '</i></button>';
+        (it.fav ? '<i class="gl-fav">' + ic('heart') + '</i>' : '') + (n > 1 ? '<i class="gl-alb">' + ic('stack') + '<b>' + n + '</b></i>' : '') +
+        (it.title ? '<span class="gl-ov">' + esc(it.title) + '</span>' : '') + '<i class="gl-ck">' + ic('check') + '</i></button>';
 }
 async function loadThumb(el) {
     const it = BYID[el.dataset.id]; if (!it) return;
@@ -347,6 +388,8 @@ function onClick(e) {
     clearTimeout(tapT); tapId = id;
     tapT = setTimeout(() => { tapT = null; tapId = null; openView(+c.dataset.i); }, 260);
 }
+// 보기 방식 메뉴: 바깥 누르면 닫기
+document.addEventListener('click', e => { if (!ROOT) return; const vm = $('.gl-vmenu', ROOT); if (vm && !vm.hidden && !(e.target.closest && e.target.closest('[data-a="view"]'))) vm.hidden = true; }, true);
 // 꾹 누르기 = 고르기 시작
 document.addEventListener('pointerdown', e => {
     const c = e.target.closest && e.target.closest('.gl-c'); if (!c || !ROOT || !ROOT.contains(c)) return;
@@ -359,6 +402,10 @@ document.addEventListener('contextmenu', e => { if (e.target.closest && e.target
 function heartBurst(c) { const h = document.createElement('i'); h.className = 'gl-burst'; h.innerHTML = ic('heart'); c.appendChild(h); setTimeout(() => h.remove(), 700); }
 function act(a, el, e) {
     if (a === 'upload') return startPick();
+    if (a === 'view') { const m = $('.gl-vmenu', ROOT); m.hidden = !m.hidden; return; }
+    if (a === 'vset') { S.view = el.dataset.v; S.mon = null; lsSet('gl-view-' + B.id, S.view); return draw(); }
+    if (a === 'search') { const s = $('.gl-search', ROOT); S.search = s.hidden; s.hidden = !s.hidden; el.classList.toggle('on', !s.hidden); if (!s.hidden) $('#gl-q', ROOT).focus(); else if (S.q) { S.q = ''; $('#gl-q', ROOT).value = ''; feed.reset(); } return; }
+    if (a === 'mopen' || a === 'mback') { S.mon = a === 'mopen' ? el.dataset.m : null; feed.reset(); const fd = $('#gl-feed', ROOT); if (fd && fd.getBoundingClientRect().top < 0) window.scrollTo(0, fd.getBoundingClientRect().top + window.scrollY - 70); return; }
     if (a === 'dups') return dupSheet();
     if (a === 'cal') { S.cal = !S.cal; lsSet('gl-cal', S.cal ? '1' : '0'); return draw(); }
     if (a === 'fav') { S.fav = !S.fav; return draw(); }
@@ -370,8 +417,8 @@ function act(a, el, e) {
     if (a === 'trash') { S.trash = !S.trash; S.sel.clear(); return draw(); }
     if (a === 'purge') return purge(ITEMS.filter(i => i.del).map(i => i.id), true);
     if (a === 'cm') { S.calM += +el.dataset.v; if (S.calM < 1) { S.calM = 12; S.calY--; } if (S.calM > 12) { S.calM = 1; S.calY++; } return drawCal(); }
-    if (a === 'mon') { S.calY = +el.dataset.m.slice(0, 4); S.calM = +el.dataset.m.slice(5, 7); drawCal(); return jump(el.dataset.m); }
-    if (a === 'day') return jump(el.dataset.d);
+    if (a === 'mon') { S.calY = +el.dataset.m.slice(0, 4); S.calM = +el.dataset.m.slice(5, 7); drawCal(); if (S.view === 'malb') { S.mon = el.dataset.m; feed.reset(); } return jump(el.dataset.m); }
+    if (a === 'day') { if (S.view === 'malb' && S.mon !== el.dataset.d.slice(0, 7)) { S.mon = el.dataset.d.slice(0, 7); feed.reset(); } return jump(el.dataset.d); }
     if (a === 'dsel') { if (!S.selecting) return; const ids = feed.list.filter(i => i.at.slice(0, 10) === el.dataset.d).map(i => i.id); const all = ids.every(id => S.sel.has(id)); ids.forEach(id => all ? S.sel.delete(id) : S.sel.add(id)); return refreshSel(); }
     if (a.indexOf('s-') === 0) return selAct(a.slice(2));
 }
@@ -381,7 +428,7 @@ function jump(key) {
     const near = i >= 0 ? i : feed.list.findIndex(it => S.order === 'asc' ? it.at > key : it.at < key);
     if (near < 0) return;
     feed.step(near);
-    const d = feed.list[near].at.slice(0, 10), el = document.getElementById('gl-d-' + d) || $('.gl-c[data-i="' + near + '"]', ROOT);
+    const d = feed.list[near].at.slice(0, 10), el = document.getElementById('gl-d-' + d) || (key.length === 7 && document.getElementById('gl-m-' + key)) || $('.gl-c[data-i="' + near + '"]', ROOT);
     if (el) { const y = el.getBoundingClientRect().top + window.scrollY - 70; window.scrollTo({ top: y, behavior: 'smooth' }); el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 1200); }
 }
 
@@ -396,19 +443,41 @@ function drawSelBar() {
     document.documentElement.classList.add('gl-sel-on');
     const n = S.sel.size, b = (k, a, label, off) => '<button type="button" data-a="s-' + a + '"' + (off ? ' disabled' : '') + '>' + ic(k) + '<span>' + label + '</span></button>';
     const others = (CTX.db().boards || []).filter(x => x.id !== B.id && /^ph-/.test(x.style || ''));
+    const hasAlb = Array.from(S.sel).some(id => BYID[id] && BYID[id].al);
     bar.innerHTML = '<div class="gl-sb-top"><b>' + num(n) + '장</b> 골랐어요<button type="button" data-a="s-all">전부</button><button type="button" data-a="s-none">해제</button><span class="gl-sp"></span><button type="button" data-a="s-done">' + ic('x') + '</button></div>' +
         '<div class="gl-sb-acts">' + (S.trash
             ? b('restore', 'restore', '되살리기', !n) + b('trash', 'kill', '바로 지우기', !n)
-            : b('heart', 'fav', '하트', !n) + b('tag', 'tag', '태그', !n) + b('cal', 'date', '날짜', !n) + (others.length ? b('move', 'move', '옮기기', !n) : '') + b('trash', 'del', '휴지통', !n)) + '</div>';
+            : b('heart', 'fav', '하트', !n) + b('tag', 'tag', '태그', !n) + b('pen', 'edit', '수정', !n) + b('cal', 'date', '날짜', !n) +
+              (n > 1 || !hasAlb ? b('stack', 'group', '묶기', n < 2) : '') + (hasAlb ? b('restore', 'ungroup', '풀기', false) : '') + (others.length ? b('move', 'move', '옮기기', !n) : '') + b('trash', 'del', '휴지통', !n)) + '</div>';
+}
+// 사진첩 대표를 고르면 그 사진첩 사진 전부
+function ex(ids) {
+    const by = {}; ITEMS.forEach(x => { if (x.al) (by[x.al] = by[x.al] || []).push(x); });
+    const out = [], seen = new Set();
+    ids.forEach(id => { const it = BYID[id]; if (!it) return; (it.al ? by[it.al].filter(x => !x.del === !it.del) : [it]).forEach(x => { if (!seen.has(x.id)) { seen.add(x.id); out.push(x.id); } }); });
+    return out;
 }
 function selAct(a) {
-    const ids = Array.from(S.sel).filter(id => BYID[id]);
+    let ids = Array.from(S.sel).filter(id => BYID[id]);
     if (a === 'done') return setSelecting(false);
     if (a === 'all') { feed.list.forEach(i => S.sel.add(i.id)); return refreshSel(); }
     if (a === 'none') { S.sel.clear(); return refreshSel(); }
     if (!ids.length) return;
     if (a === 'fav') return setFav(ids, !ids.every(id => BYID[id].fav));
+    if (a === 'group') {
+        const all = ex(ids); if (all.length < 2) return;
+        const first = BYID[ids[0]], al = first.al || hex(4);
+        patch(all, it => { it.al = al; delete it.ac; }); patch([first.id], it => { it.ac = 1; });
+        setSelecting(false); toast(num(all.length) + '장을 사진첩 하나로 묶었어요 · 먼저 고른 사진이 대표'); return redraw();
+    }
+    if (a === 'ungroup') {
+        const als = new Set(ids.map(id => BYID[id].al).filter(Boolean));
+        patch(ITEMS.filter(x => als.has(x.al)).map(x => x.id), it => { delete it.al; delete it.ac; });
+        setSelecting(false); toast('사진첩을 풀었어요 · 다시 낱장으로'); return redraw();
+    }
+    ids = ex(ids);
     if (a === 'tag') return tagSheet(ids);
+    if (a === 'edit') return editSheet(ids);
     if (a === 'date') return dateSheet(ids);
     if (a === 'move') return moveSheet(ids);
     if (a === 'del') { patch(ids, it => { it.del = localISO(new Date()); }); S.sel.clear(); toast(ids.length + '장 휴지통으로 · 휴지통에서 되살릴 수 있어요'); return redraw(); }
@@ -419,7 +488,7 @@ function redraw() { const y = window.scrollY; draw(); if (S.selecting) setSelect
 
 /* ---------------- 하트 · 태그 · 휴지통: 화면 먼저 바꾸고 잠깐 모아서 한 번에 저장 ---------------- */
 const DIRTY = new Set(); let flushT = null;
-const FIELDS = ['fav', 'tags', 'memo', 'del', 'title', 'pos', 'ph'];
+const FIELDS = ['fav', 'tags', 'memo', 'del', 'title', 'pos', 'ph', 'al', 'ac'];
 function patch(ids, fn) {
     ids.forEach(id => { const it = BYID[id]; if (!it) return; fn(it); DIRTY.add(id); });
     clearTimeout(flushT); flushT = setTimeout(flush, 1200);
@@ -489,6 +558,40 @@ function tagSheet(ids) {
         $('#gl-tin').value = ''; $('#gl-tchips').innerHTML = chips(); drawTags(); if (VIEW) viewBar();
     };
     if (ids.length === 1 && !allTags().length) setTimeout(() => $('#gl-tin').focus(), 50);
+}
+// 수정: 한 장 = 제목 · 글 · 태그 · 날짜 / 여러 장 = 비운 칸은 그대로 · 태그는 더하기/바꾸기
+function editSheet(ids) {
+    const one = ids.length === 1 ? BYID[ids[0]] : null;
+    sheet('<h3>' + (one ? '수정' : '한꺼번에 수정 · ' + num(ids.length) + '장') + '</h3>' + (one ? '' : '<p class="gl-sh-sub">비워 둔 칸은 그대로예요</p>') +
+        '<label class="gl-ef"><span>제목</span><input id="gl-et" autocomplete="off" value="' + esc(one ? one.title || '' : '') + '" placeholder="제목"></label>' +
+        '<label class="gl-ef"><span>글</span><textarea id="gl-em" rows="3" placeholder="사진에 남길 말">' + esc(one ? one.memo || '' : '') + '</textarea></label>' +
+        '<label class="gl-ef"><span>태그</span><input id="gl-eg" autocomplete="off" value="' + esc(one ? (one.tags || []).join(' ') : '') + '" placeholder="띄어 쓰면 여러 개">' +
+          (one ? '' : '<select id="gl-egm"><option value="add">더하기</option><option value="set">바꾸기</option></select>') + '</label>' +
+        (one ? '<label class="gl-ef"><span>날짜</span><input type="date" id="gl-ed" value="' + one.at.slice(0, 10) + '"><input type="time" id="gl-eh" step="1" value="' + one.at.slice(11, 19) + '"></label>' : '') +
+        '<div class="gl-sh-btns"><button type="button" data-x="no">취소</button><button type="button" class="pri" data-x="ok">저장</button></div>', async (x, b, bg) => {
+        if (x === 'no') return closeSheet();
+        if (x !== 'ok') return;
+        const t = $('#gl-et', bg).value.trim(), m = $('#gl-em', bg).value.trim(), g = parseTags($('#gl-eg', bg).value), mode = one ? 'set' : $('#gl-egm', bg).value;
+        patch(ids, it => {
+            if (one || t) { if (t) it.title = t; else delete it.title; }
+            if (one || m) { if (m) it.memo = m; else delete it.memo; }
+            if (one || g.length) { const nt = mode === 'add' ? (it.tags || []).concat(g.filter(y => !(it.tags || []).includes(y))) : g; if (nt.length) it.tags = nt; else delete it.tags; }
+        });
+        if (one) {
+            const d = $('#gl-ed', bg).value, h = $('#gl-eh', bg).value;
+            const at = /^\d{4}-\d{2}-\d{2}$/.test(d) ? d + 'T' + (h ? (h.length === 5 ? h + ':00' : h) : one.at.slice(11)) : one.at;
+            if (at !== one.at) {
+                bg.dataset.busy = 1; b.textContent = '저장 중…';
+                try { await restructure([one.id], y => { y.at = at; y.ds = 'manual'; }); }
+                catch (er) { delete bg.dataset.busy; b.textContent = '저장'; return alert('날짜를 못 바꿨어요: ' + er.message); }
+                delete bg.dataset.busy;
+            }
+        }
+        closeSheet(); toast('고쳤어요');
+        if (!VIEW) S.sel.clear();
+        redraw();
+        if (VIEW) viewShow();
+    });
 }
 function dateSheet(ids) {
     const first = BYID[ids[0]];
@@ -629,8 +732,9 @@ function autoPurge() {
 /* ---------------- 크게 보기 ---------------- */
 let VIEW = null;
 function openView(i) {
-    const list = feed.list; if (!list[i]) return;
-    VIEW = { list, i };
+    const head = feed.list[i]; if (!head) return;
+    const grp = head.al && ALB[head.al] && ALB[head.al].length > 1 ? ALB[head.al].slice() : null;
+    VIEW = grp ? { list: grp, i: 0, alb: head.al } : { list: feed.list, i };
     let v = document.getElementById('gl-view');
     if (!v) {
         v = document.createElement('div'); v.id = 'gl-view';
@@ -670,9 +774,9 @@ async function viewShow() {
     const v = document.getElementById('gl-view'), it = VIEW.list[VIEW.i], img = v.querySelector('.gv-img');
     const dt = new Date(it.at);
     v.querySelector('.gv-when').textContent = it.at.slice(0, 10).replace(/-/g, '. ') + ' (' + WEEK[dt.getDay()] + ') ' + it.at.slice(11, 16);
-    v.querySelector('.gv-pos').textContent = num(VIEW.i + 1) + ' / ' + num(VIEW.list.length);
+    v.querySelector('.gv-pos').textContent = (VIEW.alb ? '사진첩 ' : '') + num(VIEW.i + 1) + ' / ' + num(VIEW.list.length);
     v.querySelector('.gv-ins').hidden = true;
-    v.querySelector('.gv-info').hidden = !(it.o && /png|webp|jpe?g/.test(it.ft || ''));
+    v.querySelector('.gv-info').hidden = !(it.o && it.ai);   // AI 정보 있는 원본만
     v.querySelector('.gv-prev').disabled = VIEW.i <= 0; v.querySelector('.gv-next').disabled = VIEW.i >= VIEW.list.length - 1;
     viewBar();
     img.classList.add('ld'); img.removeAttribute('src');
@@ -686,11 +790,13 @@ function viewBar() {
     const v = document.getElementById('gl-view'); if (!v || !VIEW) return;
     const it = VIEW.list[VIEW.i];
     v.querySelector('.gv-bar').innerHTML =
-        '<div class="gv-tags">' + (it.tags || []).map(t => '<span class="gl-chip on">#' + esc(t) + '</span>').join('') + '<button type="button" class="gl-chip add" data-v="tag">＋ 태그</button></div>' +
+        (it.title || it.memo ? '<div class="gv-cap">' + (it.title ? '<b>' + esc(it.title) + '</b>' : '') + (it.memo ? '<p>' + esc(it.memo).replace(/\n/g, '<br>') + '</p>' : '') + '</div>' : '') +
+        '<div class="gv-tags">' + (it.tags || []).map(t => '<button type="button" class="gl-chip on" data-v="tagf" data-t="' + esc(t) + '">#' + esc(t) + '</button>').join('') + '<button type="button" class="gl-chip add" data-v="tag">＋ 태그</button></div>' +
         '<div class="gv-acts">' +
           '<button type="button" data-v="fav" class="' + (it.fav ? 'on' : '') + '">' + ic('heart') + '<span>하트</span></button>' +
           '<button type="button" data-v="save">' + ic('save') + '<span>' + (it.o ? '원본 저장' : '저장') + '</span></button>' +
           '<button type="button" data-v="copy">' + ic('copy') + '<span>복사</span></button>' +
+          '<button type="button" data-v="edit">' + ic('pen') + '<span>수정</span></button>' +
           '<button type="button" data-v="more">' + ic('more') + '<span>더보기</span></button>' +
         '</div>';
 }
@@ -702,15 +808,25 @@ async function viewAct(a, b) {
     if (a === 'next' && VIEW.i < VIEW.list.length - 1) { VIEW.i++; return viewShow(); }
     if (a === 'fav') return setFav([it.id], !it.fav);
     if (a === 'tag') return tagSheet([it.id]);
+    if (a === 'edit') return editSheet([it.id]);
+    if (a === 'tagf') { closeView(); S.tag = b.dataset.t; S.tags = true; S.mon = null; draw(); window.scrollTo(0, ROOT.getBoundingClientRect().top + window.scrollY - 10); return; }
     if (a === 'info') return inspect(it);
     if (a === 'save') return saveOrig(it);
     if (a === 'copy') return copyImg(it);
     if (a === 'more') {
         return sheet('<h3>' + esc(it.at.replace('T', ' ')) + '</h3><p class="gl-sh-sub">' + [it.name, it.w && it.h ? it.w + ' × ' + it.h : '', it.sz ? (it.sz / 1048576).toFixed(2) + 'MB' : '', it.o ? '원본' : '보기용'].filter(Boolean).map(esc).join(' · ') + '</p>' +
-            '<button type="button" class="gl-sh-row" data-x="date">날짜 바꾸기</button>' + (it.del ? '<button type="button" class="gl-sh-row" data-x="restore">되살리기</button>' : '<button type="button" class="gl-sh-row warn" data-x="del">휴지통으로</button>') +
+            '<button type="button" class="gl-sh-row" data-x="date">날짜 바꾸기</button>' +
+            (it.al && VIEW.alb ? (VIEW.i ? '<button type="button" class="gl-sh-row" data-x="cover">사진첩 대표로</button>' : '') + '<button type="button" class="gl-sh-row" data-x="out">사진첩에서 빼기 (낱장으로)</button>' : '') + (it.del ? '<button type="button" class="gl-sh-row" data-x="restore">되살리기</button>' : '<button type="button" class="gl-sh-row warn" data-x="del">휴지통으로</button>') +
             '<button type="button" class="gl-sh-done" data-x="no">닫기</button>', x => {
             closeSheet();
             if (x === 'date') return dateSheet([it.id]);
+            if (x === 'cover') { patch(ITEMS.filter(y => y.al === it.al).map(y => y.id), y => { delete y.ac; }); patch([it.id], y => { y.ac = 1; }); VIEW.list.splice(VIEW.i, 1); VIEW.list.unshift(it); VIEW.i = 0; toast('대표 사진으로 바꿨어요'); viewShow(); return redraw(); }
+            if (x === 'out') {
+                const rest = VIEW.list.filter(y => y !== it);
+                patch([it.id].concat(rest.length === 1 ? [rest[0].id] : []), y => { delete y.al; delete y.ac; });
+                toast('낱장으로 뺐어요'); VIEW.list.splice(VIEW.i, 1); if (VIEW.list.length < 2) { closeView(); return redraw(); }
+                VIEW.i = Math.min(VIEW.i, VIEW.list.length - 1); viewShow(); return redraw();
+            }
             if (x === 'del' || x === 'restore') { patch([it.id], y => { if (x === 'del') y.del = localISO(new Date()); else delete y.del; }); toast(x === 'del' ? '휴지통으로 옮겼어요' : '되살렸어요'); VIEW.list.splice(VIEW.i, 1); if (!VIEW.list.length) { closeView(); return redraw(); } VIEW.i = Math.min(VIEW.i, VIEW.list.length - 1); viewShow(); redraw(); }
         });
     }
@@ -795,7 +911,7 @@ async function inspect(it) {
     let c = meta.Comment; if (typeof c === 'string') { try { c = JSON.parse(c); } catch (e) { c = null; } }
     if (!c || typeof c !== 'object') {
         box.innerHTML = '<div class="gi"><div class="gi-head"><b>이미지 정보</b><button type="button" data-g="close">' + ic('x') + '</button></div><div class="gi-none">NovelAI 정보가 없어요' +
-            (Object.keys(meta).length ? '' : '<small>사진 앱에서 고르면 iOS 가 정보를 지울 때가 있어요 · 다음엔 \'파일\'에서 골라 보세요</small>') + '</div>' +
+            '</div>' +
             (Object.keys(meta).length ? rawBox(meta) : '') + fileBox(it, false) + '</div>';
         return wireIns(box, meta, c);
     }
@@ -901,6 +1017,8 @@ function openUploader() {
             if (x === 'write') { UPS = null; closeSheet(); return; }
             if (x === 'go') return goUpload(bg);
             if (x === 'simtoggle') { UPS.skipSim = b.checked; return upSummary(); }
+            if (x === 'albtoggle') { UPS.album = b.checked; return upSummary(); }
+            if (x === 'cover' && UPS.album) { UPS.cover = b.dataset.id; return upSummary(); }
         });
     bg.classList.add('gu-bg');
     const drop = $('#gu-drop', bg), fin = $('#gu-file', bg);
@@ -924,7 +1042,8 @@ async function itemsOf(bid) {
 }
 async function scanFiles(files) {
     const st = UPS; if (!st) return;
-    st.files = files; st.rows = null; st.stop = false; st.skipSim = true;
+    st.files = files; st.rows = null; st.stop = false; st.skipSim = true; st.cover = null;
+    const orig = keepOrig(photoBoards().find(x => x.id === st.bid) || B);
     const box = $('#gu-scan'), go = $('.gu-go');
     box.hidden = false; go.disabled = true;
     box.innerHTML = '<div class="gl-prog"><i style="width:0"></i></div><p>' + num(files.length) + '장 살펴보는 중… (찍은 시각 · 중복)</p>';
@@ -937,7 +1056,7 @@ async function scanFiles(files) {
         const bytes = new Uint8Array(await f.arrayBuffer());
         const id = (await sha256(bytes)).slice(0, 12);
         const det = detectTime(f, bytes), dim = imageSize(bytes);
-        const row = { file: f, id, at: det.at, ds: det.src, w: dim && dim.w, h: dim && dim.h, size: bytes.length, png: isPng(bytes), ai: isPng(bytes) && hasNai(bytes) };
+        const row = { file: f, id, at: det.at, ds: det.src, w: dim && dim.w, h: dim && dim.h, size: bytes.length, png: isPng(bytes), ai: isPng(bytes) && (hasNai(bytes) || (orig && bytes[25] === 6 && !!(await stealth(bytes, 'image/png')))) };
         if (!known.has(id)) row.ph = await phash(f);
         rows.push(row); k++;
         if (k % 8 === 0 || k === files.length) { const p = $('.gl-prog i', box), t = $('p', box); if (p) p.style.width = (k / files.length * 100) + '%'; if (t) t.textContent = num(k) + ' / ' + num(files.length) + ' 살펴보는 중…'; }
@@ -968,10 +1087,11 @@ function upSummary() {
     const rows = st.rows, dup = rows.filter(r => r.dup).length, sim = rows.filter(r => r.sim).length;
     const fresh = rows.filter(r => !r.dup && !(r.sim && st.skipSim));
     const src = { exif: 0, xmp: 0, name: 0, file: 0 }; fresh.forEach(r => { src[r.ds] = (src[r.ds] || 0) + 1; });
-    const noAi = orig ? fresh.filter(r => r.png && !r.ai).length : 0, aiN = fresh.filter(r => r.ai).length;
+    const aiN = fresh.filter(r => r.ai).length;
+    const cover = st.album && fresh.length > 1 ? (fresh.some(r => r.id === st.cover) ? st.cover : fresh[0].id) : null;
     const size = fresh.reduce((a, r) => a + r.size, 0);
     const range = fresh.length ? fresh[0].at.slice(0, 10).replace(/-/g, '. ') + ' – ' + fresh[fresh.length - 1].at.slice(0, 10).replace(/-/g, '. ') : '';
-    box.innerHTML = '<div class="gu-strip">' + fresh.slice(0, 24).map(r => '<img src="' + (r.url || (r.url = URL.createObjectURL(r.file))) + '" alt="">').join('') + (fresh.length > 24 ? '<span>+' + num(fresh.length - 24) + '</span>' : '') + '</div>' +
+    box.innerHTML = '<div class="gu-strip' + (cover ? ' pick' : '') + '">' + fresh.slice(0, cover ? 60 : 24).map(r => '<img src="' + (r.url || (r.url = URL.createObjectURL(r.file))) + '" alt=""' + (cover ? ' data-x="cover" data-id="' + r.id + '"' + (r.id === cover ? ' class="cv"' : '') : '') + '>').join('') + (fresh.length > (cover ? 60 : 24) ? '<span>+' + num(fresh.length - (cover ? 60 : 24)) + '</span>' : '') + '</div>' +
         '<ul class="gl-sum">' +
           '<li><b>' + num(fresh.length) + '장</b> 올라가요' + (range ? ' · ' + range : '') + '</li>' +
           (dup ? '<li>똑같은 사진 <b>' + num(dup) + '장</b>은 빼요 (이미 있거나 두 번 고름)</li>' : '') +
@@ -979,7 +1099,7 @@ function upSummary() {
           (src.exif + src.xmp ? '<li>사진 정보의 시각 ' + num(src.exif + src.xmp) + '장' + (src.name ? ' · 파일 이름 ' + num(src.name) + '장' : '') + '</li>' : src.name ? '<li>파일 이름의 시각 ' + num(src.name) + '장</li>' : '') +
           (src.file ? '<li class="warn">시각 정보 없음 ' + num(src.file) + '장 → 파일 시간으로 (나중에 날짜 바꾸기)</li>' : '') +
           (orig ? '<li>원본 그대로 · 약 ' + Math.max(1, Math.round(size / 1048576)) + 'MB' + (aiN ? ' · AI 정보 ' + num(aiN) + '장' : '') + '</li>' : '<li>보기 좋은 크기로 줄여서 보관 (훨씬 가벼움)</li>') +
-          (noAi ? '<li class="warn">AI 정보 없는 PNG ' + num(noAi) + '장 · 사진 앱에서 고르면 빠질 수 있어요 → \'파일\'에서 고르기</li>' : '') +
+          (fresh.length > 1 ? '<li><label><input type="checkbox" data-x="albtoggle"' + (st.album ? ' checked' : '') + '> 사진첩 하나로 묶기 · 한 칸에 ' + num(fresh.length) + '장' + (cover ? ' · 사진 톡 = 대표' : '') + '</label></li>' : '') +
         '</ul>';
     const go = $('.gu-go'); if (go) { go.disabled = !fresh.length; go.textContent = fresh.length ? num(fresh.length) + '장 업로드' : '업로드'; }
 }
@@ -988,7 +1108,8 @@ function goUpload(bg) {
     const rows = st.rows.filter(r => !r.dup && !(r.sim && st.skipSim)); if (!rows.length) return;
     const board = photoBoards().find(x => x.id === st.bid) || B;
     const pr = $('#gu-prange', bg);
-    const opt = { tags: parseTags($('#gu-tags', bg).value), fav: $('#gu-fav', bg).checked, title: $('#gu-title', bg).value.trim(), pos: pr && rows.length === 1 ? +pr.value : null };
+    const opt = { tags: parseTags($('#gu-tags', bg).value), fav: $('#gu-fav', bg).checked, title: $('#gu-title', bg).value.trim(), pos: pr && rows.length === 1 ? +pr.value : null,
+        album: st.album && rows.length > 1 ? { al: hex(4), cover: rows.some(r => r.id === st.cover) ? st.cover : rows[0].id } : null };
     st.rows.forEach(r => { if (r.url) URL.revokeObjectURL(r.url); });
     UPS = null; closeSheet();
     if (board.id !== B.id) location.hash = board.id;
@@ -1110,6 +1231,7 @@ async function runUpload(rows, opt, b) {
                         if (opt.pos != null) it.pos = opt.pos;
                         if (opt.tags.length) it.tags = opt.tags.slice();
                         if (opt.fav) it.fav = true;
+                        if (opt.album) { it.al = opt.album.al; if (it.id === opt.album.cover) it.ac = 1; }
                         if (m.th) LOCALT[it.id] = URL.createObjectURL(new Blob([m.th.bytes], { type: m.th.type }));
                         return it;
                     });

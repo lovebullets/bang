@@ -180,3 +180,7 @@ li.cate-sub--fold > .cate-fold { transform: rotate(-90deg); }
 /* 화 글: 이야기 날짜 · 턴 · 글자 수 = 구분선 위 오른쪽 */
 .article-header .ep-meta { align-self: flex-end; flex: none; font-size: var(--font-size-xs); color: var(--color-font-sub); white-space: nowrap; }
 .article-header .ep-meta i { font-style: normal; margin: 0 5px; opacity: .6; }
+
+/* 본문 위 프로필 (사진 · BANG · 소개 · 줄) 빼기 — 사이드바 프로필만 남김 */
+.profile-m > .profile-row--1, .profile-m > .profile-row--2 { display: none; }
+.profile-m .nav-m { margin-top: 0; padding-top: 0; border-top: 0; }

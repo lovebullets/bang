@@ -377,3 +377,47 @@ html.gv-on, html.gv-on body { overflow: hidden; }
     #gl-sheet.gu-bg { align-items: center; }
     #gl-sheet.gu-bg .gl-sh { width: min(860px, 92vw); height: 92vh; border-radius: 14px; padding: 18px 40px 28px; box-shadow: 0 24px 70px rgba(0,0,0,.22); }
 }
+
+/* 사진첩 · 보기 방식 · 찾기 · 수정 (white '빛이 꺾이는 각도'에서 가져옴) */
+.gl-bar { position: sticky; }
+.gl-vmenu { position: absolute; top: calc(100% - 4px); left: 4px; z-index: 6; display: flex; flex-direction: column; min-width: 120px; padding: 4px; border: var(--border-solid); border-radius: 6px; background: var(--color-bg); box-shadow: 0 10px 28px rgba(0,0,0,.1); }
+.gl-vmenu button { padding: 8px 10px; border: 0; border-radius: 4px; background: none; color: var(--color-font-sub); font: inherit; font-size: 12px; text-align: left; cursor: pointer; }
+.gl-vmenu button:hover { background: var(--color-content-sub); color: var(--color-font); }
+.gl-vmenu button.on { color: var(--color-font); font-weight: 600; }
+.gl-search { display: flex; align-items: center; gap: 8px; margin-top: 10px; padding: 0 2px 8px; border-bottom: var(--border-solid); color: var(--color-font-sub); }
+.gl-search .gl-i { width: 15px; height: 15px; flex: none; }
+.gl-search input { flex: 1; min-width: 0; height: 30px; border: 0; outline: 0; background: none; color: var(--color-font); font: inherit; font-size: 13px; }
+.gl-qn { flex: none; font-size: 11px; font-variant-numeric: tabular-nums; }
+.gl-alb { position: absolute; right: 5px; bottom: 5px; display: flex; align-items: center; gap: 2px; color: #fff; font-style: normal; filter: drop-shadow(0 1px 2px rgba(0,0,0,.5)); pointer-events: none; }
+.gl-alb .gl-i { width: 13px; height: 13px; }
+.gl-alb b { font-size: 10.5px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.gl-ov { position: absolute; left: 0; right: 0; bottom: 0; padding: 18px 8px 6px; background: linear-gradient(transparent, rgba(0,0,0,.45)); color: #fff; font-size: 11px; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; opacity: 0; transition: opacity .2s; pointer-events: none; }
+@media (hover: hover) { .gl-c:hover .gl-ov { opacity: 1; } .gl-c:hover .gl-alb { opacity: 0; } }
+.gl-albs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 14px; }
+@media (max-width: 640px) { .gl-albs { grid-template-columns: repeat(2, 1fr); gap: 6px; } }
+.gl-alc { position: relative; display: block; padding: 0; border: 0; border-radius: 4px; overflow: hidden; aspect-ratio: 4 / 5; background: var(--color-content-sub); cursor: pointer; }
+.gl-alc img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 0; opacity: 0; transition: opacity .25s; }
+.gl-alc.ld img { opacity: 1; }
+.gl-alc-t { position: absolute; left: 0; right: 0; bottom: 0; display: flex; align-items: baseline; gap: 5px; padding: 26px 10px 8px; background: linear-gradient(transparent, rgba(0,0,0,.5)); color: #fff; }
+.gl-alc-t b { font-size: 15px; font-weight: 700; }
+.gl-alc-t span { font-size: 11px; opacity: .8; }
+.gl-alc-t i { margin-left: auto; font-size: 11px; font-style: normal; font-variant-numeric: tabular-nums; }
+.gl-mback { display: flex; align-items: baseline; gap: 6px; width: 100%; margin: 18px 0 10px; padding: 0 0 8px; border: 0; border-bottom: 1px dashed var(--color-border); background: none; color: var(--color-font); font: inherit; cursor: pointer; text-align: left; }
+.gl-mback .gl-i { width: 14px; height: 14px; align-self: center; color: var(--color-font-sub); }
+.gl-mback b { font-size: 13px; font-weight: 600; }
+.gl-mback span, .gl-mback i { font-size: 11px; font-style: normal; color: var(--color-font-sub); }
+.gl-mback i { margin-left: auto; }
+.gv-cap { padding: 0 2px 8px; font-size: 12.5px; line-height: 1.6; color: #fff; }
+.gv-cap b { display: block; font-size: 13.5px; font-weight: 600; }
+.gv-cap p { margin: 2px 0 0; color: rgba(255,255,255,.78); max-height: 7.2em; overflow: auto; }
+.gv-tags button.gl-chip { cursor: pointer; }
+.gl-ef { display: flex; align-items: flex-start; gap: 10px; margin: 0 0 8px; }
+.gl-ef > span { flex: none; width: 34px; padding-top: 8px; color: var(--color-font-sub); font-size: 12px; }
+.gl-ef input, .gl-ef textarea, .gl-ef select { flex: 1; min-width: 0; height: 34px; margin: 0; padding: 0 10px; border: var(--border-solid); border-radius: 4px; background: var(--color-bg); color: var(--color-font); font: inherit; font-size: 13px; }
+.gl-ef textarea { height: auto; padding: 8px 10px; line-height: 1.55; resize: vertical; }
+.gl-ef select { flex: none; width: auto; padding: 0 6px; }
+.gl-ef input[type="time"] { flex: none; width: 120px; }
+.gu-strip.pick img { cursor: pointer; opacity: .55; transition: opacity .15s; }
+.gu-strip.pick img.cv { opacity: 1; outline: 2px solid #E58FAE; outline-offset: -2px; }
+.gl-sb-acts { gap: 0; }
+.gl-sb-acts button { flex: 1 1 0; min-width: 0; padding: 6px 0; white-space: nowrap; }

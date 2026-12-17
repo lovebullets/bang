@@ -5,9 +5,9 @@ GitHub Pages 정적 사이트 (lovebullets.github.io/bang). 빌드·테스트 �
 ## 지도
 - `index.html` + 루트 `script.js` `style.css`(임시 스킨 GRAVITY 32) `site.css` — 메인 화면 (목록 · 글 보기)
   - 사이트 기본 설정(제목 · 소개 · 게시판별 목록 모양 · 메뉴)은 `index.html` 맨 아래 `SITE`
-- `log/index.html` — 로그 모음 (예전 디자인 그대로 · 데이터만 data/ 에서)
+- `text.js` — 본문 글(.txt) 그리기 · 글쓰기/수정/삭제는 `script.js` (#write · #edit=)
 - `vault-core.js` `vault.js` `sw.js` — 잠금(암호화) · `ghdb.js` — GitHub 토큰으로 커밋
-- `data/posts.json` — 글 목록 (형식은 `data/README.md`) · `data/post/<게시판>/<id>.html` — 본문 · `data/images/` — 사진
+- `data/posts.json` — 글 목록 (형식은 `data/README.md`) · `data/post/<게시판>/<id>.txt` — 본문 (글 기호, 형식은 README) · `data/images/` — 사진
 - `.github/workflows/vault.yml` + `.github/scripts/vault.py` — 외부 사진 옮기기 · 메타데이터 제거 · 암호화
 
 ## 보안 규칙 (반드시)

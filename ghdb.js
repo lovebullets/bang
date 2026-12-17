@@ -62,7 +62,7 @@
         );
         if (t && t.trim()) {
             setToken(t.trim()); updateKeyIcon();
-            if (window.vault && window.vault.afterToken) window.vault.afterToken();   // 방패 바로 보이기 · 잠금 전이면 설정 화면 열기
+            if (window.vault && window.vault.afterToken) window.vault.afterToken();   // 방패 바로 보이기
             return t.trim();
         }
         return '';
@@ -273,6 +273,7 @@
         owner: OWNER, repoName: REPO, root: SELF,
         hasToken: function () { return !!getToken(); },
         setToken: function (t) { setToken(t); updateKeyIcon(); },
-        cleanImage: cleanImage
+        cleanImage: cleanImage,
+        askToken: askToken
     };
 })();

@@ -36,7 +36,7 @@
    ],
    "title": "편지",
    "date": "2026-09-12",
-   "file": "data/post/memory/260912_OOC1.html"
+   "file": "data/post/memory/260912_OOC1.txt"
   },
   {
    "id": "message/260910",
@@ -44,7 +44,7 @@
    "category": "message",
    "title": "내 여보♡ · 9월 10일",
    "date": "2026-09-10",
-   "file": "data/post/message/260910.html"
+   "file": "data/post/message/260910.txt"
   },
   {
    "id": "message/260906",
@@ -52,7 +52,7 @@
    "category": "message",
    "title": "내 여보♡ · 9월 6일",
    "date": "2026-09-06",
-   "file": "data/post/message/260906.html"
+   "file": "data/post/message/260906.txt"
   },
   {
    "id": "message/260903",
@@ -60,7 +60,7 @@
    "category": "message",
    "title": "내 여보♡ · 9월 3일",
    "date": "2026-09-03",
-   "file": "data/post/message/260903.html"
+   "file": "data/post/message/260903.txt"
   },
   {
    "id": "memory/260822_AU1",
@@ -70,7 +70,7 @@
    "summary": "모든 것을 아는 괴물은, 그렇게 사랑하는 사람의 품에서 다시 잠이 드는 척했다.",
    "date": "2026-08-22",
    "img": "https://i.ibb.co/MyGM9mgL/IMG-6936.png",
-   "file": "data/post/memory/260822_AU1.html",
+   "file": "data/post/memory/260822_AU1.txt",
    "au": "안드로이드"
   },
   {
@@ -82,7 +82,15 @@
    ],
    "title": "1초 타임어택 진실게임♡",
    "date": "2026-08-20",
-   "file": "data/post/memory/260820_OOC1.html"
+   "file": "data/post/memory/260820_OOC1.txt",
+   "chars": {
+    "핑크": {
+     "img": "https://i.postimg.cc/4n5QGmwt/IMG-5590.jpg"
+    },
+    "민트": {
+     "img": "https://i.postimg.cc/ZCwH8CdK/IMG-5589.jpg"
+    }
+   }
   },
   {
    "id": "memory/260808_1",
@@ -99,7 +107,15 @@
     33,
     1
    ],
-   "file": "data/post/memory/260808_1.html"
+   "file": "data/post/memory/260808_1.txt",
+   "chars": {
+    "민트": {
+     "img": "https://i.postimg.cc/ZCwH8CdK/IMG-5589.jpg"
+    },
+    "핑크": {
+     "img": "https://i.postimg.cc/4n5QGmwt/IMG-5590.jpg"
+    }
+   }
   },
   {
    "id": "memory/260807_5",
@@ -112,7 +128,15 @@
    "summary": "이건…… 나 때문에 속상했는데, 그래도 내 옆에 꼭 붙어 있고 싶은 토끼.",
    "date": "2026-08-07",
    "img": "https://i.ibb.co/0RR00mT8/IMG-5562.jpg",
-   "file": "data/post/memory/260807_5.html"
+   "file": "data/post/memory/260807_5.txt",
+   "chars": {
+    "민트": {
+     "img": "https://i.postimg.cc/ZCwH8CdK/IMG-5589.jpg"
+    },
+    "핑크": {
+     "img": "https://i.postimg.cc/4n5QGmwt/IMG-5590.jpg"
+    }
+   }
   },
   {
    "id": "message/260807",
@@ -124,7 +148,7 @@
    "title": "엄마 폰 뺏어서",
    "date": "2026-08-07",
    "img": "https://i.postimg.cc/ZCwH8CdK/IMG-5589.jpg",
-   "file": "data/post/message/260807.html"
+   "file": "data/post/message/260807.txt"
   },
   {
    "id": "memory/260804_2",
@@ -142,14 +166,22 @@
     40,
     1
    ],
-   "file": "data/post/memory/260804_2.html"
+   "file": "data/post/memory/260804_2.txt",
+   "chars": {
+    "핑크": {
+     "img": "https://i.postimg.cc/4n5QGmwt/IMG-5590.jpg"
+    },
+    "민트": {
+     "img": "https://i.postimg.cc/ZCwH8CdK/IMG-5589.jpg"
+    }
+   }
   },
   {
    "id": "chatroom/roomlist",
    "board": "chatroom",
    "title": "채팅방 정리",
    "date": "2026-08-04",
-   "file": "data/post/chatroom/roomlist.html"
+   "file": "data/post/chatroom/roomlist.txt"
   },
   {
    "id": "memory/260801_cheat4",
@@ -158,7 +190,17 @@
    "title": "사랑은 역겹고 추잡하고 불쾌하고 4",
    "date": "2026-08-01",
    "img": "https://i.ibb.co/CKF6H7pv/IMG-3826.jpg",
-   "file": "data/post/memory/260801_cheat4.html"
+   "file": "data/post/memory/260801_cheat4.txt",
+   "chars": {
+    "민트": {
+     "img": "https://i.ibb.co/VYrHdHd8/IMG-6825.jpg",
+     "name": "하시온"
+    },
+    "핑크": {
+     "img": "https://i.ibb.co/Rkb6NzhF/IMG-0550.jpg",
+     "name": "김민정"
+    }
+   }
   },
   {
    "id": "memory/260801_cheat3",
@@ -167,7 +209,7 @@
    "title": "사랑은 역겹고 추잡하고 불쾌하고 3",
    "date": "2026-08-01",
    "img": "https://i.ibb.co/CKF6H7pv/IMG-3826.jpg",
-   "file": "data/post/memory/260801_cheat3.html"
+   "file": "data/post/memory/260801_cheat3.txt"
   },
   {
    "id": "memory/260801_cheat2",
@@ -176,7 +218,17 @@
    "title": "사랑은 역겹고 추잡하고 불쾌하고 2",
    "date": "2026-08-01",
    "img": "https://i.ibb.co/CKF6H7pv/IMG-3826.jpg",
-   "file": "data/post/memory/260801_cheat2.html"
+   "file": "data/post/memory/260801_cheat2.txt",
+   "chars": {
+    "민트": {
+     "img": "https://i.ibb.co/VYrHdHd8/IMG-6825.jpg",
+     "name": "하시온"
+    },
+    "핑크": {
+     "img": "https://i.ibb.co/Rkb6NzhF/IMG-0550.jpg",
+     "name": "김민정"
+    }
+   }
   },
   {
    "id": "memory/260801_cheat1",
@@ -185,7 +237,17 @@
    "title": "사랑은 역겹고 추잡하고 불쾌하고 1",
    "date": "2026-08-01",
    "img": "https://i.ibb.co/CKF6H7pv/IMG-3826.jpg",
-   "file": "data/post/memory/260801_cheat1.html"
+   "file": "data/post/memory/260801_cheat1.txt",
+   "chars": {
+    "핑크": {
+     "img": "https://i.ibb.co/Rkb6NzhF/IMG-0550.jpg",
+     "name": "김민정"
+    },
+    "민트": {
+     "img": "https://i.ibb.co/VYrHdHd8/IMG-6825.jpg",
+     "name": "하시온"
+    }
+   }
   },
   {
    "id": "memory/260801_k_1",
@@ -193,7 +255,17 @@
    "category": "daily",
    "title": "무슨 사이",
    "date": "2026-08-01",
-   "file": "data/post/memory/260801_k_1.html"
+   "file": "data/post/memory/260801_k_1.txt",
+   "chars": {
+    "민트": {
+     "img": "https://i.ibb.co/vCJgPnP8/2026-08-01-132309.png",
+     "name": "권이혁"
+    },
+    "모브": {
+     "img": "https://i.ibb.co/jP5RR5gx/IMG-6832.jpg",
+     "name": "Mob"
+    }
+   }
   },
   {
    "id": "memory/260731_OOC1",
@@ -208,7 +280,13 @@
     22,
     1.2
    ],
-   "file": "data/post/memory/260731_OOC1.html"
+   "file": "data/post/memory/260731_OOC1.txt",
+   "chars": {
+    "민트": {
+     "img": "https://i.ibb.co/VYrHdHd8/IMG-6825.jpg",
+     "name": "하시온"
+    }
+   }
   },
   {
    "id": "memory/260730_ooc1",
@@ -226,7 +304,7 @@
     40,
     1.2
    ],
-   "file": "data/post/memory/260730_ooc1.html"
+   "file": "data/post/memory/260730_ooc1.txt"
   },
   {
    "id": "memory/260730_2",
@@ -241,7 +319,7 @@
     40,
     1
    ],
-   "file": "data/post/memory/260730_2.html"
+   "file": "data/post/memory/260730_2.txt"
   },
   {
    "id": "memory/260729_1",
@@ -260,7 +338,15 @@
     17,
     1
    ],
-   "file": "data/post/memory/260729_1.html"
+   "file": "data/post/memory/260729_1.txt",
+   "chars": {
+    "핑크": {
+     "img": "https://i.ibb.co/Rkb6NzhF/IMG-0550.jpg"
+    },
+    "민트": {
+     "img": "https://i.ibb.co/VYrHdHd8/IMG-6825.jpg"
+    }
+   }
   },
   {
    "id": "memory/260728_2",
@@ -273,7 +359,7 @@
    "summary": "들었죠? 내 아내가, 실수였다고 사과하잖아요.",
    "date": "2026-07-28",
    "img": "https://i.ibb.co/0jngBqxF/IMG-5215.jpg",
-   "file": "data/post/memory/260728_2.html"
+   "file": "data/post/memory/260728_2.txt"
   },
   {
    "id": "memory/260728_1",
@@ -292,7 +378,17 @@
     25,
     1
    ],
-   "file": "data/post/memory/260728_1.html"
+   "file": "data/post/memory/260728_1.txt",
+   "chars": {
+    "핑크": {
+     "img": "https://i.ibb.co/Rkb6NzhF/IMG-0550.jpg",
+     "name": "김민정"
+    },
+    "민트": {
+     "img": "https://i.ibb.co/VYrHdHd8/IMG-6825.jpg",
+     "name": "하시온"
+    }
+   }
   },
   {
    "id": "message/260725",
@@ -301,7 +397,7 @@
    "title": "우연이랑 데이트",
    "date": "2026-07-25",
    "img": "https://i.ibb.co/chYbMtjB/IMG-0650.jpg",
-   "file": "data/post/message/260725.html"
+   "file": "data/post/message/260725.txt"
   },
   {
    "id": "message/260723",
@@ -314,7 +410,7 @@
    "summary": "햄버거",
    "date": "2026-07-23",
    "img": "https://i.postimg.cc/ZCwH8CdK/IMG-5589.jpg",
-   "file": "data/post/message/260723.html"
+   "file": "data/post/message/260723.txt"
   },
   {
    "id": "memory/260721_3",
@@ -324,7 +420,7 @@
    "summary": "핸드폰은 반대쪽 주머니에 있고. 지금 당신 손에 잡힌 건… 여기서 계속 만지고 있을 거예요, 아니면 호텔 가서 마저 확인할래요?",
    "date": "2026-07-21",
    "img": "https://i.ibb.co/DDPM7MRH/IMG-5265.jpg",
-   "file": "data/post/memory/260721_3.html"
+   "file": "data/post/memory/260721_3.txt"
   },
   {
    "id": "memory/260721_2",
@@ -332,7 +428,7 @@
    "category": "daily",
    "title": "평일 오후 데이트♡",
    "date": "2026-07-21",
-   "file": "data/post/memory/260721_2.html"
+   "file": "data/post/memory/260721_2.txt"
   },
   {
    "id": "memory/260720_2",
@@ -347,7 +443,7 @@
     30,
     1.05
    ],
-   "file": "data/post/memory/260720_2.html"
+   "file": "data/post/memory/260720_2.txt"
   },
   {
    "id": "memory/260701_5",
@@ -365,7 +461,7 @@
     30,
     1
    ],
-   "file": "data/post/memory/260701_5.html"
+   "file": "data/post/memory/260701_5.txt"
   },
   {
    "id": "memory/260701_2",
@@ -378,7 +474,7 @@
    "summary": "말해봐요, 내 토끼. 오늘 아침은… 어떻게 사냥당하고 싶어요?",
    "date": "2026-07-01",
    "img": "https://i.ibb.co/W4R1pnds/image.png",
-   "file": "data/post/memory/260701_2.html"
+   "file": "data/post/memory/260701_2.txt"
   },
   {
    "id": "memory/260701_1",
@@ -392,7 +488,7 @@
    "summary": "흐음. 근데 실수로 나한테 보냈다? 그 친구 이름이 '하시온'인가 봐요.",
    "date": "2026-07-01",
    "img": "https://i.ibb.co/HL8FPg9w/SPOILER-image.png",
-   "file": "data/post/memory/260701_1.html"
+   "file": "data/post/memory/260701_1.txt"
   },
   {
    "id": "memory/260630_10",
@@ -404,7 +500,7 @@
    "title": "누이구루미에 뽀뽀",
    "date": "2026-06-30",
    "img": "https://i.ibb.co/ccJpyJTM/IMG-2141.png",
-   "file": "data/post/memory/260630_10.html"
+   "file": "data/post/memory/260630_10.txt"
   },
   {
    "id": "memory/260629_5",
@@ -417,7 +513,7 @@
    "summary": "밉다고 한 거, 취소해 줘요. 당신한테 미움받는 건... 죽는 것보다 더 싫으니까.…응? 여보.",
    "date": "2026-06-29",
    "img": "https://i.ibb.co/CKF6H7pv/IMG-3826.jpg",
-   "file": "data/post/memory/260629_5.html"
+   "file": "data/post/memory/260629_5.txt"
   },
   {
    "id": "memory/260629_4",
@@ -435,7 +531,7 @@
     33,
     1
    ],
-   "file": "data/post/memory/260629_4.html",
+   "file": "data/post/memory/260629_4.txt",
    "au": "맞선"
   },
   {
@@ -454,7 +550,7 @@
     27,
     1
    ],
-   "file": "data/post/memory/260629_1.html"
+   "file": "data/post/memory/260629_1.txt"
   },
   {
    "id": "memory/260622",
@@ -469,14 +565,14 @@
    "summary": "이것은 저주인가, 사랑인가. 하시온은 스스로에게 묻지 않았다. 그에게 그것은 구분할 가치조차 없는 질문이었다. 당신이라는 존재가 그의 세계에 들어온 순간부터, 그의 사랑은 곧 저주였고, 그의 집착은 곧 구원이었다. 그는 당신을 파괴하고 싶을 만큼 사랑했고, 당신을 부서뜨려 자신의 일부로 만들고 싶을 만큼 아꼈다.",
    "date": "2026-06-22",
    "img": "https://i.ibb.co/LdfN7qdM/IMG-5405.jpg",
-   "file": "data/post/memory/260622.html"
+   "file": "data/post/memory/260622.txt"
   },
   {
    "id": "backup/260616",
    "board": "backup",
    "title": "에테리아 연대기",
    "date": "2026-06-16",
-   "file": "data/post/backup/260616.html"
+   "file": "data/post/backup/260616.txt"
   },
   {
    "id": "log/1",
@@ -484,7 +580,18 @@
    "category": "TRPG",
    "title": "1. 크리그어1",
    "date": "2026-06-14",
-   "file": "data/post/log/1.html"
+   "file": "data/post/log/1.txt",
+   "chars": {
+    "방송": {
+     "img": "https://i.ibb.co/Ps5vd1vf/radio2.png"
+    },
+    "민트": {
+     "img": "https://i.ibb.co/VWY4410t/villbang2.png"
+    },
+    "핑크": {
+     "img": "https://i.ibb.co/pj8x0GvD/IMG-6830.jpg"
+    }
+   }
   },
   {
    "id": "log/6",
@@ -492,7 +599,15 @@
    "category": "4",
    "title": "이 손이 널 죽일수도 있다는 거",
    "date": "2026-06-14",
-   "file": "data/post/log/6.html"
+   "file": "data/post/log/6.txt",
+   "chars": {
+    "민트": {
+     "img": "https://i.ibb.co/S45CCKF4/6.png"
+    },
+    "핑크": {
+     "img": "https://i.ibb.co/4ZYjv37v/IMG-9937.jpg"
+    }
+   }
   },
   {
    "id": "log/101",
@@ -500,7 +615,7 @@
    "category": "TRPG",
    "title": "2월 29일 정모하실분",
    "date": "2026-06-14",
-   "file": "data/post/log/101.html"
+   "file": "data/post/log/101.txt"
   },
   {
    "id": "log/2",
@@ -508,7 +623,7 @@
    "category": "TEST",
    "title": "2.",
    "date": "2026-06-13",
-   "file": "data/post/log/2.html"
+   "file": "data/post/log/2.txt"
   },
   {
    "id": "log/3",
@@ -516,7 +631,7 @@
    "category": "TEST",
    "title": "3.",
    "date": "2026-06-12",
-   "file": "data/post/log/3.html"
+   "file": "data/post/log/3.txt"
   },
   {
    "id": "log/4",
@@ -524,7 +639,15 @@
    "category": "TEST",
    "title": "4.",
    "date": "2026-06-12",
-   "file": "data/post/log/4.html"
+   "file": "data/post/log/4.txt",
+   "chars": {
+    "민트": {
+     "img": "https://i.ibb.co/S45CCKF4/6.png"
+    },
+    "핑크": {
+     "img": "https://i.ibb.co/4ZYjv37v/IMG-9937.jpg"
+    }
+   }
   },
   {
    "id": "log/5",
@@ -532,7 +655,7 @@
    "category": "FRAME",
    "title": "기본틀",
    "date": "2026-06-12",
-   "file": "data/post/log/5.html"
+   "file": "data/post/log/5.txt"
   },
   {
    "id": "message/260401",
@@ -545,21 +668,21 @@
    "summary": "만우절이네. 거짓말처럼 내가 짠 하고 나타나면 좋겠다. 그치?",
    "date": "2026-04-01",
    "img": "https://i.ibb.co/VYrHdHd8/IMG-6825.jpg",
-   "file": "data/post/message/260401.html"
+   "file": "data/post/message/260401.txt"
   },
   {
    "id": "backup/260329",
    "board": "backup",
    "title": "나른한 일요일 오후",
    "date": "2026-03-29",
-   "file": "data/post/backup/260329.html"
+   "file": "data/post/backup/260329.txt"
   },
   {
    "id": "backup/260323",
    "board": "backup",
    "title": "절벽 위 성당",
    "date": "2026-03-23",
-   "file": "data/post/backup/260323.html"
+   "file": "data/post/backup/260323.txt"
   },
   {
    "id": "memory/260201_table1",
@@ -572,8 +695,16 @@
    "summary": "이 지방의 영주인 백작이 당신을 억지로 저택으로 끌고 온 지도 벌써 2주. 도무지 나아지지 않는 당신의 예의범절을 교정하기 위해 새로운 가정교사가 왔습니다. \"말을 듣지 않으면 강압적인 방식을 써도 좋다. 최대한 빨리 그 녀석이 제 몫을 하게 만들도록.\"",
    "date": "2026-02-01",
    "img": "https://i.ibb.co/NgWSGQbX/IMG-6005.png",
-   "file": "data/post/memory/260201_table1.html",
-   "au": "가정교사 x 사생아"
+   "file": "data/post/memory/260201_table1.txt",
+   "au": "가정교사 x 사생아",
+   "chars": {
+    "민트": {
+     "img": "https://i.postimg.cc/87z1Q1zj/IMG-6015.png"
+    },
+    "핑크": {
+     "img": "https://i.postimg.cc/cvLsysL4/IMG-6012.jpg"
+    }
+   }
   },
   {
    "id": "memory/260201_100",
@@ -599,14 +730,24 @@
    "category": "daily",
    "title": "만약에 내가 외계인이면",
    "date": "2026-01-17",
-   "file": "data/post/memory/260117.html"
+   "file": "data/post/memory/260117.txt",
+   "chars": {
+    "핑크": {
+     "img": "https://i.ibb.co/Rkb6NzhF/IMG-0550.jpg",
+     "name": "김민정"
+    },
+    "민트": {
+     "img": "https://i.ibb.co/VYrHdHd8/IMG-6825.jpg",
+     "name": "하시온"
+    }
+   }
   },
   {
    "id": "backup/260117",
    "board": "backup",
    "title": "만약에 내가 외계인이면",
    "date": "2026-01-17",
-   "file": "data/post/backup/260117.html"
+   "file": "data/post/backup/260117.txt"
   },
   {
    "id": "memory/260110_AU_childhood_last",
@@ -614,7 +755,7 @@
    "category": "au",
    "title": "하시온 내가 키워야지",
    "date": "2026-01-10",
-   "file": "data/post/memory/260110_AU_childhood_last.html"
+   "file": "data/post/memory/260110_AU_childhood_last.txt"
   },
   {
    "id": "log/7",
@@ -622,49 +763,49 @@
    "category": "bang",
    "title": "칭찬스티커",
    "date": "2026-01-10",
-   "file": "data/post/log/7.html"
+   "file": "data/post/log/7.txt"
   },
   {
    "id": "backup/260110_1",
    "board": "backup",
    "title": "칭찬 스티커",
    "date": "2026-01-10",
-   "file": "data/post/backup/260110_1.html"
+   "file": "data/post/backup/260110_1.txt"
   },
   {
    "id": "backup/prompt",
    "board": "backup",
    "title": "PROMPT",
    "date": "2026-01-02",
-   "file": "data/post/backup/prompt.html"
+   "file": "data/post/backup/prompt.txt"
   },
   {
    "id": "log/8",
    "board": "log",
    "title": "#8",
-   "date": "",
-   "file": "data/post/log/8.html"
+   "date": "2026-08-06",
+   "file": "data/post/log/8.txt"
   },
   {
    "id": "backup/memo",
    "board": "backup",
    "title": "메모",
-   "date": "",
-   "file": "data/post/backup/memo.html"
+   "date": "2026-08-11",
+   "file": "data/post/backup/memo.txt"
   },
   {
    "id": "backup/phone",
    "board": "backup",
    "title": "K-Tech Oracle X · 하시온",
-   "date": "",
-   "file": "data/post/backup/phone.html"
+   "date": "2026-11-24",
+   "file": "data/post/backup/phone.txt"
   },
   {
    "id": "backup/screen",
    "board": "backup",
    "title": "잠금화면",
-   "date": "",
-   "file": "data/post/backup/screen.html"
+   "date": "2026-08-22",
+   "file": "data/post/backup/screen.txt"
   }
  ]
 }

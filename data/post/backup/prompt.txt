@@ -1,0 +1,114 @@
+![2026.01.02 ~ ing · BANG ♡ YUI](https://i.ibb.co/5h78LNnz/IMG-2635.jpg)
+
+@@ 편하게 수정하셔도 괜찮습니다. 0.7::mature female::, 1.0::mature male <작태에 따라서 성숙한 얼굴 수치 조절 해주세요!
+
+**유이**
+
+![](https://i.ibb.co/RGQdwsy8/IMG-1907.jpg)
+
++++ 기본
+
+girl, <span style="color:rgb(208, 73, 120);background-color:rgb(253, 237, 244)">0.7::mature female::</span>, 160cm, pretty, beautiful delicate girl, 1.5::shy face::, innocent, 0.4:: calm smile::, gentle, dark brown eyes, loving eyes , lowered eyebrows, rosy cheeks, pale skin, long hair, brown hair, side locks, swept bangs, soft hair, medium breast,-1:: earring ::,
+highly detailed
+
++++
+
++++ 땋은 머리 리본
+
+girl, <span style="color:rgb(208, 73, 120);background-color:rgb(253, 237, 244)">0.7::mature female::,</span> 160cm, pretty, beautiful delicate girl, 1.5::shy face::, innocent, 0.4:: calm smile::, gentle, dark brown eyes, loving eyes , lowered eyebrows, rosy cheeks, milky-white skin, long hair, brown hair, side locks, swept bangs, **low side front braid, one hair ribbon,** soft hair, medium breast,highly detailed
+
++++
+
+---
+
++++ 검은색 제복
+
+black military uniform,black Straight lowleg skirt, translucent over kneehighs, garter belt, pumps,
+
++++
+
++++ 오피스룩
+
+dress shirt, white blouse, white chiffon ribbon, large bow on chest, long sleeves, sheer sleeves, black pencil skirt, short skirt, black sheer pantyhose,
+
++++
+
+---
+
+**뱅**
+
+![](https://i.ibb.co/MyhJQVqS/IMG-2619.jpg)
+
+![](https://i.ibb.co/xQ1M8Vt/IMG-2314.webp)
+
+![](https://i.ibb.co/27bV2JXC/IMG-2355.jpg)
+
++++ V5 전용 (기본)
+
+boy, mature male, dominant, tall man, fit body, v-taper ,2::pale skin::, handsome, calm smile, cool expression, smirk, -1.5::blush::, 1.5::straight eyebrows, colored eyebrows::, -1::thick eyebrows::, 1.5::sharp gray eyes::, no highlights, 1.7:: half-closed eyes::, short hair, 1.4:: mint grey hair, grey hair:: ,2:8 ::asymmetrical parted bangs::, pixie cut , natural flow hair, 0.4::straight hair::, textured hair, -1.0::spiked hair, under cut, wolf cut, wave hair,center part bangs,hair behind ear ::,
+
++++
+
++++ 기본
+
+boy, <span style="color:rgb(14, 134, 94);background-color:rgb(225, 249, 241)">mature male,</span> dominant, tall man, fit body, v-taper ,handsome, milky-white skin, calm smile, cool expression, smirk, -1.5::blush::, 1.5::straight eyebrows, colored eyebrows::, -1::thick eyebrows::, 1.5::sharp gray eyes::, no highlights, 1.7:: half-closed eyes::, short hair, 1.4:: <span style="color:rgb(14, 134, 94);background-color:rgb(225, 249, 241)">gray hair, very subtle pale mint tint</span>:: , 2:8 ::asymmetrical parted bangs::, pixie cut , natural flow hair, 0.4::straight hair::, textured hair, -1.0::spiked hair, under cut, wolf cut, wave hair,center part bangs,hair behind ear ::,
+
++++
+
+> 진한 민트: pale mint gray hair
+> 상단에 적힌 것보다 민트가 옅은 머리색은 하단에 있는 걸로 수정 추천! 작태에 따라 차이 많이 나더라고요ㅠ.ㅠ
+> 옅은 민트: gray hair, faint pale mint undertone
+
+---
+
++++ 전투복
+
+technical gear, ballistic harness, black tactical jacket, military style, plain black gloves, cargo pants
+
++++
+
+---
+
+![2026.04.30 ~ ing · Dieter ♡ chloe](https://i.ibb.co/N6Rd5n3N/IMG-5693.png)
+
+**클로이**
+
+![](https://i.ibb.co/cKYhmXnk/IMG-1795.jpg)
+
++++ 기본
+
+girl, age up, small frame, submissive, pretty, beautiful delicate girl, 1.5::shy face::, innocent, 0.4:: calm smile::, gentle, brown eyes, half-closed eyes, 1.5::tareme::, loving eyes , colored lowered eyebrows, rosy cheeks, pale skin, long hair, 2:: ash ivory hair ::, side locks, 2::swept bangs::, soft hair, one white lace ribbon earring, medium breast, wedding ring,
+
++++
+
+---
+
++++ 오피스룩
+
+military uniform, 2::black dress, lapels,:: v-neck, double breasted suit, long sleeves, dress shirt, white blouse, white chiffon ribbon, 1.2::large bow on chest::, {wide fabric black belt}, large square buckle, coat dress, black pencil mini skirt, slightly side slit, black translucent over kneehighs, garter belt, pumps, wristwatch,
+
++++
+
+> wristwatch 추가할 경우 a single faint linear scar on the inner left wrist < 프롬에서 빼는 거 추천
+
+**4**
+
+![](https://i.ibb.co/S45CCKF4/6.png)
+
+![](https://i.ibb.co/ZRjpBrz2/image.png)
+
++++ 기본
+
+boy, 1.4::aged up::, 183cm, 0.6::bishounen::, gray hair, short hair, 2::messy hair::, 3::straight hair::, 2.0::parted bang::, 1.5::no smile, expressionless::, 1.2::annoyed::, pale skin, jitome, half closed eyes, pale turquoise eyes, -3::long hair::,
+
++++
+
+---
+
++++ 전투복
+
+black technical utility jacket, zipped jacket, protective pads on elbows,black tactical gloves::,
+
++++
+
+> 사복일 경우 wedding ring 추가

@@ -17,14 +17,14 @@
 
     <!-- 디자인 값(글꼴 · 크기 · 색) → style.css 맨 위 :root  /  임시 스킨 (GRAVITY 32) -->
     <link rel="stylesheet" href="style.css?v=1" />
-    <link rel="stylesheet" href="site.css?v=1" />
+    <link rel="stylesheet" href="site.css?v=2" />
     <!-- 깜빡임 방지: 화면을 그리기 전에 테마부터 -->
     <script>try { if (localStorage.getItem('bang_theme') === 'dark') document.documentElement.setAttribute('data-theme', 'dark'); } catch (e) {}</script>
 
     <!-- 사이트 잠금: 비밀번호를 넣기 전에는 아무것도 안 그림 (data/ 의 글·사진은 저장소에 암호화돼 있음) -->
     <script src="vault-core.js?v=1"></script>
-    <script src="vault.js?v=2"></script>
-    <script src="ghdb.js?v=2"></script>
+    <script src="vault.js?v=3"></script>
+    <script src="ghdb.js?v=3"></script>
 </head>
 
 <body class="col--2 hd--all layout--1">
@@ -84,6 +84,7 @@
                     <!-- 카테고리 (data/posts.json 의 boards) -->
                     <div class="sidebar-item category-wrap element">
                         <h4 class="sb-title">CATEGORY</h4>
+                        <button class="write-btn" id="btn-write" type="button"><i class="solar-icon" data-ic="pen"></i><span>글쓰기</span></button>
                         <div class="category" id="category"></div>
                     </div>
 
@@ -119,20 +120,23 @@
         // 사이트 기본 설정 (white 의 CATEGORIES 처럼 여기서 고침)
         //  - 게시판(카테고리) 목록은 data/posts.json 의 boards
         //  - listStyle: 게시판별 목록 모양 (list · webzine · gallery-3)
-        //  - link: 그 게시판을 누르면 목록 대신 다른 화면으로 (예: 로그 모음은 예전 디자인 그대로 log/)
+        //  - link: 그 게시판을 누르면 목록 대신 다른 화면으로 (없으면 그 게시판 목록)
+        //  - me: 메시지 [이름: …] 에서 오른쪽(내 쪽)에 둘 이름 · chars: 글마다 없을 때 쓰는 기본 등장인물
         const SITE = {
             title: 'BANG',
             desc: 'fearless',
             avatar: '',
             perPage: 12,
             listStyle: { home: 'webzine', tag: 'webzine', search: 'webzine', memory: 'webzine', message: 'webzine', log: 'list', chatroom: 'list', backup: 'list' },
-            link: { log: 'log/' },
+            link: {},
+            me: ['민정', '김민정', '유이'],
+            chars: {},
             menu: [
-                { label: 'Home', href: '#', icon: 'home' },
-                { label: '로그 모음', href: 'log/', icon: 'document' }
+                { label: 'Home', href: '#', icon: 'home' }
             ]
         };
     </script>
-    <script src="script.js?v=2"></script>
+    <script src="text.js?v=1"></script>
+    <script src="script.js?v=3"></script>
 </body>
 </html>

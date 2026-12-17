@@ -1,0 +1,44 @@
+# 미분류함 AI 제안 · 사이트에서 'AI 제안' 버튼을 누를 때만 (data/caveduck/ai/req.json 이 올라오면)
+# 무료 키 순서: GEMINI_API_KEY_5 → 4 → 3 → 2 · 제안만 저장하고 원문은 안 건드림
+# 내용 · 주소 · 파일 이름은 로그에 안 남김 (공개 저장소)
+name: cave-ai
+
+on:
+  push:
+    branches: [main]
+    paths: ['data/caveduck/ai/req.json']
+
+permissions:
+  contents: write
+
+concurrency:
+  group: cave-ai
+  cancel-in-progress: false
+
+jobs:
+  suggest:
+    runs-on: ubuntu-latest
+    env:
+      GEMINI_API_KEY_5: ${{ secrets.GEMINI_API_KEY_5 }}
+      GEMINI_API_KEY_4: ${{ secrets.GEMINI_API_KEY_4 }}
+      GEMINI_API_KEY_3: ${{ secrets.GEMINI_API_KEY_3 }}
+      GEMINI_API_KEY_2: ${{ secrets.GEMINI_API_KEY_2 }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: AI 제안
+        run: python .github/scripts/cave_ai.py
+      - name: 올리기
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add data/caveduck/ai
+          if git diff --cached --quiet; then echo '바뀐 것 없음'; exit 0; fi
+          git commit -q -m 'AI 제안: 저장'
+          for i in 1 2 3 4; do
+            git pull -q --rebase origin main && git push -q origin HEAD:main && exit 0
+            sleep $((i * 5))
+          done
+          exit 1

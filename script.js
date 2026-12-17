@@ -22,6 +22,7 @@
         moon: '<path d="M19.5 14.6A7.6 7.6 0 0 1 9.4 4.5a7.6 7.6 0 1 0 10.1 10.1z"/>',
         home: '<path d="M4 10.5 12 4l8 6.5V19a1 1 0 0 1-1 1h-4.5v-5h-5v5H5a1 1 0 0 1-1-1z"/>',
         sliders: '<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>',
+        inbox: '<path d="M4 13h4l1.5 2.5h5L16 13h4"/><path d="M5.5 5.5h13L20 13v5a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 18v-5z"/>',
         star: '<path d="M12 3.8l2.5 5.1 5.6.8-4 3.9.9 5.6L12 16.6l-5 2.6.9-5.6-4-3.9 5.6-.8z"/>',
         box: '<rect x="4" y="5" width="16" height="14" rx="2"/><path d="M4 10h16M9 14h6"/>',
         chat: '<path d="M5 5h14a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1h-8l-4 3.5V16H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z"/>',
@@ -70,12 +71,13 @@
     function boardOf(id) { return DB.boards.find(function (b) { return b.id === id; }) || { id: id, name: id }; }
     function catName(p) {
         var b = boardOf(p.board), c = p.category && b.cats ? b.cats[p.category] : '';
-        return b.name + (c ? ' · ' + c : '');
+        var sr = p.series && (DB.series || []).find(function (x) { return x.id === p.series; });
+        return b.name + (c ? ' · ' + c : '') + (sr ? ' · ' + sr.name + (p.no ? ' ' + p.no + '화' : '') : '');
     }
     function fmtDate(d) { return d ? d.replace(/-/g, '. ') : ''; }
     function visible() {
         var me = !!(window.ghdb && window.ghdb.hasToken()), now = new Date().toISOString().slice(0, 16);
-        return DB.posts.filter(function (p) { return p.file && (me || (!p.hidden && !(p.at && p.at > now))); });
+        return DB.posts.filter(function (p) { return (p.file || p.cave) && (me || (!p.hidden && !(p.at && p.at > now))); });
     }
 
     function parseHash() {
@@ -115,6 +117,15 @@
                 var lb = /^\d{4}-\d{2}$/.test(x.m) ? x.m.slice(0, 4) + '년 ' + (+x.m.slice(5)) + '월' : x.m;
                 return '<li><a class="link_sub_item" href="#main/' + esc(x.m) + '" data-route="main/' + esc(x.m) + '">' + wrap(' cate-sub', '', lb, x.n || '') + '</a></li>';
             }).join('') + '</ul>' : '') + '</li>';
+        // 미분류: 드림홈으로 받은 방 턴 중 아직 화로 안 묶은 것
+        if (CIDX) {
+            var left = 0;
+            Object.keys(CIDX.rooms || {}).forEach(function (u) {
+                var r = CIDX.rooms[u], used = DB.posts.reduce(function (a, p) { return a + (p.cave && p.cave.room === u ? (p.cave.n || 0) : 0); }, 0);
+                left += Math.max(0, (r.count || 0) - used);
+            });
+            html += '<li><a class="link_tit" href="#inbox" data-route="inbox">' + wrap(' cate--main', 'inbox', '미분류', left || '') + '</a></li>';
+        }
         html += '<li><a class="link_tit" href="#" data-route="">' + wrap(' cate--main', 'folder', '전체', posts.length) + '</a><ul class="category_list">';
         DB.boards.forEach(function (b) {
             var n = count(function (p) { return p.board === b.id; });
@@ -243,7 +254,7 @@
         $('#page').innerHTML =
             '<section class="section-article">' +
             '<div class="article-top"><a class="article-back" href="' + esc(list) + '">' + icon('left') + '<span>목록</span></a>' +
-                '<div class="article-admin-actions"><a href="#" class="act-view" title="이 글 보기 설정" aria-label="이 글 보기 설정">' + icon('sliders') + '</a><a href="#edit=' + esc(p.id) + '" title="수정" aria-label="수정">' + icon('edit') + '</a>' +
+                '<div class="article-admin-actions"><a href="#" class="act-view" title="이 글 보기 설정" aria-label="이 글 보기 설정">' + icon('sliders') + '</a><a href="#edit=' + esc(p.id) + '" class="act-edit" title="수정" aria-label="수정">' + icon('edit') + '</a>' +
                 '<a href="#" class="act-del" title="삭제" aria-label="삭제">' + icon('trash') + '</a></div></div>' +
             '<article class="article article-wrap">' +
                 '<header class="article-header"><div class="article-title-section">' +
@@ -264,6 +275,25 @@
         $('.act-del').addEventListener('click', function (e) { e.preventDefault(); delPost(p); });
         $('.act-view').addEventListener('click', function (e) { e.preventDefault(); postView(p); });
         var body = $('.post-body');
+        if (p.cave) {   // 화 = 드림홈 케덕 방의 턴 묶음 · ✎ = 제목 · 시리즈 · 카테고리
+            $('.act-view').hidden = true;
+            $('.act-edit').addEventListener('click', async function (e) {
+                e.preventDefault(); var a = e.currentTarget; if (a.classList.contains('busy')) return;
+                a.classList.add('busy');
+                try { if (await (await cave()).epEdit(p, DB)) renderPost(p.id); } catch (er) { alert(er.message || er); }
+                a.classList.remove('busy');
+            });
+            try {
+                var fr = await caveFragment();
+                if (seq !== viewSeq) return;
+                body.innerHTML = fr;
+                (await cave()).init({ ep: p, db: DB });
+            } catch (e) {
+                console.error('[ep]', e);
+                if (seq === viewSeq) body.innerHTML = '<div class="post-loading">본문을 불러오지 못했어요.</div>';
+            }
+            return;
+        }
         if (!p.file) { body.innerHTML = '<div class="post-loading">본문 파일이 없어요.</div>'; return; }
         try {
             var html = await loadText(p.file);
@@ -513,7 +543,7 @@
     }
 
     async function delPost(p) {
-        if (!confirm('「' + (p.title || '') + '」 지울까요?\n(GitHub 기록에는 남아서 나중에 되살릴 수 있어요)')) return;
+        if (!confirm('「' + (p.title || '') + '」 지울까요?\n' + (p.cave ? '(턴은 미분류함으로 돌아가요)' : '(GitHub 기록에는 남아서 나중에 되살릴 수 있어요)'))) return;
         var repo; try { repo = needRepo(); } catch (er) { alert(er.message); return; }
         if (!repo) return;
         var files = {}; if (p.file) files[p.file] = null;
@@ -524,13 +554,17 @@
             DB = res['data/posts.json'];
             if (p.file) delete FRESH[p.file];
             renderSide();
-            location.hash = p.board;
+            location.hash = p.cave ? 'inbox/' + p.cave.room : p.board;
         } catch (er) { console.error('[del]', er); alert('지우지 못했어요: ' + er.message); }
     }
 
     /* ---------------- 길 찾기 ---------------- */
     /* ---------------- 케덕 백업 (white category/caveduck 복사본 · caveduck/) ---------------- */
-    var CAVE_V = 10, caveFrag = null;
+    var CAVE_V = 11, caveFrag = null, CIDX = null;
+    function loadCidx() {
+        if (!window.ghdb) return;
+        window.ghdb.repo().readJSON('data/caveduck/index.json', { rooms: {} }).then(function (x) { CIDX = x || { rooms: {} }; renderSide(); markSide(parseHash().route); }).catch(function () {});
+    }
     function cave() { return import('./caveduck/caveduck.js?v=' + CAVE_V); }
     async function renderCave(only, opt) {
         var seq = ++viewSeq;
@@ -559,6 +593,8 @@
         var mm = /^main(?:\/(.+))?$/.exec(o.route);   // MAIN · MAIN/달
         if (mm) return renderCave('', { src: 'white', mon: mm[1] || '', mark: o.route });
         if (o.route === 'view' || o.route === 'skins') return renderCave(o.route);
+        var ib = /^inbox(?:\/(.+))?$/.exec(o.route);   // 미분류함 · 미분류함/방
+        if (ib) return renderCave('', { inbox: true, room: ib[1] || null, db: DB, mark: 'inbox' });
         if (/^p=/.test(o.route)) return renderPost(o.route.slice(2));
         if (o.route === 'write') return renderEditor(null);
         if (/^edit=/.test(o.route)) return renderEditor(o.route.slice(5));
@@ -612,8 +648,11 @@
         }
         renderSide();
         route();
+        loadCidx();
     }
     window.addEventListener('bang-main-months', function () { renderSide(); markSide(parseHash().route); });   // MAIN 달 목록 바뀜
+    window.addEventListener('bang-db', function (e) { if (e.detail) DB = e.detail; renderSide(); markSide(parseHash().route); });   // 화 묶음 · 고침
+    window.addEventListener('bang-cave', loadCidx);   // 방 받음 · 중복 정리
     document.addEventListener('touchstart', function () {}, { passive: true });
     start();
 })();

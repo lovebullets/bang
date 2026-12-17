@@ -12,6 +12,7 @@ GitHub Pages 정적 사이트 (lovebullets.github.io/bang). 빌드·테스트 �
   - **글 화면도 같은 틀**: `.txt` 본문은 `caveduck.js postMount` 로 케덕 틀(#cv) 안에 그림 → 떠 있는 ✎ · 꾸미기 · 고치기 · 드래그 형광펜 · 되돌리기 공유 (한 곳 고치면 다 같이). 형광펜은 `data/caveduck/index.json` hl (room `p:<글id>`).
   - 카테고리 편집 `#cats` (posts.json boards)
   - **MAIN** (`#main` · `#main/YYYY-MM`) = white 저장소 `minjung/caveduck/` 메인 방을 직접 읽고 씀 (`caveduck/white.js` · white 비밀번호로 푼 키는 기기 IndexedDB · white 토큰 `white_gh_token`). 복사본 없음 → 양쪽 동기화. 보기 설정 · 색은 bang 색인.
+  - **미분류함** (`#inbox` · `#inbox/<방>`): 북마클릿 → 드림홈 보내기 (메모 · 메인/다른 방과 같은 턴은 안 받음, `data/caveduck/sigs.json`) → 남은 턴 오래된 순 → ✎ 화로 묶기 (시작 턴 → 끝 턴 · 제목 · 시리즈 · 카테고리). 화 = posts.json 글 `{cave:{room,k1,k2,from,to,n}, series, no}` (본문 파일 없음 · `#p=` 에서 같은 틀로 그 턴만). 시리즈 = posts.json `series`. 카테고리 ⊃ 시리즈 ⊃ 화 · 태그 따로.
 - `.github/workflows/vault.yml` + `.github/scripts/vault.py` — 외부 사진 옮기기 · 메타데이터 제거 · 암호화
 
 ## 보안 규칙 (반드시)
@@ -33,3 +34,4 @@ GitHub Pages 정적 사이트 (lovebullets.github.io/bang). 빌드·테스트 �
 ## AI (Gemini)
 - 무료 키: Actions secrets `GEMINI_API_KEY_5` → `_4` → `_3` → `_2` 순서로 씀 (한도 차거나 실패하면 다음 키). 다른 키 이름 쓰지 말 것.
 - AI 는 분류 · 제목 제안만. 대화 원문은 절대 안 바꿈.
+- 미분류함 'AI 제안' 버튼 → `data/caveduck/ai/req.json` 커밋 → `.github/workflows/cave-ai.yml` (`.github/scripts/cave_ai.py`) → `data/caveduck/ai/<방>.json` · 사이트가 15초마다 확인 · 사람이 '묶기' 눌러야 카드에 채워짐.

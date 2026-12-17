@@ -636,3 +636,24 @@ html[data-theme="dark"] .cv-vd-color .cv-x .t-p { color: #f3a5c3; }
 /* 꾸미기 툴바가 몇 줄이든 ✓ · ✕ 는 그 위로 (모바일 겹침) */
 .cv-styling .cv-fab { bottom: calc(var(--cv-sbh, 112px) + 12px); }
 .cv-styling .cv-fabx { bottom: calc(var(--cv-sbh, 112px) + 64px); }
+.cv.cv-ti-tap #cv-main .cv-t[data-tid] { touch-action: manipulation; }   /* 두 번 눌러도 화면 확대 안 되게 */
+/* bang: 시온 기억 · 메모리 안 씀 */
+.cv .cv-mems, .cv .cv-tmem, .cv .cv-menu [data-mode="msel"] { display: none !important; }
+
+/* 미분류함 · 화로 묶기 · AI 제안 */
+.cv-askc label[hidden] { display: none; }
+.cv-askc select { width: calc(100% / .8125); box-sizing: border-box; padding: 9px 12px; border: 0; border-radius: 13px; background: rgba(120,120,128,.12); color: inherit; font: inherit; font-size: 16px; outline: none; transform: scale(.8125); transform-origin: 0 0; margin-bottom: -7px; -webkit-appearance: none; appearance: none; }
+.cv-ask.dark .cv-askc select option { color: #111; }
+.cv-ibh { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 0 0 12px; font-size: .85em; color: var(--ink-2); }
+.cv-ibh > span { flex: 1; min-width: 0; }
+.cv-ibh button, .cv-ais button { padding: 5px 10px; border: 1px solid var(--line); border-radius: 999px; font: inherit; font-size: .92em; color: var(--ink); background: transparent; cursor: pointer; white-space: nowrap; }
+.cv-ibh button.sub, .cv-ais button.sub { color: var(--ink-2); }
+.cv-ibh button:active, .cv-ais button:active { transform: scale(.96); }
+.cv-aibx:empty { display: none; }
+.cv-aibx { display: flex; flex-direction: column; gap: 6px; margin: 0 0 14px; }
+.cv-ais { display: flex; align-items: center; gap: 6px; padding: 8px 10px; border: 1px dashed var(--line); border-radius: var(--cw-round-m, 12px); }
+.cv-ais > div { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.cv-ais > div span { font-size: .8em; color: var(--ink-2); }
+.cv-aiing { animation: cvBlink 1.2s ease-in-out infinite; }
+@keyframes cvBlink { 50% { opacity: .45; } }
+.cv-epm .cv-top, .cv-epm #cv-menu [data-mode="ep"], .cv-epm #cv-menu [data-mode="dup"], .cv-epm .cv-roomdel { display: none !important; }

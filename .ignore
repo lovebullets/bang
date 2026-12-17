@@ -1,0 +1,9 @@
+# 검색에서 빼는 것 (git 에는 그대로)
+data/post/
+data/images/
+data/posts.json
+vendor/
+*.png
+*.jpg
+*.webp
+__pycache__/

@@ -1,0 +1,27 @@
+# bang — 작업 규칙 (white 와 같은 규칙)
+
+GitHub Pages 정적 사이트 (lovebullets.github.io/bang). 빌드·테스트 없음. 공개 저장소라서 **data/ 는 모두 암호화**.
+
+## 지도
+- `index.html` + 루트 `script.js` `style.css`(임시 스킨 GRAVITY 32) `site.css` — 메인 화면 (목록 · 글 보기)
+  - 사이트 기본 설정(제목 · 소개 · 게시판별 목록 모양 · 메뉴)은 `index.html` 맨 아래 `SITE`
+- `log/index.html` — 로그 모음 (예전 디자인 그대로 · 데이터만 data/ 에서)
+- `vault-core.js` `vault.js` `sw.js` — 잠금(암호화) · `ghdb.js` — GitHub 토큰으로 커밋
+- `data/posts.json` — 글 목록 (형식은 `data/README.md`) · `data/post/<게시판>/<id>.html` — 본문 · `data/images/` — 사진
+- `.github/workflows/vault.yml` + `.github/scripts/vault.py` — 외부 사진 옮기기 · 메타데이터 제거 · 암호화
+
+## 보안 규칙 (반드시)
+1. **data/ 는 README.md 빼고 전부 암호화.** 잠금이 켜진 뒤(`vault.json` 있음)에는 data/ 를 git 으로 평문 커밋하지 말 것 → 기록(history)에 평문이 남음. 글·사진 추가/수정은 사이트(토큰 + 잠금 풀린 상태)에서 하거나, 사용자에게 방법을 물을 것.
+2. 사진은 저장 전에 항상 새로 그려서 **메타데이터(EXIF·GPS·기기·시각·색 프로필·주석·원래 파일 이름) 제거**, 이름은 무작위 (`ghdb.js` `putImage` · `vault.py clean_image`).
+3. 외부 이미지 링크도 그대로 두지 말 것: `vault.yml` 이 받아서 메타데이터 버리고 `data/images/` 로 옮겨 잠금.
+4. 커밋 메시지 · Actions 기록에 글 내용 · 주소 · 파일 이름을 남기지 말 것 (공개).
+5. 복구 키 · 비밀번호 · 토큰은 코드 · 커밋 · 대화에 쓰지 말 것.
+
+## 토큰 규칙
+1. 큰 파일 통째로 Read 금지 (`style.css` 120KB · `vendor/`). `Grep`(-n)으로 위치 찾고 offset/limit 으로.
+2. 데이터 · 이미지 · `vendor/` 는 읽지 말 것 (`.ignore`). 형식은 `data/README.md` 만.
+3. 수정은 `Edit` 으로 작은 단위.
+4. 탐색용 서브에이전트 쓰지 말고 직접 Grep.
+5. `.js`/`.css` 고치면 불러오는 HTML 의 `?v=` 숫자 +1 (캐시).
+6. 답변은 짧게: 바꾼 것만 한두 줄.
+7. git: **수정이 끝나면 묻지 말고 바로 main 에도 올림** (white 와 같음). 작업 브랜치 커밋·push → `git fetch origin main && git merge --no-edit FETCH_HEAD` (사이트·암호화 봇이 쌓은 커밋 합치기) → 브랜치 push → `git push origin <브랜치>:main`. 강제 push 금지.

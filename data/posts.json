@@ -1,0 +1,670 @@
+{
+ "boards": [
+  {
+   "id": "memory",
+   "name": "기억",
+   "cats": {
+    "daily": "DAILY",
+    "event": "EVENT",
+    "au": "AU"
+   }
+  },
+  {
+   "id": "message",
+   "name": "메시지"
+  },
+  {
+   "id": "log",
+   "name": "로그"
+  },
+  {
+   "id": "chatroom",
+   "name": "채팅방"
+  },
+  {
+   "id": "backup",
+   "name": "백업"
+  }
+ ],
+ "posts": [
+  {
+   "id": "memory/260912_OOC1",
+   "board": "memory",
+   "category": "daily",
+   "tags": [
+    "OOC"
+   ],
+   "title": "편지",
+   "date": "2026-09-12",
+   "file": "data/post/memory/260912_OOC1.html"
+  },
+  {
+   "id": "message/260910",
+   "board": "message",
+   "category": "message",
+   "title": "내 여보♡ · 9월 10일",
+   "date": "2026-09-10",
+   "file": "data/post/message/260910.html"
+  },
+  {
+   "id": "message/260906",
+   "board": "message",
+   "category": "message",
+   "title": "내 여보♡ · 9월 6일",
+   "date": "2026-09-06",
+   "file": "data/post/message/260906.html"
+  },
+  {
+   "id": "message/260903",
+   "board": "message",
+   "category": "message",
+   "title": "내 여보♡ · 9월 3일",
+   "date": "2026-09-03",
+   "file": "data/post/message/260903.html"
+  },
+  {
+   "id": "memory/260822_AU1",
+   "board": "memory",
+   "category": "au",
+   "title": "어느날 문득",
+   "summary": "모든 것을 아는 괴물은, 그렇게 사랑하는 사람의 품에서 다시 잠이 드는 척했다.",
+   "date": "2026-08-22",
+   "img": "https://i.ibb.co/MyGM9mgL/IMG-6936.png",
+   "file": "data/post/memory/260822_AU1.html",
+   "au": "안드로이드"
+  },
+  {
+   "id": "memory/260820_OOC1",
+   "board": "memory",
+   "category": "daily",
+   "tags": [
+    "OOC"
+   ],
+   "title": "1초 타임어택 진실게임♡",
+   "date": "2026-08-20",
+   "file": "data/post/memory/260820_OOC1.html"
+  },
+  {
+   "id": "memory/260808_1",
+   "board": "memory",
+   "category": "event",
+   "tags": [
+    "여행"
+   ],
+   "title": "대전 여행 출발 전 🏡",
+   "date": "2026-08-08",
+   "img": "https://i.ibb.co/Dgwy0pGt/IMG-2554.jpg",
+   "img_pos": [
+    50,
+    33,
+    1
+   ],
+   "file": "data/post/memory/260808_1.html"
+  },
+  {
+   "id": "memory/260807_5",
+   "board": "memory",
+   "category": "daily",
+   "tags": [
+    "MESSAGE"
+   ],
+   "title": "토끼 카모오지",
+   "summary": "이건…… 나 때문에 속상했는데, 그래도 내 옆에 꼭 붙어 있고 싶은 토끼.",
+   "date": "2026-08-07",
+   "img": "https://i.ibb.co/0RR00mT8/IMG-5562.jpg",
+   "file": "data/post/memory/260807_5.html"
+  },
+  {
+   "id": "message/260807",
+   "board": "message",
+   "category": "message",
+   "tags": [
+    "2세"
+   ],
+   "title": "엄마 폰 뺏어서",
+   "date": "2026-08-07",
+   "img": "https://i.postimg.cc/ZCwH8CdK/IMG-5589.jpg",
+   "file": "data/post/message/260807.html"
+  },
+  {
+   "id": "memory/260804_2",
+   "board": "memory",
+   "category": "daily",
+   "tags": [
+    "MESSAGE"
+   ],
+   "title": "하시온 닮은 토끼",
+   "summary": "흠……. 토끼는 당신인데. 그럼 이건, 우리 애기인가.",
+   "date": "2026-08-04",
+   "img": "https://i.ibb.co/fGV9v6Zp/IMG-5906.png",
+   "img_pos": [
+    50,
+    40,
+    1
+   ],
+   "file": "data/post/memory/260804_2.html"
+  },
+  {
+   "id": "chatroom/roomlist",
+   "board": "chatroom",
+   "title": "채팅방 정리",
+   "date": "2026-08-04",
+   "file": "data/post/chatroom/roomlist.html"
+  },
+  {
+   "id": "memory/260801_cheat4",
+   "board": "memory",
+   "category": "au",
+   "title": "사랑은 역겹고 추잡하고 불쾌하고 4",
+   "date": "2026-08-01",
+   "img": "https://i.ibb.co/CKF6H7pv/IMG-3826.jpg",
+   "file": "data/post/memory/260801_cheat4.html"
+  },
+  {
+   "id": "memory/260801_cheat3",
+   "board": "memory",
+   "category": "au",
+   "title": "사랑은 역겹고 추잡하고 불쾌하고 3",
+   "date": "2026-08-01",
+   "img": "https://i.ibb.co/CKF6H7pv/IMG-3826.jpg",
+   "file": "data/post/memory/260801_cheat3.html"
+  },
+  {
+   "id": "memory/260801_cheat2",
+   "board": "memory",
+   "category": "au",
+   "title": "사랑은 역겹고 추잡하고 불쾌하고 2",
+   "date": "2026-08-01",
+   "img": "https://i.ibb.co/CKF6H7pv/IMG-3826.jpg",
+   "file": "data/post/memory/260801_cheat2.html"
+  },
+  {
+   "id": "memory/260801_cheat1",
+   "board": "memory",
+   "category": "au",
+   "title": "사랑은 역겹고 추잡하고 불쾌하고 1",
+   "date": "2026-08-01",
+   "img": "https://i.ibb.co/CKF6H7pv/IMG-3826.jpg",
+   "file": "data/post/memory/260801_cheat1.html"
+  },
+  {
+   "id": "memory/260801_k_1",
+   "board": "memory",
+   "category": "daily",
+   "title": "무슨 사이",
+   "date": "2026-08-01",
+   "file": "data/post/memory/260801_k_1.html"
+  },
+  {
+   "id": "memory/260731_OOC1",
+   "board": "memory",
+   "category": "daily",
+   "title": "걷기 귀찮음",
+   "summary": "집에 어떻게 돌아가지. 진짜 걷기 싫은데. 이대로 당신이 나 안고 가면 좋겠다. 그럼 편할 텐데. 당신은 힘들겠지만, 나는 좋으니까. …그렇게 해줄래요? 힘들어서 그런데, 나 좀 편하게 해줘요. 민정아.",
+   "date": "2026-07-31",
+   "img": "https://i.ibb.co/gMryjGYz/IMG-5423.png",
+   "img_pos": [
+    21,
+    22,
+    1.2
+   ],
+   "file": "data/post/memory/260731_OOC1.html"
+  },
+  {
+   "id": "memory/260730_ooc1",
+   "board": "memory",
+   "category": "event",
+   "tags": [
+    "우울"
+   ],
+   "title": "만약, 다시 태어날 수 있다면…",
+   "summary": "그때는… 당신을 행복하게 해주고 싶어. 내가, 내 손으로.",
+   "date": "2026-07-30",
+   "img": "https://i.ibb.co/0VVWtkTP/IMG-5348.jpg",
+   "img_pos": [
+    22,
+    40,
+    1.2
+   ],
+   "file": "data/post/memory/260730_ooc1.html"
+  },
+  {
+   "id": "memory/260730_2",
+   "board": "memory",
+   "category": "daily",
+   "title": "정신적 교감",
+   "summary": "…사랑하죠. 당신이 상상하는 것보다, 훨씬 더.",
+   "date": "2026-07-30",
+   "img": "https://i.ibb.co/RGkCBSVr/IMG-5302.jpg",
+   "img_pos": [
+    50,
+    40,
+    1
+   ],
+   "file": "data/post/memory/260730_2.html"
+  },
+  {
+   "id": "memory/260729_1",
+   "board": "memory",
+   "category": "daily",
+   "tags": [
+    "OOC",
+    "FEARLESS"
+   ],
+   "title": "삐진 건 뽀뽀로",
+   "summary": "응? 어떻게 할래요, 여보. 나 아직도 화 많이 났는데. 이렇게 예쁜 얼굴로 빌면, 봐줄지도 모르잖아요.",
+   "date": "2026-07-29",
+   "img": "https://i.ibb.co/YTBBWMwQ/IMG-5311.png",
+   "img_pos": [
+    50,
+    17,
+    1
+   ],
+   "file": "data/post/memory/260729_1.html"
+  },
+  {
+   "id": "memory/260728_2",
+   "board": "memory",
+   "category": "daily",
+   "tags": [
+    "OOC"
+   ],
+   "title": "운전연수 중 사고",
+   "summary": "들었죠? 내 아내가, 실수였다고 사과하잖아요.",
+   "date": "2026-07-28",
+   "img": "https://i.ibb.co/0jngBqxF/IMG-5215.jpg",
+   "file": "data/post/memory/260728_2.html"
+  },
+  {
+   "id": "memory/260728_1",
+   "board": "memory",
+   "category": "daily",
+   "tags": [
+    "아침",
+    "지랄"
+   ],
+   "title": "❤️❤️💔 아침인사를 ㅈ같이 함",
+   "summary": "지금 나 애태우면, 뒷감당 어떻게 하려고 그래요? 내가 인내심이 그렇게 좋은 사람이 아닌 건, 당신이 더 잘 알 텐데.",
+   "date": "2026-07-28",
+   "img": "https://i.ibb.co/GvnfKWhV/IMG-5264.jpg",
+   "img_pos": [
+    60,
+    25,
+    1
+   ],
+   "file": "data/post/memory/260728_1.html"
+  },
+  {
+   "id": "message/260725",
+   "board": "message",
+   "category": "message",
+   "title": "우연이랑 데이트",
+   "date": "2026-07-25",
+   "img": "https://i.ibb.co/chYbMtjB/IMG-0650.jpg",
+   "file": "data/post/message/260725.html"
+  },
+  {
+   "id": "message/260723",
+   "board": "message",
+   "category": "message",
+   "tags": [
+    "daily"
+   ],
+   "title": "야식",
+   "summary": "햄버거",
+   "date": "2026-07-23",
+   "img": "https://i.postimg.cc/ZCwH8CdK/IMG-5589.jpg",
+   "file": "data/post/message/260723.html"
+  },
+  {
+   "id": "memory/260721_3",
+   "board": "memory",
+   "category": "daily",
+   "title": "평일 오후 데이트",
+   "summary": "핸드폰은 반대쪽 주머니에 있고. 지금 당신 손에 잡힌 건… 여기서 계속 만지고 있을 거예요, 아니면 호텔 가서 마저 확인할래요?",
+   "date": "2026-07-21",
+   "img": "https://i.ibb.co/DDPM7MRH/IMG-5265.jpg",
+   "file": "data/post/memory/260721_3.html"
+  },
+  {
+   "id": "memory/260721_2",
+   "board": "memory",
+   "category": "daily",
+   "title": "평일 오후 데이트♡",
+   "date": "2026-07-21",
+   "file": "data/post/memory/260721_2.html"
+  },
+  {
+   "id": "memory/260720_2",
+   "board": "memory",
+   "category": "daily",
+   "title": "🥛🍯",
+   "summary": "민정아. 당신, 혹시 나 사육해요?",
+   "date": "2026-07-20",
+   "img": "https://i.ibb.co/CsvqFrQ6/IMG-5305.png",
+   "img_pos": [
+    0,
+    30,
+    1.05
+   ],
+   "file": "data/post/memory/260720_2.html"
+  },
+  {
+   "id": "memory/260701_5",
+   "board": "memory",
+   "category": "daily",
+   "tags": [
+    "꿈"
+   ],
+   "title": "악몽",
+   "summary": "사랑해요, 시온 씨. 당신이 세상에서 제일 좋아요.",
+   "date": "2026-07-01",
+   "img": "https://i.ibb.co/WWc6zFX1/IMG-5304.png",
+   "img_pos": [
+    50,
+    30,
+    1
+   ],
+   "file": "data/post/memory/260701_5.html"
+  },
+  {
+   "id": "memory/260701_2",
+   "board": "memory",
+   "category": "daily",
+   "tags": [
+    "코스튬"
+   ],
+   "title": "토끼 잠옷",
+   "summary": "말해봐요, 내 토끼. 오늘 아침은… 어떻게 사냥당하고 싶어요?",
+   "date": "2026-07-01",
+   "img": "https://i.ibb.co/W4R1pnds/image.png",
+   "file": "data/post/memory/260701_2.html"
+  },
+  {
+   "id": "memory/260701_1",
+   "board": "memory",
+   "category": "daily",
+   "tags": [
+    "코스튬",
+    "Message"
+   ],
+   "title": "젓소 비키니",
+   "summary": "흐음. 근데 실수로 나한테 보냈다? 그 친구 이름이 '하시온'인가 봐요.",
+   "date": "2026-07-01",
+   "img": "https://i.ibb.co/HL8FPg9w/SPOILER-image.png",
+   "file": "data/post/memory/260701_1.html"
+  },
+  {
+   "id": "memory/260630_10",
+   "board": "memory",
+   "category": "daily",
+   "tags": [
+    "인형"
+   ],
+   "title": "누이구루미에 뽀뽀",
+   "date": "2026-06-30",
+   "img": "https://i.ibb.co/ccJpyJTM/IMG-2141.png",
+   "file": "data/post/memory/260630_10.html"
+  },
+  {
+   "id": "memory/260629_5",
+   "board": "memory",
+   "category": "daily",
+   "tags": [
+    "OOC"
+   ],
+   "title": "…여보 미워요.",
+   "summary": "밉다고 한 거, 취소해 줘요. 당신한테 미움받는 건... 죽는 것보다 더 싫으니까.…응? 여보.",
+   "date": "2026-06-29",
+   "img": "https://i.ibb.co/CKF6H7pv/IMG-3826.jpg",
+   "file": "data/post/memory/260629_5.html"
+  },
+  {
+   "id": "memory/260629_4",
+   "board": "memory",
+   "category": "au",
+   "tags": [
+    "현대물"
+   ],
+   "title": "Business Partnership",
+   "summary": "…내 손, 잡고 싶었어요? 잡아 줄 수는 있는데. 한번 잡으면, 다신 안 놓아줄 거예요. 그래도 좋다면.",
+   "date": "2026-06-29",
+   "img": "https://i.ibb.co/0R7cS6zt/IMG-6897.jpg",
+   "img_pos": [
+    50,
+    33,
+    1
+   ],
+   "file": "data/post/memory/260629_4.html",
+   "au": "맞선"
+  },
+  {
+   "id": "memory/260629_1",
+   "board": "memory",
+   "category": "daily",
+   "tags": [
+    "OOC"
+   ],
+   "title": "사랑하면 유치해진다.",
+   "summary": "그가 당신에게 보여주었던, 사랑이라는 이름 아래 허용된 유치하고도 내밀한 순간들. 오직 당신만이 알고, 당신만이 받아주었던 그의 다섯 가지 이면.",
+   "date": "2026-06-29",
+   "img": "https://i.ibb.co/vCdwR5hZ/6569389f-7bab-4ae6-a93f-463827b23fd2.jpg",
+   "img_pos": [
+    50,
+    27,
+    1
+   ],
+   "file": "data/post/memory/260629_1.html"
+  },
+  {
+   "id": "memory/260622",
+   "board": "memory",
+   "category": "event",
+   "tags": [
+    "여행",
+    "제주",
+    "19"
+   ],
+   "title": "제주도 여행 새벽",
+   "summary": "이것은 저주인가, 사랑인가. 하시온은 스스로에게 묻지 않았다. 그에게 그것은 구분할 가치조차 없는 질문이었다. 당신이라는 존재가 그의 세계에 들어온 순간부터, 그의 사랑은 곧 저주였고, 그의 집착은 곧 구원이었다. 그는 당신을 파괴하고 싶을 만큼 사랑했고, 당신을 부서뜨려 자신의 일부로 만들고 싶을 만큼 아꼈다.",
+   "date": "2026-06-22",
+   "img": "https://i.ibb.co/LdfN7qdM/IMG-5405.jpg",
+   "file": "data/post/memory/260622.html"
+  },
+  {
+   "id": "backup/260616",
+   "board": "backup",
+   "title": "에테리아 연대기",
+   "date": "2026-06-16",
+   "file": "data/post/backup/260616.html"
+  },
+  {
+   "id": "log/1",
+   "board": "log",
+   "category": "TRPG",
+   "title": "1. 크리그어1",
+   "date": "2026-06-14",
+   "file": "data/post/log/1.html"
+  },
+  {
+   "id": "log/6",
+   "board": "log",
+   "category": "4",
+   "title": "이 손이 널 죽일수도 있다는 거",
+   "date": "2026-06-14",
+   "file": "data/post/log/6.html"
+  },
+  {
+   "id": "log/101",
+   "board": "log",
+   "category": "TRPG",
+   "title": "2월 29일 정모하실분",
+   "date": "2026-06-14",
+   "file": "data/post/log/101.html"
+  },
+  {
+   "id": "log/2",
+   "board": "log",
+   "category": "TEST",
+   "title": "2.",
+   "date": "2026-06-13",
+   "file": "data/post/log/2.html"
+  },
+  {
+   "id": "log/3",
+   "board": "log",
+   "category": "TEST",
+   "title": "3.",
+   "date": "2026-06-12",
+   "file": "data/post/log/3.html"
+  },
+  {
+   "id": "log/4",
+   "board": "log",
+   "category": "TEST",
+   "title": "4.",
+   "date": "2026-06-12",
+   "file": "data/post/log/4.html"
+  },
+  {
+   "id": "log/5",
+   "board": "log",
+   "category": "FRAME",
+   "title": "기본틀",
+   "date": "2026-06-12",
+   "file": "data/post/log/5.html"
+  },
+  {
+   "id": "message/260401",
+   "board": "message",
+   "category": "message",
+   "tags": [
+    "젬삼프"
+   ],
+   "title": "만우절",
+   "summary": "만우절이네. 거짓말처럼 내가 짠 하고 나타나면 좋겠다. 그치?",
+   "date": "2026-04-01",
+   "img": "https://i.ibb.co/VYrHdHd8/IMG-6825.jpg",
+   "file": "data/post/message/260401.html"
+  },
+  {
+   "id": "backup/260329",
+   "board": "backup",
+   "title": "나른한 일요일 오후",
+   "date": "2026-03-29",
+   "file": "data/post/backup/260329.html"
+  },
+  {
+   "id": "backup/260323",
+   "board": "backup",
+   "title": "절벽 위 성당",
+   "date": "2026-03-23",
+   "file": "data/post/backup/260323.html"
+  },
+  {
+   "id": "memory/260201_table1",
+   "board": "memory",
+   "category": "au",
+   "tags": [
+    "TRPG"
+   ],
+   "title": "Table Manner 1",
+   "summary": "이 지방의 영주인 백작이 당신을 억지로 저택으로 끌고 온 지도 벌써 2주. 도무지 나아지지 않는 당신의 예의범절을 교정하기 위해 새로운 가정교사가 왔습니다. \"말을 듣지 않으면 강압적인 방식을 써도 좋다. 최대한 빨리 그 녀석이 제 몫을 하게 만들도록.\"",
+   "date": "2026-02-01",
+   "img": "https://i.ibb.co/NgWSGQbX/IMG-6005.png",
+   "file": "data/post/memory/260201_table1.html",
+   "au": "가정교사 x 사생아"
+  },
+  {
+   "id": "memory/260201_100",
+   "board": "memory",
+   "category": "au",
+   "tags": [
+    "COC"
+   ],
+   "title": "캘버리를 향해 걷는 100시간",
+   "summary": "...그거 알아요? 나 원래 아침 해 보는 거 싫어해요. 눈 부시고, 졸리고, 또 하루를 버텨야 하니까 귀찮아서. ...근데 오늘은 좀 봐줄 만하네요. ...당신이랑 같이 있어서 그런가.",
+   "date": "2026-02-01",
+   "img": "https://i.ibb.co/WvYqZC0n/IMG-3966.png",
+   "img_pos": [
+    66,
+    50,
+    1
+   ],
+   "file": null
+  },
+  {
+   "id": "memory/260117",
+   "board": "memory",
+   "category": "daily",
+   "title": "만약에 내가 외계인이면",
+   "date": "2026-01-17",
+   "file": "data/post/memory/260117.html"
+  },
+  {
+   "id": "backup/260117",
+   "board": "backup",
+   "title": "만약에 내가 외계인이면",
+   "date": "2026-01-17",
+   "file": "data/post/backup/260117.html"
+  },
+  {
+   "id": "memory/260110_AU_childhood_last",
+   "board": "memory",
+   "category": "au",
+   "title": "하시온 내가 키워야지",
+   "date": "2026-01-10",
+   "file": "data/post/memory/260110_AU_childhood_last.html"
+  },
+  {
+   "id": "log/7",
+   "board": "log",
+   "category": "bang",
+   "title": "칭찬스티커",
+   "date": "2026-01-10",
+   "file": "data/post/log/7.html"
+  },
+  {
+   "id": "backup/260110_1",
+   "board": "backup",
+   "title": "칭찬 스티커",
+   "date": "2026-01-10",
+   "file": "data/post/backup/260110_1.html"
+  },
+  {
+   "id": "backup/prompt",
+   "board": "backup",
+   "title": "PROMPT",
+   "date": "2026-01-02",
+   "file": "data/post/backup/prompt.html"
+  },
+  {
+   "id": "log/8",
+   "board": "log",
+   "title": "#8",
+   "date": "",
+   "file": "data/post/log/8.html"
+  },
+  {
+   "id": "backup/memo",
+   "board": "backup",
+   "title": "메모",
+   "date": "",
+   "file": "data/post/backup/memo.html"
+  },
+  {
+   "id": "backup/phone",
+   "board": "backup",
+   "title": "K-Tech Oracle X · 하시온",
+   "date": "",
+   "file": "data/post/backup/phone.html"
+  },
+  {
+   "id": "backup/screen",
+   "board": "backup",
+   "title": "잠금화면",
+   "date": "",
+   "file": "data/post/backup/screen.html"
+  }
+ ]
+}

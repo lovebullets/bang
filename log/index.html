@@ -1,0 +1,526 @@
+<!DOCTYPE html>
+<html lang="ko">
+
+<head>
+    <title>🐰</title>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, height=device-height, initial-scale=1, minimum-scale=1.0, maximum-scale=1.0" />
+    <meta http-equiv="X-UA-Compatible" content="IE=edge, chrome=1" />
+    
+    <link rel="stylesheet" href="https://fonts.googleapis.com/earlyaccess/jejumyeongjo.css" />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@300&display=swap" />
+    
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jquery/3.3.1/jquery.js"></script>
+    <!-- 로그 모음 (예전 디자인 그대로) · 글 목록은 ../data/posts.json 의 board: "log" · 본문은 잠겨 있으면 풀어서 -->
+    <script>try { document.documentElement.className = localStorage.getItem('bang_theme') === 'dark' ? 'theme-dark' : 'theme-light'; } catch (e) {}</script>
+    <script src="../vault-core.js?v=1"></script>
+    <script src="../vault.js?v=1"></script>
+    <script src="../ghdb.js?v=1"></script>
+    <link rel="stylesheet" href="//cdn.jsdelivr.net/npm/xeicon@2.3.3/xeicon.min.css">
+    
+    <style>
+        .theme-light {
+            --back-color: #fff;
+            --main-color: #353535;
+            --title-color: #1d1d1d;
+            --sub-color: #c1c1c1;
+            --link-color: #c1c1c1;
+            --link-color-hover: #a2a2a2;
+            --menu-color: #c1c1c1;
+            --menu-color-hover: #a2a2a2;
+            --divider-bg: #0000000d;
+            
+            --desc-bg: #f7f7f7;
+            --desc-txt: #353535;
+            --em-bg: #4b4b4b;
+            --em-txt: white;
+            --general1-bg: white;
+            --general1-txt: #353535;
+            --general2-bg: white;
+            --general2-txt: #353535;
+        }
+
+        .theme-dark {
+            --back-color: #292929;
+            --main-color: #dadada;
+            --title-color: #fbfbfb;
+            --sub-color: #747474;
+            --link-color: #747474;
+            --link-color-hover: #a5a5a5;
+            --menu-color: #747474;
+            --menu-color-hover: #a5a5a5;
+            --divider-bg: #ffffff0d;
+            
+            --desc-bg: #202020;
+            --desc-txt: #dadada;
+            --em-bg: black;
+            --em-txt: #fbfbfb;
+            --general1-bg: #292929;
+            --general1-txt: #dadada;
+            --general2-bg: #292929;
+            --general2-txt: #a5a5a5;
+        }
+
+        * {
+            font-family: 'Jeju Myeongjo', serif;
+            box-sizing: border-box;
+        }
+        ::selection {
+            color: var(--back-color);
+            background-color: var(--main-color);
+        }
+        body {
+            background-color: var(--back-color);
+            transition: background-color 0.4s ease; 
+            color: var(--main-color);
+        }
+        body, button, input, select, table, textarea, p, div, a, span {
+            margin: 0;
+            padding: 0;
+            line-height: 180%;
+            font-size: 14px; 
+        }
+        button, input {
+            border: 0;
+            border-radius: 0;
+        }
+        ol, ul { list-style: none; }
+        a {
+            color: var(--link-color);
+            font-weight: normal;
+            text-decoration: none;
+            transition: color 0.2s ease;
+        }
+        a:hover {
+            text-decoration: none;
+            color: var(--link-color-hover);
+        }
+        html, body, #wrap {
+            position: relative;
+            height: 100%;
+        }
+        #container {
+            position: absolute;
+            width: 100%;
+            top: 0;
+            z-index: 1;
+            left: 0;
+        }
+        #header {
+            position: sticky;
+            top: 0;
+            z-index: 999;
+        }
+        .inner_header {
+            max-width: fit-content;
+            padding: 10px 20px 10px 0px;
+            text-align: right;
+            height: 30px;
+            right: 0px;
+            position: absolute;
+        }
+        .inner_header > button {
+            background-color: transparent;
+            float: right;
+            position: absolute;
+            right: 40px;
+            cursor: pointer;
+            font-size: 16px; 
+            color: var(--menu-color);
+        }
+        .inner_header > button:hover { color: var(--menu-color-hover); }
+        .dropdown { display: inline-block; }
+        .dropdown-bars {
+            cursor: pointer;
+            font-size: 16px; 
+            color: var(--menu-color);
+        }
+        .dropdown-bars:hover { color: var(--menu-color-hover); }
+        .dropdown-inner {
+            text-shadow: var(--back-color) 1px -1px 0px, var(--back-color) 1px 1px 0px, var(--back-color) -1px -1px 0px, var(--back-color) -1px 0px 0px, var(--back-color) 0px -1px 0px, var(--back-color) 0px 1px 0px, var(--back-color) 1px 0px 0px, var(--back-color) -1px 1px 0px;
+            background: var(--back-color);
+            padding: 10px;
+            border: 1px solid var(--divider-bg);
+            border-radius: 2px;
+            margin-top: 5px;
+            text-align: left; 
+        }
+        .dropdown-inner a {
+            display: block;
+            color: var(--menu-color);
+            cursor: pointer;
+            padding: 6px 0; 
+            font-size: 12px; 
+        }
+        .dropdown-inner a:hover { color: var(--menu-color-hover); }
+        .inner_index {
+            position: relative;
+            max-width: 725px;
+            margin: 80px auto;
+            overflow: hidden;
+        }
+
+        #view-home, #view-list {
+            padding: 0 20px;
+        }
+
+        .search-wrap {
+            text-align: right;
+            margin-bottom: 20px;
+        }
+        .search-wrap i {
+            color: var(--sub-color);
+            font-size: 12px;
+            margin-right: 5px;
+        }
+        #search-input {
+            border: none;
+            border-bottom: 1px solid var(--divider-bg);
+            background: transparent;
+            color: var(--main-color);
+            font-size: 12px;
+            padding: 5px 0;
+            width: 120px;
+            outline: none;
+            transition: width 0.3s, border-color 0.3s;
+        }
+        #search-input::placeholder {
+            color: var(--sub-color);
+            opacity: 0.7;
+        }
+        #search-input:focus {
+            width: 150px;
+            border-bottom: 1px solid var(--sub-color);
+        }
+
+        .box_contents {
+            padding: 12px 0px;
+            border-bottom: 1px solid var(--divider-bg);
+            width: 100%;
+            transition: opacity 0.2s;
+        }
+        .box_contents:hover { opacity: 0.7; }
+        .box_contents .link_title {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            width: 100%;
+        }
+        .box_contents .link_title .title_post {
+            font-size: 14px; 
+            color: var(--title-color);
+            line-height: 120%;
+            font-weight: normal; 
+        }
+        .article_content .title_view {
+            font-size: 18px; 
+            color: var(--title-color);
+            line-height: 120%;
+            font-weight: bold; 
+            margin-bottom: 10px;
+            letter-spacing: normal;
+        }
+        .box_contents .info_post {
+            line-height: 100%;
+            font-size: 12px; 
+            color: var(--sub-color);
+            white-space: nowrap;
+            margin-left: 20px;
+            text-align: right;
+        }
+
+        .area_view_content {
+            padding: 0 20px;
+            max-height: auto !important;
+            position: relative;
+        }
+        
+        .category-menu {
+            margin: 0px 0px 30px 0px;
+            font-size: 14px; 
+            display: flex;
+            flex-wrap: wrap;
+            gap: 15px;
+        }
+        .category-item {
+            color: var(--sub-color);
+            cursor: pointer;
+            transition: color 0.2s;
+        }
+        .category-item:hover, .category-item.active {
+            color: var(--title-color);
+            font-weight: bold;
+        }
+        .category-item::before { content: "# "; }
+
+        .page-view { display: none; }
+        #view-post .post-frame { display: block; width: 100%; min-height: 120px; border: 0; background: transparent; margin-top: 20px; }
+        #view-post .post-back { display: inline-block; margin-top: 30px; font-size: 12px; color: var(--sub-color); cursor: pointer; }
+        
+        .message { font-family: 'Jeju Myeongjo', serif; line-height: 120%; font-size: 13px; padding: 5px; margin: 2px 0; }
+        .message.general { background-color: var(--general1-bg); color: var(--general1-txt); }
+        .message.emote { background-color: var(--em-bg); color: var(--em-txt); }
+        .message.desc { background-color: var(--desc-bg); color: var(--desc-txt); }
+    </style>
+</head>
+
+<body>
+    <div id="wrap">
+        <div id="container">
+            
+            <header id="header">
+                <div class="inner_header">
+                    <button onclick="toggleTheme()" title="테마 변경">
+                        <i id="theme-icon" class="xi-toggle-off"></i>
+                    </button>
+                    <div class="dropdown">
+                        <div class="dropdown-bars" title="메뉴 열기">
+                            <i id="menu-icon" class="xi-bars"></i>
+                        </div>
+                        <div class="dropdown-inner">
+                            <a href="#home">
+                                <i class="xi-home"></i> home
+                            </a>
+                            <a href="#notice">
+                                <i class="xi-bell"></i> notice
+                            </a>
+                            <a href="#list">
+                                <i class="xi-list"></i> list
+                            </a>
+                            <a href="../">
+                                <i class="xi-arrow-left"></i> bang
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            </header>
+
+            <main id="main">
+                <div class="inner_index">
+
+                    <div id="view-home" class="page-view">
+                        <div id="home-content"></div>
+                    </div>
+
+                    <div id="view-notice" class="page-view">
+                        <div class="area_view_content">
+                            <div class="article_content">
+                                <div class="info_post">
+                                    <div class="title_view" id="notice-title">공지사항</div>
+                                </div>
+                                <div class="article_view" id="notice-content"></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div id="view-post" class="page-view">
+                        <div class="area_view_content">
+                            <div class="article_content">
+                                <div class="info_post">
+                                    <div class="title_view" id="post-title"></div>
+                                    <div class="info_post" id="post-info" style="margin-left:0;text-align:left;"></div>
+                                </div>
+                                <div class="article_view" id="post-content"></div>
+                                <a class="post-back" href="#list"><i class="xi-arrow-left"></i> list</a>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div id="view-list" class="page-view">
+                        <div class="search-wrap">
+                            <i class="xi-search"></i>
+                            <input type="text" id="search-input" placeholder="제목 검색..." autocomplete="off">
+                        </div>
+                        <div class="category-menu" id="category-menu-container"></div>
+                        <div id="list-container"></div>
+                    </div>
+
+                </div>
+            </main>
+        </div>
+    </div>
+
+    <script>
+        let CONFIG_CATEGORIES = [];
+        let CONFIG_ARTICLES = [];
+    </script>
+
+    <script>
+        $(document).ready(function () {
+            $(".dropdown-inner").hide();
+            $(".dropdown-bars").click(function (e) {
+                e.stopPropagation();
+                $(".dropdown-inner").slideToggle(200); 
+                let icon = $("#menu-icon");
+                icon.toggleClass("xi-bars xi-close");
+            });
+            
+            $(".dropdown-inner a, body").click(function() {
+                $(".dropdown-inner").slideUp(200);
+                $("#menu-icon").removeClass("xi-close").addClass("xi-bars");
+            });
+            $('.dropdown-inner').click(function(e) { e.stopPropagation(); });
+
+            $('#search-input').on('input', function() {
+                const activeCategory = $('.category-item.active').text() || '전체';
+                buildList(activeCategory);
+            });
+
+            loadLog().then(function () {
+                initializeWebsite();
+                route();
+                window.addEventListener('hashchange', route);
+            }).catch(function (e) {
+                console.error('[log]', e);
+                $('#list-container').html('<p style="text-align:center; margin-top:50px; color:var(--sub-color);">글 목록을 불러오지 못했습니다.</p>');
+                changeView('list');
+            });
+        });
+
+        // ---------- 데이터 (잠긴 파일은 풀어서) ----------
+        var ROOT = new URL('../', location.href).pathname;
+        async function loadText(path) {
+            if (window.vault) await window.vault.ready;
+            var r = await fetch(ROOT + path + '?t=' + Date.now(), { cache: 'no-store' });
+            if (!r.ok) throw new Error(path + ' ' + r.status);
+            var b = new Uint8Array(await r.arrayBuffer());
+            return window.vault ? window.vault.openText(b) : new TextDecoder().decode(b);
+        }
+        async function loadLog() {
+            var db = JSON.parse(await loadText('data/posts.json'));
+            var categoriesSet = new Set();
+            db.posts.filter(function (p) { return p.board === 'log' && p.file; })
+                .sort(function (a, b) { return (b.date || '').localeCompare(a.date || ''); })
+                .forEach(function (p) {
+                    CONFIG_ARTICLES.push({ id: p.id.split('/').pop(), category: p.category || '', title: p.title, date: (p.date || '').replace(/-/g, '. '), file: p.file });
+                    if (p.category) categoriesSet.add(p.category);
+                });
+            CONFIG_CATEGORIES = Array.from(categoriesSet);
+        }
+
+        // 해시(#) 주소에 따라 화면: #home · #notice · #list · #post=아이디
+        function route() {
+            var hash = window.location.hash.replace('#', '');
+            if (hash.indexOf('post=') === 0) openPost(decodeURIComponent(hash.slice(5)));
+            else if (hash === 'list') changeView('list');
+            else if (hash === 'notice') loadExternalPage('notice');
+            else loadExternalPage('home');
+        }
+
+        // 글 보기: 본문(HTML 문서 통째)을 iframe 에 · 사진은 풀어서 blob 주소로
+        async function openPost(id) {
+            var item = CONFIG_ARTICLES.find(function (a) { return a.id === id; });
+            if (!item) return changeView('list');
+            $('#post-title').text(item.title);
+            $('#post-info').text(item.date + (item.category ? ' · ' + item.category : ''));
+            $('#post-content').html('<p style="text-align:center; margin-top:50px; color:var(--sub-color);">불러오는 중…</p>');
+            changeView('post');
+            try {
+                var html = await loadText(item.file);
+                var paths = {}, re = /data\/images\/[A-Za-z0-9_.-]+/g, m;
+                while ((m = re.exec(html))) paths[m[0]] = 1;
+                for (var pth in paths) {
+                    var u = window.vault && window.vault.enabled() ? await window.vault.pageUrl(pth).catch(function () { return ''; }) : ROOT + pth;
+                    if (u) html = html.split(pth).join(u);
+                }
+                var f = document.createElement('iframe');
+                f.className = 'post-frame';
+                f.srcdoc = html.replace(/<head[^>]*>/i, function (h) { return h + '<meta name="referrer" content="no-referrer">'; });
+                $('#post-content').empty().append(f);
+                f.addEventListener('load', function () {
+                    var d = f.contentDocument, n = 0, cur = 0;
+                    var fit = function () { var h = d.documentElement.scrollHeight; if (Math.abs(h - cur) < 2 || ++n > 40) return; cur = h; f.style.height = h + 'px'; };
+                    fit(); setInterval(function () { n = 0; }, 3000);
+                    if (window.ResizeObserver) new ResizeObserver(fit).observe(d.documentElement);
+                });
+            } catch (e) {
+                console.error('[log]', e);
+                $('#post-content').html('<p style="text-align:center; margin-top:50px; color:var(--sub-color);">본문을 불러오지 못했습니다.</p>');
+            }
+        }
+
+        function setTheme(themeName) {
+            try { localStorage.setItem('bang_theme', themeName === 'theme-dark' ? 'dark' : 'light'); } catch (e) {}
+            document.documentElement.className = themeName;
+            if(themeName === 'theme-dark') {
+                $('#theme-icon').removeClass('xi-toggle-off').addClass('xi-toggle-on');
+            } else {
+                $('#theme-icon').removeClass('xi-toggle-on').addClass('xi-toggle-off');
+            }
+        }
+
+        function toggleTheme() {
+            setTheme(document.documentElement.className === 'theme-dark' ? 'theme-light' : 'theme-dark');
+        }
+
+        (function () {
+            setTheme(document.documentElement.className === 'theme-dark' ? 'theme-dark' : 'theme-light');
+        })();
+
+        function changeView(viewName) {
+            const $currentVisible = $('.page-view:visible');
+            if ($currentVisible.length > 0) {
+                $currentVisible.fadeOut(200, function() {
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                    $(`#view-${viewName}`).fadeIn(300);
+                });
+            } else {
+                $(`#view-${viewName}`).show();
+            }
+        }
+
+        // 예전 home.html · notice.html 내용 (여기서 고치면 됨)
+        var PAGES = {
+            home: '<div style="text-align: center; padding: 150px 0; color: #c1c1c1;">개인 공간에 오신 것을 환영합니다.</div>',
+            notice: '<p>텍스트 중심의 정적 웹사이트로 개편되었습니다.</p>'
+        };
+        function loadExternalPage(viewName) {
+            $(`#${viewName}-content`).html(PAGES[viewName] || '');
+            changeView(viewName);
+        }
+
+        function initializeWebsite() {
+            const menuContainer = $('#category-menu-container');
+            menuContainer.empty();
+            menuContainer.append(`<span class="category-item active" onclick="filterCategory('전체', this)">전체</span>`);
+            CONFIG_CATEGORIES.forEach(cat => {
+                menuContainer.append(`<span class="category-item" onclick="filterCategory('${cat}', this)">${cat}</span>`);
+            });
+            buildList('전체');
+        }
+
+        function buildList(targetCategory) {
+            const listContainer = $('#list-container');
+            listContainer.empty();
+            
+            const keyword = $('#search-input').val().toLowerCase();
+
+            CONFIG_ARTICLES.forEach((item, index) => {
+                const matchCategory = (targetCategory === '전체' || item.category === targetCategory);
+                const matchKeyword = item.title.toLowerCase().includes(keyword);
+
+                if (matchCategory && matchKeyword) {
+                    const html = `
+                        <div class="box_contents">
+                            <a href="#post=${encodeURIComponent(item.id)}" class="link_title">
+                                <div class="title_post">${item.title}</div>
+                                <div class="info_post">${item.date} · ${item.category}</div>
+                            </a>
+                        </div>
+                    `;
+                    listContainer.append(html);
+                }
+            });
+        }
+
+        function filterCategory(categoryName, element) {
+            $('.category-item').removeClass('active');
+            $(element).addClass('active');
+            $('#list-container').fadeOut(150, function() {
+                buildList(categoryName);
+                $(this).fadeIn(200);
+            });
+        }
+    </script>
+</body>
+</html>

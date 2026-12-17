@@ -1,0 +1,34 @@
+/* bang — 스킨(style.css)에 없는 것만: 잠금·글쓰기 버튼 · 본문 iframe · 이전/다음 글 · 현재 카테고리 표시 */
+
+/* 스킨 아이콘 자리 (원래는 외부 solar-icon 스크립트가 채움 → 여기서는 script.js 가 바로 그림) */
+i.solar-icon { display: inline-flex; align-items: center; justify-content: center; font-style: normal; line-height: 0; }
+i.solar-icon svg { width: var(--svg-m, 16px); height: var(--svg-m, 16px); }
+
+/* 프로필 아래 방패(잠금) · 자물쇠(글쓰기) */
+.hd-acts { display: flex; gap: 6px; justify-content: center; margin-top: 12px; }
+.nav-icon-btn { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; padding: 0; border: var(--border-solid); border-radius: var(--round-xl); background: var(--color-bg); color: var(--color-font-sub); cursor: pointer; transition: color var(--transition), border-color var(--transition); }
+.nav-icon-btn:hover { color: var(--color-primary); border-color: var(--color-primary); }
+.nav-icon-btn svg { width: 15px; height: 15px; }
+
+/* 프로필 사진이 없으면 글자 대신 색 */
+.profile-avatar > div:not([style*='url']) { background: var(--color-content-sub); }
+
+/* 지금 보고 있는 카테고리 */
+.category a.on .cate-title { color: var(--color-primary); font-weight: var(--text-bold); }
+
+/* 목록: 태그 */
+.wz-tags { margin-left: 4px; opacity: .8; }
+
+/* 글 보기 */
+#article .article-content.post-body { padding: 0; }
+.post-frame { display: block; width: 100%; min-height: 120px; border: 0; background: transparent; color-scheme: normal; }
+.post-loading { padding: 48px 0; text-align: center; color: var(--color-font-sub); font-size: var(--font-size-s); }
+.section-article .article-tag-list { display: flex; flex-wrap: wrap; gap: 6px; padding: 0; margin: 0; list-style: none; }
+.section-article .article-tag-list a { display: inline-block; padding: 3px 10px; border-radius: var(--round-xl); background: var(--color-content-sub); color: var(--color-font-sub); font-size: var(--font-size-s); }
+.post-nav { display: grid; grid-template-columns: 1fr auto 1fr; gap: 12px; align-items: center; margin-top: 32px; padding-top: 16px; border-top: var(--border-solid); font-size: var(--font-size-s); }
+.post-nav a { display: flex; align-items: center; gap: 4px; min-width: 0; color: var(--color-font-sub); transition: color var(--transition); }
+.post-nav a:hover { color: var(--color-primary); }
+.post-nav a span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.post-nav a:last-child { justify-content: flex-end; text-align: right; }
+.post-nav .post-nav-list { padding: 4px 14px; border: var(--border-solid); border-radius: var(--round-xl); }
+.post-nav svg { flex: none; width: 14px; height: 14px; }

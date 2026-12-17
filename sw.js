@@ -10,7 +10,7 @@ const SCOPE = new URL(self.registration.scope);
 const SCOPE_PATH = SCOPE.pathname;
 // <계정>.github.io/<저장소>/ → 원본 주소(raw.githubusercontent.com/계정/저장소/…)도 같이 풀어 줌
 const OWNER = (/^([a-z0-9-]+)\.github\.io$/i.exec(SCOPE.hostname) || [])[1] || 'lovebullets';
-const REPO = SCOPE_PATH.split('/').filter(Boolean)[0] || (OWNER + '.github.io');
+const REPO = SCOPE_PATH.split('/').filter(Boolean)[0] || (/\.github\.io$/i.test(SCOPE.hostname) ? OWNER + '.github.io' : 'bang');   // 개인 도메인(뱅.love)이면 bang
 const PREFIXES = ['data/'];
 const TYPES = { json: 'application/json; charset=utf-8', html: 'text/html; charset=utf-8', jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', gif: 'image/gif', svg: 'image/svg+xml', heic: 'image/heic', avif: 'image/avif', txt: 'text/plain; charset=utf-8' };
 

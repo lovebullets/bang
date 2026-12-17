@@ -7,7 +7,8 @@
    대화 API 참고: AI 채팅 txt 추출기 https://github.com/e-e1ght/text-extraction */
 (function () {
     'use strict';
-    var SITE = 'https://lovebullets.github.io', HOME = SITE + '/bang/#caveduck';   // bang (드림홈) 케덕 백업
+    // bang (드림홈) 케덕 백업 · 개인 도메인(뱅.love)을 붙이면 github.io 주소가 그리로 넘어가서 둘 다 받음
+    var SITES = ['https://lovebullets.github.io', 'https://xn--oi3b.love', 'https://www.xn--oi3b.love'], HOME = 'https://lovebullets.github.io/bang/#caveduck';
     var API = location.origin + '/api/';
     var UUID_RE = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;
     var OPT_KEY = 'cvd_grab_opts';
@@ -287,8 +288,8 @@
         if (!w) { unbusy(); say('새 창이 막혔어요. 다시 눌러 주세요.'); return; }
         say('드림홈 여는 중… (잠금이 있으면 풀어 주세요) · 저장될 때까지 기다려 주세요');
         function onMsg(e) {
-            if (e.origin !== SITE || !e.data || typeof e.data !== 'object') return;
-            if (e.data.type === 'cvd-ready' && !done && !sent) { sent = true; e.source.postMessage(pk, SITE); say('드림홈에 보내는 중… 저장될 때까지 기다려 주세요'); }
+            if (SITES.indexOf(e.origin) < 0 || !e.data || typeof e.data !== 'object') return;
+            if (e.data.type === 'cvd-ready' && !done && !sent) { sent = true; e.source.postMessage(pk, e.origin); say('드림홈에 보내는 중… 저장될 때까지 기다려 주세요'); }
             if (e.data.type === 'cvd-progress') { tries = 0; say(e.data.msg); }
             if (e.data.type === 'cvd-saved') { done = true; cleanup(); remember(S.chats); say('드림홈에 저장했어요 · 새로 ' + e.data.added + '턴' + (e.data.changed ? ' · 바뀐 ' + e.data.changed + '턴' : '') + ' · 중복 ' + e.data.same + '턴' + (e.data.ext ? ' · 메인 · 다른 방과 겹쳐서 뺀 ' + e.data.ext + '턴' : '') + (e.data.dup ? ' · 글이 같은 ' + e.data.dup + '턴은 하나로' : '')); }
             if (e.data.type === 'cvd-error') { done = true; cleanup(); say('저장 실패: ' + e.data.msg); }
@@ -298,7 +299,7 @@
             if (w.closed) { cleanup(); if (!done) sent ? say('드림홈 창이 닫혔어요 · 저장이 끝났는지 드림홈에서 확인해 주세요') : fallback(); return; }
             if (sent) return;   // 보낸 뒤엔 저장 끝날 때까지 기다림 (턴이 많으면 몇 분)
             if (++tries > 400) { cleanup(); fallback(); return; }
-            try { w.postMessage({ type: 'cvd-hello' }, SITE); } catch (e) {}
+            SITES.forEach(function (o) { try { w.postMessage({ type: 'cvd-hello' }, o); } catch (e) {} });   // 어느 주소로 열렸든
         }, 700);
         function cleanup() { clearInterval(iv); window.removeEventListener('message', onMsg); unbusy(); }
         window.addEventListener('message', onMsg);

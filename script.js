@@ -392,6 +392,7 @@
                 return db;
             } } }, null, {});
             DB = res['data/posts.json'];   // 화면은 caveduck.js 가 바로 다시 그림
+            if (Object.keys(diff).length) p.view = diff; else delete p.view;   // 다시 열 때 방금 저장한 설정으로
         });
     }
     function fillMedia(root) {
@@ -644,7 +645,7 @@
 
     /* ---------------- 길 찾기 ---------------- */
     /* ---------------- 케덕 백업 (white category/caveduck 복사본 · caveduck/) ---------------- */
-    var CAVE_V = 16, caveFrag = null, CIDX = null;
+    var CAVE_V = 17, caveFrag = null, CIDX = null;
     function loadCidx() {
         if (!window.ghdb) return;
         window.ghdb.repo().readJSON('data/caveduck/index.json', { rooms: {} }).then(function (x) { CIDX = x || { rooms: {} }; renderSide(); markSide(parseHash().route); }).catch(function () {});

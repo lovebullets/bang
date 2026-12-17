@@ -379,7 +379,7 @@ async function work(btn, label, fn) {
 }
 
 /* ---------------- 북마클릿 코드 ---------------- */
-function grabUrl() { return location.origin + location.pathname.replace(/[^/]*$/, '') + 'caveduck/grab.js'; }
+function grabUrl() { return new URL('caveduck/grab.js', document.baseURI).href; }   // bunny/ 는 기준 주소가 위(../)
 // mode 'all' = 북마크 2 (대화 전부) · 없으면 북마크 1 (최근 턴)
 function loaderCode(mode) {
     return "javascript:(function(){" + (mode === 'all' || mode === 'new' ? "window.__cvdMode='" + mode + "';" : '') + "var s=document.createElement('script');s.src='" + grabUrl() + "?'+Date.now();s.onerror=function(){alert('케덕이 바깥 코드를 막았어요. 드림홈 케덕 백업에서 [전체 코드]로 북마크를 다시 만들어 주세요.')};document.body.appendChild(s)})()";
@@ -830,7 +830,7 @@ async function render() {
     applyCols(); applyView();
     findMark();
     watchStatus();
-    if (SENDEP) { const id = SENDEP, ep = epOf(id); SENDEP = ''; try { history.replaceState(null, '', '#main'); } catch (e) {} if (ep) sendEp(ep); else note('그 에피소드를 못 찾았어요'); }
+    if (SENDEP) { const id = SENDEP, ep = epOf(id); SENDEP = ''; try { history.replaceState(null, '', location.pathname + location.search + '#main'); } catch (e) {} if (ep) sendEp(ep); else note('그 에피소드를 못 찾았어요'); }
 }
 // 달별 파일: 최근 달부터 하나씩
 const moreMonths = () => st.legacy || !st.data ? [] : Object.keys(st.data.months || {}).filter(m => !(m in st.mt)).sort().reverse();

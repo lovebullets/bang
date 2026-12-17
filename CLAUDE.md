@@ -3,8 +3,15 @@
 GitHub Pages 정적 사이트 (lovebullets.github.io/bang). 빌드·테스트 없음. 공개 저장소라서 **data/ 는 모두 암호화**.
 
 ## 지도
-- `index.html` + 루트 `script.js` `style.css`(임시 스킨 GRAVITY 32) `site.css` — 메인 화면 (목록 · 글 보기)
-  - 사이트 기본 설정(제목 · 소개 · 게시판별 목록 모양 · 메뉴)은 `index.html` 맨 아래 `SITE`
+- **두 화면**: `index.html` = 뱅.love 첫 화면 (누구나 보는 공개 전시 · 비밀번호/토큰 없음 · 아직 빈 자리, 디자인은 나중) · `bunny/index.html` = 뱅.love/bunny 관리 화면 (비밀번호 → 전부 보기 · 토큰 있으면 쓰기)
+  - bunny 는 `<base href="../">` 로 루트 파일(`script.js` 등)을 그대로 씀 · `href="#…"` 은 bunny 안 해시로 바꿔 주는 코드가 bunny/index.html 머리에 · 예전 주소 뱅.love/#… 는 bunny/#… 로 넘김
+- 루트 `script.js` `style.css`(임시 스킨 GRAVITY 32) `site.css` — 관리 화면 (목록 · 글 보기)
+  - 사이트 기본 설정(제목 · 소개 · 메뉴)은 `bunny/index.html` 맨 아래 `SITE` · 카테고리별 목록 모양은 `#cats` 에서 (posts.json boards[].style · 스킨에 있는 8가지 + 사진 갤러리 3가지 · 글 ↔ 갤러리 언제든 바꿈, 글·사진은 그대로)
+  - 카테고리 이름은 겹치면 저장 안 됨 (하위 포함)
+- `gallery.js` `gallery.css` — 사진 갤러리 카테고리 (style `ph-cap` 캡처 달력 · `ph-grid` 격자 · `ph-wall` 벽돌) · 목록 `data/gallery/` (형식은 data/README.md) · 사진 파일은 **따로 둔 공개 저장소 `lovebullets/bang-img-1`**(900MB 차면 -2, -3 … 사용자가 README 넣어 만들어야 함)
+  - 올리기: 흰 올리기 화면 · 끌어다 놓기/붙여넣기 · 20장씩 묶어 커밋 · 썸네일은 묶음 파일 하나로 · 진행 수 표시 · **똑같은 사진(내용 해시)은 무조건 빼고** 거의 같은 사진(지문)은 표시 · `중복 정리` 버튼
+  - 하트(두 번 톡) · 태그 · 휴지통은 화면 먼저, 1.2초 모아서 한 번에 저장 · 휴지통 30일 뒤(또는 비우기) 진짜 지움 → 사진 저장소 기록을 부모 없는 커밋 하나로 접어서 용량 돌려받음 (사진 저장소만 · bang 은 강제 push 금지 그대로)
+  - 크게 보기 오른쪽 아래 ⓘ = NovelAI inspect 같은 정보 (PNG 글자 칸 · 없으면 투명도 숨은 정보) · 원본 저장(공유 시트) · 복사
 - `text.js` — 본문 글(.txt) 그리기 · 글쓰기/수정/삭제는 `script.js` (#write · #edit=)
 - `vault-core.js` `vault.js` `sw.js` — 잠금(암호화) · `ghdb.js` — GitHub 토큰으로 커밋 (저장소 틀 `Repo` 하나 · MAIN 의 `caveduck/white.js` 도 `ghdb.makeRepo` 로 같은 틀 씀 · 데이터 JSON 은 들여쓰기 없이 저장)
 - `data/posts.json` — 글 목록 (형식은 `data/README.md`) · `data/post/<게시판>/<id>.txt` — 본문 (글 기호, 형식은 README) · `data/images/` — 사진
@@ -18,10 +25,13 @@ GitHub Pages 정적 사이트 (lovebullets.github.io/bang). 빌드·테스트 �
 
 ## 보안 규칙 (반드시)
 1. **data/ 는 README.md 빼고 전부 암호화.** 잠금이 켜진 뒤(`vault.json` 있음)에는 data/ 를 git 으로 평문 커밋하지 말 것 → 기록(history)에 평문이 남음. 글·사진 추가/수정은 사이트(토큰 + 잠금 풀린 상태)에서 하거나, 사용자에게 방법을 물을 것.
-2. 사진은 저장 전에 항상 새로 그려서 **메타데이터(EXIF·GPS·기기·시각·색 프로필·주석·원래 파일 이름) 제거**, 이름은 무작위 (`ghdb.js` `putImage` · `vault.py clean_image`).
+2. 글 속 사진(`data/images/`)은 저장 전에 항상 새로 그려서 **메타데이터(EXIF·GPS·기기·시각·색 프로필·주석·원래 파일 이름) 제거**, 이름은 무작위 (`ghdb.js` `putImage` · `vault.py clean_image`).
+   - **예외 = 사진 갤러리 '원본 보관'**: 비밀번호로만 보는 bunny 용이라 원본 바이트 그대로 (AI 정보 · 메타데이터 유지) — 대신 파일 통째로 암호화(`gallery.js seal`, 잠금 안 풀렸으면 안 올림) · 이름 · 폴더 무작위. 공개 홈에 낼 때는 메타데이터 지운 사본만.
+   - 사진 저장소(`bang-img-*`)도 평문 금지: 사진 · 썸네일 묶음 전부 암호화. 목록(무엇이 어디)은 bang `data/gallery/` 에 잠김.
 3. 외부 이미지 링크도 그대로 두지 말 것: `vault.yml` 이 받아서 메타데이터 버리고 `data/images/` 로 옮겨 잠금.
 4. 커밋 메시지 · Actions 기록에 글 내용 · 주소 · 파일 이름을 남기지 말 것 (공개).
 5. 복구 키 · 비밀번호 · 토큰은 코드 · 커밋 · 대화에 쓰지 말 것.
+6. 공개 홈(`index.html`)에는 잠긴 data/ 를 읽는 코드나 비밀번호 · 토큰 칸을 넣지 말 것. 공개할 글 · 사진은 나중에 따로 평문 폴더로 (사진은 메타데이터 지운 사본).
 
 ## 토큰 규칙
 1. 큰 파일 통째로 Read 금지 (`style.css` 120KB · `vendor/`). `Grep`(-n)으로 위치 찾고 offset/limit 으로.

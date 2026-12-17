@@ -467,7 +467,7 @@
     var IMG_TYPES = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', gif: 'image/gif', svg: 'image/svg+xml', heic: 'image/heic', avif: 'image/avif', ttf: 'font/ttf', otf: 'font/otf', woff: 'font/woff', woff2: 'font/woff2' };
     var pageUrls = {};
     function repoPathOf(src) {
-        var u; try { u = new URL(src, location.href); } catch (e) { return null; }
+        var u; try { u = new URL(src, document.baseURI); } catch (e) { return null; }
         var p = null;
         if (u.origin === location.origin && u.pathname.indexOf(SCOPE) === 0) p = u.pathname.slice(SCOPE.length);
         else if (u.hostname === 'raw.githubusercontent.com') p = u.pathname.split('/').slice(4).join('/');

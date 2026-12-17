@@ -1,152 +1,26 @@
 <!DOCTYPE html>
-<html lang="ko" data-theme="light" data-font="4" data-line="5">
+<html lang="ko">
 <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
-    <meta http-equiv="X-UA-Compatible" content="IE=edge" />
-    <meta name="robots" content="noindex, nofollow" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="referrer" content="no-referrer" />
     <title>BANG</title>
-    <meta name="apple-mobile-web-app-capable" content="yes">
-    <meta name="mobile-web-app-capable" content="yes">
-
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" />
-    <link rel="stylesheet" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
-
-    <!-- 디자인 값(글꼴 · 크기 · 색) → style.css 맨 위 :root  /  임시 스킨 (GRAVITY 32) -->
-    <link rel="stylesheet" href="style.css?v=1" />
-    <link rel="stylesheet" href="site.css?v=13" />
-    <!-- 글 보기 = 케덕 백업과 같은 모양 (caveduck/) -->
-    <link rel="stylesheet" href="caveduck/base.css?v=1" />
-    <link rel="stylesheet" href="caveduck/caveduck.css?v=18" />
-    <link rel="stylesheet" href="write.css?v=3" />
-    <!-- 깜빡임 방지: 화면을 그리기 전에 테마부터 -->
-    <script>try { if (localStorage.getItem('bang_theme') === 'dark') document.documentElement.setAttribute('data-theme', 'dark'); } catch (e) {}</script>
-
-    <!-- 사이트 잠금: 비밀번호를 넣기 전에는 아무것도 안 그림 (data/ 의 글·사진은 저장소에 암호화돼 있음) -->
-    <script src="vault-core.js?v=1"></script>
-    <script src="vault.js?v=5"></script>
-    <script src="ghdb.js?v=8"></script>
-</head>
-
-<body class="col--2 hd--all layout--1">
-    <header id="header-m">
-        <div id="tab-m">
-            <button class="hd-btn" type="button" aria-label="메뉴"><i class="solar-icon" data-ic="menu"></i></button>
-            <div class="theme-wrap">
-                <i class="solar-icon" data-ic="sun"></i>
-                <button class="theme-btn" type="button" aria-label="다크 모드"></button>
-                <i class="solar-icon" data-ic="moon"></i>
-            </div>
-        </div>
-        <div class="header-bg"></div>
-    </header>
-
-    <div id="wrap" class="thumb--all order--dt">
-        <div id="tab">
-            <button class="sb-btn" type="button" aria-label="메뉴"><i class="solar-icon" data-ic="menu"></i></button>
-            <div class="theme-wrap">
-                <i class="solar-icon" data-ic="sun"></i>
-                <button class="theme-btn" type="button" aria-label="다크 모드"></button>
-                <i class="solar-icon" data-ic="moon"></i>
-            </div>
-        </div>
-        <header id="header"></header>
-
-        <div id="container">
-            <aside id="sb--1" class="sidebar">
-                <div class="sidebar-container">
-                    <button class="sb-close-btn sb-close-btn--1" type="button">close</button>
-                    <!-- 잠금(방패) · 글쓰기 토큰(자물쇠) — vault.js · ghdb.js 가 채움 · 휴대폰에선 close 옆 -->
-                    <div class="hd-acts sb-acts"><button id="btn-key" class="nav-icon-btn" type="button" title="글쓰기 켜기"></button></div>
-
-                    <!-- 프로필 -->
-                    <div class="sidebar-item sb-profile element sb-content">
-                        <div class="profile-row--1">
-                            <a class="profile-avatar rect" href="#"><div id="site-avatar"></div></a>
-                            <h1 class="profile-title"><a href="#" id="site-title"></a></h1>
-                        </div>
-                        <div class="profile-row--2 profile-desc"><span id="site-desc"></span></div>
-                    </div>
-
-                    <!-- 검색 -->
-                    <div class="sidebar-item element">
-                        <form class="search" id="search-form">
-                            <input type="text" class="search-input" id="search-input" placeholder="search" autocomplete="off" />
-                            <button class="search-btn" type="submit" aria-label="검색"><i class="solar-icon" data-ic="search"></i></button>
-                        </form>
-                    </div>
-
-                    <!-- 메뉴 -->
-                    <menu class="sidebar-item sb-menu element">
-                        <h4 class="sb-title">MENU</h4>
-                        <ul class="menu-list" id="menu-list"></ul>
-                    </menu>
-
-                    <!-- 카테고리 (data/posts.json 의 boards) -->
-                    <div class="sidebar-item category-wrap element">
-                        <h4 class="sb-title sb-title--cats">CATEGORY<a class="cats-edit" href="#cats" aria-label="카테고리 편집" title="카테고리 편집"><i class="solar-icon" data-ic="edit"></i></a></h4>
-                        <button class="write-btn" id="btn-write" type="button"><i class="solar-icon" data-ic="pen"></i><span>글쓰기</span></button>
-                        <div class="category" id="category"></div>
-                    </div>
-
-                    <!-- 태그 -->
-                    <div class="sidebar-item sb-tag element">
-                        <h4 class="sb-title">TAG CLOUD</h4>
-                        <ul class="sb-tag-list" id="tag-list"></ul>
-                    </div>
-                </div>
-                <div class="sidebar-overlay"></div>
-            </aside>
-
-            <section class="profile-m">
-                <div class="profile-row--1">
-                    <a class="profile-avatar rect" href="#"><div id="site-avatar-m"></div></a>
-                    <h1 class="profile-title"><a href="#" id="site-title-m"></a></h1>
-                </div>
-                <div class="profile-row--2 profile-desc"><span id="site-desc-m"></span></div>
-                <nav class="nav-m"><ul class="nav-list" id="nav-list"></ul></nav>
-            </section>
-
-            <main id="main">
-                <section class="section-container" id="list">
-                    <div id="page"></div>
-                </section>
-                <footer class="footer"><div class="pagination"><div class="pagination-actions" id="pagination"></div></div></footer>
-            </main>
-        </div>
-        <button class="top-btn" type="button" aria-label="맨 위로"><i class="solar-icon" data-ic="arrow-up"></i></button>
-    </div>
-
+    <!-- 뱅.love 첫 화면 = 누구나 보는 공개 전시 (비밀번호 · 토큰 없음) · 디자인은 나중에
+         관리 화면은 뱅.love/bunny (비밀번호) · 예전 주소(뱅.love/#…)로 들어오면 그리로 넘김 -->
     <script>
-        // 사이트 기본 설정 (white 의 CATEGORIES 처럼 여기서 고침)
-        //  - 게시판(카테고리) 목록은 data/posts.json 의 boards
-        //  - listStyle: 게시판별 목록 모양 (list · webzine · gallery-3)
-        //  - link: 그 게시판을 누르면 목록 대신 다른 화면으로 (없으면 그 게시판 목록)
-        //  - me: 메시지 [이름: …] 에서 오른쪽(내 쪽)에 둘 이름 · chars: 글마다 없을 때 쓰는 기본 등장인물
-        const SITE = {
-            title: 'BANG',
-            desc: 'fearless',
-            avatar: '',
-            perPage: 12,
-            listStyle: { home: 'webzine', tag: 'webzine', search: 'webzine', memory: 'webzine', message: 'webzine', log: 'list', chatroom: 'list', backup: 'list' },
-            link: {},
-            me: ['민정', '김민정', '유이'],
-            chars: {},
-            menu: [
-                { label: 'Home', href: '#', icon: 'home' },
-                { label: '케덕 백업', href: '#caveduck', icon: 'chat' },
-                { label: '보기 설정', href: '#view', icon: 'sliders' },
-                { label: '상태창', href: '#skins', icon: 'box' },
-                { label: '형광펜', href: '#hl', icon: 'marker' },
-                { label: '하트', href: '#hearts', icon: 'heart' }
-            ]
-        };
+        (function () {
+            var h = location.hash;
+            if (h && h !== '#') location.replace('bunny/' + h);
+        })();
     </script>
-    <script src="text.js?v=1"></script>
-    <script src="write.js?v=2"></script>
-    <script src="script.js?v=26"></script>
+    <style>
+        html, body { margin: 0; height: 100%; background: #fff; color: #222; }
+        body { display: flex; align-items: center; justify-content: center; font: 500 12px/1.6 'Inter', 'Pretendard Variable', sans-serif; letter-spacing: .3em; }
+        .soon { opacity: .18; }
+        @media (prefers-color-scheme: dark) { html, body { background: #111; color: #eee; } }
+    </style>
+</head>
+<body>
+    <main id="home"><span class="soon">BANG</span></main>
 </body>
 </html>

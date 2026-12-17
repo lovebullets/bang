@@ -198,3 +198,18 @@ html[data-theme="dark"] .wr-helpbox { color: #d1d1d6; } html[data-theme="dark"] 
 }
 @media (max-width: 700px) { .wr .wr-date { flex: 1 1 100%; } .wr-where select { flex: 1 1 40%; } }
 .wr-tb button { flex: none; white-space: nowrap; }
+
+/* 작게 · 프리텐다드 (화면 확대는 viewport maximum-scale=1 이 막음) */
+.wr { font-size: 13px; }
+.wr .wr-title { font-size: 22px; font-weight: 600; padding: 4px 0 14px; }
+.wr .wr-sum { font-size: 13px; padding: 14px 0; }
+.wr .wr-ta { font-size: 14px; line-height: 1.8; }
+.wr.html .wr-ta { font-size: 12px; }
+.wr select, .wr input { font-size: 13px; }
+.wr-tabs button { font-size: 12.5px; }
+@media (max-width: 700px) {
+    .wr .wr-title { font-size: 18px; }
+    .wr .wr-sum, .wr select, .wr input { font-size: 13px; }
+    .wr .wr-ta { font-size: 14px; }
+    .wr.html .wr-ta { font-size: 12px; }
+}

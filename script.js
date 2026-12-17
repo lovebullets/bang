@@ -42,6 +42,17 @@
         trash: '<path d="M4 7h16M9.5 7V4.5h5V7M6 7l1 13h10l1-13M10 11v5M14 11v5"/>',
         pen: '<path d="M12 20h8"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>'
     };
+    IC.image = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><circle cx="9" cy="10" r="1.6"/><path d="M4 17l4.5-4 3.5 3 3-2.5 5 4"/></svg>';
+    /* 목록 모양 (티스토리 GRAVITY 32 스킨에 있는 것 전부) · 사진(ph-) = 갤러리 카테고리 (gallery.js) */
+    var STYLES = [
+        ['webzine', '웹진형'], ['list', '리스트형'], ['list-box', '박스 리스트형'], ['thumb', '썸네일형'], ['thumb-2', '썸네일형 2'],
+        ['gallery', '갤러리형'], ['gallery-2', '갤러리형 2'], ['gallery-3', '갤러리형 3'],
+        ['ph-cap', '사진 갤러리 · 캡처 (달력 · 날짜별)'], ['ph-grid', '사진 갤러리 · 격자'], ['ph-wall', '사진 갤러리 · 벽돌 (원래 비율)']
+    ];
+    function isPhoto(b) { return !!(b && /^ph-/.test(b.style || '')); }
+    function boardStyle(b) { return (b && b.style) || (b && SITE.listStyle[b.id]) || 'webzine'; }
+    var GIDX = null;   // 갤러리 색인 (data/gallery/index.json) · 사이드바 장수
+    function galN(id) { var c = GIDX && GIDX.cats && GIDX.cats[id]; return c ? c.n || 0 : 0; }
     function icon(name) {
         return '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (IC[name] || '') + '</svg>';
     }
@@ -155,7 +166,11 @@
         }
         html += '<li><a class="link_tit" href="#" data-route="">' + wrap(' cate--main', 'folder', '전체', posts.length) + '</a><ul class="category_list">';
         DB.boards.forEach(function (b) {
-            var n = count(function (p) { return p.board === b.id; });
+            if (isPhoto(b)) {   // 사진 갤러리: 장수 · 비어 있어도 보임 (올리러 가야 하니까)
+                html += '<li data-b="' + esc(b.id) + '"><a class="link_item" href="#' + esc(b.id) + '" data-route="' + esc(b.id) + '">' + wrap('', 'image', b.name, GIDX ? galN(b.id).toLocaleString() : '') + '</a></li>';
+                return;
+            }
+            var n = count(function (p) { return p.board === b.id; }) + galN(b.id);   // 글로 바꾼 갤러리: 사진도 셈
             if (!n) return;
             var href = SITE.link && SITE.link[b.id] ? SITE.link[b.id] : '#' + b.id;
             var cats = b.cats ? Object.keys(b.cats) : [];
@@ -193,7 +208,21 @@
     /* ---------------- 목록 ---------------- */
     function itemHtml(p, style) {
         var href = '#' + slugOf(p), title = esc(p.title || '(제목 없음)'), date = esc(fmtDate(p.date)), cat = esc(catName(p));
-        if (style === 'list') {
+        if (style === 'thumb' || style === 'thumb-2') {
+            return '<li><div class="thumb"><a class="thumb-item" href="' + href + '"><div class="thumb-thumb-wrap"><div class="thumb-thumb" data-img="' + esc(p.img || '') + '"' + posStyle(p) + '></div></div></a>' +
+                '<div class="thumb-info"><h3 class="thumb-title"><a href="' + href + '"><span class="line-clamp line--1">' + title + '</span></a></h3>' +
+                '<div class="thumb-date-wrap"><time class="thumb-date' + (style === 'thumb-2' ? ' thumb-2-date' : '') + '">' + date + '</time></div></div></div></li>';
+        }
+        if (style === 'gallery' || style === 'gallery-2') {
+            var g2 = style === 'gallery-2';
+            return '<li><div class="gallery' + (g2 ? ' gallery-2' : '') + '"><a class="gallery-link' + (g2 ? ' gallery-2-link' : '') + '" href="' + href + '"><div class="gallery-item">' +
+                '<div class="gallery-info"><h3 class="gallery-title"><span class="line-clamp line--1">' + title + '</span></h3>' +
+                '<div class="gallery-category">' + cat + '</div><div class="gallery-date-wrap"><time class="gallery-date' + (g2 ? ' gallery-2-date' : '') + '">' + date + '</time>' +
+                '<span class="gallery-icon"><i class="solar-icon">' + icon('arrow-right') + '</i></span></div></div>' +
+                '<div class="gallery-thumb-wrap' + (g2 ? ' gallery-2-thumb-wrap' : '') + '"><div class="gallery-thumb' + (g2 ? ' gallery-2-thumb' : '') + '" data-img="' + esc(p.img || '') + '"' + posStyle(p) + '></div></div>' +
+                '</div></a></div></li>';
+        }
+        if (style === 'list' || style === 'list-box') {
             return '<li><div class="list"><a class="list-wrap" href="' + href + '"><div class="list-info">' +
                 '<h3 class="list-title"><span class="line-clamp line--1">' + title + '</span></h3>' +
                 '<time class="list-date list-box-date">' + date + '</time></div></a></div></li>';
@@ -233,7 +262,7 @@
     }
 
     function renderList(o) {
-        var r = o.route, posts = visible(), title = '전체', style = SITE.listStyle.home, m;
+        var r = o.route, posts = visible(), title = '전체', style = SITE.listStyle.home, m, swap = '';
         if ((m = /^tag=(.+)$/.exec(r))) {
             posts = posts.filter(function (p) { return (p.tags || []).indexOf(m[1]) > -1; });
             title = '#' + m[1]; style = SITE.listStyle.tag;
@@ -243,10 +272,12 @@
             title = '"' + m[1] + '" 검색'; style = SITE.listStyle.search;
             $('#search-input').value = m[1];
         } else if (r) {
+            r = r.replace(/\/@posts$/, '');
             var bc = r.split('/'), b = boardOf(bc[0]);
+            if (!bc[1] && galN(b.id)) swap = '<a class="gl-swap" href="#' + esc(b.id) + '/@photos">' + icon('image') + '이 카테고리의 사진 ' + galN(b.id).toLocaleString() + '장 보기</a>';
             posts = posts.filter(function (p) { return p.board === bc[0] && (!bc[1] || p.category === bc[1]); });
             title = b.name + (bc[1] && b.cats ? ' · ' + (b.cats[bc[1]] || bc[1]) : '');
-            style = SITE.listStyle[bc[0]] || 'webzine';
+            style = boardStyle(b);
         }
         posts.sort(function (a, b) { return (b.pin ? 1 : 0) - (a.pin ? 1 : 0) || (b.date || '').localeCompare(a.date || ''); });   // 고정 글 먼저
         var pages = Math.max(1, Math.ceil(posts.length / SITE.perPage)), page = Math.min(Math.max(1, o.page), pages);
@@ -255,7 +286,7 @@
         var sec = $('.section-container');
         sec.id = style;
         $('#page').innerHTML =
-            '<div class="searchlist"><h4 class="searchlist-title">' + esc(title) + '</h4><span class="searchlist-count">' + posts.length + ' posts</span></div>' +
+            '<div class="searchlist"><h4 class="searchlist-title">' + esc(title) + '</h4><span class="searchlist-count">' + posts.length + ' posts</span></div>' + swap +
             (slice.length ? '<div class="article-container">' + slice.map(function (p) { return itemHtml(p, style); }).join('') + '</div>'
                 : '<div class="not-found element"><div class="not-found-icon"><i class="solar-icon">' + icon('document') + '</i></div><div class="not-found-text">Post not found</div></div>');
         loadThumbs($('#page'));
@@ -279,7 +310,7 @@
     async function renderPost(id) {
         var seq = ++viewSeq;
         var p = postBy(id);
-        if (p && slugOf(p) !== id || p && /^p=/.test(location.hash.slice(1))) { try { history.replaceState(null, '', '#' + slugOf(p)); } catch (e) {} }   // 예전 주소 · id 로 들어와도 새 주소로
+        if (p && slugOf(p) !== id || p && /^p=/.test(location.hash.slice(1))) { try { history.replaceState(null, '', location.pathname + location.search + '#' + slugOf(p)); } catch (e) {} }   // 예전 주소 · id 로 들어와도 새 주소로
         var sec = $('.section-container');
         sec.id = 'article';
         $('#pagination').parentNode.parentNode.style.display = 'none';
@@ -523,7 +554,17 @@
         var P = DB.posts.map(function (p) { return { b: p.board, c: p.category || '' }; });   // 옮긴 뒤 글 수 세기용
         var MV = [];   // 저장할 때 글 · 시리즈 옮기기 [{fb, fc, tb, tc}]
         var move = function (fb, fc, tb, tc) { MV.push({ fb: fb, fc: fc, tb: tb, tc: tc }); P.forEach(function (q) { if (q.b === fb && (fc == null || q.c === fc)) { q.b = tb; q.c = tc; } }); };
-        var cnt = function (r) { return P.filter(function (q) { return r.t === 'b' ? q.b === r.id : q.b === r.of && q.c === r.id; }).length; };
+        var cnt = function (r) { return P.filter(function (q) { return r.t === 'b' ? q.b === r.id : q.b === r.of && q.c === r.id; }).length + (r.t === 'b' ? galN(r.id) : 0); };
+        var photo = function (r) { return !!(r && r.t === 'b' && /^ph-/.test(r.x.style || '')); };
+        var styleOf = function (r) { return r.x.style || SITE.listStyle[r.id] || 'webzine'; };
+        // 이름 겹침 (카테고리 · 하위 전부 통틀어 · 띄어쓰기 · 대소문자 무시)
+        var norm = function (t) { return String(t || '').trim().replace(/\s+/g, ' ').toLowerCase(); };
+        var dups = function () { var seen = {}, out = {}; R.forEach(function (r) { var k = norm(r.name); if (!k) return; if (seen[k]) out[k] = 1; seen[k] = 1; }); return out; };
+        var markDup = function () {
+            var d = dups(), any = false;
+            $$('.cats-row').forEach(function (el) { var on = !!d[norm(R[+el.dataset.i].name)]; el.classList.toggle('dup', on); if (on) any = true; });
+            var w = $('.cats-dupw'); if (w) w.hidden = !any;
+        };
         var subs = function (id) { return R.filter(function (r) { return r.t === 'c' && r.of === id; }); };
         var block = function (i) { var j = i + 1; while (j < R.length && R[j].t === 'c') j++; return j - i; };   // 카테고리 + 그 하위 줄 수
         var prevB = function (i) { for (var j = i - 1; j >= 0; j--) if (R[j].t === 'b') return j; return -1; };
@@ -534,35 +575,52 @@
             open: '<path d="M7 10l5 5 5-5"/>', shut: '<path d="M10 7l5 5-5 5"/>'
         };
         var ib = function (a, ic, label, off, on) { return '<button type="button" class="cats-ib' + (on ? ' on' : '') + '" data-a="' + a + '" aria-label="' + label + '" title="' + label + '"' + (off ? ' disabled' : '') + '><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' + IC2[ic] + '</svg></button>'; };
-        function draw() {
+        function draw() { draw0(); if ($('.cats-dupw')) markDup(); }
+        function draw0() {
             var lastB = -1; R.forEach(function (r, i) { if (r.t === 'b') lastB = i; });
             $('#page').innerHTML = '<section class="section-article cats">' +
                 '<div class="article-top"><a class="article-back" href="#" aria-label="뒤로">' + icon('left') + '<span>뒤로</span></a></div>' +
                 '<h2 class="cats-h">카테고리 편집</h2>' +
-                '<p class="cats-hint">맨 앞 화살표: 사이드바에서 하위 펼쳐 둘지 · 접어 둘지<br>꺾인 화살표: 위 카테고리의 하위로 넣기 · 하위를 카테고리로 꺼내기 (글도 같이 옮겨져요)</p>' +
+                '<p class="cats-hint">맨 앞 화살표: 사이드바에서 하위 펼쳐 둘지 · 접어 둘지<br>꺾인 화살표: 위 카테고리의 하위로 넣기 · 하위를 카테고리로 꺼내기 (글도 같이 옮겨져요)<br>목록 모양: 카테고리마다 · <b>사진 갤러리</b>로 고르면 글 대신 사진을 올리는 칸이 돼요</p>' +
+                '<p class="cats-hint cats-rule">⚠ 카테고리 이름은 <b>겹치면 안 돼요</b> (하위 이름 포함 · 띄어쓰기 · 대소문자 무시)</p>' +
+                '<p class="cats-dupw" hidden>빨간 줄 이름이 다른 것과 겹쳐요 · 바꿔야 저장돼요</p>' +
                 '<div class="cats-list">' + R.map(function (r, i) {
                     var n = cnt(r), sub = r.t === 'c';
                     var first = sub ? !(R[i - 1] && R[i - 1].t === 'c') : prevB(i) < 0;
                     var last = sub ? !(R[i + 1] && R[i + 1].t === 'c') : i === lastB;
-                    var hasSub = !sub && subs(r.id).length;
-                    return '<div class="cats-row' + (sub ? ' cats-sub' : '') + '" data-i="' + i + '">' +
+                    var hasSub = !sub && subs(r.id).length, ph = photo(r), pb0 = prevB(i);
+                    var posts = sub ? 0 : P.filter(function (q) { return q.b === r.id; }).length, pics = sub ? 0 : galN(r.id);
+                    var opt = sub ? '' : '<div class="cats-opt"><label class="cats-sel"><span>목록 모양</span><select data-s="style">' + STYLES.map(function (st) {
+                        // 글 ↔ 사진 갤러리 언제든 왔다 갔다 (바꿔도 글 · 사진은 그대로 남고, 화면에서 '글 보기 · 사진 보기'로 둘 다 열림)
+                        return '<option value="' + st[0] + '"' + (styleOf(r) === st[0] ? ' selected' : '') + '>' + st[1] + '</option>';
+                    }).join('') + '</select></label>' +
+                        (posts && pics ? '<span class="cats-both">글 ' + posts + ' · 사진 ' + pics + '</span>' : '') +
+                        (ph ? '<label class="cats-chk"><input type="checkbox" data-s="orig"' + (r.x.orig !== false && (r.x.orig || styleOf(r) !== 'ph-cap') ? ' checked' : '') + '><span>원본 그대로 보관 (메타데이터 · AI 정보 유지)</span></label>' : '') + '</div>';
+                    return '<div class="cats-row' + (sub ? ' cats-sub' : '') + (ph ? ' cats-ph' : '') + '" data-i="' + i + '">' +
                         (sub ? '' : hasSub ? ib('fold', r.fold ? 'shut' : 'open', r.fold ? '하위 접어 둠 (누르면 펼쳐 둠)' : '하위 펼쳐 둠 (누르면 접어 둠)') : '<i class="cats-sp"></i>') +
                         '<span class="cats-inw"><input class="cats-in" value="' + esc(r.name) + '" placeholder="' + (sub ? '하위 이름' : '카테고리 이름') + '"></span>' +
                         '<span class="cats-n">' + n + '</span>' +
                         ib('up', 'up', '위로', first) + ib('down', 'down', '아래로', last) +
-                        (sub ? ib('out', 'out', '카테고리로 꺼내기') : ib('in', 'inn', '위 카테고리의 하위로', prevB(i) < 0 || hasSub)) +
+                        (sub ? ib('out', 'out', '카테고리로 꺼내기') : ib('in', 'inn', pics ? '사진이 있으면 하위로 못 넣어요' : '위 카테고리의 하위로', pb0 < 0 || hasSub || pics > 0 || photo(R[pb0]))) +
                         (sub ? '' : ib('sub', 'plus', '하위 추가')) +
-                        ib('del', 'x', '지우기', n > 0 || hasSub) + '</div>';
+                        ib('del', 'x', n > 0 ? '글 · 사진이 있으면 못 지워요' : '지우기', n > 0 || hasSub) + opt + '</div>';
                 }).join('') + '</div>' +
                 '<button type="button" class="cats-add" data-a="add">+ 카테고리 추가</button>' +
                 '<div class="cats-bar"><a class="cats-cancel" href="#">취소</a><button type="button" class="cats-save" data-a="save">저장</button></div></section>';
         }
-        draw();
+        draw(); markDup();
         var box = $('#page');
+        box.onchange = function (e) {
+            var t = e.target, row = t.closest('.cats-row'); if (!row || !t.dataset.s) return;
+            var r = R[+row.dataset.i];
+            if (t.dataset.s === 'style') { r.x.style = t.value; if (/^ph-/.test(t.value) && r.x.orig == null) r.x.orig = t.value !== 'ph-cap'; draw(); markDup(); }
+            if (t.dataset.s === 'orig') r.x.orig = t.checked;
+        };
         var focusRow = function (i) { var el = $$('.cats-row')[i]; if (el) el.querySelector('.cats-in').focus(); };
         box.oninput = function (e) {
             var t = e.target; if (!t.classList.contains('cats-in')) return;
             R[+t.closest('.cats-row').dataset.i].name = t.value;
+            markDup();
         };
         box.onclick = async function (e) {
             var btn = e.target.closest('[data-a]'); if (!btn || btn.disabled || btn.classList.contains('busy')) return;
@@ -596,6 +654,11 @@
             if (a === 'del') { if (r.name && !confirm('\'' + r.name + '\' 지울까요?')) return; R.splice(i, 1); return draw(); }
             if (a === 'save') {
                 if (R.some(function (y) { return !String(y.name || '').trim(); })) return alert('이름이 빈 줄이 있어요');
+                var dd = Object.keys(dups()); if (dd.length) { markDup(); return alert('카테고리 이름이 겹쳐요: ' + dd.join(', ') + '\n겹치지 않게 바꿔 주세요'); }
+                R.forEach(function (y) {   // 사진 갤러리: 사진 저장소 폴더 이름 (무작위 · 카테고리 이름이 공개 저장소에 안 드러나게)
+                    if (!photo(y) || y.x.gdir) return;
+                    var a = crypto.getRandomValues(new Uint8Array(5)); y.x.gdir = Array.prototype.map.call(a, function (v) { return ('0' + v.toString(16)).slice(-2); }).join('');
+                });
                 var B = [];
                 R.forEach(function (y) {
                     if (y.t === 'b') { var b = Object.assign({ id: y.id, name: y.name.trim() }, y.x || {}); if (y.fold) b.fold = true; B.push(b); }
@@ -643,9 +706,34 @@
         } catch (er) { console.error('[del]', er); alert('지우지 못했어요: ' + er.message); }
     }
 
+    /* ---------------- 사진 갤러리 (gallery.js · 필요할 때만 불러옴) ---------------- */
+    var GAL_V = 1;
+    function gal() { return import('./gallery.js?v=' + GAL_V); }
+    function loadGidx() {
+        gal().then(function (g) { return g.loadIndex(); }).then(function (x) { GIDX = x; renderSide(); markSide(parseHash().route); }).catch(function (e) { console.warn('[gallery]', e); });
+    }
+    window.addEventListener('bang-gallery', function (e) { if (e.detail) GIDX = e.detail; renderSide(); markSide(parseHash().route); });
+    async function renderGallery(b, sub) {
+        var seq = ++viewSeq;
+        $('.section-container').id = 'photo';
+        $('#pagination').parentNode.parentNode.style.display = 'none';
+        markSide(b.id);
+        window.scrollTo(0, 0);
+        $('#page').innerHTML = '<div class="gl-loading">불러오는 중…</div>';
+        if (!/^ph-/.test(b.style || '')) b = Object.assign({}, b, { style: 'ph-grid' });   // 글 목록 카테고리의 사진 보기
+        try {
+            var g = await gal();
+            if (seq !== viewSeq) return;
+            await g.mount($('#page'), { board: b, sub: sub, db: function () { return DB; }, setDb: function (d) { DB = d; renderSide(); }, alive: function () { return seq === viewSeq; } });
+        } catch (e) {
+            console.error('[gallery]', e);
+            if (seq === viewSeq) $('#page').innerHTML = '<div class="not-found element"><div class="not-found-text">갤러리를 못 열었어요 · ' + esc(e.message || e) + '</div></div>';
+        }
+    }
+
     /* ---------------- 길 찾기 ---------------- */
     /* ---------------- 케덕 백업 (white category/caveduck 복사본 · caveduck/) ---------------- */
-    var CAVE_V = 20, caveFrag = null, CIDX = null;
+    var CAVE_V = 21, caveFrag = null, CIDX = null;
     function loadCidx() {
         if (!window.ghdb) return;
         window.ghdb.repo().readJSON('data/caveduck/index.json', { rooms: {} }).then(function (x) { CIDX = x || { rooms: {} }; renderSide(); markSide(parseHash().route); }).catch(function () {});
@@ -686,6 +774,8 @@
         if (/(^|\/)(\d{6}|nodate)-\d+$/.test(o.route)) return renderPost(o.route);   // #카테고리/(시리즈/)날짜-번호
         if (o.route === 'write') return renderEditor(null);
         if (/^edit=/.test(o.route)) return renderEditor(o.route.slice(5));
+        var gb = DB.boards.find(function (b) { return b.id === o.route.split('/')[0]; }), rest = o.route.split('/').slice(1).join('/');
+        if (gb && (rest === '@photos' || (isPhoto(gb) && rest !== '@posts'))) return renderGallery(gb, rest);
         renderList(o);
         if (o.page > 1 || o.route) window.scrollTo(0, 0);
     }
@@ -737,6 +827,7 @@
         renderSide();
         route();
         loadCidx();
+        loadGidx();
     }
     window.addEventListener('bang-main-months', function () { renderSide(); markSide(parseHash().route); });   // MAIN 달 목록 바뀜
     window.addEventListener('bang-db', function (e) { if (e.detail) DB = e.detail; renderSide(); markSide(parseHash().route); });   // 화 묶음 · 고침

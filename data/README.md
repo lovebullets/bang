@@ -45,5 +45,11 @@
 
 사진은 `data/images/…` 로 가리키면 화면이 풀어서 보여 줌 (바깥 주소는 vault.yml 이 받아서 옮김).
 
+## gallery/ — 사진 갤러리 목록 (gallery.js)
+- `gallery/index.json` `{ "cats": { "<카테고리id>": { "n": 보이는 장수, "t": 휴지통 장수, "months": { "YYYY-MM": [보임, 휴지통] } } }, "repos": { "bang-img-1": 쓴 바이트 } }`
+- `gallery/<카테고리id>/<YYYY-MM>.json` `{ "items": [ 사진 ] }` · 찍은 달로 나눔 · id 는 내용 해시 앞 12자리 (같은 사진 두 번 없음)
+- 사진: `{ id, at:"YYYY-MM-DDTHH:MM:SS"(찍은 시각), ds(시각 출처 exif·xmp·name·file·manual), r:"bang-img-1", f:"<폴더>/<무작위>.bin", ft(종류), o(1=원본 그대로), tp·to·tl·tt(썸네일 묶음 파일·위치·길이·종류), w, h, sz, name(원래 이름), ai(1=AI 정보), ph(거의 같음 지문), title, pos(썸네일 세로 위치 %), fav, tags, del(휴지통 넣은 시각), add }`
+- 사진 파일은 bang 이 아니라 공개 저장소 `lovebullets/bang-img-N` 의 `<폴더>/` (폴더 = posts.json boards[].gdir 무작위) · 전부 암호화
+
 ## images/ — 사진
 메타데이터 없이 새로 그린 사진 · 무작위 이름 · 암호화.

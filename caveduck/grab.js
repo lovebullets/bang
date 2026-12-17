@@ -8,7 +8,7 @@
 (function () {
     'use strict';
     // bang (드림홈) 케덕 백업 · 개인 도메인(뱅.love)을 붙이면 github.io 주소가 그리로 넘어가서 둘 다 받음
-    var SITES = ['https://lovebullets.github.io', 'https://xn--oi3b.love', 'https://www.xn--oi3b.love'], HOME = 'https://lovebullets.github.io/bang/#caveduck';
+    var SITES = ['https://lovebullets.github.io', 'https://xn--oi3b.love', 'https://www.xn--oi3b.love'], HOME = 'https://xn--oi3b.love/bunny/#caveduck';
     var API = location.origin + '/api/';
     var UUID_RE = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;
     var OPT_KEY = 'cvd_grab_opts';

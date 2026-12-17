@@ -513,7 +513,7 @@
 
     /* ---------------- 길 찾기 ---------------- */
     /* ---------------- 케덕 백업 (white category/caveduck 복사본 · caveduck/) ---------------- */
-    var CAVE_V = 1, caveFrag = null;
+    var CAVE_V = 2, caveFrag = null;
     async function renderCave() {
         var seq = ++viewSeq;
         $('.section-container').id = 'cave';

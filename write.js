@@ -50,7 +50,7 @@
         if (id && !old) return C.fail('글을 찾지 못했어요');
         var p = JSON.parse(JSON.stringify(old || { board: (DB.boards[0] || {}).id, date: C.today() }));
         var S = {   // 지금 고르고 있는 값
-            board: p.board, category: p.category || '', date: p.date || C.today(), hidden: !!p.hidden, pin: !!p.pin, at: p.at || '',
+            board: p.board, category: p.category || '', date: p.date || C.today(), hidden: old ? !!p.hidden : true, pin: !!p.pin, at: p.at || '',
             tags: (p.tags || []).slice(), chars: JSON.parse(JSON.stringify(p.chars || {})), img: p.img || '', au: p.au || '',
             html: !!(old && old.file && /\.html$/.test(old.file)), newBoard: null
         };

@@ -259,6 +259,7 @@ html[data-theme="dark"] .cv-sb i { background: rgba(255,255,255,.12); }
 .cv-t .cv-x { word-break: break-all; overflow-wrap: anywhere; line-break: strict; }   /* 글자 단위로 끊되 . , ) 같은 건 앞 글자에 붙임 */
 .cv-t.me { margin-top: 26px; }
 .cv-st, .cv-emo { margin-top: 18px !important; margin-bottom: 6px !important; }
+.cv-st { margin-top: var(--cv-s1, 18px) !important; margin-bottom: var(--cv-s2, 12px) !important; }   /* 보기 설정 상태창 여백 */
 /* 줄 메뉴 (누르면 아래 아이콘 · 다시 누르면 닫힘) */
 .cv-row { border-top: 1px dashed var(--line); }
 .cv-rb { display: flex; align-items: flex-start; gap: 6px; padding: 7px 0; cursor: pointer; }
@@ -371,12 +372,12 @@ html[data-theme="dark"] .cv-x .r.hp, html[data-theme="dark"] .cv-hlx.hp { backgr
 .cv-bb .av { display: block; flex: 0 0 auto; width: 36px; height: 36px; overflow: hidden; border: 2px solid var(--bg); box-shadow: 0 2px 5px rgba(0,0,0,.1); background: #f0f0f0; }
 .cv-bb .av img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .cv-bb .av .ap { display: none; }
-.cv-bb > p { position: relative; width: fit-content; max-width: 85%; margin: 0; padding: .7em 1.15em; border-radius: 14px; background: var(--bg); color: var(--bt); box-shadow: 0 1px 2px rgba(0,0,0,.05); text-align: left; }
+.cv-bb > p { position: relative; width: fit-content; max-width: var(--cv-bw, 90%); margin: 0; padding: .7em 1.15em; border-radius: 14px; background: var(--bg); color: var(--bt); box-shadow: 0 1px 2px rgba(0,0,0,.05); text-align: left; }
 .cv-bb > p .r { color: inherit; }
 .cv-vd-b1 .cv-bb { display: flex; align-items: flex-start; gap: 13px; }
 .cv-vd-b1 .cv-bb .av { border-radius: 50%; }
 .cv-vd-b1 .cv-bb .nm { display: none; }
-.cv-vd-b1 .cv-bb > p { max-width: calc(85% - 49px); }   /* 말풍선은 줄의 85% 까지 (프사 포함) */
+.cv-vd-b1 .cv-bb > p { max-width: calc(var(--cv-bw, 90%) - 49px); }   /* 말풍선은 줄의 --cv-bw 까지 (프사 포함 · 보기 설정) */
 .cv-vd-b1 .cv-bb.same { padding-left: 49px; }
 :is(.cv-t.me .cv-bb:not(.w-m), .cv-t .cv-bb.w-p):is(.cv-vd-b1 *) { flex-direction: row-reverse; }
 :is(.cv-t.me .cv-bb:not(.w-m), .cv-t .cv-bb.w-p):is(.cv-vd-b1 *).same { padding-left: 0; padding-right: 49px; }
@@ -486,10 +487,10 @@ html[data-theme="dark"] .cv-x .r.hp, html[data-theme="dark"] .cv-hlx.hp { backgr
 :is(.cv-t.me .cv-im .imr, .cv-t .cv-im .imr.w-me) .imb { margin: 0; background: var(--cv-imc, #007aff); color: var(--cv-imt, #fff); }
 html[data-theme="dark"] .cv-im .imb { background: #262628; color: #f4f4f5; }
 html[data-theme="dark"] :is(.cv-t.me .cv-im .imr, .cv-t .cv-im .imr.w-me) .imb { background: var(--cv-imc, #007aff); color: var(--cv-imt, #fff); }
-/* 말풍선 · 메시지: 아이폰 사파리가 line-break:anywhere 일 때 fit-content 를 너무 좁게 잡음 → 글 너비만큼(줄 끝까지) · 줄바꿈은 낱말 단위 */
-.cv-t .cv-x .cv-bb > p, .cv-t .cv-x .cv-im .imb { width: -webkit-max-content; width: max-content; line-break: auto; word-break: keep-all; overflow-wrap: anywhere; }
-.cv-t .cv-x .cv-bb > p { max-width: 85%; }
-.cv-vd-b1 .cv-t .cv-x .cv-bb > p { max-width: calc(85% - 49px); }
+/* 말풍선 · 메시지: 아이폰 사파리가 line-break:anywhere 일 때 fit-content 를 너무 좁게 잡음 → 글 너비만큼(줄 끝까지) · 줄바꿈은 본문과 같이 글자 단위 */
+.cv-t .cv-x .cv-bb > p, .cv-t .cv-x .cv-im .imb { width: -webkit-max-content; width: max-content; line-break: strict; word-break: break-all; overflow-wrap: anywhere; }
+.cv-t .cv-x .cv-bb > p { max-width: var(--cv-bw, 90%); }
+.cv-vd-b1 .cv-t .cv-x .cv-bb > p { max-width: calc(var(--cv-bw, 90%) - 49px); }
 .cv-t .cv-x .cv-im .imb { max-width: 74%; }
 /* 저장한 보기 설정 (색인 viewSets · 어느 기기에서나 같이) */
 .cv-vsets { display: flex; flex-direction: column; gap: 5px; padding: 2px; }
@@ -657,3 +658,10 @@ html[data-theme="dark"] .cv-vd-color .cv-x .t-p { color: #f3a5c3; }
 #cv-undo button:disabled { opacity: .35; cursor: default; }
 #cv-undo button svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2; }
 #cv-undo .x { background: transparent; padding: 6px 8px; }
+
+/* 보기 설정: 상태창(HTML 칸) · 마크다운(``` 칸) 위아래 여백 */
+.cv .cv-x.cv-x > * + :is(.cv-fence.html, .tx-html) { margin-top: var(--cv-s1, 18px); }
+.cv .cv-x.cv-x > :is(.cv-fence.html, .tx-html) + * { margin-top: var(--cv-s2, 12px); }
+.cv .cv-x.cv-x > * + .cv-fence:not(.html) { margin-top: var(--cv-m1, 14px); }
+.cv .cv-x.cv-x > .cv-fence:not(.html) + * { margin-top: var(--cv-m2, 14px); }
+.cv .cv-x.cv-x > :is(.cv-fence, .tx-html) { margin-bottom: 0; }

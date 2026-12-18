@@ -670,3 +670,47 @@ html[data-theme="dark"] .cv-vd-color .cv-x .t-p { color: #f3a5c3; }
 .cv .cv-t.me:not(:has(+ .cv-st)) { margin-bottom: var(--cv-ig, 18px); }
 .cv .cv-t.me + .cv-t:not(.me) { margin-top: 0; }
 .cv .cv-t:not(.me):has(+ .cv-t.me) { margin-bottom: 0; }
+
+/* ---------- white 케덕 백업에서만 (시온 기억 · 모은 글 상자 · 턴 골라 넣기 · 첫 화면 보기 설정 버튼) ---------- */
+.cv-mems > summary .cv-hint { font-size: .75em; }
+.cv-mem { border-top: 1px solid var(--line); padding: 4px 0; }
+.cv-mem:first-of-type { margin-top: 8px; }
+.cv-mem summary { display: flex; align-items: center; gap: 8px; list-style: none; padding: 6px 0; }
+.cv-mem summary::-webkit-details-marker { display: none; }
+.cv-mem summary b { font-size: .9em; }
+.cv-mem summary span { flex: 1; font-size: .75em; color: var(--ink-2); }
+.cv-mem p { white-space: pre-wrap; font-size: .85em; color: var(--ink-2); padding: 2px 0 8px; }
+.cv-mems .cv-btns { margin-top: 4px; }
+/* 드래그한 글 넣기 버튼 · 턴 고르기 막대 (브금 창처럼 검은 동그란) */
+.cv .cv-selbar[hidden] { display: none; }
+.cv .cv-selbar { position: fixed; left: 12px; right: 12px; bottom: calc(16px + env(safe-area-inset-bottom)); z-index: 9400; display: flex; align-items: center; gap: 8px; padding: 8px 8px 8px 16px; border-radius: 22px;
+    background: var(--color-bg, #fff); box-shadow: 0 0 0 1px rgba(0,0,0,.06), 0 8px 28px rgba(0,0,0,.16); max-width: 520px; margin: 0 auto; }
+.cv-selbar span { flex: 1; font-size: .88em; }
+.cv .cv-selbar button { flex: none; padding: 8px 14px; border-radius: 999px; background: #111; color: #fff; font-size: .85em; }
+.cv .cv-selbar button.sub { background: var(--fill); color: var(--ink); }
+.theme-dark .cv .cv-selbar button:not(.sub) { background: #f4f4f5; color: #111; }
+.cv-msel .cv-t { cursor: pointer; }
+.cv-msel .cv-t .cv-x { box-shadow: inset 3px 0 0 var(--line); padding-left: 8px; }
+.cv-t.sel .cv-x { box-shadow: inset 3px 0 0 #111; background-image: linear-gradient(rgba(127,127,127,.08), rgba(127,127,127,.08)); }
+.theme-dark .cv-t.sel .cv-x { box-shadow: inset 3px 0 0 #f4f4f5; }
+.cv-msel .cv-fab, .cv-msel .cv-fabx { display: none !important; }
+.cv-msel .cv-main, .cv-msel #cv-main { padding-bottom: 80px; }
+/* 검은 버튼 위 처리 중 동그라미는 흰색 */
+.cv .cv-selbar button:not(.sub).busy::after, .cv .cv-pills button.on.busy::after, .cv .cv-epb button.on.busy::after, .cv .cv-mb.on.busy::after { border-color: rgba(255,255,255,.35); border-top-color: #fff; }
+.cv-mem .cv-row:first-of-type { border-top: 0; }
+.cv-badge { flex: none; font-style: normal; font-size: .68em; padding: 1px 7px; border-radius: 999px; background: var(--fill); color: var(--ink-2); }
+.cv-badge.on { background: #111; color: #fff; }
+.theme-dark .cv-badge.on { background: #f4f4f5; color: #111; }
+.cv-mtop { display: flex; justify-content: flex-end; min-height: 30px; align-items: center; margin-top: 4px; }
+.cv .cv-undo { display: inline-flex; align-items: center; gap: 5px; padding: 6px 12px; border-radius: 999px; background: var(--fill); font-size: .78em; max-width: 100%; }
+.cv-undo span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cv-undo svg { flex: none; width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.cv .cv-tmem { opacity: .45; }
+.cv .cv-tmem.on { opacity: 1; color: var(--ink); }
+.cv-tmem.on svg { fill: rgba(127,127,127,.2); }
+.cv-editing .cv-tmem, .cv-styling .cv-tmem { display: none; }
+.cv-hls .cv-pills, .cv-clips .cv-btns { margin-bottom: 6px; }
+.cv .cv-vbtn { padding: 10px 0; border-top: 1px solid var(--line); display: flex; align-items: baseline; gap: 8px; width: 100%; text-align: left; }
+.cv .cv-vbtn b { font-weight: inherit; }
+.cv .cv-vbtn span { flex: 1; font-size: 11px; color: var(--ink-2); }
+.cv .cv-vbtn i { font-style: normal; color: var(--ink-2); }

@@ -526,10 +526,10 @@ function onClick(e) {
     if (S.selecting) { toggleSel(id, c); return; }
     // 오른쪽 위 모서리 = 하트 (거기만)
     if (inCorner(c, e)) { const on = !BYID[id].fav; setFav([id], on); if (on) heartBurst(c); return; }
-    if (c.classList.contains('gl-ln')) {   // 캡처 한 줄: 두 번 톡 = 정보 줄 · 한 번 = 크게 보기
+    if (KIND() === 'cap') {   // 캡처: 한 번 톡 = 아무것도 안 함 · 두 번 톡 = 정보 줄 (한 줄 보기) · 꾹 = 줄어들었다 크게 보기
+        if (!c.classList.contains('gl-ln')) return;
         if (tapId === id && tapT) { clearTimeout(tapT); tapT = null; tapId = null; return toggleInfo(id); }
-        clearTimeout(tapT); tapId = id;
-        tapT = setTimeout(() => { tapT = null; tapId = null; openView(+c.dataset.i, c); }, 260);
+        clearTimeout(tapT); tapId = id; tapT = setTimeout(() => { tapT = null; tapId = null; }, 320);
         return;
     }
     openView(+c.dataset.i, c);
@@ -549,7 +549,7 @@ document.addEventListener('pointerdown', e => {
     const c = e.target.closest && e.target.closest('.gl-c'); if (!c || !ROOT || !ROOT.contains(c)) return;
     clearTimeout(pressT); clearTimeout(holdT); pressed = false; holdEl = c; holdXY = [e.clientX, e.clientY];
     holdT = setTimeout(() => c.classList.add('hold'), 260);   // 꾹 누를 때만 살짝 줄어듦 (스치거나 스크롤하면 안 줄어듦)
-    pressT = setTimeout(() => { pressed = true; c.classList.remove('hold'); if (!S.selecting) setSelecting(true); toggleSel(c.dataset.id, c, true); if (navigator.vibrate) navigator.vibrate(15); }, 480);
+    pressT = setTimeout(() => { pressed = true; if (KIND() === 'cap' && !S.selecting) { if (navigator.vibrate) navigator.vibrate(10); setTimeout(() => { c.classList.remove('hold'); openView(+c.dataset.i, c); }, 120); return; } c.classList.remove('hold'); if (!S.selecting) setSelecting(true); toggleSel(c.dataset.id, c, true); if (navigator.vibrate) navigator.vibrate(15); }, 480);
 });
 let holdT = null, holdEl = null, holdXY = [0, 0];
 const unhold = () => { clearTimeout(pressT); clearTimeout(holdT); if (holdEl) holdEl.classList.remove('hold'); };

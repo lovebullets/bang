@@ -1,5 +1,6 @@
 # 미분류함 AI 제안 (버튼 누를 때만 · 사이트가 data/caveduck/ai/req.json 을 올리면 실행)
 #   req {room, at, ids, memo} → data/caveduck/ai/<방>.json {req, at, items:[{from, to, n, title, series, cat}], err}
+#   OOC 서랍: req {kind:'ooc', at, ids, cats} → data/caveduck/ai/ooc.json {req, at, cats:[{name, ids}], junk:[ids], err}
 #   제안만 함: 원문은 손대지 않음 · 묶는 건 사이트에서 사람이 ✓
 #   공개 저장소라 내용 · 주소 · 파일 이름은 로그에 안 남김
 import json, os, re, sys, time, urllib.request, urllib.error
@@ -110,8 +111,67 @@ def ask(prompt):
     raise RuntimeError(last)
 
 
+def ooc_main(r):
+    """OOC 서랍 분류: req {kind:'ooc', at, ids, cats} → ai/ooc.json {req, at, cats:[{name, ids}], junk:[ids], err}"""
+    at = r.get('at', '')
+    out_p = BASE + 'ai/ooc.json'
+    res = {'req': at, 'at': datetime.now(timezone.utc).isoformat(timespec='seconds'), 'cats': [], 'junk': [], 'err': ''}
+    try:
+        old = load(out_p, None)
+        if old and old.get('req') == at:
+            print('이미 함')
+            return
+        db = load(BASE + 'ooc.json', {}) or {}
+        items = db.get('items') or {}
+        ids = [i for i in (r.get('ids') or []) if i in items][:700]
+        if not ids:
+            raise RuntimeError('분류할 OOC 가 없어요')
+        have = [clean(str(x), 20) for x in (r.get('cats') or []) if x][:40]
+        lines = []
+        for n, i in enumerate(ids):
+            t = re.sub(r'^[\[(【（{]\s*', '', str(items[i].get('t') or ''))
+            t = re.sub(r'^ooc\s*[:：]\s*', '', t, flags=re.I)
+            t = re.sub(r'[\])】）}]\s*$', '', t)
+            lines.append('[%d] %s' % (n + 1, clean(t, 160)))
+        prompt = (
+            '아래는 내가 롤플레이 채팅에서 AI 에게 준 OOC 지시문 목록이야 (번호 · 앞부분).\n'
+            '1) 성격이 비슷한 것끼리 분류해서 분류 이름을 지어 줘. 이름은 짧게 (2~10자, 예: NSFW, AU 설정, 이미지 프롬프트, 문체 · 서술, 속마음 연출). '
+            '분류는 4~15개, 어디에도 안 맞으면 "기타". 모든 번호가 정확히 한 분류에 들어가야 해.\n'
+            + ('이미 있는 분류 (맞으면 이 이름 그대로 써): ' + ', '.join(have) + '\n' if have else '')
+            + '2) 그 장면에서만 쓰고 버릴 일회성 메모 (캐릭터 기분 · 날씨 · 날짜 · 몸 상태 · 지금 한 행동 같은 짧은 상황 설명)는 junk 에 번호를 넣어 줘. 다시 쓸 만한 지시는 넣지 마.\n'
+            'JSON 만 답해: {"cats": [{"name": "분류 이름", "items": [번호, ...]}], "junk": [번호, ...]}\n\n'
+            + '\n'.join(lines))
+        raw = ask(prompt)
+        m = re.search(r'\{[\s\S]*\}', raw)
+        j = json.loads(m.group(0) if m else raw)
+        num = lambda x: ids[int(x) - 1] if str(x).strip().isdigit() and 1 <= int(x) <= len(ids) else None
+        used = set()
+        for c in j.get('cats') or []:
+            name = clean(str(c.get('name') or ''), 20)
+            got = [num(x) for x in c.get('items') or []]
+            got = [x for x in got if x and x not in used]
+            used.update(got)
+            if name and got:
+                res['cats'].append({'name': name, 'ids': got})
+        res['junk'] = [x for x in (num(y) for y in j.get('junk') or []) if x]
+        if not res['cats'] and not res['junk']:
+            res['err'] = 'AI 답을 못 읽었어요'
+    except Exception as e:
+        res['err'] = str(e)[:80] if isinstance(e, RuntimeError) else 'AI 처리 실패'
+        print('err', type(e).__name__)
+    os.makedirs(os.path.dirname(out_p), exist_ok=True)
+    body = json.dumps(res, ensure_ascii=False).encode('utf-8')
+    if VLT.enabled():
+        body = VLT.seal_text(body)
+    with open(out_p, 'wb') as f:
+        f.write(body)
+    print('cats', len(res['cats']), 'junk', len(res['junk']))
+
+
 def main():
     r = load(REQ, None)
+    if r and r.get('kind') == 'ooc':
+        return ooc_main(r)
     if not r or not UUID.match(str(r.get('room', ''))):
         print('요청 없음')
         return

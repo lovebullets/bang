@@ -45,6 +45,14 @@
 
 사진은 `data/images/…` 로 가리키면 화면이 풀어서 보여 줌 (바깥 주소는 vault.yml 이 받아서 옮김).
 
+## caveduck/ooc.json — OOC 서랍 (ooc.js · #ooc)
+김민정 인풋 중 `OOC:` 로 시작하는 지시 (`[OOC: …]` `(ooc: …)` 괄호 안 · 줄 첫머리 `OOC: …` · 대소문자 무시)
+- `{ v:1, items:{ <id>: 글 }, alias:{ <id>: 묶인 id }, gone:{ <id>: {t, d} 또는 1 }, rooms:{ "b:<방>" | "w:<MAIN 방>": 이름 }, cats:[{id, name}], kws:[{id, name, w:[같이 볼 낱말]}], sers:[{id, name, ids:[순서]}], scan:{ "b:<방>": {<YYYY-MM>: 달 요약} } }`
+- 글: `{ t(지금 글 · 괄호 · OOC: 포함), o(고치기 전 원본), v:[같이 묶은 글], n(나온 수), a(처음) , z(마지막), src:[[ "b|w:<방>:<턴>", 시각, 답 앞부분 ]], c(분류 id · 없으면 미분류), kw:[직접 붙인 키워드 id], se(시리즈 id), j(1 = AI 가 일회성이라고 봄), keep(1 = 삭제 후보에서 뺌), add }`
+- id = 'o' + 글 해시 (대소문자 · 띄어쓰기 · 괄호 · OOC: 빼고) · 고친 글 · 묶은 글은 원본 해시가 그대로 그 글을 가리킴 (alias) → 원본이 또 나오면 그 글 +1
+- gone = 지운 글 (다시 모아도 안 들어옴 · 지운 것 탭에서 되살리기)
+- AI 분류: `caveduck/ai/req.json {kind:'ooc', at, ids, cats}` → `caveduck/ai/ooc.json {req, at, cats:[{name, ids}], junk:[ids], err}` (사이트에서 '적용' 눌러야 바뀜)
+
 ## gallery/ — 사진 갤러리 목록 (gallery.js)
 - `gallery/index.json` `{ "cats": { "<카테고리id>": { "n": 보이는 장수, "t": 휴지통 장수, "months": { "YYYY-MM": [보임, 휴지통] } } }, "repos": { "bang-img-1": 쓴 바이트 } }`
 - `gallery/<카테고리id>/<YYYY-MM>.json` `{ "items": [ 사진 ] }` · 찍은 달로 나눔 · id 는 내용 해시 앞 12자리 (같은 사진 두 번 없음)

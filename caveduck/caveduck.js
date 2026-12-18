@@ -307,6 +307,8 @@ async function saveIn(pk, onProg) {
     Object.values(resM).forEach(r => { res.added += r.added; res.changed += r.changed; res.same += r.same; });
     res.dup = dupN + Object.values(mDup).reduce((a, n) => a + n, 0);
     res.ext = extN;
+    // OOC 서랍: 새로 들어온 턴의 내 인풋 중 OOC: 지시 (ooc.js · 실패해도 백업은 그대로)
+    try { const o = await import(new URL('../ooc.js?v=' + ((window.BANG_V || {}).ooc || 1), import.meta.url).href); res.ooc = await o.addTurns(SRC ? 'w' : 'b', uuid, pk.memo || pk.charName || '', inc); } catch (er) { console.warn('[ooc]', er); }
     window.dispatchEvent(new Event('bang-cave'));   // 사이드바 미분류 수
     return res;
 }
@@ -347,7 +349,7 @@ function listen() {
             const pk = await branchOf(e.data);
             const r = await save(pk, msg => { reply({ type: 'cvd-progress', msg }); note(msg); ld.querySelector('span').textContent = msg; });
             reply(Object.assign({ type: 'cvd-saved' }, r));
-            note(`저장했어요 · 새로 ${r.added}턴${r.changed ? ` · 바뀐 ${r.changed}턴` : ''} · 중복 ${r.same}턴${r.dup ? ` · 글이 같은 ${r.dup}턴은 하나로` : ''}${r.ext ? ` · 메인 · 다른 방과 겹쳐서 뺀 ${r.ext}턴` : ''}`);
+            note(`저장했어요 · 새로 ${r.added}턴${r.changed ? ` · 바뀐 ${r.changed}턴` : ''} · 중복 ${r.same}턴${r.dup ? ` · 글이 같은 ${r.dup}턴은 하나로` : ''}${r.ext ? ` · 메인 · 다른 방과 겹쳐서 뺀 ${r.ext}턴` : ''}${r.ooc ? ` · OOC 서랍에 ${r.ooc}개` : ''}`);
             if (!SRC && !FIX) location.hash = 'inbox/' + pk.uuid;   // 받은 방 → 미분류함에서 바로 묶기
             else { st.room = pk.uuid; st.data = null; render(); }
         } catch (er) {
@@ -2747,6 +2749,7 @@ export function init(opt) {
         Object.assign(st, { room: 'p:' + p.id, data: { char: p.title || '', turns: [{ id: 'post', at: '', data: { answer: { ko: POST.text } } }] }, sdMap: new Map([['post', p.date || '']]), onlyM: null, open: null, pick: null, msel: null });
     }
     ONLY = (opt && opt.only) || '';
+    if (opt && opt.jump) JUMP = Object.assign({ src: opt.src || '' }, opt.jump);   // OOC 서랍 → 그 턴 (#cvt=)
     if (!POST) setSrc(ONLY ? '' : (opt && opt.src) || '');
     { const was = MODE; MODE = POST || ONLY ? '' : opt && opt.inbox ? 'inbox' : opt && opt.ep ? 'ep' : '';
       if (opt && opt.db) PDB = opt.db;
@@ -2913,9 +2916,9 @@ export function init(opt) {
         if (a === 'paste') {
             const ta = root.querySelector('#cv-paste');
             let pk; try { pk = JSON.parse(ta.value.trim()); } catch (er) { return note('케덕 백업 내용이 아니에요'); }
-            return work(b, '케덕 백업 저장 중…', async () => { pk = await branchOf(pk); const r = await save(pk); ta.value = ''; note(`저장했어요 · 새로 ${r.added}턴${r.changed ? ` · 바뀐 ${r.changed}턴` : ''} · 중복 ${r.same}턴`); st.room = pk.uuid; st.data = null; st.open = null; st.onlyM = null; st.openFor = null; await render(); });
+            return work(b, '케덕 백업 저장 중…', async () => { pk = await branchOf(pk); const r = await save(pk); ta.value = ''; note(`저장했어요 · 새로 ${r.added}턴${r.changed ? ` · 바뀐 ${r.changed}턴` : ''} · 중복 ${r.same}턴${r.ooc ? ` · OOC 서랍에 ${r.ooc}개` : ''}`); st.room = pk.uuid; st.data = null; st.open = null; st.onlyM = null; st.openFor = null; await render(); });
         }
     });
-    if (JUMP && !ONLY && !MODE && !SRC && !POST) { const j = JUMP; JUMP = null; openTurn(j.room, j.tid); }
+    if (JUMP && !ONLY && !MODE && !POST && !!JUMP.src === !!SRC) { const j = JUMP; JUMP = null; openTurn(j.room, j.tid); }
     else render();
 }

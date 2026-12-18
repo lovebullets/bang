@@ -163,6 +163,8 @@
             });
             html += '<li><a class="link_tit" href="#inbox" data-route="inbox">' + wrap(' cate--main', 'inbox', '미분류', left || '') + '</a></li>';
         }
+        // OOC 서랍: 내 인풋 중 OOC: 지시 모음 (ooc.js · 수는 열어 본 기기에 기억)
+        if (!(SP && SP.embed)) html += '<li><a class="link_tit" href="#ooc" data-route="ooc">' + wrap(' cate--main', 'chat', 'OOC', localStorage.getItem(LS + 'ooc_n') || '') + '</a></li>';
         html += '<li><a class="link_tit" href="#" data-route="">' + wrap(' cate--main', 'folder', '전체', posts.length) + '</a><ul class="category_list">';
         DB.boards.forEach(function (b) {
             if (b.hide || b.page) return;   // 숨김 · 다른 사이트 고정 페이지(white)는 여기 목록에 안 나옴
@@ -758,6 +760,7 @@
     function loadGidx() {
         gal().then(function (g) { return g.loadIndex(); }).then(function (x) { GIDX = x; renderSide(); markSide(parseHash().route); }).catch(function (e) { console.warn('[gallery]', e); });
     }
+    window.addEventListener('bang-ooc', function () { renderSide(); markSide(parseHash().route); });   // OOC 서랍 수
     window.addEventListener('bang-gallery', function (e) { if (e.detail) GIDX = e.detail; renderSide(); markSide(parseHash().route); });
     async function renderGallery(b, sub, up) {
         var seq = ++viewSeq;
@@ -777,9 +780,27 @@
         }
     }
 
+    /* ---------------- OOC 서랍 (ooc.js · 필요할 때만 불러옴) ---------------- */
+    async function renderOoc() {
+        var seq = ++viewSeq;
+        $('.section-container').id = 'ooc';
+        $('#pagination').parentNode.parentNode.style.display = 'none';
+        markSide('ooc');
+        window.scrollTo(0, 0);
+        try {
+            var m = await import(ENG + 'ooc.js?v=' + ((window.BANG_V || {}).ooc || 1));
+            if (seq !== viewSeq) return;
+            await m.mount($('#page'), { alive: function () { return seq === viewSeq; } });
+            renderSide(); markSide('ooc');
+        } catch (e) {
+            console.error('[ooc]', e);
+            if (seq === viewSeq) $('#page').innerHTML = '<div class="not-found element"><div class="not-found-text">OOC 서랍을 못 열었어요 · ' + esc(e.message || e) + '</div></div>';
+        }
+    }
+
     /* ---------------- 길 찾기 ---------------- */
     /* ---------------- 케덕 백업 (white category/caveduck 복사본 · caveduck/) ---------------- */
-    var CAVE_V = 24, caveFrag = null, CIDX = null;
+    var CAVE_V = 25, caveFrag = null, CIDX = null;
     function loadCidx() {
         if (!window.ghdb) return;
         window.ghdb.repo().readJSON('data/caveduck/index.json', { rooms: {} }).then(function (x) { CIDX = x || { rooms: {} }; renderSide(); markSide(parseHash().route); }).catch(function () {});
@@ -809,6 +830,9 @@
         $('#sb--1').classList.remove('active');
         if (o.route === 'cats') return renderCats();
         if (o.route === 'caveduck') return renderCave('');
+        if (o.route === 'ooc') return renderOoc();
+        var cj = /^cvt=([bw])\/([^/]+)\/(.+)$/.exec(o.route);   // OOC 서랍 → 그 턴 (b 드림홈 방 · w MAIN)
+        if (cj) return renderCave('', cj[1] === 'w' ? { src: 'white', jump: { room: cj[2], tid: cj[3] }, mark: 'main' } : { jump: { room: cj[2], tid: cj[3] }, mark: 'caveduck' });
         var mm = /^main(?:\/(.+))?$/.exec(o.route);   // MAIN · MAIN/달
         if (mm) return renderCave('', { src: 'white', mon: mm[1] || '', mark: o.route });
         var se = /^sendep=(.+\/.+)$/.exec(o.route);   // white 케덕 백업 에피소드 → 화 (방/에피소드 id)

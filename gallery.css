@@ -588,3 +588,6 @@ textarea.gl-lin { height: auto; flex-basis: 100%; padding: 4px 6px; resize: vert
 .gl-lines > .gl-li { margin-top: -2px; padding: 4px 2px 20px; }   /* 정보 줄은 위 사진에 붙고 다음 사진과는 띄움 */
 .gl-c { touch-action: manipulation; }   /* 두 번 톡에 화면 확대 안 되게 */
 .gl-c.gl-ln.ld { background: transparent; }
+/* 캡처 카테고리: 사진은 만지거나 눌러도 그대로 (site.css 의 버튼 눌림 효과 빼기) · 갤러리(격자 · 벽돌)는 눌림 효과 그대로 */
+.gl--cap .gl-c, .gl-c.gl-ln { transition: none !important; }
+.gl--cap .gl-c:active, .gl-c.gl-ln:active { transform: none !important; filter: none !important; }

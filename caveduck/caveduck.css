@@ -592,7 +592,7 @@ html[data-theme="dark"] .cv-vd-color .cv-x .t-p { color: #f3a5c3; }
 .cv.cv-mb-off .cv-t.me .cv-x { background: none; padding: 0; border-radius: 0; }
 .cv.cv-ti-tap:not(.cv-vd-b1):not(.cv-vd-b2) #cv-main .cv-t > i { display: none; }
 .cv.cv-ti-tap:not(.cv-vd-b1):not(.cv-vd-b2) #cv-main .cv-t.tap > i { display: flex; }
-.cv.cv-ti-tap:not(.cv-vd-b1):not(.cv-vd-b2) #cv-main .cv-t.me { margin-top: 18px; }
+.cv.cv-ti-tap:not(.cv-vd-b1):not(.cv-vd-b2) #cv-main .cv-t.me:not(.cv-st + *) { margin-top: var(--cv-ig, 18px); }
 .cv.cv-ti-tap:not(.cv-vd-b1):not(.cv-vd-b2) #cv-main .cv-t[data-tid] { cursor: pointer; }
 /* 꾸미기 툴바가 몇 줄이든 ✓ · ✕ 는 그 위로 (모바일 겹침) */
 .cv-styling .cv-fab { bottom: calc(var(--cv-sbh, 112px) + 12px); }
@@ -665,3 +665,8 @@ html[data-theme="dark"] .cv-vd-color .cv-x .t-p { color: #f3a5c3; }
 .cv .cv-x.cv-x > :is(.cv-fence.html, .tx-html) { margin-top: var(--cv-sg, 16px); margin-bottom: var(--cv-sg, 16px); }
 .cv .cv-x.cv-x > .cv-fence:not(.html) { margin-top: var(--cv-mg, 14px); margin-bottom: var(--cv-mg, 14px); }
 .cv .cv-x.cv-x > :is(.cv-fence, .tx-html) + * { margin-top: 0; }
+/* 보기 설정 '내 인풋 위아래': 내 입력 위 = 아래 (옆 턴 여백은 0 · 상태창과 붙은 쪽은 상태창 여백) */
+.cv .cv-t.me:not(.cv-st + *) { margin-top: var(--cv-ig, 18px); }
+.cv .cv-t.me:not(:has(+ .cv-st)) { margin-bottom: var(--cv-ig, 18px); }
+.cv .cv-t.me + .cv-t:not(.me) { margin-top: 0; }
+.cv .cv-t:not(.me):has(+ .cv-t.me) { margin-bottom: 0; }

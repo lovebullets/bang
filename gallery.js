@@ -547,12 +547,14 @@ document.addEventListener('click', e => { if (!ROOT) return; const vm = $('.gl-v
 // 꾹 누르기 = 고르기 시작
 document.addEventListener('pointerdown', e => {
     const c = e.target.closest && e.target.closest('.gl-c'); if (!c || !ROOT || !ROOT.contains(c)) return;
-    clearTimeout(pressT); clearTimeout(holdT); pressed = false; holdEl = c;
-    holdT = setTimeout(() => c.classList.add('hold'), 140);   // 꾹 누를 때만 살짝 줄어듦
+    clearTimeout(pressT); clearTimeout(holdT); pressed = false; holdEl = c; holdXY = [e.clientX, e.clientY];
+    holdT = setTimeout(() => c.classList.add('hold'), 260);   // 꾹 누를 때만 살짝 줄어듦 (스치거나 스크롤하면 안 줄어듦)
     pressT = setTimeout(() => { pressed = true; c.classList.remove('hold'); if (!S.selecting) setSelecting(true); toggleSel(c.dataset.id, c, true); if (navigator.vibrate) navigator.vibrate(15); }, 480);
 });
-let holdT = null, holdEl = null;
-['pointerup', 'pointercancel', 'pointermove'].forEach(t => document.addEventListener(t, e => { if (t !== 'pointermove' || Math.abs(e.movementX) + Math.abs(e.movementY) > 6) { clearTimeout(pressT); clearTimeout(holdT); if (holdEl) holdEl.classList.remove('hold'); } }));
+let holdT = null, holdEl = null, holdXY = [0, 0];
+const unhold = () => { clearTimeout(pressT); clearTimeout(holdT); if (holdEl) holdEl.classList.remove('hold'); };
+window.addEventListener('scroll', () => { if (holdEl && !pressed) unhold(); }, true);   // 스크롤 시작 = 누르기 아님
+['pointerup', 'pointercancel', 'pointermove'].forEach(t => document.addEventListener(t, e => { if (t !== 'pointermove' || Math.abs(e.clientX - holdXY[0]) + Math.abs(e.clientY - holdXY[1]) > 8) { clearTimeout(pressT); clearTimeout(holdT); if (holdEl) holdEl.classList.remove('hold'); } }));
 document.addEventListener('contextmenu', e => { if (e.target.closest && e.target.closest('.gl-c')) e.preventDefault(); });
 
 function heartBurst(c) { const h = document.createElement('i'); h.className = 'gl-burst'; h.innerHTML = ic('heart'); c.appendChild(h); setTimeout(() => h.remove(), 700); }

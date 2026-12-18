@@ -551,7 +551,6 @@ document.addEventListener('pointerdown', e => {
     const c = e.target.closest && e.target.closest('.gl-c'); if (!c || !ROOT || !ROOT.contains(c)) return;
     clearTimeout(pressT); clearTimeout(holdT); pressed = false; holdEl = c; holdXY = [e.clientX, e.clientY];
     $$('.gl-c.hold', ROOT).forEach(x => x.classList.remove('hold'));   // 남은 줄어듦 지움
-    if (KIND() !== 'cap') holdT = setTimeout(() => c.classList.add('hold'), 260);   // 꾹 누를 때만 살짝 줄어듦 · 캡처는 안 움직임
     pressT = setTimeout(() => { pressed = true; c.classList.remove('hold'); if (!S.selecting) setSelecting(true); toggleSel(c.dataset.id, c, true); if (navigator.vibrate) navigator.vibrate(15); }, 480);
 });
 let holdT = null, holdEl = null, holdXY = [0, 0];

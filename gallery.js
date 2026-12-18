@@ -528,10 +528,10 @@ function onClick(e) {
     if (S.selecting) { toggleSel(id, c); return; }
     // 오른쪽 위 모서리 = 하트 (거기만)
     if (inCorner(c, e)) { const on = !BYID[id].fav; setFav([id], on); if (on) heartBurst(c); return; }
-    if (KIND() === 'cap') {   // 캡처: 한 번 톡 = 아무것도 안 함 · 두 번 톡 = 정보 줄 (한 줄 보기) · 꾹 = 줄어들었다 크게 보기
-        if (!c.classList.contains('gl-ln')) return;
+    if (c.classList.contains('gl-ln')) {   // 캡처 한 줄: 한 번 톡 = 크게 보기 · 두 번 톡 = 정보 줄 · 꾹 = 여러 장 고르기
         if (tapId === id && tapT) { clearTimeout(tapT); tapT = null; tapId = null; return toggleInfo(id); }
-        clearTimeout(tapT); tapId = id; tapT = setTimeout(() => { tapT = null; tapId = null; }, 320);
+        clearTimeout(tapT); tapId = id;
+        tapT = setTimeout(() => { tapT = null; tapId = null; openView(+c.dataset.i, c); }, 260);
         return;
     }
     openView(+c.dataset.i, c);
@@ -551,8 +551,8 @@ document.addEventListener('pointerdown', e => {
     const c = e.target.closest && e.target.closest('.gl-c'); if (!c || !ROOT || !ROOT.contains(c)) return;
     clearTimeout(pressT); clearTimeout(holdT); pressed = false; holdEl = c; holdXY = [e.clientX, e.clientY];
     $$('.gl-c.hold', ROOT).forEach(x => x.classList.remove('hold'));   // 남은 줄어듦 지움
-    if (KIND() !== 'cap') holdT = setTimeout(() => c.classList.add('hold'), 260);   // 캡처는 꾹 눌러 열릴 때만 한 번 움직임   // 꾹 누를 때만 살짝 줄어듦 (스치거나 스크롤하면 안 줄어듦)
-    pressT = setTimeout(() => { pressed = true; if (KIND() === 'cap' && !S.selecting) { if (navigator.vibrate) navigator.vibrate(10); const im = c.querySelector('img'); if (im && im.animate) im.animate([{ transform: 'scale(1)' }, { transform: 'scale(.96)' }, { transform: 'scale(1)' }], { duration: 260, easing: 'cubic-bezier(.22,1,.36,1)' }); setTimeout(() => openView(+c.dataset.i, c), 140); return; } c.classList.remove('hold'); if (!S.selecting) setSelecting(true); toggleSel(c.dataset.id, c, true); if (navigator.vibrate) navigator.vibrate(15); }, 480);
+    if (KIND() !== 'cap') holdT = setTimeout(() => c.classList.add('hold'), 260);   // 꾹 누를 때만 살짝 줄어듦 · 캡처는 안 움직임
+    pressT = setTimeout(() => { pressed = true; c.classList.remove('hold'); if (!S.selecting) setSelecting(true); toggleSel(c.dataset.id, c, true); if (navigator.vibrate) navigator.vibrate(15); }, 480);
 });
 let holdT = null, holdEl = null, holdXY = [0, 0];
 const unhold = () => { clearTimeout(pressT); clearTimeout(holdT); if (holdEl) holdEl.classList.remove('hold'); };
@@ -1156,13 +1156,13 @@ function showView(list, i, from, alb) {
     // 들어갈 때: 누른 사진 자리에서 부드럽게 커지며
     v.animate([{ backgroundColor: 'rgba(13,13,15,0)' }, { backgroundColor: 'rgba(13,13,15,1)' }], { duration: 340, easing: 'ease-out' });
     $$('.gv-top, .gv-bar', v).forEach(x => x.animate([{ opacity: 0, transform: 'translateY(' + (x.classList.contains('gv-top') ? -10 : 10) + 'px)' }, { opacity: 1, transform: 'none' }], { duration: 480, delay: 80, easing: EASE, fill: 'backwards' }));
-    const r0 = from && from.getBoundingClientRect();
+    const r0 = KIND() !== 'cap' && from && from.getBoundingClientRect();   // 캡처는 확대 움직임 없이 (그냥 나타남)
     const go = () => {
         const r1 = img.getBoundingClientRect();
         if (r0 && r0.width && r1.width) {
             const sc = r0.width / r1.width, dx = (r0.left + r0.width / 2) - (r1.left + r1.width / 2), dy = (r0.top + r0.height / 2) - (r1.top + r1.height / 2);
             img.animate([{ transform: 'translate(' + dx + 'px,' + dy + 'px) scale(' + sc + ')', opacity: 0.6 }, { transform: 'none', opacity: 1 }], { duration: 520, easing: EASE });
-        } else img.animate([{ transform: 'scale(.94)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 420, easing: EASE });
+        } else img.animate(KIND() === 'cap' ? [{ opacity: 0 }, { opacity: 1 }] : [{ transform: 'scale(.94)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: KIND() === 'cap' ? 220 : 420, easing: EASE });
     };
     if (img.src && img.decode) img.decode().then(go, go); else requestAnimationFrame(go);
 }
@@ -1180,14 +1180,14 @@ function closeView(fromPop) {
     if (!v || !was) return;
     const tok = v._tok, img = v.querySelector('.gv-img'), it = was.list[was.i];
     const tgt = it && (ALBV ? $('.ga-ph[data-id="' + it.id + '"]', ALBV.el) : ROOT && $('.gl-c[data-id="' + it.id + '"]', ROOT));
-    const r1 = img.getBoundingClientRect(), r0 = tgt && tgt.getBoundingClientRect(), vis = r0 && r0.width && r0.bottom > 0 && r0.top < innerHeight;
+    const cap = KIND() === 'cap', r1 = img.getBoundingClientRect(), r0 = !cap && tgt && tgt.getBoundingClientRect(), vis = r0 && r0.width && r0.bottom > 0 && r0.top < innerHeight;
     const t0 = img.style.transform || 'none', b0 = getComputedStyle(v).backgroundColor;
     const an = [v.animate([{ backgroundColor: b0 }, { backgroundColor: 'rgba(13,13,15,0)' }], { duration: 300, easing: 'ease-in', fill: 'forwards' })];
     $$('.gv-top, .gv-bar, .gv-ins', v).forEach(x => an.push(x.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 180, fill: 'forwards' })));
     if (vis && r1.width) {
         const sc = r0.width / r1.width, dx = (r0.left + r0.width / 2) - (r1.left + r1.width / 2), dy = (r0.top + r0.height / 2) - (r1.top + r1.height / 2);
         an.push(img.animate([{ transform: t0, opacity: 1 }, { transform: 'translate(' + dx + 'px,' + dy + 'px) scale(' + sc + ')', opacity: 0.4 }], { duration: 380, easing: EASE, fill: 'forwards' }));
-    } else an.push(img.animate([{ transform: t0, opacity: 1 }, { transform: t0 + ' scale(.9)', opacity: 0 }], { duration: 260, easing: EASE, fill: 'forwards' }));
+    } else an.push(img.animate(cap ? [{ transform: t0, opacity: 1 }, { transform: t0, opacity: 0 }] : [{ transform: t0, opacity: 1 }, { transform: t0 + ' scale(.9)', opacity: 0 }], { duration: cap ? 200 : 260, easing: EASE, fill: 'forwards' }));
     if (!ALBV) document.documentElement.classList.remove('gv-on');
     Promise.all(an.map(x => x.finished)).catch(() => {}).then(() => {
         an.forEach(x => x.cancel());

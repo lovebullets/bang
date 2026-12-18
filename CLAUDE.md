@@ -5,8 +5,16 @@ GitHub Pages 정적 사이트 (lovebullets.github.io/bang). 빌드·테스트 �
 ## 지도
 - **두 화면**: `index.html` = 뱅.love 첫 화면 (누구나 보는 공개 전시 · 비밀번호/토큰 없음 · 아직 빈 자리, 디자인은 나중) · `bunny/index.html` = 뱅.love/bunny 관리 화면 (비밀번호 → 전부 보기 · 토큰 있으면 쓰기)
   - bunny 는 `<base href="../">` 로 루트 파일(`script.js` 등)을 그대로 씀 · `href="#…"` 은 bunny 안 해시로 바꿔 주는 코드가 bunny/index.html 머리에 · 예전 주소 뱅.love/#… 는 bunny/#… 로 넘김
+- **공통 엔진 (bang · white 같이 씀 — 여기 하나 고치면 white 글 · 갤러리 카테고리도 같이 바뀜)**
+  - `shell.js` = 관리 화면 뼈대 HTML · CSS 목록 · 스크립트 순서 · **버전(?v=)은 shell.js 의 `V` 에서만 올림** (bunny/index.html · white frame.html 은 shell.js 를 늘 새로 부름)
+  - `kinds.js` = **카테고리 양식 한 곳** (목록 모양: 웹진 · 리스트 · 포스터(갤러리형) … · 사진 갤러리: 데일리 캡처 · 격자 · 벽돌 / 글쓰기 형식) → 새 양식은 여기 한 줄 + 그리는 곳 (파일 맨 위 설명)
+  - 다른 사이트가 부를 때 `window.BANG_SITE = { owner, repo, tokenKey, imgPre, pre, name, embed, pages, onCats }` (ghdb · gallery · script 가 이걸로 저장소 · 토큰 · 사진 저장소 바꿈). white: `category/board/frame.html` 이 뱅.love/shell.js 를 부름 · 데이터는 white 저장소 (`data/posts.json` · `data/post/` · `data/gallery/` · 사진 `usagiarchiving/white-img-N`)
+  - embed: 사이드바 · 머리 숨김 + 떠 있는 글쓰기 버튼 · 주소는 부모에 알림 (postMessage `bang:'hash'`) · 카테고리 편집에 부모 고정 페이지 줄(이름 · 순서 · 숨김만) · 저장 때 `onCats` 로 white data/site.json 메뉴도 같이
+  - 엔진 안 경로: 엔진 파일 = `ENG`(script 주소) · 데이터 = 화면 기준 주소(`document.baseURI`) — 엔진 안에서 상대 주소로 fetch/import 하지 말 것
 - 루트 `script.js` `style.css`(임시 스킨 GRAVITY 32) `site.css` — 관리 화면 (목록 · 글 보기)
-  - 사이트 기본 설정(제목 · 소개 · 메뉴)은 `bunny/index.html` 맨 아래 `SITE` · 카테고리별 목록 모양은 `#cats` 에서 (posts.json boards[].style · 스킨에 있는 8가지 + 사진 갤러리 3가지 · 글 ↔ 갤러리 언제든 바꿈, 글·사진은 그대로)
+  - 웹앱 아이콘: `#cats` 맨 위 '바꾸기' → 512 정사각 PNG 새로 그려서 `bunny/icon.png` (공개 파일 · data/ 밖) · `bunny/manifest.json`
+  - 카테고리 숨김(👁) = posts.json boards[].hide (사이드바에서 빠짐)
+  - 사이트 기본 설정(제목 · 소개 · 메뉴)은 `bunny/index.html` 의 `SITE` · 카테고리별 목록 모양은 `#cats` 에서 (posts.json boards[].style · 양식 목록은 `kinds.js` · 글 ↔ 갤러리 언제든 바꿈, 글·사진은 그대로)
   - 카테고리 이름은 겹치면 저장 안 됨 (하위 포함)
 - `gallery.js` `gallery.css` — 사진 갤러리 카테고리 (style `ph-cap` 캡처 달력 · `ph-grid` 격자 · `ph-wall` 벽돌) · 목록 `data/gallery/` (형식은 data/README.md) · 사진 파일은 **따로 둔 공개 저장소 `lovebullets/bang-img-1`**(900MB 차면 -2, -3 … 사용자가 README 넣어 만들어야 함)
   - 올리기: 흰 올리기 화면 · 끌어다 놓기/붙여넣기 · 20장씩 묶어 커밋 · 썸네일은 묶음 파일 하나로 · 진행 수 표시 · **똑같은 사진(내용 해시)은 무조건 빼고** 거의 같은 사진(지문)은 표시 · `중복 정리` 버튼

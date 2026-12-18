@@ -11,7 +11,8 @@
    - 사진 하나: { id(내용 해시 12), at(찍은 시각), ds(시각 출처), r(저장소), f(파일), ft(종류), o(1=원본), tp·to·tl·tt(썸네일 묶음·위치·길이·종류),
                  w, h, sz, name, ai(1=AI 정보 있음), fav, tags, memo, del(휴지통에 넣은 시각), add }
    ========================================================================== */
-const OWNER = 'lovebullets', IMG_PRE = 'bang-img-', REPO_MAX = 900 * 1024 * 1024;
+const SP = window.BANG_SITE || {};   // white 처럼 다른 사이트가 불러 쓰면 그 사이트 계정 · 사진 저장소 (usagiarchiving/white-img-1 …)
+const OWNER = SP.owner || 'lovebullets', IMG_PRE = SP.imgPre || 'bang-img-', REPO_MAX = 900 * 1024 * 1024;
 const GIDX = 'data/gallery/index.json';
 const BATCH = 20, PAR = 3, TRASH_DAYS = 30, CACHE = 'bang-gal-1';
 const monthPath = (bid, m) => 'data/gallery/' + bid + '/' + m + '.json';
@@ -24,7 +25,7 @@ const num = n => (n || 0).toLocaleString('ko-KR');
 const WEEK = ['일', '월', '화', '수', '목', '금', '토'];
 function localISO(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + 'T' + pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds()); }
 function hex(n) { return Array.from(crypto.getRandomValues(new Uint8Array(n)), v => pad(v.toString(16))).join(''); }
-function tok() { try { return localStorage.getItem('bang_gh_token') || ''; } catch (e) { return ''; } }
+function tok() { try { return localStorage.getItem(SP.tokenKey || 'bang_gh_token') || ''; } catch (e) { return ''; } }
 function lsGet(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : v; } catch (e) { return d; } }
 function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
 const ICON = {
@@ -1697,7 +1698,7 @@ async function pickRepo() {
         const name = IMG_PRE + i;
         if ((IDX.repos[name] || 0) < REPO_MAX) {
             const ok = await imgRepo(name).api('', { allow404: true });
-            if (!ok) throw new Error('사진 저장소 ' + name + ' 이 없어요. GitHub(lovebullets)에서 공개 저장소 ' + name + ' 을 README 넣어서 만들어 주세요');
+            if (!ok) throw new Error('사진 저장소 ' + name + ' 이 없어요. GitHub(' + OWNER + ')에서 공개 저장소 ' + name + ' 을 README 넣어서 만들어 주세요');
             return name;
         }
     }

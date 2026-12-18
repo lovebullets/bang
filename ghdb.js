@@ -17,7 +17,10 @@
         REPO = first && !/\.html?$/i.test(first) ? first : m[1] + '.github.io';
     })();
     var TOKEN_KEY = 'bang_gh_token';   // 같은 주소(lovebullets.github.io)의 다른 저장소와 안 섞이게 bang_ 으로
+    var SITE_P = window.BANG_SITE || null;   // 다른 사이트(white)가 이 엔진을 불러 쓸 때: { owner, repo, tokenKey, name }
+    if (SITE_P) { OWNER = SITE_P.owner || OWNER; REPO = SITE_P.repo || REPO; TOKEN_KEY = SITE_P.tokenKey || TOKEN_KEY; }
     var SELF = document.currentScript ? new URL('./', document.currentScript.src).pathname : '/' + REPO + '/';
+    if (SITE_P) SELF = SITE_P.root || new URL('./', document.baseURI).pathname;   // 데이터는 부른 사이트 쪽
 
     // GitHub API 응답은 브라우저가 60초간 기억(캐시)해서, 연달아 저장하면 옛 상태를 받음 → 항상 새로 받기
     function nfetch(url, opts) { opts = opts || {}; opts.cache = 'no-store'; return fetch(url, opts); }
@@ -117,8 +120,8 @@
             '<div style="background:var(--back-color,#fff);color:var(--main-color,#333);border-radius:12px;padding:18px 18px 12px;max-width:340px;width:100%;box-shadow:0 14px 40px rgba(0,0,0,.14);font-size:13px">' +
               '<div style="font-size:13px;font-weight:600;margin-bottom:4px">GitHub 토큰</div>' +
               '<div style="font-size:11px;opacity:.6;line-height:1.5;margin-bottom:10px">저장소마다 따로 넣어요. 세분화 토큰은 그 저장소를 가진 계정에서 만들어야 해요 (Contents 읽기/쓰기).</div>' +
-              row('bang', '드림홈', REPO + ' · 글쓰기', getToken()) +
-              row('white', '갠홈', 'white · MAIN 고치기', wTok()) +
+              row('bang', SITE_P ? (SITE_P.name || REPO) : '드림홈', REPO + ' · 글쓰기', getToken()) +
+              (SITE_P ? '' : row('white', '갠홈', 'white · MAIN 고치기', wTok())) +
               '<div style="display:flex;justify-content:space-between;padding-top:10px;border-top:1px solid rgba(128,128,128,.18)">' +
                 '<span></span>' +
                 '<button data-k="close" style="background:none;border:none;color:inherit;font:inherit;font-weight:600;font-size:12px;cursor:pointer">닫기</button>' +
@@ -140,10 +143,11 @@
         });
     }
     function onKeyClick() { tokPanel(); }
-    document.addEventListener('DOMContentLoaded', function () {
+    function wireKey() {
         var btn = document.getElementById('btn-key');
         if (btn) { btn.addEventListener('click', onKeyClick); updateKeyIcon(); }
-    });
+    }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', wireKey); else wireKey();   // 나중에 불러도 (shell.js)
 
     /* ---------------- 저장소 ----------------
        여러 파일 추가/삭제 + JSON 수정을 커밋 하나로 처리 (Git Data API)

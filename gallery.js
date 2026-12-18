@@ -220,7 +220,7 @@ function draw() {
           '<nav class="gl-bar">' +
             (kind === 'cap' ? tb('cal', 'cal', '달력', S.cal) : '') +
             tb('view', 'view', '보기 방식 · ' + VIEWS[S.view], false) + tb('search', 'search', '찾기', S.search || S.q) +
-            tb('heart', 'fav', '하트만', S.fav) + tb('bm', 'bmf', '북마크만', S.bm) + tb('tag', 'tags', '태그', S.tags || S.tag) + tb('sort', 'order', S.order === 'asc' ? '오래된 순 (달 · 날짜)' : '최신 순 (달 · 날짜)', S.order === 'asc') +
+            tb('heart', 'fav', '하트만', S.fav) + tb('bm', 'bmf', '북마크만', S.bm) + tb('tag', 'tags', '태그', S.tags || S.tag) + tb('sort', 'order', S.order === 'asc' ? '오래된 순 (달)' : '최신 순 (달)', S.order === 'asc') +
             '<span class="gl-sp"></span>' +
             tb('dup', 'dups', '중복 정리', false) + tb('check', 'select', '여러 장 고르기', S.selecting) + tb('trash', 'trash', '휴지통', S.trash, c.t ? '<i class="gl-tbn">' + num(c.t) + '</i>' : '') +
             '<button type="button" class="gl-upbtn" data-a="upload" title="올리기" aria-label="올리기">' + ic('up') + '</button>' +
@@ -333,7 +333,7 @@ const feed = {
             (M.fav.length ? '<span class="gl-fhv">' + ic('heart') + num(M.fav.length) + '</span>' : '') + '</div>' + (open ? this.monBody(m) : '') + '</section>';
     },
     monBody(m) {
-        const M = this.mons[m], dk = Object.keys(M.days).sort(); M.fav = [].concat(...Object.values(M.days)).filter(x => x.fav); if (S.order !== 'asc') dk.reverse();
+        const M = this.mons[m], dk = Object.keys(M.days).sort(); M.fav = [].concat(...Object.values(M.days)).filter(x => x.fav);   // 날짜는 늘 1, 2, 3 … (최신/오래된 순은 달만)
         return '<div class="gl-fb">' + dk.map(d => this.dayHtml(d, M.days[d])).join('') + '</div>';
     },
     dayHtml(d, xs) {

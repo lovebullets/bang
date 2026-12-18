@@ -482,7 +482,8 @@ function cell(it, i) {
 async function loadThumb(el) {
     const it = BYID[el.dataset.id]; if (!it) return;
     const im = el.querySelector('img');
-    try { const u = await thumbOf(it); if (im && u) { im.onload = () => { el.classList.add('ld'); tone(el, im); }; im.src = u; } }
+    const fit = () => { if (el.classList.contains('gl-ln') && im.naturalWidth && im.naturalHeight) el.style.aspectRatio = (im.naturalWidth / im.naturalHeight).toFixed(4); };   // 한 줄 보기: 실제 사진 비율로 (위아래 회색 여백 없게)
+    try { const u = await thumbOf(it); if (im && u) { im.onload = () => { el.classList.add('ld'); fit(); tone(el, im); }; im.src = u; } }
     catch (e) { el.classList.add('bad'); }
     if (im && el.classList.contains('gl-ln') && it.tp) { try { const u = await fullUrl(it); if (u) im.src = u; } catch (e) {} }   // 한 줄 보기: 글자 읽히게 큰 그림
 }
@@ -548,8 +549,9 @@ document.addEventListener('click', e => { if (!ROOT) return; const vm = $('.gl-v
 document.addEventListener('pointerdown', e => {
     const c = e.target.closest && e.target.closest('.gl-c'); if (!c || !ROOT || !ROOT.contains(c)) return;
     clearTimeout(pressT); clearTimeout(holdT); pressed = false; holdEl = c; holdXY = [e.clientX, e.clientY];
-    holdT = setTimeout(() => c.classList.add('hold'), 260);   // 꾹 누를 때만 살짝 줄어듦 (스치거나 스크롤하면 안 줄어듦)
-    pressT = setTimeout(() => { pressed = true; if (KIND() === 'cap' && !S.selecting) { if (navigator.vibrate) navigator.vibrate(10); setTimeout(() => { c.classList.remove('hold'); openView(+c.dataset.i, c); }, 120); return; } c.classList.remove('hold'); if (!S.selecting) setSelecting(true); toggleSel(c.dataset.id, c, true); if (navigator.vibrate) navigator.vibrate(15); }, 480);
+    $$('.gl-c.hold', ROOT).forEach(x => x.classList.remove('hold'));   // 남은 줄어듦 지움
+    if (KIND() !== 'cap') holdT = setTimeout(() => c.classList.add('hold'), 260);   // 캡처는 꾹 눌러 열릴 때만 한 번 움직임   // 꾹 누를 때만 살짝 줄어듦 (스치거나 스크롤하면 안 줄어듦)
+    pressT = setTimeout(() => { pressed = true; if (KIND() === 'cap' && !S.selecting) { if (navigator.vibrate) navigator.vibrate(10); const im = c.querySelector('img'); if (im && im.animate) im.animate([{ transform: 'scale(1)' }, { transform: 'scale(.96)' }, { transform: 'scale(1)' }], { duration: 260, easing: 'cubic-bezier(.22,1,.36,1)' }); setTimeout(() => openView(+c.dataset.i, c), 140); return; } c.classList.remove('hold'); if (!S.selecting) setSelecting(true); toggleSel(c.dataset.id, c, true); if (navigator.vibrate) navigator.vibrate(15); }, 480);
 });
 let holdT = null, holdEl = null, holdXY = [0, 0];
 const unhold = () => { clearTimeout(pressT); clearTimeout(holdT); if (holdEl) holdEl.classList.remove('hold'); };

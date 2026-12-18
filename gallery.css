@@ -585,3 +585,5 @@ textarea.gl-lin { height: auto; flex-basis: 100%; padding: 4px 6px; resize: vert
 .gl-ltg input { width: 40px; }
 
 .gl-lines > .gl-li { margin-top: -2px; padding: 4px 2px 20px; }   /* 정보 줄은 위 사진에 붙고 다음 사진과는 띄움 */
+.gl-c { touch-action: manipulation; }   /* 두 번 톡에 화면 확대 안 되게 */
+.gl-c.gl-ln.ld { background: transparent; }

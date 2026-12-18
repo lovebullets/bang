@@ -13,6 +13,7 @@ const LOCAL = HOST ? HOST.base : 'data/caveduck/', LIDX = LOCAL + 'index.json'; 
 let CB = LOCAL, IDX = LIDX;   // MAIN 이면 white 의 minjung/caveduck/ (setSrc)
 const roomPath = uuid => `${CB}${uuid}.json`;
 import { white } from './white.js?v=3';
+import { ask, B as KB, ICB, rowHtml as kRow, rowTap, IC_UNDO, IC_REDO, KSVG, makeHist, undoBar, hlBox } from './kit.js?v=1';   // 공통 조각 (white Log 도 같이 씀)
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 let root, main, st = { room: null, data: null, idx: null };
 
@@ -913,12 +914,7 @@ async function plainConv(tid, btn) {
     });
 }
 // 한 일 → 아래 잠깐 '되돌리기 · 다시하기' (드래그 바 · 툴바와 같은 기록)
-function undoToast(label) {
-    if (!root || !root.isConnected) return;
-    let u = root.querySelector('#cv-undo'); if (!u) { u = document.createElement('div'); u.id = 'cv-undo'; root.appendChild(u); }
-    u.innerHTML = `<span>${esc(label)}</span><button type="button" data-act="pundo"${POPH.back.length ? '' : ' disabled'}>${IC_UNDO}되돌리기</button><button type="button" data-act="predo"${POPH.fwd.length ? '' : ' disabled'}>${IC_REDO}다시하기</button><button type="button" class="x" data-act="undo-x" aria-label="닫기">✕</button>`;
-    u.hidden = false; clearTimeout(undoToast.t); undoToast.t = setTimeout(() => { u.hidden = true; }, 8000);
-}
+function undoToast(label) { undoBar(root, POPH, label); }
 // 글이 똑같은 턴 (불러온 것 중) · 있으면 방 위에 '정리' 줄 (가져올 땐 늘 자동으로 걸러짐 · 예전에 들어온 것만)
 function dupCount() {
     const ts = st.data.turns, c = st._dup; if (c && c[0] === ts && c[1] === ts.length) return c[2];
@@ -1710,21 +1706,10 @@ function ltmItems(all) {
     out.forEach(x => { x.orig = x.text; if (ed[x.key] != null) { x.text = ed[x.key]; x.edited = true; } });
     return all ? out : out.filter(x => !hide.includes(x.key));
 }
-const ICB = (act, v, svg, lbl, cls) => `<button class="cv-ab${cls ? ' ' + cls : ''}" data-act="${act}" data-v="${esc(v)}">${svg}<span>${lbl}</span></button>`;
-function rowHtml(id, body, menu, badge) {
-    const open = st.rowOpen === id;
-    return `<div class="cv-row${open ? ' open' : ''}" data-row="${esc(id)}"><div class="cv-rb">${body}${badge || ''}</div><div class="cv-rm">${menu}</div></div>`;
-}
+const rowHtml = (id, body, menu, badge) => kRow(id, body, menu, badge, st.rowOpen === id);
 // 드래그 팝업: 턴 글 → [민트 형광] [핑크 형광] [♥]
 // 드래그 팝업 되돌리기 · 다시하기 (형광 · ♥ · M P · 상자) — 바로 저장되는 것들이라 반대로 한 번 더 저장
-const POPH = { back: [], fwd: [] };
-function popRec(label, undo, redo) { POPH.back.push({ label, undo, redo }); if (POPH.back.length > 30) POPH.back.shift(); POPH.fwd = []; undoToast(label); }
-async function popHist(dir) {
-    const from = dir ? POPH.fwd : POPH.back, to = dir ? POPH.back : POPH.fwd, h = from.pop();
-    if (!h) return note(dir ? '다시 할 게 없어요' : '되돌릴 게 없어요');
-    try { await (dir ? h.redo : h.undo)(); } catch (e) { from.push(h); throw e; }
-    to.push(h); note((dir ? '다시 했어요 · ' : '되돌렸어요 · ') + h.label); undoToast((dir ? '다시 함 · ' : '되돌림 · ') + h.label);
-}
+const POPH = makeHist({ note: t => note(t), toast: l => undoToast(l) }), popRec = POPH.rec, popHist = POPH.step;
 // 드래그 팝업 M · P: 고른 글에 색 (글이 바뀌니까 바로 저장 · 되돌리기 됨)
 async function popMP(k) {
     const x = st.tsel; if (!x) return;
@@ -1801,15 +1786,8 @@ async function delHl(id) {
     if (h && st.room === h.room) redrawX(h.tid + '|' + h.part);
 }
 // 첫 화면: 형광펜 모음 · 모은 글 상자 → 누르면 메뉴 (턴으로 · 바꾸기 · 삭제)
-function homeHl() {
-    const all = ((st.idx && st.idx.hl) || []).slice().sort((a, b) => (b.at || '') < (a.at || '') ? -1 : 1);
-    const f = st.hlF || '', hs = f ? all.filter(h => h.c === f) : all;
-    const n = c => all.filter(h => h.c === c).length;
-    return `<details class="cv-box cv-hls"${st.hlOpen ? ' open' : ''}><summary>형광펜 <span class="cv-hint">· 턴 글을 드래그해서 칠한 좋았던 부분</span></summary>
-        <div class="cv-pills"><button class="${!f ? 'on' : ''}" data-act="hlf" data-v="">전체 ${all.length}</button><button class="${f === 'm' ? 'on' : ''} mi" data-act="hlf" data-v="m">민트 ${n('m')}</button><button class="${f === 'p' ? 'on' : ''} pk" data-act="hlf" data-v="p">핑크 ${n('p')}</button></div>
-        ${hs.length ? hs.map(h => rowHtml('hl:' + h.id, `<p><span class="cv-hlx ${h.c === 'p' ? 'hp' : 'hm'}">${esc(snip(h.vis || h.text, 140))}</span><br><small>${esc(h.char || '')}${h.d && h.d !== '날짜 없음' ? ' · ' + esc(kDate(h.d)) : ''}</small></p>`,
-            ICB('hl-go', h.id, SVG.go, '턴으로') + ICB('hl-swap', h.id, SVG.swap, h.c === 'p' ? '민트로' : '핑크로') + ICB('hl-del', h.id, SVG.trash, '삭제', 'del'))).join('') : '<p class="cv-hint">방에 들어가서 글을 꾹 눌러 드래그 → 민트/핑크 형광</p>'}
-    </details>`;
+function homeHl() {   // 형광펜 모음 (kit.hlBox · white Log 도 같은 상자)
+    return hlBox({ all: (st.idx && st.idx.hl) || [], f: st.hlF, open: st.hlOpen, rowOpen: st.rowOpen, sub: h => `${esc(h.char || '')}${h.d && h.d !== '날짜 없음' ? ' · ' + esc(kDate(h.d)) : ''}` });
 }
 function redrawHome(cls, html) { const old = root.querySelector('.' + cls); if (!old) return; const tmp = document.createElement('div'); tmp.innerHTML = html; old.replaceWith(tmp.firstElementChild); }
 async function openTurn(room, tid) {
@@ -2162,28 +2140,6 @@ async function mselPut() {
     if (st.cm.length !== before) { st.msel = null; markSel(); redrawMem(); }
 }
 /* ================= (white 전용 끝) ================= */
-// 예쁜 확인 · 입력 창 (기본 confirm/prompt 대신) → 확인 true / 입력칸 있으면 [값…] · 취소 null
-function ask(o, msg) {
-    if (typeof o === 'string') o = { msg: o };
-    if (msg) o = Object.assign({}, o, { msg });
-    if (document.querySelector('.cv-ask:not(.out)')) return Promise.resolve(null);   // 여러 번 눌러도 창 하나
-    const f = o.fields || [], m = /(지울|뺄|버릴)까요/.exec(o.msg || ''), danger = o.danger != null ? o.danger : !!m;
-    const ok = o.ok || (m ? { 지울: '지우기', 뺄: '빼기', 버릴: '버리기' }[m[1]] : '확인');
-    return new Promise(res => {
-        const w = document.createElement('div'); w.className = 'cv-ask' + (isDark() ? ' dark' : '');
-        w.innerHTML = `<div class="cv-askc" role="dialog" aria-modal="true">${o.title ? `<b>${esc(o.title)}</b>` : ''}${o.msg ? `<p>${esc(o.msg)}</p>` : ''}`
-            + f.map(x => `<label>${x.label ? `<span>${esc(x.label)}</span>` : ''}<input value="${esc(x.value || '')}" placeholder="${esc(x.ph || '')}">${x.hint ? `<small>${esc(x.hint)}</small>` : ''}</label>`).join('')
-            + (o.choices ? `<div class="cv-askch">${o.choices.map(([v, l]) => `<button type="button" data-ch="${esc(v)}">${esc(l)}</button>`).join('')}</div>` : '')   // 고르기: 누른 것의 값으로 끝
-            + `<div class="cv-askb"><button type="button" class="no">${esc(o.no || '취소')}</button>${o.choices ? '' : `<button type="button" class="ok${danger ? ' danger' : ''}">${esc(ok)}</button>`}</div></div>`;
-        document.body.appendChild(w);
-        const val = () => f.length ? [...w.querySelectorAll('input')].map(i => i.value) : true;
-        const key = e => { if (e.key === 'Escape') { e.preventDefault(); done(null); } else if (e.key === 'Enter' && !e.isComposing && !o.choices) { e.preventDefault(); done(val()); } };
-        const done = v => { document.removeEventListener('keydown', key, true); w.classList.add('out'); setTimeout(() => w.remove(), 180); res(v); };
-        document.addEventListener('keydown', key, true);
-        w.addEventListener('click', e => { const c = e.target.closest('[data-ch]'); if (c) done(c.dataset.ch); else if (e.target === w || e.target.closest('.no')) done(null); else if (e.target.closest('.ok')) done(val()); });
-        const first = w.querySelector('input'); if (first) setTimeout(() => { first.focus(); first.select(); }, 60);
-    });
-}
 
 /* ---------------- 지우기 (테스트용 · 케덕에서 다시 받으면 다시 생김) ---------------- */
 async function delTurns(ids) {
@@ -3018,12 +2974,10 @@ const BAR = { clip: !!HOST, mem: !!HOST };   // 이 사이트 툴바에 있는 �
 /* ---------------- 툴바 (드래그 바 · 꾸미기) ----------------
    한 곳에서 만듦 → 케덕 백업 · MAIN · 글 본문 어디든 같은 툴바 (하나 고치면 다 바뀜)
    white 와 bang 은 이 함수가 똑같음 · 다른 건 위 BAR 값만 (bang 은 모은 글 상자 · 시온 기억 없음) */
-const IC_UNDO = '<svg viewBox="0 0 24 24"><path d="M9 7L5 11l4 4"/><path d="M5 11h9a5 5 0 0 1 0 10h-2"/></svg>';
-const IC_REDO = '<svg viewBox="0 0 24 24"><path d="M15 7l4 4-4 4"/><path d="M19 11h-9a5 5 0 0 0 0 10h2"/></svg>';
 const IC_DEL = '<svg viewBox="0 0 24 24"><path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 12.5h9l1-12.5M10.2 10.5v6M13.8 10.5v6"/></svg>';
 function barsHtml() {
     // a: 'act' (드래그 바 · 바로 저장) / 's' (꾸미기 · ✓ 로 저장) · pre: 키 앞에 붙는 글자 (l = 이 줄 · t = 이 턴 대사 전부)
-    const B = (a, k, lbl, cls, extra) => `<button type="button" data-${a}="${k}"${cls ? ` class="${cls}"` : ''}${extra || ''}>${lbl}</button>`;
+    const B = KB;
     const undo = a => B(a, a === 's' ? 'undo' : 'pundo', IC_UNDO, '', ' aria-label="되돌리기"') + B(a, a === 's' ? 'redo' : 'predo', IC_REDO, '', ' aria-label="다시하기"');
     const fmt = (pre, hl) => B('s', pre + 'b', '<b>B</b>') + B('s', pre + 'i', '<em>I</em>') + B('s', pre + 'u', '<u>U</u>') + B('s', pre + 's', '<s>S</s>') + '<i></i>' +
         B('s', pre + 'm', 'M', 'mi', ' data-col="m"') + B('s', pre + 'p', 'P', 'pk', ' data-col="p"') + '<i></i>' +
@@ -3198,7 +3152,7 @@ export function init(opt) {
         }
         if (!b) {   // 줄 누르면 아래 메뉴 · 다시 누르면 닫힘
             const row = e.target.closest('[data-row]');
-            if (row && !e.target.closest('p.ed')) { const id = row.dataset.row, on = !row.classList.contains('open'); root.querySelectorAll('.cv-row.open').forEach(r => r.classList.remove('open')); if (on) row.classList.add('open'); st.rowOpen = on ? id : null; return; }
+            if (row && !e.target.closest('p.ed')) { const r = rowTap(root, e); if (r) { st.rowOpen = r.on ? r.id : null; return; } }
         }
         if (!b && !st.pick && !st.editing) { const hEl = e.target.closest('.cv-x [data-h]'); if (hEl && getSelection().isCollapsed) { if (await ask('이 형광펜을 지울까요?')) { const id = hEl.dataset.h, hs = ((st.idx && st.idx.hl) || []).filter(y => y.id === id); work(null, '지우는 중…', async () => { await delHls([id]); popRec('형광펜 지움', () => addHls(null, null, hs), () => delHls([id])); }); } return; } }
         if (st.msel && !b) { const tEl = e.target.closest('.cv-t'); if (tEl) { const id = tEl.dataset.tid; st.msel.has(id) ? st.msel.delete(id) : st.msel.add(id); markSel(); } return; }

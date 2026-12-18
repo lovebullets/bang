@@ -208,3 +208,10 @@ html[data-theme="dark"] .emb-write { background: #f2f2f7; color: #1c1c1e; }
 .cats-ib2:disabled { opacity: .5; }
 .cats-kd { flex-basis: 100%; font-size: 11px; color: var(--color-font-sub, #999); margin-top: 2px; }
 .bang-embed:has(.cv-fab) .emb-write, .bang-embed:has(body > .wr) .emb-write { display: none; }   /* 글 화면엔 케덕 ✎ 가 있음 */
+/* 카테고리마다 홈 화면(웹앱) 사진 · 이름 */
+.cats-app { flex: 0 0 100%; display: flex; align-items: center; gap: 8px; margin-top: 2px; }
+.cats-appic { flex: none; width: 30px; height: 30px; padding: 0; border: 1px dashed var(--color-border, rgba(0,0,0,.18)); border-radius: 8px; overflow: hidden; background: var(--color-content-sub, #f5f5f7); cursor: pointer; }
+.cats-appic.on { border-style: solid; }
+.cats-appic img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.cats-appn { flex: 1; min-width: 0; max-width: 240px; height: 28px; padding: 0 9px; border: var(--border-solid); border-radius: 8px; background: transparent; color: var(--color-font); font: inherit; font-size: 16px; transform: scale(.75); transform-origin: left center; margin-right: -60px; }
+.cats-appx { flex: none; height: 24px; padding: 0 8px; border: 0; border-radius: 12px; background: none; color: var(--color-font-sub); font: inherit; font-size: 11px; cursor: pointer; }

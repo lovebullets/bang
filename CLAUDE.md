@@ -12,7 +12,8 @@ GitHub Pages 정적 사이트 (lovebullets.github.io/bang). 빌드·테스트 �
   - embed: 사이드바 · 머리 숨김 + 떠 있는 글쓰기 버튼 · 주소는 부모에 알림 (postMessage `bang:'hash'`) · 카테고리 편집에 부모 고정 페이지 줄(이름 · 순서 · 숨김만) · 저장 때 `onCats` 로 white data/site.json 메뉴도 같이
   - 엔진 안 경로: 엔진 파일 = `ENG`(script 주소) · 데이터 = 화면 기준 주소(`document.baseURI`) — 엔진 안에서 상대 주소로 fetch/import 하지 말 것
 - 루트 `script.js` `style.css`(임시 스킨 GRAVITY 32) `site.css` — 관리 화면 (목록 · 글 보기)
-  - 웹앱 아이콘: `#cats` 맨 위 '바꾸기' → 512 정사각 PNG 새로 그려서 `bunny/icon.png` (공개 파일 · data/ 밖) · `bunny/manifest.json`
+  - 웹앱 아이콘: `#cats` 맨 위 '바꾸기' = 기본 (`bunny/icon.png` · 공개 파일 · data/ 밖) · **카테고리별** = 각 줄 옵션의 아이콘 · 앱 이름 → `bunny/icons/<id>-*.jpg` + posts.json boards[].app `{icon,name}` · 화면 바뀔 때 `appIdentity` 가 apple-touch-icon · 앱 이름 바꿈 (아이폰 '홈 화면에 추가' 때 그 카테고리 것) · manifest 링크는 뺌 (있으면 아이폰이 카테고리별 아이콘 무시)
+  - white 에서 부를 땐 같은 줄이 white site.json categories[].icon/app 로 (setCats · `data/images/appicons/`)
   - 카테고리 숨김(👁) = posts.json boards[].hide (사이드바에서 빠짐)
   - 사이트 기본 설정(제목 · 소개 · 메뉴)은 `bunny/index.html` 의 `SITE` · 카테고리별 목록 모양은 `#cats` 에서 (posts.json boards[].style · 양식 목록은 `kinds.js` · 글 ↔ 갤러리 언제든 바꿈, 글·사진은 그대로)
   - 카테고리 이름은 겹치면 저장 안 됨 (하위 포함)

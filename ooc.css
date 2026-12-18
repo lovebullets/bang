@@ -40,6 +40,7 @@
 .oc-ai.err { background: rgba(208,86,122,.1); }
 .oc-ai > span { flex: 1; min-width: 0; }
 .oc-ai small { display: block; margin-top: 2px; color: var(--color-font-sub); font-size: 11px; }
+.oc-new { margin-right: 2px; padding: 0 4px; border-radius: 4px; background: var(--color-primary); color: #fff; font-size: 9.5px; font-weight: 700; }
 .oc-ai button { flex: none; height: 28px; padding: 0 11px; border: var(--border-solid); border-radius: 14px; background: var(--color-bg); color: var(--color-font); font-size: 12px; }
 .oc-ai button.on { background: var(--color-primary); border-color: var(--color-primary); color: #fff; }
 
@@ -55,6 +56,10 @@
 .oc-no { flex: none; min-width: 18px; padding-top: 2px; color: var(--color-primary); font-size: 11px; font-style: normal; font-weight: 700; font-variant-numeric: tabular-nums; }
 .oc-cp { flex: none; display: flex; align-items: center; justify-content: center; width: 30px; height: 30px; margin: -5px -4px 0 0; border: 0; border-radius: 8px; background: none; color: var(--color-font-sub); }
 .oc-cp.ok { color: var(--color-primary); }
+.oc-rb { flex: none; display: flex; flex-direction: column; align-items: center; }
+.oc-cpx { margin-top: 2px; color: #d0567a; animation: ocFade .3s cubic-bezier(.22,1,.36,1); }
+@keyframes ocFade { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+.oc-it, .oc-info { box-sizing: border-box; }
 .oc-sub { display: flex; flex-wrap: wrap; align-items: center; margin-top: 3px; color: var(--color-font-sub); font-size: 11px; }
 .oc-sub b { color: var(--color-font); font-weight: 600; }
 .oc-cat { color: var(--color-font); }
@@ -141,3 +146,28 @@
 @keyframes ocUp { from { opacity: 0; transform: translate(-50%, 14px); } to { opacity: 1; transform: translate(-50%, 0); } }
 /* 사이트 버튼 눌림 효과(site.css)는 목록 줄엔 안 씀 · 꾹 눌러 고를 때만 한 번 (ooc.js) */
 .oc .oc-sr:active, .oc .oc-tab:active, .oc .oc-kf:active { transform: none; filter: none; }
+
+/* 묻는 창 (새 분류 이름 · 확인) */
+.oc-pop { position: fixed; inset: 0; z-index: 9800; display: flex; align-items: center; justify-content: center; padding: 20px; background: rgba(20,20,24,.32); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); font-family: 'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', sans-serif; animation: ocPopBg .25s ease; }
+.oc-pop.out { opacity: 0; transition: opacity .2s ease; }
+.oc-popc { width: min(340px, 100%); padding: 22px 20px 16px; border-radius: 20px; background: var(--color-bg, #fff); color: var(--color-font, #222); box-shadow: 0 24px 60px rgba(0,0,0,.22), 0 0 0 1px rgba(0,0,0,.04); text-align: center; animation: ocPop .38s cubic-bezier(.22,1,.36,1); }
+.oc-pop.out .oc-popc { transform: scale(.96); transition: transform .2s ease; }
+.oc-popi { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; margin-bottom: 10px; border-radius: 50%; background: color-mix(in srgb, var(--color-primary) 13%, transparent); color: var(--color-primary); }
+.oc-popi.danger { background: rgba(208,86,122,.12); color: #d0567a; }
+.oc-popi .oc-i { width: 20px; height: 20px; }
+.oc-popt { display: block; font-size: 15.5px; font-weight: 700; letter-spacing: -.01em; }
+.oc-popm { margin: 6px 0 0; color: var(--color-font-sub); font-size: 12.5px; line-height: 1.55; white-space: pre-line; }
+.oc-popin { display: block; box-sizing: border-box; width: 100%; height: 44px; margin: 16px 0 0; padding: 0 14px; border: 1.5px solid color-mix(in srgb, var(--color-font) 12%, transparent); border-radius: 12px; background: color-mix(in srgb, var(--color-font) 3%, transparent); color: inherit; font: inherit; font-size: 16px; text-align: center; outline: none; transition: border-color .2s, background .2s, box-shadow .2s; }
+.oc-popin:focus { border-color: var(--color-primary); background: transparent; box-shadow: 0 0 0 4px color-mix(in srgb, var(--color-primary) 14%, transparent); }
+.oc-popl { margin-top: 14px; text-align: left; }
+.oc-popl small { display: block; margin-bottom: 6px; color: var(--color-font-sub); font-size: 11px; }
+.oc-popl div { display: flex; flex-wrap: wrap; gap: 5px; max-height: 96px; overflow-y: auto; }
+.oc-popl button { height: 26px; padding: 0 10px; border: var(--border-solid); border-radius: 13px; background: none; color: var(--color-font); font-size: 11.5px; }
+.oc-popb { display: flex; gap: 8px; margin-top: 18px; }
+.oc-popb button { flex: 1; height: 42px; border: 0; border-radius: 12px; font-size: 13.5px; font-weight: 600; }
+.oc-popb .no { background: color-mix(in srgb, var(--color-font) 7%, transparent); color: var(--color-font); }
+.oc-popb .ok { background: var(--color-primary); color: #fff; transition: opacity .2s; }
+.oc-popb .ok.danger { background: #d0567a; }
+.oc-popb .ok:disabled { opacity: .35; }
+@keyframes ocPop { from { opacity: 0; transform: translateY(10px) scale(.96); } to { opacity: 1; transform: none; } }
+@keyframes ocPopBg { from { opacity: 0; } to { opacity: 1; } }

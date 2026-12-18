@@ -126,18 +126,31 @@ def ooc_main(r):
         ids = [i for i in (r.get('ids') or []) if i in items][:700]
         if not ids:
             raise RuntimeError('분류할 OOC 가 없어요')
-        have = [clean(str(x), 20) for x in (r.get('cats') or []) if x][:40]
+        def strip(t):
+            t = re.sub(r'^[\[(【（{]\s*', '', str(t or ''))
+            t = re.sub(r'^[*_]+\s*', '', t)
+            t = re.sub(r'^ooc\s*[:：]\s*', '', t, flags=re.I)
+            return re.sub(r'[\])】）}]\s*$', '', t)
+        # 이미 있는 분류 (이름 + 그 분류에 든 예시 몇 개) — 옛 요청은 이름만
+        have, ex_lines = [], []
+        for x in (r.get('cats') or [])[:40]:
+            nm = clean(str(x.get('name') if isinstance(x, dict) else x), 20)
+            if not nm:
+                continue
+            have.append(nm)
+            exs = [clean(strip(items[e].get('t')), 60) for e in ((x.get('ex') if isinstance(x, dict) else None) or []) if e in items][:6]
+            ex_lines.append('- %s%s' % (nm, (' ← 예: ' + ' / '.join(exs)) if exs else ''))
         lines = []
         for n, i in enumerate(ids):
-            t = re.sub(r'^[\[(【（{]\s*', '', str(items[i].get('t') or ''))
-            t = re.sub(r'^ooc\s*[:：]\s*', '', t, flags=re.I)
-            t = re.sub(r'[\])】）}]\s*$', '', t)
-            lines.append('[%d] %s' % (n + 1, clean(t, 160)))
+            lines.append('[%d] %s' % (n + 1, clean(strip(items[i].get('t')), 160)))
         prompt = (
             '아래는 내가 롤플레이 채팅에서 AI 에게 준 OOC 지시문 목록이야 (번호 · 앞부분).\n'
-            '1) 성격이 비슷한 것끼리 분류해서 분류 이름을 지어 줘. 이름은 짧게 (2~10자, 예: NSFW, AU 설정, 이미지 프롬프트, 문체 · 서술, 속마음 연출). '
-            '분류는 4~15개, 어디에도 안 맞으면 "기타". 모든 번호가 정확히 한 분류에 들어가야 해.\n'
-            + ('이미 있는 분류 (맞으면 이 이름 그대로 써): ' + ', '.join(have) + '\n' if have else '')
+            + ('1) 먼저 이미 있는 분류를 봐. 각 지시가 이미 있는 분류 중 하나와 성격이 비슷하면 반드시 그 분류에 넣어 (이름 글자 그대로, 최우선). '
+               '이미 있는 어떤 분류와도 정말 안 맞을 때만 새 분류를 만들어. 새 분류는 꼭 필요한 만큼만 적게 (비슷한 것끼리 하나로), 이름은 짧게 (2~10자).\n'
+               '이미 있는 분류:\n' + '\n'.join(ex_lines) + '\n'
+               if have else
+               '1) 성격이 비슷한 것끼리 분류해서 분류 이름을 지어 줘. 이름은 짧게 (2~10자, 예: NSFW, AU 설정, 이미지 프롬프트, 문체 · 서술, 속마음 연출). 분류는 4~15개.\n')
+            + '어디에도 안 맞으면 "기타". 모든 번호가 정확히 한 분류에 들어가야 해.\n'
             + '2) 그 장면에서만 쓰고 버릴 일회성 메모 (캐릭터 기분 · 날씨 · 날짜 · 몸 상태 · 지금 한 행동 같은 짧은 상황 설명)는 junk 에 번호를 넣어 줘. 다시 쓸 만한 지시는 넣지 마.\n'
             'JSON 만 답해: {"cats": [{"name": "분류 이름", "items": [번호, ...]}], "junk": [번호, ...]}\n\n'
             + '\n'.join(lines))
@@ -148,6 +161,12 @@ def ooc_main(r):
         used = set()
         for c in j.get('cats') or []:
             name = clean(str(c.get('name') or ''), 20)
+            nk = re.sub(r'[\s·・.,/_-]+', '', name).lower()
+            for h in have:   # 이름이 거의 같으면 있는 분류로
+                hk = re.sub(r'[\s·・.,/_-]+', '', h).lower()
+                if nk and hk and (nk == hk or (len(hk) >= 2 and (hk in nk or nk in hk))):
+                    name = h
+                    break
             got = [num(x) for x in c.get('items') or []]
             got = [x for x in got if x and x not in used]
             used.update(got)

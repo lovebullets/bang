@@ -1350,8 +1350,10 @@ async function jump(id, q) {
     const day = el.closest('.cv-day'); if (day && !day.open) day.open = true;
     requestAnimationFrame(() => {
         el.scrollIntoView({ block: 'center', behavior: 'smooth' });
-        root.querySelectorAll(`.cv-t[data-tid="${CSS.escape(id)}"]`).forEach(x => { x.classList.remove('flash'); void x.offsetWidth; x.classList.add('flash'); });
+        root.querySelectorAll(`.cv-t[data-tid="${CSS.escape(id)}"]`).forEach(x => { x.classList.remove('flash'); void x.offsetWidth; x.classList.add('flash'); setTimeout(() => x.classList.remove('flash'), 3200); });
         if (q) findMark();
+        // 사진 · 글꼴이 늦게 그려져 자리가 밀리면 한 번 더 맞춤 (찾기 쉽게 가운데로)
+        setTimeout(() => { if (!el.isConnected) return; const r = el.getBoundingClientRect(), vh = innerHeight; if (r.top < vh * .1 || r.top > vh * .6) el.scrollIntoView({ block: r.height > vh * .8 ? 'start' : 'center', behavior: 'smooth' }); }, 700);
     });
 }
 // 검색 결과로 간 턴: 찾은 글자에 형광 (화면에만 · 글자 누르면 · 꾸미기 · 고치기 · 다음 검색 때 지움)

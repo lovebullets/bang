@@ -163,8 +163,7 @@
             });
             html += '<li><a class="link_tit" href="#inbox" data-route="inbox">' + wrap(' cate--main', 'inbox', '미분류', left || '') + '</a></li>';
         }
-        // OOC 서랍: 내 인풋 중 OOC: 지시 모음 (ooc.js · 수는 열어 본 기기에 기억)
-        if (!(SP && SP.embed)) html += '<li><a class="link_tit" href="#ooc" data-route="ooc">' + wrap(' cate--main', 'chat', 'OOC', localStorage.getItem(LS + 'ooc_n') || '') + '</a></li>';
+        // OOC 서랍은 위 메뉴(형광펜 · 하트 아래 · bunny/index.html SITE.menu)
         html += '<li><a class="link_tit" href="#" data-route="">' + wrap(' cate--main', 'folder', '전체', posts.length) + '</a><ul class="category_list">';
         DB.boards.forEach(function (b) {
             if (b.hide || b.page) return;   // 숨김 · 다른 사이트 고정 페이지(white)는 여기 목록에 안 나옴
@@ -848,7 +847,7 @@
 
     /* ---------------- 길 찾기 ---------------- */
     /* ---------------- 케덕 백업 (white category/caveduck 복사본 · caveduck/) ---------------- */
-    var CAVE_V = 28, caveFrag = null, CIDX = null;
+    var CAVE_V = 29, caveFrag = null, CIDX = null;
     function loadCidx() {
         if (!window.ghdb) return;
         window.ghdb.repo().readJSON('data/caveduck/index.json', { rooms: {} }).then(function (x) { CIDX = x || { rooms: {} }; renderSide(); markSide(parseHash().route); }).catch(function () {});

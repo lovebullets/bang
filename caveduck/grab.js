@@ -116,6 +116,7 @@
         say('대화방 확인 중…');
         var f = await findSession();
         S.uuid = f.uuid; S.others = f.others; S.size = f.req.size || 20;
+        try { var mm = root.querySelector('#memo'); if (mm && !mm.value) mm.value = localStorage.getItem('cvd_room_' + S.uuid) || ''; } catch (e) {}   // 이 방에 전에 쓴 이름
         // 케덕 화면에서 위로 올려 더 불러왔으면 화면에 나온 만큼 (첫 묶음 + 위로 불러온 묶음들) · 아니면 10턴
         S.screen = f.req.older ? (f.req.size || 20) * (1 + f.req.older) : 0;
         // 같은 턴은 드림홈에서 하나로 합쳐지니까 겹쳐 받아도 괜찮음
@@ -278,7 +279,7 @@
         return {
             type: 'cvd-data', v: 1, uuid: S.uuid, url: location.href, mode: MODE, want: learned() ? 0 : 1,
             charName: opts.charName.trim() || S.charName, userName: opts.userName.trim() || S.userName,
-            memo: (function () { var m = root.querySelector('#memo'); return m ? m.value.trim() : ''; })(),   // 드림홈 미분류함에 붙는 메모 (예: 인어AU · 단편 OOC)
+            memo: (function () { var m = root.querySelector('#memo'), v = m ? m.value.trim() : ''; try { if (v && S.uuid) localStorage.setItem('cvd_room_' + S.uuid, v); } catch (e) {} return v; })(),   // 채팅방 이름 (드림홈 카드 제목 · 이 방은 다음에 자동으로 채움)
             grabbed_at: new Date().toISOString(),
             // 상태창 틀(HTML 2만 자 · 매 턴 같음)은 턴마다 넣지 않고 가장 최근 것 하나만 따로 · 상태창 값은 턴에 그대로
             widget: S.chats.reduce(function (w, c) { var d = c.content && c.content.data; return d && d.player_widget_template ? { template: d.player_widget_template, labels: d.player_widget_template_labels || null } : w; }, null),
@@ -364,7 +365,7 @@
         '<div class="h"><b>케덕 백업</b><button class="r" data-a="fold" aria-label="접기">' + I.fold + '</button><button class="r" data-a="x" aria-label="닫기">' + I.x + '</button></div>' +
         '<div class="st" id="st">준비 중…</div><div class="ch" id="ch" hidden></div>' +
         '<div class="ic"><button data-a="copy"><i>' + I.copy + '</i>복사</button><button data-a="send" class="main"><i>' + I.send + '</i>드림홈 보내기</button><button data-a="file"><i>' + I.file + '</i>파일</button><button data-a="probe"><i>' + I.probe + '</i>구조 확인</button></div>' +
-        '<input id="memo" type="text" placeholder="메모 (예: 인어AU · 단편 OOC) · 미분류함에 붙어요" style="display:block;width:100%;box-sizing:border-box;margin:8px 0 0;padding:8px 10px;border:1px solid rgba(0,0,0,.12);border-radius:10px;font:inherit;font-size:16px;background:transparent;color:inherit">' +
+        '<input id="memo" type="text" placeholder="채팅방 이름 (비우면 전에 쓴 이름 그대로)" style="display:block;width:100%;box-sizing:border-box;margin:8px 0 0;padding:8px 10px;border:1px solid rgba(0,0,0,.12);border-radius:10px;font:inherit;font-size:16px;background:transparent;color:inherit">' +
         '<div class="msg" id="msg"></div>' +
         '<details><summary>옵션 ›</summary>' +
         '<label>유저 이름<input type="text" data-o="userName" placeholder="비우면 페르소나"></label>' +

@@ -106,11 +106,12 @@ function monCards(id, r) {
     if (!ms.length) return `<button class="cv-room" data-room="${esc(id)}"><b>${esc(r.char || '이름 없음')}</b><span>${r.count || 0}턴</span></button>`;
     return ms.map(m => `<button class="cv-room" data-room="${esc(id)}" data-mon="${esc(m)}"><b>${monName(m)}</b><span>${esc(r.char || '이름 없음')}${sm[m] ? ` · ${sm[m]}턴` : ''}</span></button>`).join('');
 }
-// 홈: 방 가리지 않고 달(채팅한 날) 순서로 한 줄 (최근 달이 위)
+// 홈: 채팅방마다 카드 하나 (최근에 보낸 방이 위) · 제목 = 채팅방 이름(북마클릿에서 쓴 것 · 꾹 → 이름 바꾸기) · 밑 = 만든 날짜 · 턴 수
+//   꾹 = 이름 바꾸기 · 목록에서 빼기(rooms[].hide · 턴 · 글은 그대로 · 다시 보내면 돌아옴)
+const roomName = r => (r && (r.memo || r.char)) || '이름 없음';
+const roomMade = r => { const d = r && (r.first || '').slice(0, 10); return /^\d{4}-\d{2}-\d{2}$/.test(d) ? d.replace(/-/g, '.') : ''; };
 function homeCards(rooms) {
-    const all = [];
-    rooms.forEach(([id, r]) => { const sm = roomMons(r), ms = Object.keys(sm); if (!ms.length) all.push(['', monCards(id, r)]); ms.forEach(m => all.push([m === '날짜 없음' ? '0' : m, `<button class="cv-room" data-room="${esc(id)}" data-mon="${esc(m)}"><b>${monName(m)}</b><span>${esc(r.char || '이름 없음')}${sm[m] ? ` · ${sm[m]}턴` : ''}</span></button>`])); });
-    return all.sort((a, b) => a[0] < b[0] ? 1 : a[0] > b[0] ? -1 : 0).map(x => x[1]).join('');
+    return rooms.filter(([, r]) => !r.hide).map(([id, r]) => `<button class="cv-room cv-hroom" data-room="${esc(id)}"><b>${esc(roomName(r))}</b><span>${[roomMade(r), (r.count || 0) + '턴'].filter(Boolean).join(' · ')}</span></button>`).join('');
 }
 function storyDays(turns) {
     let last = '';
@@ -321,7 +322,8 @@ async function saveIn(pk, onProg) {
         const r = cur.rooms[uuid] = Object.assign({}, cur.rooms[uuid] || {});
         if (pk.charName) r.char = pk.charName;
         if (pk.url) r.url = pk.url;
-        if (pk.memo) r.memo = String(pk.memo).slice(0, 60);   // 북마클릿 메모 (예: 인어AU)
+        if (pk.memo) r.memo = String(pk.memo).slice(0, 60);   // 북마클릿에 쓴 채팅방 이름 (비우면 그대로)
+        delete r.hide;   // 목록에서 뺐던 방도 다시 보내면 돌아옴
         Object.assign(r, total, { at: now });   // 달 파일 → 방 파일 순서로 합친 뒤라 턴 수 · 날짜 범위가 들어 있음
         return cur;
     } };
@@ -2892,6 +2894,38 @@ function fabScroll() {
         if (Math.abs(y - fabY) > 6 || y < 60) fabY = y;
     }, { passive: true });
 }
+function roomPress() {
+    let tm = null, x0 = 0, y0 = 0, fired = false;
+    root.addEventListener('pointerdown', e => {
+        const b = e.target.closest('.cv-hroom'); if (!b) return;
+        fired = false; x0 = e.clientX; y0 = e.clientY; clearTimeout(tm);
+        tm = setTimeout(() => { fired = true; try { navigator.vibrate && navigator.vibrate(8); } catch (er) {} roomMenu(b.dataset.room); }, 450);
+    });
+    const stop = () => clearTimeout(tm);
+    root.addEventListener('pointermove', e => { if (Math.abs(e.clientX - x0) + Math.abs(e.clientY - y0) > 10) stop(); });
+    root.addEventListener('pointerup', stop); root.addEventListener('pointercancel', stop);
+    root.addEventListener('contextmenu', e => { if (e.target.closest('.cv-hroom')) e.preventDefault(); });
+    root.addEventListener('click', e => { if (fired && e.target.closest('.cv-hroom')) { e.preventDefault(); e.stopImmediatePropagation(); fired = false; } }, true);
+}
+async function roomMenu(u) {
+    const r = ((st.idx && st.idx.rooms) || {})[u]; if (!r) return;
+    const c = await ask({ title: roomName(r), choices: [['ren', '이름 바꾸기'], ['hide', '목록에서 빼기']] });
+    if (!c) return;
+    const save = async (fn, msg) => {
+        try { st.idx = await (await R()).commit('케덕 방 목록', {}, { [IDX]: { fallback: { rooms: {} }, mutate(cur) { cur = cur || {}; cur.rooms = cur.rooms || {}; if (cur.rooms[u]) fn(cur.rooms[u]); return cur; } } }).then(x => x[IDX]); }
+        catch (er) { return note('저장 못 했어요: ' + (er.message || er)); }
+        note(msg); if (!st.room) render();
+    };
+    if (c === 'ren') {
+        const v = await ask({ title: '채팅방 이름', fields: [{ value: r.memo || '', ph: r.char || '채팅방 이름' }], ok: '저장' });
+        if (!v) return; const n = String(v[0] || '').trim().slice(0, 60);
+        return save(x => { if (n) x.memo = n; else delete x.memo; }, '이름을 바꿨어요');
+    }
+    if (c === 'hide') {
+        if (!await ask({ title: '목록에서 뺄까요?', msg: '카드만 빠져요 · 턴 · 미분류함 · 카테고리 글은 그대로 · 이 방을 다시 보내면 돌아와요', ok: '빼기', danger: true })) return;
+        return save(x => { x.hide = 1; }, '목록에서 뺐어요');
+    }
+}
 function colInit() {
     let tm = null, x0 = 0, y0 = 0, fired = false;
     root.addEventListener('pointerdown', e => {
@@ -3151,7 +3185,7 @@ export function init(opt) {
     listen();
     kbInit();
     sbInit();
-    colInit(); applyCols(); applyView(); fabScroll(); epLong(); histInit();
+    colInit(); roomPress(); applyCols(); applyView(); fabScroll(); epLong(); histInit();
     root.querySelector('#cv-back').addEventListener('click', () => { if (history.state && history.state.cv) return history.back(); goBack(); });   // 방 열 때 쌓은 기록 하나 → 브라우저 뒤로와 같게
     root.querySelector('#cv-fab').addEventListener('click', e => {
         if (st.editing || st.styling) return work(e.currentTarget, '고친 글 저장 중…', saveEdit);

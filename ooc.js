@@ -170,6 +170,10 @@ const P = {
     eye: '<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/>',
     eyeoff: '<path d="M4 4l16 16"/><path d="M9.9 5.8A9.6 9.6 0 0 1 12 5.5c6 0 9.5 6.5 9.5 6.5a16 16 0 0 1-2.9 3.6M6.4 7.4A16 16 0 0 0 2.5 12s3.5 6.5 9.5 6.5a9 9 0 0 0 4-.9"/>',
     gear: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',
+    checks: '<path d="m2.5 12.5 4 4 8-9"/><path d="m11.5 16 .5.5 9-9"/>',
+    none: '<circle cx="12" cy="12" r="8.5"/><path d="M8.5 12h7"/>',
+    unfold: '<path d="m7.5 9.5 4.5-4.5 4.5 4.5M7.5 14.5l4.5 4.5 4.5-4.5"/>',
+    fold: '<path d="m7.5 4.5 4.5 4.5 4.5-4.5M7.5 19.5 12 15l4.5 4.5"/>',
     check: '<circle cx="12" cy="12" r="9"/><path d="m8 12.3 2.8 2.8L16.3 9.5"/>'
 };
 const ic = n => `<svg class="oc-i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${P[n] || ''}</svg>`;
@@ -329,6 +333,7 @@ function render() {
       <div class="oc-head"><div class="oc-kicker">OOC</div><h2 class="oc-title">OOC 서랍</h2><div class="oc-meta"><b>${n}</b>개<i class="oc-dot">·</i>${uses}번 씀${S.busy ? `<i class="oc-dot">·</i><span class="oc-busy">${esc(S.busy)}</span>` : ''}${S.mainLocked ? '<i class="oc-dot">·</i><a href="#main">MAIN 잠김 (열면 같이 모아요)</a>' : ''}</div></div>
       <div class="oc-bar">
         <button type="button" data-a="find" class="${S.findOn ? 'on' : ''}" aria-label="찾기" title="찾기">${ic('search')}</button>
+        <button type="button" data-a="openall" aria-label="${allOpen() ? '전부 접기' : '전부 펼치기'}" title="${allOpen() ? '전부 접기' : '전부 펼치기'}">${ic(allOpen() ? 'fold' : 'unfold')}</button>
         <button type="button" data-a="sort" aria-label="정렬" title="정렬">${ic('sort')}<small>${{ z: '최근', n: '많이', f: '적게', a: '처음', k: '가나다' }[S.sort]}</small></button>
         <button type="button" data-a="ai" aria-label="AI 분류" title="AI 분류 (미분류 · 삭제 후보)">${ic('ai')}</button>
         <button type="button" data-a="opt" aria-label="설정" title="설정 (삭제 후보 글자 수 · 글)">${ic('gear')}</button>
@@ -344,8 +349,10 @@ function render() {
       <div class="oc-list">${bodyHtml()}</div>
       <datalist id="oc-kwl">${S.db.kws.map(k => `<option value="${esc(k.name)}">`).join('')}</datalist>
     </div>
-    <div class="oc-selbar"${S.selecting ? '' : ' hidden'}><div class="oc-sbh"><b>${S.sel.size}개 골랐어요</b><button type="button" data-a="sel-all">전부</button><button type="button" data-a="sel-30">30개씩</button><button type="button" data-a="sel-none">해제</button><button type="button" class="oc-sbx" data-a="sel-close" aria-label="닫기">${ic('x')}</button></div>
-      <div class="oc-sbb">${[['sel-copy', 'copy', '복사'], ['sel-cat', 'folder', '분류'], ['sel-kw', 'tag', '키워드'], ['sel-ser', 'stack', '시리즈'], ['sel-merge', 'merge', '묶기']].concat(S.tab === 'cand' ? [['sel-keep', 'keep', '남기기']] : []).concat([['sel-del', 'trash', '삭제']]).map(([a, i, l]) => `<button type="button" data-a="${a}"${S.sel.size ? '' : ' disabled'}${a === 'sel-del' ? ' class="oc-del"' : ''}>${ic(i)}<span>${l}</span></button>`).join('')}</div></div>
+    <div class="oc-selbar"${S.selecting ? '' : ' hidden'}><b class="oc-sbn" title="고른 수">${S.sel.size}</b>
+      ${[['sel-all', ic('checks'), '전부 고르기'], ['sel-30', '<b class="oc-30">30</b>', '30개씩 더 고르기'], ['sel-none', ic('none'), '해제']].map(([a, h, l]) => `<button type="button" class="oc-sbs" data-a="${a}" aria-label="${l}" title="${l}">${h}</button>`).join('')}<i class="oc-sbd"></i>
+      ${[['sel-copy', 'copy', '복사'], ['sel-cat', 'folder', '분류'], ['sel-kw', 'tag', '키워드'], ['sel-ser', 'stack', '시리즈'], ['sel-merge', 'merge', '묶기']].concat(S.tab === 'cand' ? [['sel-keep', 'keep', '남기기']] : []).concat([['sel-del', 'trash', '삭제']]).map(([a, i, l]) => `<button type="button" class="oc-sba${a === 'sel-del' ? ' oc-del' : ''}" data-a="${a}"${S.sel.size ? '' : ' disabled'} aria-label="${l}" title="${l}">${ic(i)}</button>`).join('')}<i class="oc-sbd"></i>
+      <button type="button" class="oc-sbs" data-a="sel-close" aria-label="닫기" title="닫기">${ic('x')}</button></div>
     <div class="oc-sheet" hidden></div><div class="oc-toast" hidden></div>`;
     if (keep) $('.oc-toast', el).replaceWith(keep);   // 알림은 다시 그려도 그대로
     window.scrollTo(0, y);
@@ -455,8 +462,11 @@ async function copy(t) {
     ta.remove(); return ok;
 }
 const selList = () => { const order = ids(); const s = S.selOrder.filter(id => S.sel.has(id) && S.db.items[id]); order.forEach(id => { if (S.sel.has(id) && !s.includes(id)) s.push(id); }); return s; };
+// 지금 보이는 줄 전부 펼침/접힘
+const shown = () => S.tab === 'sim' ? (S.sim || []).flat() : /^(ser|gone)$/.test(S.tab) ? [] : ids().slice(0, S.lim);
+const allOpen = () => { const l = shown(); return l.length > 0 && l.every(id => S.open.has(id)); };
 function setSelecting(on) { S.selecting = on; if (!on) { S.sel.clear(); S.selOrder = []; } render(); }
-function toggleSel(id) { if (S.sel.has(id)) S.sel.delete(id); else { S.sel.add(id); S.selOrder.push(id); } const c = S.el && $(`.oc-it[data-id="${CSS.escape(id)}"]`, S.el); if (c) c.classList.toggle('sel', S.sel.has(id)); const h = S.el && $('.oc-sbh b', S.el); if (h) h.textContent = S.sel.size + '개 골랐어요'; $$('.oc-sbb button', S.el).forEach(b => { b.disabled = !S.sel.size; }); }
+function toggleSel(id) { if (S.sel.has(id)) S.sel.delete(id); else { S.sel.add(id); S.selOrder.push(id); } const c = S.el && $(`.oc-it[data-id="${CSS.escape(id)}"]`, S.el); if (c) c.classList.toggle('sel', S.sel.has(id)); const h = S.el && $('.oc-sbn', S.el); if (h) h.textContent = S.sel.size; $$('.oc-sba', S.el).forEach(b => { b.disabled = !S.sel.size; }); }
 
 /* ---------------- 묻는 창 (이름 넣기 · 확인) — 브라우저 prompt/confirm 대신 ---------------- */
 function pop(o) {
@@ -663,6 +673,7 @@ async function onAct(a, b, e) {
     if (a === 'cats') return catsSheet();
     if (a === 'kws') return kwsSheet();
     if (a === 'opt') return optSheet();
+    if (a === 'openall') { const l = shown(); if (!l.length) return; if (allOpen()) { l.forEach(id => { S.open.delete(id); S.info.delete(id); }); toast('전부 접었어요'); } else { l.forEach(id => S.open.add(id)); toast(`${l.length}개 펼쳤어요`); } return render(); }
     if (a === 'opt-wdel') { act('삭제 후보 글을 뺐어요', d => { const o = d.opt = Object.assign({ min: MIN0, words: [] }, d.opt); o.words = o.words.filter((x, i) => i !== +v); }); return optSheet(1); }
     if (a === 'sheet-x') return closeSheet();
     if (a === 'edit') { S.edit = v; S.open.add(v); redraw(v); const t = $('.oc-ta', S.el); if (t) { t.focus(); t.style.height = t.scrollHeight + 'px'; } return; }

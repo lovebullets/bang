@@ -228,3 +228,9 @@
 .oc-addn[hidden] { display: none; }
 .oc-addn { outline: none; transition: border-color .2s; }
 .oc-addn:focus { border-color: var(--color-primary); }
+
+/* 정보 줄 버튼: 수정만 글자 · 복사 · 바꿔 복사 · 삭제는 아이콘 · 하트 · 북마크는 오른쪽 끝 */
+.oc-acts .oc-ib { width: 28px; padding: 0; justify-content: center; }
+.oc-acts .oc-asp { flex: 1; }
+.oc-acts .oc-cph, .oc-acts .oc-cpb { border-color: transparent; background: none; margin: 0; animation: none; color: var(--color-font-sub); }
+.oc-acts .oc-cph.on { color: #e0587e; } .oc-acts .oc-cpb.on { color: var(--color-primary); }

@@ -253,7 +253,7 @@ function itemHtml(id, no) {
     const ed = S.edit === id;
     return `<div class="oc-it${S.open.has(id) || ed ? ' open' : ''}${S.sel.has(id) ? ' sel' : ''}" data-id="${id}">
         <div class="oc-row"><i class="oc-ck">${ic('check')}</i>${no ? `<i class="oc-no">${no}</i>` : ''}${ed ? `<textarea class="oc-ta" rows="6">${esc(it.t)}</textarea>` : `<p class="oc-tx">${mark(esc(it.t))}</p>`}
-        <span class="oc-rb"><button type="button" class="oc-cp" data-a="copy" data-v="${id}" aria-label="복사">${ic('copy')}</button>${S.open.has(id) && !ed ? `<button type="button" class="oc-cp oc-cpx" data-a="del" data-v="${id}" aria-label="삭제">${ic('trash')}</button><button type="button" class="oc-cp oc-cph${it.h ? ' on' : ''}" data-a="hrt" data-v="${id}" aria-label="하트">${ic('heart')}</button><button type="button" class="oc-cp oc-cpb${it.b ? ' on' : ''}" data-a="bmk" data-v="${id}" aria-label="북마크">${ic('bm')}</button>` : ''}</span></div>
+        <span class="oc-rb"><button type="button" class="oc-cp" data-a="copy" data-v="${id}" aria-label="복사">${ic('copy')}</button>${S.open.has(id) && !ed ? `<button type="button" class="oc-cp oc-cpx" data-a="del" data-v="${id}" aria-label="삭제">${ic('trash')}</button>` : ''}</span></div>
         ${ed ? `<div class="oc-eb"><button type="button" data-a="edit-save" data-v="${id}">저장</button><button type="button" data-a="edit-x">취소</button></div>` : ''}
         <div class="oc-sub">${sub.join('<i class="oc-dot">·</i>')}</div></div>` + (S.info.has(id) && !ed ? infoHtml(id) : '');
 }
@@ -272,7 +272,7 @@ function infoHtml(id) {
     const opt = (v, l, on) => `<option value="${esc(v)}"${on ? ' selected' : ''}>${esc(l)}</option>`;
     const src = it.src.slice().sort((a, b) => (b[1] > a[1] ? 1 : -1)), more = S.info.more === id;
     return `<div class="oc-info" data-id="${id}">
-        <div class="oc-acts"><button type="button" data-a="edit" data-v="${id}">${ic('edit')}수정</button><button type="button" data-a="copy" data-v="${id}">${ic('copy')}복사</button>${canSwap(it.t) ? `<button type="button" data-a="copy-swap" data-v="${id}" title="NPC ↔ PC · {{char}} ↔ {{user}} 바꿔서 복사">${ic('swap')}바꿔 복사</button>` : ''}${w ? `<button type="button" data-a="keep" data-v="${id}">${ic('keep')}남기기</button>` : ''}<button type="button" class="oc-del" data-a="del" data-v="${id}">${ic('trash')}삭제</button></div>
+        <div class="oc-acts"><button type="button" data-a="edit" data-v="${id}">${ic('edit')}수정</button><button type="button" class="oc-ib" data-a="copy" data-v="${id}" aria-label="복사" title="복사">${ic('copy')}</button>${canSwap(it.t) ? `<button type="button" class="oc-ib" data-a="copy-swap" data-v="${id}" aria-label="바꿔 복사" title="NPC ↔ PC · {{char}} ↔ {{user}} 바꿔서 복사">${ic('swap')}</button>` : ''}<button type="button" class="oc-ib oc-del" data-a="del" data-v="${id}" aria-label="삭제" title="삭제">${ic('trash')}</button>${w ? `<button type="button" data-a="keep" data-v="${id}">${ic('keep')}남기기</button>` : ''}<span class="oc-asp"></span><button type="button" class="oc-ib oc-cph${it.h ? ' on' : ''}" data-a="hrt" data-v="${id}" aria-label="하트" title="하트">${ic('heart')}</button><button type="button" class="oc-ib oc-cpb${it.b ? ' on' : ''}" data-a="bmk" data-v="${id}" aria-label="북마크" title="북마크">${ic('bm')}</button></div>
         <label class="oc-f"><span>분류</span><select data-f="cat">${opt('', '미분류', !catOf(it.c))}${db.cats.map(c => opt(c.id, c.name, it.c === c.id)).join('')}${opt('+', '+ 새 분류…')}</select></label>
         <label class="oc-f"><span>시리즈</span><select data-f="ser">${opt('', '없음', !serOf(it))}${db.sers.map(s => opt(s.id, s.name, it.se === s.id)).join('')}${opt('+', '+ 새 시리즈…')}</select></label>
         <div class="oc-f"><span>키워드</span><div class="oc-kc">${kwOf(it).map(k => `<span class="oc-chip${(it.kw || []).includes(k.id) ? '' : ' auto'}">#${esc(k.name)}${(it.kw || []).includes(k.id) ? `<button type="button" data-a="kwx" data-v="${k.id}" aria-label="빼기">${ic('x')}</button>` : ''}</span>`).join('')}<input data-f="kw" placeholder="+ 키워드" enterkeyhint="done" autocomplete="off" list="oc-kwl"></div></div>
@@ -333,10 +333,10 @@ function bodyHtml() {
 }
 function aiHtml() {
     const a = S.ai; if (!a) return '';
-    if (a.wait) return `<div class="oc-ai">${ic('ai')}<span>AI 가 분류하는 중… (1~3분)</span></div>`;
-    if (a.err) return `<div class="oc-ai err">${ic('ai')}<span>AI 분류 실패 · ${esc(a.err)}</span><button type="button" data-a="ai-x">닫기</button></div>`;
+    if (a.wait) return `<div class="oc-ib">${ic('ai')}<span>AI 가 분류하는 중… (1~3분)</span></div>`;
+    if (a.err) return `<div class="oc-ib err">${ic('ai')}<span>AI 분류 실패 · ${esc(a.err)}</span><button type="button" data-a="ai-x">닫기</button></div>`;
     const n = (a.cats || []).reduce((s, c) => s + (c.ids || []).length, 0);
-    return `<div class="oc-ai">${ic('ai')}<span>AI 제안 · 분류 ${(a.cats || []).length}개 (${n}개 글)${(a.junk || []).length ? ` · 삭제 후보 ${a.junk.length}개` : ''}<small>${(a.cats || []).map(c => S.db.cats.some(x => low(x.name) === low(c.name)) ? esc(c.name) : `<b class="oc-new">새</b>${esc(c.name)}`).join(' · ')}</small></span><button type="button" class="on" data-a="ai-ok">적용</button><button type="button" data-a="ai-x">버리기</button></div>`;
+    return `<div class="oc-ib">${ic('ai')}<span>AI 제안 · 분류 ${(a.cats || []).length}개 (${n}개 글)${(a.junk || []).length ? ` · 삭제 후보 ${a.junk.length}개` : ''}<small>${(a.cats || []).map(c => S.db.cats.some(x => low(x.name) === low(c.name)) ? esc(c.name) : `<b class="oc-new">새</b>${esc(c.name)}`).join(' · ')}</small></span><button type="button" class="on" data-a="ai-ok">적용</button><button type="button" data-a="ai-x">버리기</button></div>`;
 }
 function render() {
     const el = S.el; if (!el || !el.isConnected) return;

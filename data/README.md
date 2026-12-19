@@ -45,6 +45,19 @@
 
 사진은 `data/images/…` 로 가리키면 화면이 풀어서 보여 줌 (바깥 주소는 vault.yml 이 받아서 옮김).
 
+## trash.json — 공통 휴지통 (trash.js · #trash · white 도 같은 형식으로 자기 data/trash.json)
+```json
+{ "items": [ {
+  "id": "t…", "del": "2026-12-19T…Z",   // 지운 시각 (30일 뒤 완전히 지움)
+  "kind": "글",                          // 글 · 메시지 · 메모 · 장보기 …
+  "title": "…", "text": "…",             // 목록에 보일 것 (4000자까지)
+  "path": "data/posts.json", "key": "posts",   // 되살릴 파일 · 그 안 배열 ('a.b' = 안쪽)
+  "item": { … },                         // 지운 줄 그대로
+  "files": ["data/post/…txt"],           // (선택) 완전히 지울 때 같이 지울 파일
+  "href": "#trash=t…"                    // (선택) 보기 주소
+} ] }
+```
+
 ## caveduck/ooc.json — OOC 서랍 (ooc.js · #ooc)
 김민정 인풋 중 `OOC:` 로 시작하는 지시 (`[OOC: …]` `(ooc: …)` 괄호 안 · 줄 첫머리 `OOC: …` · 대소문자 무시)
 - `{ v:1, items:{ <id>: 글 }, alias:{ <id>: 묶인 id }, gone:{ <id>: {t, d} 또는 1 }, rooms:{ "b:<방>" | "w:<MAIN 방>": 이름 }, cats:[{id, name}], kws:[{id, name, w:[같이 볼 낱말]}], sers:[{id, name, ids:[순서]}], scan:{ "b:<방>": {<YYYY-MM>: 달 요약} } }`

@@ -6,6 +6,7 @@ GitHub Pages 정적 사이트 (lovebullets.github.io/bang). 빌드·테스트 �
 - **두 화면**: `index.html` = 뱅.love 첫 화면 (누구나 보는 공개 전시 · 비밀번호/토큰 없음 · 아직 빈 자리, 디자인은 나중) · `bunny/index.html` = 뱅.love/bunny 관리 화면 (비밀번호 → 전부 보기 · 토큰 있으면 쓰기)
   - bunny 는 `<base href="../">` 로 루트 파일(`script.js` 등)을 그대로 씀 · `href="#…"` 은 bunny 안 해시로 바꿔 주는 코드가 bunny/index.html 머리에 · 예전 주소 뱅.love/#… 는 bunny/#… 로 넘김
 - **공통 엔진 (bang · white 같이 씀 — 여기 하나 고치면 white 글 · 갤러리 카테고리도 같이 바뀜)**
+  - **규칙: 두 사이트에 같은 기능을 넣거나 고칠 땐 묻지 말고 공통 엔진(bang 파일 하나)으로 만들고 양쪽에서 불러 씀** (복사본 금지 · 예: 휴지통 trash.js · 케덕 kit.js)
   - `shell.js` = 관리 화면 뼈대 HTML · CSS 목록 · 스크립트 순서 · **버전(?v=)은 shell.js 의 `V` 에서만 올림** (bunny/index.html · white frame.html 은 shell.js 를 늘 새로 부름)
   - `kinds.js` = **카테고리 양식 한 곳** (목록 모양: 웹진 · 리스트 · 포스터(갤러리형) … · 사진 갤러리: 데일리 캡처 · 격자 · 벽돌 / 글쓰기 형식) → 새 양식은 여기 한 줄 + 그리는 곳 (파일 맨 위 설명)
   - 다른 사이트가 부를 때 `window.BANG_SITE = { owner, repo, tokenKey, imgPre, pre, name, embed, pages, onCats }` (ghdb · gallery · script 가 이걸로 저장소 · 토큰 · 사진 저장소 바꿈). white: `category/board/frame.html` 이 뱅.love/shell.js 를 부름 · 데이터는 white 저장소 (`data/posts.json` · `data/post/` · `data/gallery/` · 사진 `usagiarchiving/white-img-N`)
@@ -15,7 +16,7 @@ GitHub Pages 정적 사이트 (lovebullets.github.io/bang). 빌드·테스트 �
   - 웹앱 아이콘: `#cats` 맨 위 '바꾸기' = 기본 (`bunny/icon.png` · 공개 파일 · data/ 밖) · **카테고리별** = 각 줄 옵션의 아이콘 · 앱 이름 → `bunny/icons/<id>-*.jpg` + posts.json boards[].app `{icon,name}` · 화면 바뀔 때 `appIdentity` 가 apple-touch-icon · 앱 이름 바꿈 (아이폰 '홈 화면에 추가' 때 그 카테고리 것) · manifest 링크는 뺌 (있으면 아이폰이 카테고리별 아이콘 무시)
   - white 에서 부를 땐 같은 줄이 white site.json categories[].icon/app 로 (setCats · `data/images/appicons/`)
   - 카테고리 숨김(👁) = posts.json boards[].hide (사이드바에서 빠짐)
-  - **글 휴지통** (`#trash` · `#trash=<id>` 보기): 글 삭제 = posts.json `trash[]` 로 옮김 (del 시각 · 본문 파일은 그대로) → 30일 지나면(열 때 autoPurge) 또는 비우기 · 완전히 지우기 때 본문 파일까지 지움 · 되살리기 = posts 로 돌려놓음 · 사이드바 '휴지통'(있을 때만) · white 안에선 떠 있는 툴바 휴지통 아이콘 · 갤러리는 원래 자기 휴지통
+  - **휴지통 = 공통 엔진 `trash.js`** (bang · white 같이): 지운 줄을 통째로 그 사이트 `data/trash.json` 에 맡김 (형식 data/README.md) → `#trash` 에서 종류별(글 · 메시지 · 메모 · 장보기 …) 보기 · 되살리기(원래 파일 path · 배열 key 로) · 완전히 지우기 · 30일 지나면(열 때 autoPurge) 같이 맡긴 파일(files · 글 본문)까지 지움 · 글 삭제 = 지우는 커밋에 `part()` 같이 · 다른 화면은 지운 뒤 `import('https://xn--oi3b.love/trash.js?v=1').then(T => T.keep([...]))` · 사이드바 '휴지통'(있을 때만) · white = 사이드 도구 휴지통 → `board/?b=trash` · 예전 posts.json trash[] 는 열 때 옮김 · 갤러리 · OOC 는 원래 자기 휴지통
   - 사이트 기본 설정(제목 · 소개 · 메뉴)은 `bunny/index.html` 의 `SITE` · 카테고리별 목록 모양은 `#cats` 에서 (posts.json boards[].style · 양식 목록은 `kinds.js` · 글 ↔ 갤러리 언제든 바꿈, 글·사진은 그대로)
   - 카테고리 이름은 겹치면 저장 안 됨 (하위 포함)
 - `gallery.js` `gallery.css` — 사진 갤러리 카테고리 (style `ph-cap` 캡처 달력 · `ph-grid` 격자 · `ph-wall` 벽돌) · 목록 `data/gallery/` (형식은 data/README.md) · 사진 파일은 **따로 둔 공개 저장소 `lovebullets/bang-img-1`**(900MB 차면 -2, -3 … 사용자가 README 넣어 만들어야 함)

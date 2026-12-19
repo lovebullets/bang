@@ -202,7 +202,7 @@ async function mainSigs(onProg) {
     if (!top) return (MAINS = new Set());
     const room = (await r.readJSON(b + top[0] + '.json', {})) || {};
     const key = top[0] + '|' + JSON.stringify(room.months || {}) + '|' + (Array.isArray(room.turns) ? room.turns.length : '');
-    try { const c = JSON.parse(localStorage.getItem('bang_main_sigs') || 'null'); if (c && c.k === key) return (MAINS = new Set(c.h)); } catch (e) {}
+    try { const c = JSON.parse(localStorage.getItem('bang_main_sigs') || 'null'); if (c && c.k === key && c.g) { MAING = c.g; return (MAINS = new Set(c.h)); } } catch (e) {}
     let turns = Array.isArray(room.turns) ? room.turns : [];
     const ms = Object.keys(room.months || {});
     for (let i = 0; i < ms.length; i++) {
@@ -210,9 +210,33 @@ async function mainSigs(onProg) {
         const d = await r.readJSON(b + top[0] + '/' + ms[i] + '.json', { turns: [] });
         turns = turns.concat((d && d.turns) || []);
     }
-    const h = [...new Set(turns.map(hOf).filter(Boolean))];
-    try { localStorage.setItem('bang_main_sigs', JSON.stringify({ k: key, h })); } catch (e) {}
+    const h = [...new Set(turns.map(hOf).filter(Boolean))], g = [...new Set(turns.map(gOf).filter(Boolean))];
+    try { localStorage.setItem('bang_main_sigs', JSON.stringify({ k: key, h, g })); } catch (e) {}
+    MAING = g;
     return (MAINS = new Set(h));
+}
+/* 북마클릿 3 (새 턴만) 이 '이미 있는 턴'을 알게: 저장 뒤 이 방 턴 전부 (드림홈은 + 메인) 의 지문을 북마클릿 해시(grab.js hash)로 돌려줌
+   → 케덕 이 기기 localStorage 에만 기억 (저장소엔 아무것도 더 안 씀) */
+function gsh(str) { let h1 = 0x811c9dc5, h2 = 5381; for (let i = 0; i < str.length; i++) { const c = str.charCodeAt(i); h1 = Math.imul(h1 ^ c, 16777619); h2 = (Math.imul(h2, 33) + c) | 0; } return (h1 >>> 0).toString(36) + (h2 >>> 0).toString(36); }
+const gOf = t => { const g = sigOf(t); return g ? gsh(g) : ''; };
+let MAING = null;
+async function knownOf(uuid, onProg) {
+    const repo = await R(), out = new Set();
+    const room = (await repo.readJSON(roomPath(uuid), {}).catch(() => ({}))) || {};
+    let turns = Array.isArray(room.turns) ? room.turns : [];
+    const ms = Object.keys(room.months || {});
+    for (let i = 0; i < ms.length; i++) {
+        if (onProg) onProg(`이미 있는 턴 기억시키는 중 ${i + 1}/${ms.length}`);
+        const d = await repo.readJSON(monthPath(uuid, ms[i]), { turns: [] }).catch(() => null);
+        turns = turns.concat((d && d.turns) || []);
+    }
+    turns.forEach(t => { const g = gOf(t); if (g) out.add(g); });
+    if (!SRC && !HOST) {
+        if (!MAING) try { const c = JSON.parse(localStorage.getItem('bang_main_sigs') || 'null'); if (c && c.g) MAING = c.g; } catch (e) {}
+        if (!MAING) { MAINS = null; await mainSigs(onProg).catch(() => {}); }
+        (MAING || []).forEach(g => out.add(g));
+    }
+    return [...out];
 }
 async function extSigs(uuid, onProg) {
     const o = new Set(await mainSigs(onProg));
@@ -355,6 +379,7 @@ function listen() {
         try {
             const pk = await branchOf(e.data);
             const r = await save(pk, msg => { reply({ type: 'cvd-progress', msg }); note(msg); ld.querySelector('span').textContent = msg; });
+            if (e.data.want || e.data.mode === 'new') try { r.known = await knownOf(pk.uuid, msg => { reply({ type: 'cvd-progress', msg }); note(msg); }); } catch (er) {}   // 북마클릿 3: 이 방 이미 있는 턴 지문
             reply(Object.assign({ type: 'cvd-saved' }, r));
             note(`저장했어요 · 새로 ${r.added}턴${r.changed ? ` · 바뀐 ${r.changed}턴` : ''} · 중복 ${r.same}턴${r.dup ? ` · 글이 같은 ${r.dup}턴은 하나로` : ''}${r.ext ? ` · 메인 · 다른 방과 겹쳐서 뺀 ${r.ext}턴` : ''}${r.ooc ? ` · OOC 서랍에 ${r.ooc}개` : ''}`);
             if (!SRC && !FIX && !HOST) location.hash = 'inbox/' + pk.uuid;   // 받은 방 → 미분류함에서 바로 묶기

@@ -804,6 +804,7 @@ async function render() {
     else { let base = 0; Object.keys(st.data.months || {}).sort().forEach(m => { const ts = st.mt[m]; if (ts) ts.slice().sort((a, b) => tKey(a) < tKey(b) ? -1 : 1).forEach((t, i) => tno.set(String(t.id), base + i + 1)); base += ts ? ts.length : ((st.data.months[m] || {}).count || 0); }); }
     const noB = t => tno.has(String(t.id)) ? `<button class="cv-tno" data-act="tno" data-v="${esc(t.id)}" aria-label="${tno.get(String(t.id))}번째 턴 · 원문 복사">#${tno.get(String(t.id))}</button>` : '';
     const tools = (t, hasA) => `<button class="cv-plc" data-act="plain-t" data-v="${esc(t.id)}" aria-label="따옴표 없는 줄 대사로 바꾸기 (이 턴 · 그 날 · 그 달 · 에피소드)">따옴표 없어도 대사</button>`
+        + (plainLast(t.id) ? `<button class="cv-plc cv-plx" data-act="plain-undo" aria-label="방금 대사로 바꾼 것 취소">${IC_UNDO}취소</button>` : '')
         + (BAR.mem ? `<button class="cv-ic cv-tmem${tmemOn(t.id) ? ' on' : ''}" data-act="tmem" data-v="${esc(t.id)}" aria-label="이 턴 시온 기억에">${SVG.mem}</button>` : '')
         + `<button class="cv-ic cv-heart${hearts[t.id] ? ' on' : ''}" data-act="heart" data-v="${esc(t.id)}" aria-label="하트">${SVG.heart}</button>`
         + `<button class="cv-ic cv-del" data-act="del-turn" data-v="${esc(t.id)}" aria-label="이 턴 지우기">${SVG.trash}</button>`;
@@ -909,10 +910,20 @@ async function plainConv(tid, btn) {
     if (!ch.length) return note('바꿀 줄이 없어요 (따옴표 없는 줄 없음)');
     const put = async (c, msg) => { await saveTexts(c, msg); const y = window.scrollY; await render(); window.scrollTo(0, y); };
     await work(btn, '대사로 바꾸는 중…', async () => {
+        PLAST = { tid: String(tid), h: null };   // 누른 턴 옆에 '취소' (되돌리기 시간 놓쳐도)
         await put(ch, '케덕 백업: 대사로');
         popRec(`대사로 · ${ch.length}곳`, () => put(old, '케덕 백업: 대사로 되돌림'), () => put(ch, '케덕 백업: 대사로'));
         note(`따옴표 없는 줄을 대사로 바꿨어요 · ${ch.length}곳`);
+        PLAST.h = POPH.back[POPH.back.length - 1];
     });
+}
+let PLAST = null;
+const plainLast = id => PLAST && PLAST.tid === String(id) && (!PLAST.h || POPH.back.includes(PLAST.h));
+// '취소': 그 기록만 되돌림 (뒤에 다른 걸 했어도)
+async function plainUndo(btn) {
+    const h = PLAST && PLAST.h; PLAST = null; if (!h) return;
+    const i = POPH.back.indexOf(h); if (i < 0) return note('이미 되돌렸어요');
+    await work(btn, '되돌리는 중…', async () => { await h.undo(); POPH.back.splice(i, 1); POPH.fwd.push(h); note('되돌렸어요 · ' + h.label); window.dispatchEvent(new CustomEvent('bang-hist')); });
 }
 // 한 일 → 아래 잠깐 '되돌리기 · 다시하기' (드래그 바 · 툴바와 같은 기록)
 function undoToast(label) { undoBar(root, POPH, label); }
@@ -1277,6 +1288,7 @@ function toolsHtml() {
     const h = Object.keys(st.data.hearts || {}).length, e = (st.data.eps || []).length;
     return `<div class="cv-tools">
         <form class="cv-search" data-form="search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg><input id="cv-q" type="search" enterkeyhint="search" autocomplete="off" placeholder="이 방 전체에서 찾기" value="${esc(st.q || '')}"></form>
+        <div class="cv-hbar">${hbarHtml()}</div>
         <div class="cv-pills">
             <button class="${st.pane === 'heart' ? 'on' : ''}" data-act="pane" data-v="heart"><span class="cv-hp">${SVG.heart}</span>${h}</button>
             <button class="${st.pane === 'ep' ? 'on' : ''}" data-act="pane" data-v="ep">에피소드 ${e}</button>
@@ -1284,6 +1296,12 @@ function toolsHtml() {
         </div>
         <div class="cv-pane">${paneHtml()}</div></div>`;
 }
+// 찾기 밑 작은 되돌리기 · 다시하기 (이 화면에서 한 큰 작업 전부 · 8초 지나도 언제든)
+function hbarHtml() {
+    const b = POPH.back[POPH.back.length - 1], f = POPH.fwd[POPH.fwd.length - 1];
+    return `<button type="button" data-act="pundo"${b ? '' : ' disabled'} aria-label="되돌리기${b ? ' · ' + esc(b.label) : ''}" title="되돌리기${b ? ' · ' + esc(b.label) : ''}">${IC_UNDO}</button><button type="button" data-act="predo"${f ? '' : ' disabled'} aria-label="다시하기" title="다시하기${f ? ' · ' + esc(f.label) : ''}">${IC_REDO}</button>${b ? `<span>${esc(b.label)}</span>` : ''}`;
+}
+window.addEventListener('bang-hist', () => { const h = root && root.querySelector('.cv-hbar'); if (h) h.innerHTML = hbarHtml(); });
 function hitHtml(id, d, body) { return `<button class="cv-hit" data-act="jump" data-v="${esc(id)}"><i>${esc(d && d !== '날짜 없음' ? kDate(d) : '')}</i><span>${body}</span></button>`; }
 function paneHtml() {
     if (st.pane === 'search') {
@@ -3219,6 +3237,7 @@ export function init(opt) {
         if (a === 'tno') { const t = st.data.turns.find(x => String(x.id) === b.dataset.v); if (!t) return; const no = (b.dataset.lbl || b.textContent).replace(/\D/g, ''), ok = await copy(JSON.stringify({ id: t.id, at: t.at, edit: t.edit, data: t.data }, null, 1)); flashBtn(b, ok); return note(ok ? `${no}번째 턴 원문 복사했어요 · Claude 한테 붙여넣기` : '복사가 안 됐어요'); }
         if (a === 'heart') { const id = b.dataset.v; return work(b, '저장 중…', async () => { await toggleHeart(id); popRec('하트', () => toggleHeart(id), () => toggleHeart(id)); }); }
         if (a === 'plain-t') return plainConv(b.dataset.v, b);
+        if (a === 'plain-undo') return plainUndo(b);
         if (a === 'tplain') { const x = st.tsel || st.sl; if (!x) return note('턴 안의 글을 고르거나 줄을 눌러요'); popDone && st.tsel && popDone(); return plainConv(x.key.split('|')[0], b); }
         if (a === 'dup') return dupClean();
         if (a === 'pane') {

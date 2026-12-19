@@ -196,7 +196,7 @@ const serOf = it => it.se && S.db.sers.find(s => s.id === it.se);
 const DATE = /\d{4}\s*[.\-/년]\s*\d{1,2}\s*[.\-/월]\s*\d{1,2}|\d{1,2}\s*월\s*\d{1,2}\s*일|[월화수목금토일]요일/;
 // 설정 (db.opt · 기기 사이 같이): min = 이 글자 수 이하면 삭제 후보 · words = 이 글이 들어가면 삭제 후보
 const MIN0 = 43;
-const opt = () => Object.assign({ min: MIN0, words: [] }, S.db.opt || {});
+const opt = () => Object.assign({ min: MIN0, words: [], sim: 20 }, S.db.opt || {});
 function why(it) {
     if (it.keep || it.m) return ''; const c = core(it.t), r = [], o = opt(), lc = low(c);
     if (it.j) r.push('AI'); if (o.min > 0 && c.length <= o.min) r.push('짧음'); if (DATE.test(c)) r.push('날짜');
@@ -227,16 +227,14 @@ function ids() {
     return a;
 }
 
-/* 비슷한 것: 글자 세 개씩 겹치는 정도 (0.6 이상) → 무리 */
+/* 비슷한 것: 띄어쓰기 빼고 같은 글 · 또는 같은 글자가 N자(설정 · 기본 20자) 넘게 이어서 겹치면 한 무리 */
+const SIM0 = 20;
 function similar() {
-    const db = S.db, all = Object.keys(db.items), G = new Map(), gs = {};
-    all.forEach(id => { const s = key(db.items[id].t).replace(/\s/g, ''), set = new Set(); for (let i = 0; i + 3 <= s.length; i++) set.add(s.slice(i, i + 3)); gs[id] = set; set.forEach(g => { if (!G.has(g)) G.set(g, []); G.get(g).push(id); }); });
+    const db = S.db, all = Object.keys(db.items), N = Math.max(4, opt().sim || SIM0), G = new Map();
+    all.forEach(id => { const s = key(db.items[id].t).replace(/\s/g, ''), seen = new Set(['=' + s]);   // 띄어쓰기만 다르고 같은 글 = 길이 상관없이 한 무리
+        if (!G.has('=' + s)) G.set('=' + s, []); G.get('=' + s).push(id); for (let i = 0; i + N <= s.length; i++) { const g = s.slice(i, i + N); if (seen.has(g)) continue; seen.add(g); if (!G.has(g)) G.set(g, []); G.get(g).push(id); } });
     const par = {}; const f = x => par[x] == null || par[x] === x ? x : (par[x] = f(par[x]));
-    all.forEach(id => {
-        const cnt = new Map(), mine = gs[id];
-        mine.forEach(g => { const l = G.get(g); if (l.length > 300) return; l.forEach(o => { if (o > id) cnt.set(o, (cnt.get(o) || 0) + 1); }); });
-        cnt.forEach((c, o) => { const u = mine.size + gs[o].size - c; if (u && c / u >= 0.6) par[f(o)] = f(id); });
-    });
+    G.forEach(l => { if (l.length < 2 || l.length > 300) return; const r = f(l[0]); par[r] = r; l.slice(1).forEach(o => { const ro = f(o); if (ro !== f(l[0])) par[ro] = f(l[0]); }); });
     const grp = {};
     all.forEach(id => { if (par[id] == null) return; const r = f(id); (grp[r] = grp[r] || new Set()).add(id).add(r); });
     return Object.values(grp).map(s => [...s].sort((x, y) => db.items[y].n - db.items[x].n)).filter(g => g.length > 1).sort((a, b) => b.length - a.length);
@@ -321,7 +319,7 @@ function bodyHtml() {
     if (t === 'sim') {
         S.sim = S.sim || similar();
         if (!S.sim.length) return '<p class="oc-empty">비슷한 것끼리 묶을 게 없어요</p>';
-        return '<p class="oc-hint">글자가 60% 넘게 겹치는 것끼리 · 하나로 묶으면 위(많이 쓴 것)가 남고 나머지는 그 아래 \'같이 묶은 글\'로 · 횟수는 합쳐요</p>' +
+        return '<p class="oc-hint">띄어쓰기만 다른 같은 글 · 같은 글이 ' + Math.max(4, opt().sim || SIM0) + '자 넘게 이어서 겹치는 것끼리 (설정에서 바꿈) · 하나로 묶으면 위(많이 쓴 것)가 남고 나머지는 그 아래 \'같이 묶은 글\'로 · 횟수는 합쳐요</p>' +
             S.sim.map((g, i) => `<section class="oc-sg"><header><b>비슷한 것 ${g.length}개</b><button type="button" data-a="sim-merge" data-v="${i}">${ic('merge')}하나로 묶기</button></header>${g.map(id => itemHtml(id)).join('')}</section>`).join('');
     }
     const a = ids();
@@ -531,6 +529,8 @@ function optSheet(q) {
     const o = opt();
     sheet(`<h3>설정</h3><p class="oc-hint">삭제 후보는 확인만 하는 곳이에요 (자동으로 안 지워요) · '남기기' 한 건 빠져요</p>
         <form class="oc-er oc-cr" data-f="opt-min"><span class="oc-ol">글자 수</span><input type="number" inputmode="numeric" min="0" max="500" value="${o.min}"><span class="oc-ol">자 이하 = 삭제 후보</span><button type="submit">저장</button></form>
+        <p class="oc-hint" style="margin-top:14px">비슷한 것: 띄어쓰기만 다르면 늘 한 무리 · 그 밖엔 같은 글이 이만큼 이어서 겹치면</p>
+        <form class="oc-er oc-cr" data-f="opt-sim"><span class="oc-ol">글자 수</span><input type="number" inputmode="numeric" min="4" max="500" value="${o.sim}"><span class="oc-ol">자 넘게 겹침</span><button type="submit">저장</button></form>
         <p class="oc-hint" style="margin-top:14px">이 글이 들어가면 삭제 후보 (대소문자 같게)</p>` +
         o.words.map((w, i) => `<div class="oc-er oc-cr"><input value="${esc(w)}" readonly><button type="button" class="oc-del" data-a="opt-wdel" data-v="${i}" aria-label="지우기">${ic('trash')}</button></div>`).join('') +
         `<form class="oc-er oc-cr" data-f="opt-word"><input placeholder="예: 날씨, 오늘은" enterkeyhint="done"><button type="submit">추가</button></form><button type="button" class="oc-shx" data-a="sheet-x">닫기</button>`, q);
@@ -895,6 +895,7 @@ function onSubmit(e) {
         if (S.db.kws.some(k => low(k.name) === low(n))) return toast('같은 키워드가 있어요');
         act(`#${n} 키워드를 만들었어요`, d => { d.kws.push({ id: uid('k'), name: n, w: [...new Set(w.split(/[,，、]/).map(x => x.trim()).filter(Boolean))] }); }); return kwsSheet();
     }
+    if (f === 'opt-sim') { const n = Math.max(4, Math.min(500, parseInt($('input', e.target).value, 10) || SIM0)); act(`${n}자 넘게 겹치면 비슷한 것`, d => { d.opt = Object.assign({ min: MIN0, words: [] }, d.opt, { sim: n }); }); S.sim = null; return optSheet(1); }
     if (f === 'opt-min') { const n = Math.max(0, Math.min(500, parseInt($('input', e.target).value, 10) || 0)); act(`${n}자 이하를 삭제 후보로`, d => { d.opt = Object.assign({ min: MIN0, words: [] }, d.opt, { min: n }); }); return optSheet(1); }
     if (f === 'opt-word') { const w = $('input', e.target).value.trim(); if (!w) return; if (opt().words.some(x => low(x) === low(w))) return toast('이미 있어요'); act(`'${w}' 들어간 것 삭제 후보로`, d => { const o = d.opt = Object.assign({ min: MIN0, words: [] }, d.opt); o.words = o.words.concat(w); }); return optSheet(1); }
     if (f === 'pick-new') { const n = $('input', e.target).value.trim(); if (n) doPick(e.target.dataset.k, '', n); }

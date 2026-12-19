@@ -135,7 +135,7 @@ html.gl-sel-on .top-btn { display: none !important; }
 @media (min-width: 700px) { .gl-sh { border-radius: 16px; } }
 .gl-sh h3 { margin: 0 0 4px; font-size: 16px; font-weight: 700; }
 .gl-sh-sub { margin: 0 0 14px; font-size: 11.5px; color: var(--color-font-sub); line-height: 1.6; }
-.gl-sh input[type="date"], .gl-sh input[type="time"], .gl-tform input, .gl-sh > input { display: block; width: 100%; height: 40px; margin: 0 0 8px; padding: 0 12px; border: var(--border-solid); border-radius: 10px; background: var(--color-bg); color: var(--color-font); font: inherit; font-size: 16px; box-sizing: border-box; }
+.gl-sh input[type="date"], .gl-sh input[type="time"], .gl-tform input, .gl-sh > input { display: block; width: 100%; height: 40px; margin: 0 0 8px; padding: 0 12px; border: var(--border-solid); border-radius: 10px; background: var(--color-bg); color: var(--color-font); font: inherit; font-size: inherit; box-sizing: border-box; }
 .gl-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
 .gl-tform { display: flex; gap: 6px; }
 .gl-tform input { flex: 1; margin: 0; }
@@ -181,7 +181,7 @@ html.gl-sel-on .top-btn { display: none !important; }
 .gu-f { display: flex; align-items: center; gap: 10px; padding: 12px 0; border-bottom: 1px dashed var(--gu-line); }
 .gu-f:first-of-type { margin-top: 10px; }
 .gu-l { flex: none; width: 52px; font-size: 12px; letter-spacing: .25em; color: #6f646a; }
-.gu-f select, .gu-f input:not([type]), .gu-f input[type="text"] { flex: 1; min-width: 0; height: 42px; padding: 0 12px; border: 1px solid #DCD6D9; border-radius: 4px; background: #fff; color: #3a3036; font: inherit; font-size: 16px; box-sizing: border-box; }
+.gu-f select, .gu-f input:not([type]), .gu-f input[type="text"] { flex: 1; min-width: 0; height: 42px; padding: 0 12px; border: 1px solid #DCD6D9; border-radius: 4px; background: #fff; color: #3a3036; font: inherit; font-size: inherit; box-sizing: border-box; }
 .gu-f input::placeholder { color: #B9B1B5; }
 .gu-pill { flex: none; display: inline-flex; align-items: center; gap: 4px; height: 38px; padding: 0 14px; border: 1px solid var(--gu-line); border-radius: 3px; font-size: 12.5px; color: #6f646a; cursor: pointer; }
 .gu-pill input { margin: 0; accent-color: #D68BA7; }

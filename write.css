@@ -107,7 +107,7 @@ html[data-theme="dark"] .wr-tb button { color: #d1d1d6; }
 
 /* 본문 · 미리보기 */
 .wr-body { display: grid; grid-template-columns: 1fr; gap: 28px; }
-.wr-ta { display: block; width: 100%; min-height: 45vh; border: 0; outline: 0; resize: none; background: none; font-size: 16px; line-height: 1.85; overflow: hidden; white-space: pre-wrap; word-break: keep-all; overflow-wrap: anywhere; }
+.wr-ta { display: block; width: 100%; min-height: 45vh; border: 0; outline: 0; resize: none; background: none; font-size: 15px; line-height: 1.85; overflow: hidden; white-space: pre-wrap; word-break: keep-all; overflow-wrap: anywhere; }
 .wr.html .wr-ta { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px; line-height: 1.6; }
 .wr-prev { min-width: 0; padding: 4px 2px 40px; }
 .wr.phone .wr-prev { width: 390px; max-width: 100%; justify-self: center; padding: 18px 16px 40px; border-radius: 28px; box-shadow: 0 0 0 8px #f2f2f4, 0 0 0 9px #e0e0e5; }
@@ -178,7 +178,7 @@ html[data-theme="dark"] .wr-helpbox { color: #d1d1d6; } html[data-theme="dark"] 
     .wr-tb button { min-width: 38px; height: 38px; padding: 0 7px; font-size: 12.5px; }
     .wr-live span { display: none; } .wr-live { padding: 0 10px !important; }
     .wr-help { margin-left: 0; }
-    .wr-ta { font-size: 16px; line-height: 1.8; }
+    .wr-ta { font-size: 15px; line-height: 1.8; }
     .wr-bar { width: calc(100% - 20px); bottom: calc(10px + env(safe-area-inset-bottom)); gap: 6px; padding: 6px 6px 6px 16px; }
     .wr-cnt { display: none; }
     .wr-cancel { padding: 9px 8px !important; font-size: 13px; }
@@ -190,11 +190,11 @@ html[data-theme="dark"] .wr-helpbox { color: #d1d1d6; } html[data-theme="dark"] 
 .wr [hidden] { display: none !important; }
 .wr .wr-title { font-size: 34px; font-weight: 500; }
 .wr .wr-sum { font-size: 15px; }
-.wr .wr-ta { font-size: 16px; }
+.wr .wr-ta { font-size: 15px; }
 .wr.html .wr-ta { font-size: 13px; }
 @media (max-width: 700px) {
     .wr .wr-title { font-size: 24px; }
-    .wr .wr-sum, .wr .wr-ta, .wr.html .wr-ta, .wr select, .wr input { font-size: 16px; }
+    .wr .wr-sum { font-size: 14px; } .wr .wr-ta { font-size: 15px; } .wr.html .wr-ta { font-size: 13px; } .wr select, .wr input { font-size: 14px; }   /* 글 보기 크기 그대로 (16px 로 키우지 않음 · 확대는 maximum-scale 이 막음) */
 }
 @media (max-width: 700px) { .wr .wr-date { flex: 1 1 100%; } .wr-where select { flex: 1 1 40%; } }
 .wr-tb button { flex: none; white-space: nowrap; }

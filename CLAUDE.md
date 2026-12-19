@@ -59,6 +59,9 @@ GitHub Pages 정적 사이트 (lovebullets.github.io/bang). 빌드·테스트 �
 - `.github/workflows/vault.yml` + `.github/scripts/vault.py` — 외부 사진 옮기기 · 메타데이터 제거 · 암호화
 - `cave-ai.yml` (AI 제안) 도 VAULT_KEY 로 잠긴 방 파일을 풀어 읽고 결과도 잠가서 씀 (vault.py 사용).
 
+## 디자인 규칙
+- **글 넣는 칸(input · textarea · 수정 칸) 글자 크기 = 그 화면 기본 글자 크기 그대로** (OOC 13px · 정보 줄 12px …). 16px 처럼 크게 키우지 말 것 · 아이폰 확대가 걱정되면 화면의 maximum-scale(bunny 는 이미 있음) 이나 scale 트릭으로 보이는 크기만 맞춤 · 수정은 보던 모양 그대로 그 자리에서 (칸 테두리 · 크기 바뀌지 않게, 밑에 저장 · 취소만)
+
 ## 보안 규칙 (반드시)
 1. **data/ 는 README.md 빼고 전부 암호화.** 잠금이 켜진 뒤(`vault.json` 있음)에는 data/ 를 git 으로 평문 커밋하지 말 것 → 기록(history)에 평문이 남음. 글·사진 추가/수정은 사이트(토큰 + 잠금 풀린 상태)에서 하거나, 사용자에게 방법을 물을 것.
 2. 글 속 사진(`data/images/`)은 저장 전에 항상 새로 그려서 **메타데이터(EXIF·GPS·기기·시각·색 프로필·주석·원래 파일 이름) 제거**, 이름은 무작위 (`ghdb.js` `putImage` · `vault.py clean_image`).

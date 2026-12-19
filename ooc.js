@@ -252,7 +252,7 @@ function itemHtml(id, no) {
         .concat(w && (S.tab === 'cand') ? [`<em class="oc-why">${esc(w)}</em>`] : []);
     const ed = S.edit === id;
     return `<div class="oc-it${S.open.has(id) || ed ? ' open' : ''}${S.sel.has(id) ? ' sel' : ''}" data-id="${id}">
-        <div class="oc-row"><i class="oc-ck">${ic('check')}</i>${no ? `<i class="oc-no">${no}</i>` : ''}${ed ? `<textarea class="oc-ta" rows="6">${esc(it.t)}</textarea>` : `<p class="oc-tx">${mark(esc(it.t))}</p>`}
+        <div class="oc-row"><i class="oc-ck">${ic('check')}</i>${no ? `<i class="oc-no">${no}</i>` : ''}${ed ? `<textarea class="oc-ta" rows="1">${esc(it.t)}</textarea>` : `<p class="oc-tx">${mark(esc(it.t))}</p>`}
         <span class="oc-rb"><button type="button" class="oc-cp" data-a="copy" data-v="${id}" aria-label="복사">${ic('copy')}</button>${S.open.has(id) && !ed ? `<button type="button" class="oc-cp oc-cpx" data-a="del" data-v="${id}" aria-label="삭제">${ic('trash')}</button>` : ''}</span></div>
         ${ed ? `<div class="oc-eb"><button type="button" data-a="edit-save" data-v="${id}">저장</button><button type="button" data-a="edit-x">취소</button></div>` : ''}
         <div class="oc-sub">${sub.join('<i class="oc-dot">·</i>')}</div></div>` + (S.info.has(id) && !ed ? infoHtml(id) : '');
@@ -764,6 +764,7 @@ function wire(el) {
     });
     el.addEventListener('click', e => { if (refHeld && e.target.closest('.oc-ref')) { e.preventDefault(); e.stopPropagation(); refHeld = false; } }, true);
     el.addEventListener('click', onClick);
+    el.addEventListener('input', e => { if (e.target.classList.contains('oc-ta')) { e.target.style.height = 'auto'; e.target.style.height = e.target.scrollHeight + 'px'; } });   // 수정 칸 = 글 길이만큼
     selWatch();
     el.addEventListener('change', onChange);
     el.addEventListener('submit', onSubmit);
@@ -831,7 +832,7 @@ async function onAct(a, b, e) {
     if (a === 'openall') { const l = shown(); if (!l.length) return; if (allOpen()) { l.forEach(id => { S.open.delete(id); S.info.delete(id); }); toast('전부 접었어요'); } else { l.forEach(id => S.open.add(id)); toast(`${l.length}개 펼쳤어요`); } return render(); }
     if (a === 'opt-wdel') { act('삭제 후보 글을 뺐어요', d => { const o = d.opt = Object.assign({ min: MIN0, words: [] }, d.opt); o.words = o.words.filter((x, i) => i !== +v); }); return optSheet(1); }
     if (a === 'sheet-x') return closeSheet();
-    if (a === 'edit') { S.edit = v; S.open.add(v); redraw(v); const t = $('.oc-ta', S.el); if (t) { t.focus(); t.style.height = t.scrollHeight + 'px'; } return; }
+    if (a === 'edit') { S.edit = v; S.open.add(v); redraw(v); const t = $('.oc-ta', S.el); if (t) { t.style.height = t.scrollHeight + 'px'; t.focus({ preventScroll: true }); t.setSelectionRange(t.value.length, t.value.length); } return; }
     if (a === 'edit-x') { const id = S.edit; S.edit = null; return id ? redraw(id) : render(); }
     if (a === 'edit-save') {
         const t = $('.oc-ta', S.el), nt = t ? t.value.trim() : ''; if (!nt) return;

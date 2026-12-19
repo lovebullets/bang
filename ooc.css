@@ -196,3 +196,15 @@
 .oc-pvb mark { background: color-mix(in srgb, var(--color-primary) 28%, transparent); color: inherit; border-radius: 3px; }
 .oc-pvc .go { position: absolute; right: 14px; bottom: calc(14px + env(safe-area-inset-bottom)); display: flex; align-items: center; justify-content: center; width: 38px; height: 38px; border-radius: 50%; background: var(--color-bg, #fff); color: var(--color-font); border: var(--border-solid); box-shadow: 0 4px 14px rgba(0,0,0,.12); }
 .oc-pvc .go .oc-i { width: 17px; height: 17px; }
+
+/* 하트 · 북마크 (펼치면 복사 · 삭제 밑) · 첫 줄 하트 · 북마크 · 하트한 분류 · 키워드 줄 아이콘 */
+.oc-cph, .oc-cpb { margin-top: 2px; animation: ocFade .3s cubic-bezier(.22,1,.36,1); }
+.oc-cph.on { color: #e0587e; } .oc-cph.on .oc-i { fill: currentColor; }
+.oc-cpb.on { color: var(--color-primary); } .oc-cpb.on .oc-i { fill: currentColor; }
+.oc-tab-ic { padding: 0 9px; }
+.oc-tabs.oc-fav + .oc-kws { padding-top: 8px; }
+.oc-kws + .oc-tabs { padding-top: 8px; }
+.oc-kf-ed { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; padding: 0; border: 0; background: none; color: var(--color-font-sub); }
+.oc-kf-ed .oc-i { width: 15px; height: 15px; }
+.oc-hr { color: var(--color-font-sub) !important; opacity: .45; }
+.oc-hr.on { color: #e0587e !important; opacity: 1; } .oc-hr.on .oc-i { fill: currentColor; }

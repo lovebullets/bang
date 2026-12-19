@@ -7,7 +7,7 @@
      같이 바뀐 파일(글 본문 · 사진 등)은 그 전 커밋의 파일로 · 그 행동으로 새로 생긴 JSON 파일은 지움
    - 알림: 위에 유리 배너 (glass-toast.js) '되돌렸어요 · 무엇' + 다시 버튼
    - 쓰는 법
-       mount({ anchors: ['메뉴 버튼 셀렉터', …], refresh }) : 메뉴 아이콘 밑 작은 되돌리기 · 다시 (보이는 첫 메뉴 버튼 따라감)
+       mount({ after, cls, refresh }) : 사이드바 메뉴 ↔ 카테고리 사이 작은 되돌리기 · 다시 (화면에 띄우지 않음)
        undo() · redo() · can() → { undo, redo, label } · on(fn) 바뀔 때
        skip(/메시지/) : 이 커밋 메시지는 기록 안 함 (자동 저장 같은 것) · 기본: 되돌리기 · 다시 · '자동'
        알림에 나오는 이름 = 커밋 메시지 (공개 커밋엔 safeMsg 로 줄어도 알림엔 원래 글)
@@ -136,35 +136,29 @@ async function run(back) {
 }
 export const undo = () => run(true), redo = () => run(false);
 
-// 메뉴 아이콘 밑 작은 버튼 (보이는 첫 메뉴 버튼을 따라감 · 없으면 숨김)
-const SV = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
-const BCSS = `.bu-bar{position:fixed;z-index:998;display:flex;flex-direction:column;gap:4px;transform:translateX(-50%);transition:opacity .2s ease}
-.bu-bar[hidden]{display:none}
-.bu-bar button{width:26px;height:26px;padding:0;border:0;border-radius:8px;display:grid;place-items:center;color:inherit;background:rgba(127,127,127,.13);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);cursor:pointer;-webkit-tap-highlight-color:transparent;transition:opacity .2s ease,transform .15s ease}
-.bu-bar button:active{transform:scale(.92)}
-.bu-bar button:disabled{opacity:.3;cursor:default}
-.bu-bar svg{width:14px;height:14px}`;
+// 사이드바 안 작은 줄 (메뉴 ↔ 카테고리 사이 · 화면에 떠 있지 않음)
+//   mount({ after: '그 뒤에 넣을 칸 셀렉터', cls: '그 사이트 사이드바 칸 클래스', refresh })
+const SV = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const BCSS = `.bu-row{display:flex;align-items:center;gap:6px}
+.bu-row button{width:28px;height:28px;padding:0;border:1px solid rgba(127,127,127,.22);border-radius:8px;display:grid;place-items:center;color:inherit;background:transparent;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:opacity .2s ease,transform .15s ease}
+.bu-row button:active{transform:scale(.92)}
+.bu-row button:disabled{opacity:.3;cursor:default}
+.bu-row svg{width:14px;height:14px}`;
 export function mount(o) {
     o = o || {}; if (W !== window) return;   // iframe 안은 기록만 (버튼 · 알림은 맨 위 창)
     H.refresh = o.refresh || (() => location.reload());
-    if (document.querySelector('.bu-bar')) return;
-    const st = document.createElement('style'); st.textContent = BCSS; document.head.appendChild(st);
-    const bar = document.createElement('div'); bar.className = 'bu-bar'; bar.hidden = true;
-    bar.innerHTML = `<button type="button" data-u="1" aria-label="되돌리기" title="되돌리기">${SV('<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>')}</button>` +
-        `<button type="button" data-u="0" aria-label="다시" title="다시">${SV('<path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/>')}</button>`;
-    document.body.appendChild(bar);
-    bar.addEventListener('click', e => { const b = e.target.closest('[data-u]'); if (b && !b.disabled) run(b.dataset.u === '1'); });
-    const [bu, br] = bar.querySelectorAll('button');
-    on(c => { bu.disabled = !c.undo; br.disabled = !c.redo; bu.title = c.label ? '되돌리기: ' + c.label : '되돌리기'; br.title = c.rlabel ? '다시: ' + c.rlabel : '다시'; });
-    const vis = el => {
-        const r = el.getBoundingClientRect(); if (!r.width || !r.height || r.bottom < 0 || r.top > innerHeight) return null;
-        for (let x = el; x && x !== document.documentElement; x = x.parentElement) { const s = getComputedStyle(x); if (s.display === 'none' || s.visibility === 'hidden' || +s.opacity < 0.1) return null; }
-        return r;
+    const put = () => {
+        if (document.querySelector('.bu-side')) return true;
+        const at = document.querySelector(o.after); if (!at) return false;
+        if (!document.getElementById('bu-css')) { const st = document.createElement('style'); st.id = 'bu-css'; st.textContent = BCSS; document.head.appendChild(st); }
+        const box = document.createElement('div'); box.className = ((o.cls || '') + ' bu-side').trim();
+        box.innerHTML = `<div class="bu-row"><button type="button" data-u="1" aria-label="되돌리기" title="되돌리기">${SV('<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>')}</button>` +
+            `<button type="button" data-u="0" aria-label="다시" title="다시">${SV('<path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/>')}</button></div>`;
+        at.after(box);
+        box.addEventListener('click', e => { const b = e.target.closest('[data-u]'); if (b && !b.disabled) run(b.dataset.u === '1'); });
+        const [bu, br] = box.querySelectorAll('button');
+        on(c => { bu.disabled = !c.undo; br.disabled = !c.redo; bu.title = c.label ? '되돌리기: ' + c.label : '되돌리기'; br.title = c.rlabel ? '다시: ' + c.rlabel : '다시'; });
+        return true;
     };
-    const place = () => {
-        let r = null; for (const s of o.anchors || []) { for (const el of document.querySelectorAll(s)) if ((r = vis(el))) break; if (r) break; }
-        if (!r) { bar.hidden = true; return; }
-        bar.hidden = false; bar.style.left = (r.left + r.width / 2) + 'px'; bar.style.top = (r.bottom + 6) + 'px';
-    };
-    place(); setInterval(place, 400); addEventListener('scroll', place, true); addEventListener('resize', place);
+    if (!put()) { const t = setInterval(() => { if (put()) clearInterval(t); }, 300); setTimeout(() => clearInterval(t), 20000); }
 }

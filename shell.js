@@ -10,7 +10,7 @@
 (function () {
     var ENG = new URL('./', document.currentScript.src).href;
     var SP = window.BANG_SITE || null;
-    var V = { style: 1, site: 24, cvbase: 1, cv: 26, write: 7, gallery: 17, ghdb: 10, text: 2, writeJs: 6, script: 53, kinds: 1, ooc: 21, oocCss: 15, undo: 1 };
+    var V = { style: 1, site: 24, cvbase: 1, cv: 26, write: 7, gallery: 17, ghdb: 10, text: 2, writeJs: 6, script: 53, kinds: 1, ooc: 21, oocCss: 15, undo: 2 };
     var css = [['style.css', V.style], ['site.css', V.site], ['caveduck/base.css', V.cvbase], ['caveduck/caveduck.css', V.cv], ['write.css', V.write], ['gallery.css', V.gallery], ['ooc.css', V.oocCss]];
     var de = document.documentElement, left = css.length, show = function () { if (--left <= 0) de.style.visibility = ''; };
     de.style.visibility = 'hidden'; setTimeout(function () { left = 0; show(); }, 4000);   // CSS 다 받기 전엔 안 보이게 (깜빡임)
@@ -56,6 +56,6 @@
     js.push(['kinds.js', V.kinds], ['text.js', V.text], ['write.js', V.writeJs], ['script.js', V.script]);
     js.forEach(function (j) { var s = document.createElement('script'); s.src = ENG + j[0] + '?v=' + j[1]; s.async = false; document.body.appendChild(s); });
     window.BANG_ENGINE = ENG; window.BANG_V = V;
-    // 되돌리기 · 다시 (공통 엔진 undo.js): 어디서 한 저장이든 · 메뉴 아이콘 밑 작은 버튼 · 다른 사이트 안(embed)에선 기록만 (버튼은 그 사이트 맨 위 창)
-    import(ENG + 'undo.js?v=' + V.undo).then(function (U) { if (!(SP && SP.embed)) U.mount({ anchors: ['#tab-m .hd-btn', '#tab .sb-btn'] }); }).catch(function (e) { console.warn('[undo]', e); });
+    // 되돌리기 · 다시 (공통 엔진 undo.js): 어디서 한 저장이든 · 사이드바 메뉴 ↔ 카테고리 사이 작은 버튼 · 다른 사이트 안(embed)에선 기록만 (버튼은 그 사이트 맨 위 창)
+    import(ENG + 'undo.js?v=' + V.undo).then(function (U) { if (!(SP && SP.embed)) U.mount({ after: '#sb--1 .sb-menu', cls: 'sidebar-item element' }); }).catch(function (e) { console.warn('[undo]', e); });
 })();

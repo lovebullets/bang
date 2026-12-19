@@ -135,6 +135,8 @@
 .oc-er { display: flex; align-items: center; gap: 6px; margin: 8px 0; }
 .oc-er input { flex: 1; min-width: 0; height: 34px; padding: 0 10px; border: var(--border-solid); border-radius: 9px; background: transparent; color: inherit; font: inherit; font-size: 16px; }
 .oc-cr input { height: 32px; font-size: 13px; }
+.oc-ol { flex: none; color: var(--color-font-sub); font-size: 12px; }
+.oc-cr input[type=number] { flex: 0 0 64px; text-align: center; }
 .oc-out { color: var(--color-font-sub) !important; }
 .oc-out.off { opacity: .45; }
 .oc-tab-out:not(.on) { border-style: dashed; color: var(--color-font-sub); }

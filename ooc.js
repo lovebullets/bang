@@ -75,7 +75,7 @@ function hitsOf(s, room, turns) {
     }
     return out;
 }
-const blank = () => ({ v: 1, pv: 0, items: {}, alias: {}, gone: {}, rooms: {}, cats: [], kws: [], sers: [], scan: {} });
+const blank = () => ({ v: 1, pv: 0, opt: {}, items: {}, alias: {}, gone: {}, rooms: {}, cats: [], kws: [], sers: [], scan: {} });
 const fix = d => { const b = blank(); d = d && typeof d === 'object' ? d : {}; for (const k in b) if (d[k] && typeof d[k] === typeof b[k]) b[k] = d[k]; return b; };
 function addHits(db, hits) {
     let n = 0; const now = new Date().toISOString();
@@ -169,6 +169,7 @@ const P = {
     swap: '<path d="M7 4 3.5 7.5 7 11"/><path d="M3.5 7.5H16"/><path d="m17 13 3.5 3.5L17 20"/><path d="M20.5 16.5H8"/>',
     eye: '<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/>',
     eyeoff: '<path d="M4 4l16 16"/><path d="M9.9 5.8A9.6 9.6 0 0 1 12 5.5c6 0 9.5 6.5 9.5 6.5a16 16 0 0 1-2.9 3.6M6.4 7.4A16 16 0 0 0 2.5 12s3.5 6.5 9.5 6.5a9 9 0 0 0 4-.9"/>',
+    gear: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',
     check: '<circle cx="12" cy="12" r="9"/><path d="m8 12.3 2.8 2.8L16.3 9.5"/>'
 };
 const ic = n => `<svg class="oc-i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${P[n] || ''}</svg>`;
@@ -183,7 +184,15 @@ const catOf = id => S.db.cats.find(c => c.id === id);
 const outOf = it => { const c = catOf(it.c); return !!(c && c.out); };
 const serOf = it => it.se && S.db.sers.find(s => s.id === it.se);
 const DATE = /\d{4}\s*[.\-/년]\s*\d{1,2}\s*[.\-/월]\s*\d{1,2}|\d{1,2}\s*월\s*\d{1,2}\s*일|[월화수목금토일]요일/;
-function why(it) { if (it.keep) return ''; const c = core(it.t), r = []; if (it.j) r.push('AI'); if (c.length < 30) r.push('짧음'); if (DATE.test(c)) r.push('날짜'); return r.join(' · '); }
+// 설정 (db.opt · 기기 사이 같이): min = 이 글자 수 이하면 삭제 후보 · words = 이 글이 들어가면 삭제 후보
+const MIN0 = 43;
+const opt = () => Object.assign({ min: MIN0, words: [] }, S.db.opt || {});
+function why(it) {
+    if (it.keep) return ''; const c = core(it.t), r = [], o = opt(), lc = low(c);
+    if (it.j) r.push('AI'); if (o.min > 0 && c.length <= o.min) r.push('짧음'); if (DATE.test(c)) r.push('날짜');
+    const w = (o.words || []).find(x => x && lc.includes(low(x))); if (w) r.push(`'${w}'`);
+    return r.join(' · ');
+}
 
 function ids() {
     const db = S.db, q = low(S.q).trim();
@@ -200,6 +209,7 @@ function ids() {
     }
     const it = id => db.items[id], s = S.sort;
     a.sort(s === 'n' ? (x, y) => it(y).n - it(x).n || (it(y).z > it(x).z ? 1 : -1)
+        : s === 'f' ? (x, y) => it(x).n - it(y).n || (it(y).z > it(x).z ? 1 : -1)
         : s === 'a' ? (x, y) => (it(x).a < it(y).a ? -1 : 1)
         : s === 'k' ? (x, y) => core(it(x).t).localeCompare(core(it(y).t), 'ko')
         : (x, y) => (it(y).z > it(x).z ? 1 : it(y).z < it(x).z ? -1 : 0));
@@ -299,7 +309,7 @@ function bodyHtml() {
     const a = ids();
     let head = '';
     if (/^s:/.test(t)) { const s = db.sers.find(x => x.id === t.slice(2)); if (s) head = `<div class="oc-sh"><b>${ic('stack')}${esc(s.name)}</b><button type="button" data-a="ser-ren" data-v="${s.id}">이름</button><button type="button" data-a="ser-un" data-v="${s.id}">풀기</button></div>`; }
-    if (t === 'cand') head = `<p class="oc-hint">짧은 것(30자 아래) · 날짜 들어간 것 · AI 가 그 장면에서만 쓴 것 같다고 본 것 · 확인하고 지우거나 '남기기' (남기면 여기서 빠짐)<br><button type="button" class="oc-selall" data-a="sel-all">${ic('check')}여기 전부 고르기</button> <button type="button" class="oc-selall" data-a="sel-30">${ic('check')}30개씩</button></p>`;
+    if (t === 'cand') head = `<p class="oc-hint">짧은 것(${opt().min}자 이하) · 날짜 들어간 것${opt().words.length ? ' · 정한 글 들어간 것' : ''} · AI 가 그 장면에서만 쓴 것 같다고 본 것 · 확인하고 지우거나 '남기기' (남기면 여기서 빠짐)<br><button type="button" class="oc-selall" data-a="sel-all">${ic('check')}여기 전부 고르기</button> <button type="button" class="oc-selall" data-a="sel-30">${ic('check')}30개씩</button></p>`;
     if (!a.length) return head + `<p class="oc-empty">${S.q || S.kw ? '찾는 게 없어요' : t === 'all' ? '아직 OOC 가 없어요 · 케덕 백업을 저장하면 자동으로 모여요' : '비어 있어요'}</p>`;
     return head + a.slice(0, S.lim).map((id, i) => itemHtml(id, /^s:/.test(t) ? i + 1 : 0)).join('') + (a.length > S.lim ? `<button type="button" class="oc-more" data-a="lim">${a.length - S.lim}개 더 보기</button>` : '');
 }
@@ -319,8 +329,9 @@ function render() {
       <div class="oc-head"><div class="oc-kicker">OOC</div><h2 class="oc-title">OOC 서랍</h2><div class="oc-meta"><b>${n}</b>개<i class="oc-dot">·</i>${uses}번 씀${S.busy ? `<i class="oc-dot">·</i><span class="oc-busy">${esc(S.busy)}</span>` : ''}${S.mainLocked ? '<i class="oc-dot">·</i><a href="#main">MAIN 잠김 (열면 같이 모아요)</a>' : ''}</div></div>
       <div class="oc-bar">
         <button type="button" data-a="find" class="${S.findOn ? 'on' : ''}" aria-label="찾기" title="찾기">${ic('search')}</button>
-        <button type="button" data-a="sort" aria-label="정렬" title="정렬">${ic('sort')}<small>${{ z: '최근', n: '많이', a: '처음', k: '가나다' }[S.sort]}</small></button>
+        <button type="button" data-a="sort" aria-label="정렬" title="정렬">${ic('sort')}<small>${{ z: '최근', n: '많이', f: '적게', a: '처음', k: '가나다' }[S.sort]}</small></button>
         <button type="button" data-a="ai" aria-label="AI 분류" title="AI 분류 (미분류 · 삭제 후보)">${ic('ai')}</button>
+        <button type="button" data-a="opt" aria-label="설정" title="설정 (삭제 후보 글자 수 · 글)">${ic('gear')}</button>
         <button type="button" data-a="collect" aria-label="다시 모으기" title="다시 모으기 (드림홈 방 · MAIN 전부)">${ic('refresh')}</button>
         <span class="oc-sp"></span>
         <button type="button" data-a="undo" aria-label="되돌리기" title="되돌리기"${S.undo.length ? '' : ' disabled'}>${ic('undo')}</button>
@@ -492,6 +503,14 @@ function catsSheet(q) {
         S.db.cats.map((c, i) => `<div class="oc-er oc-cr"><input data-f="cat-name" data-v="${c.id}" value="${esc(c.name)}"><button type="button" class="oc-out${c.out ? ' off' : ''}" data-a="cat-out" data-v="${c.id}" aria-label="${c.out ? '전체에 넣기' : '전체에서 빼기'}" title="${c.out ? '전체에 안 나옴 · 누르면 넣기' : '전체에 나옴 · 누르면 빼기'}">${ic(c.out ? 'eyeoff' : 'eye')}</button>${i ? `<button type="button" data-a="cat-up" data-v="${c.id}" aria-label="위로">${ic('up')}</button>` : ''}<button type="button" class="oc-del" data-a="cat-del" data-v="${c.id}" aria-label="지우기">${ic('trash')}</button></div>`).join('') +
         `<form class="oc-er oc-cr" data-f="cat-add"><input placeholder="새 분류 이름" enterkeyhint="done"><button type="submit">추가</button></form><button type="button" class="oc-shx" data-a="sheet-x">닫기</button>`, q);
 }
+function optSheet(q) {
+    const o = opt();
+    sheet(`<h3>설정</h3><p class="oc-hint">삭제 후보는 확인만 하는 곳이에요 (자동으로 안 지워요) · '남기기' 한 건 빠져요</p>
+        <form class="oc-er oc-cr" data-f="opt-min"><span class="oc-ol">글자 수</span><input type="number" inputmode="numeric" min="0" max="500" value="${o.min}"><span class="oc-ol">자 이하 = 삭제 후보</span><button type="submit">저장</button></form>
+        <p class="oc-hint" style="margin-top:14px">이 글이 들어가면 삭제 후보 (대소문자 같게)</p>` +
+        o.words.map((w, i) => `<div class="oc-er oc-cr"><input value="${esc(w)}" readonly><button type="button" class="oc-del" data-a="opt-wdel" data-v="${i}" aria-label="지우기">${ic('trash')}</button></div>`).join('') +
+        `<form class="oc-er oc-cr" data-f="opt-word"><input placeholder="예: 날씨, 오늘은" enterkeyhint="done"><button type="submit">추가</button></form><button type="button" class="oc-shx" data-a="sheet-x">닫기</button>`, q);
+}
 function kwsSheet(q) {
     sheet(`<h3>키워드</h3><p class="oc-hint">글에 낱말이 들어 있으면 자동으로 붙어요 (대소문자 같게) · 여러 낱말을 쉼표로 = 한 키워드 (예: 룩북, 이미지, 프롬프트)</p>` +
         S.db.kws.map(k => `<div class="oc-er oc-kr"><input data-f="kw-name" data-v="${k.id}" value="${esc(k.name)}" placeholder="이름"><input data-f="kw-w" data-v="${k.id}" value="${esc((k.w || []).join(', '))}" placeholder="같이 볼 낱말 (쉼표)"><button type="button" class="oc-del" data-a="kw-del" data-v="${k.id}" aria-label="지우기">${ic('trash')}</button></div>`).join('') +
@@ -632,7 +651,7 @@ async function onAct(a, b, e) {
     if (a === 'tab') { S.tab = v; S.lim = 200; S.info.clear(); if (S.selecting) setSelecting(false); render(); window.scrollTo(0, 0); return; }
     if (a === 'kwf') { S.kw = S.kw === v ? '' : v; return render(); }
     if (a === 'find') { S.findOn = !S.findOn; if (!S.findOn) S.q = ''; render(); const i = $('#oc-q', S.el); if (i && S.findOn) i.focus(); return; }
-    if (a === 'sort') { const o = ['z', 'n', 'a', 'k']; S.sort = o[(o.indexOf(S.sort) + 1) % o.length]; try { localStorage.setItem(LS + 'ooc_sort', S.sort); } catch (er) {} return render(); }
+    if (a === 'sort') { const o = ['z', 'n', 'f', 'a', 'k']; S.sort = o[(o.indexOf(S.sort) + 1) % o.length]; try { localStorage.setItem(LS + 'ooc_sort', S.sort); } catch (er) {} return render(); }
     if (a === 'undo') return undoRedo(true);
     if (a === 'redo') return undoRedo(false);
     if (a === 'collect') return collect(true);
@@ -643,6 +662,8 @@ async function onAct(a, b, e) {
     if (a === 'refs') { S.info.more = v; return redraw(v); }
     if (a === 'cats') return catsSheet();
     if (a === 'kws') return kwsSheet();
+    if (a === 'opt') return optSheet();
+    if (a === 'opt-wdel') { act('삭제 후보 글을 뺐어요', d => { const o = d.opt = Object.assign({ min: MIN0, words: [] }, d.opt); o.words = o.words.filter((x, i) => i !== +v); }); return optSheet(1); }
     if (a === 'sheet-x') return closeSheet();
     if (a === 'edit') { S.edit = v; S.open.add(v); redraw(v); const t = $('.oc-ta', S.el); if (t) { t.focus(); t.style.height = t.scrollHeight + 'px'; } return; }
     if (a === 'edit-x') { const id = S.edit; S.edit = null; return id ? redraw(id) : render(); }
@@ -705,6 +726,8 @@ function onSubmit(e) {
         if (S.db.kws.some(k => low(k.name) === low(n))) return toast('같은 키워드가 있어요');
         act(`#${n} 키워드를 만들었어요`, d => { d.kws.push({ id: uid('k'), name: n, w: [...new Set(w.split(/[,，、]/).map(x => x.trim()).filter(Boolean))] }); }); return kwsSheet();
     }
+    if (f === 'opt-min') { const n = Math.max(0, Math.min(500, parseInt($('input', e.target).value, 10) || 0)); act(`${n}자 이하를 삭제 후보로`, d => { d.opt = Object.assign({ min: MIN0, words: [] }, d.opt, { min: n }); }); return optSheet(1); }
+    if (f === 'opt-word') { const w = $('input', e.target).value.trim(); if (!w) return; if (opt().words.some(x => low(x) === low(w))) return toast('이미 있어요'); act(`'${w}' 들어간 것 삭제 후보로`, d => { const o = d.opt = Object.assign({ min: MIN0, words: [] }, d.opt); o.words = o.words.concat(w); }); return optSheet(1); }
     if (f === 'pick-new') { const n = $('input', e.target).value.trim(); if (n) doPick(e.target.dataset.k, '', n); }
 }
 

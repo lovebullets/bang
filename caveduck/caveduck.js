@@ -110,8 +110,12 @@ function monCards(id, r) {
 //   꾹 = 이름 바꾸기 · 목록에서 빼기(rooms[].hide · 턴 · 글은 그대로 · 다시 보내면 돌아옴)
 const roomName = r => (r && (r.memo || r.char)) || '이름 없음';
 const roomMade = r => { const d = r && (r.first || '').slice(0, 10); return /^\d{4}-\d{2}-\d{2}$/.test(d) ? d.replace(/-/g, '.') : ''; };
+function roomFilter(q) {   // 채팅방 목록 찾기 (이름 · 날짜만)
+    const w = String(q || '').toLowerCase().trim().split(/\s+/).filter(Boolean);
+    root.querySelectorAll('.cv-hroom').forEach(b => { b.hidden = !w.every(x => (b.dataset.q || '').includes(x)); });
+}
 function homeCards(rooms) {
-    return rooms.filter(([, r]) => !r.hide).map(([id, r]) => `<button class="cv-room cv-hroom" data-room="${esc(id)}"><b>${esc(roomName(r))}</b><span>${[roomMade(r), (r.count || 0) + '턴'].filter(Boolean).join(' · ')}</span></button>`).join('');
+    return rooms.filter(([, r]) => !r.hide).map(([id, r]) => `<button class="cv-room cv-hroom" data-room="${esc(id)}" data-q="${esc((roomName(r) + ' ' + roomMade(r) + ' ' + (r.first || '').slice(0, 10)).toLowerCase())}"><b>${esc(roomName(r))}</b><span>${[roomMade(r), (r.count || 0) + '턴'].filter(Boolean).join(' · ')}</span></button>`).join('');
 }
 function storyDays(turns) {
     let last = '';
@@ -752,6 +756,7 @@ async function render() {
         if (st.room) return;
         const rooms = Object.entries(st.idx.rooms || {}).sort((a, b) => (b[1].at || '') < (a[1].at || '') ? -1 : 1);
         main.innerHTML = `
+            ${rooms.length > 1 ? `<div class="cv-hfind"><input type="search" placeholder="이름 · 날짜" hidden><button type="button" class="cv-ic" data-act="room-find" aria-label="찾기">${SVG.find}</button></div>` : ''}
             <section class="cv-list">${rooms.length ? homeCards(rooms)
                 : '<p class="cv-empty">아직 백업이 없어요.<br>아래 [북마크 만들기]부터 해 주세요.</p>'}</section>
             ${HOST ? `${homeHl()}${homeClips()}<button type="button" class="cv-box cv-vbtn" data-act="view"><b>보기 설정</b><span>글자 크기 · 행간 · 자간 · 대사 모양 · 간격</span><i>›</i></button>${skinBar()}` : ''}
@@ -783,7 +788,8 @@ async function render() {
     if (!st.idx) st.idx = await (await R()).readJSON(IDX, { rooms: {} }).catch(() => ({ rooms: {} }));
     const rIdx = (st.idx.rooms && st.idx.rooms[st.room]) || {};
     if (!st.onlyM) st.onlyM = Object.keys(roomMons(rIdx)).sort().reverse()[0] || '';
-    title.textContent = st.onlyM ? monName(st.onlyM) : (rIdx.char || '케덕 백업');
+    const rTitle = () => FIX ? (st.onlyM ? monName(st.onlyM) : 'MAIN') : (rIdx.memo || rIdx.char || (st.data && st.data.char) || (st.onlyM ? monName(st.onlyM) : '케덕 백업'));   // 방 안 제목 = 채팅방 이름
+    title.textContent = rTitle();
     if (!st.data) {
         main.innerHTML = '<p class="cv-empty">불러오는 중…</p>';
         const want = st.room;
@@ -793,7 +799,7 @@ async function render() {
         st.mt = {};   // 불러온 달 → 턴들
         if (Array.isArray(st.data.turns)) st.legacy = true;   // 예전 형식 (다음 백업 때 달별로 옮겨짐)
         else { st.legacy = false; st.data.turns = []; await loadMonth(); if (st.room !== want) return; }   // 최근 달 파일은 늘 (케덕 메모리 최신본이 맨 끝 턴에 있어서) · 고른 달은 아래에서
-        if (d && d.char && !st.onlyM) title.textContent = d.char;
+        title.textContent = rTitle();
         const t0 = HOST ? +(localStorage.getItem('cvd_aiep_' + want) || 0) : 0;   // white: AI 에피소드 묶는 중에 나갔다 왔으면 계속 기다림
         if (Date.now() - t0 < 6 * 60e3 && !st.aiEp) { st.aiEp = t0; aiEpPoll(want, st.data.ep_ai_at || ''); }
     }
@@ -805,7 +811,7 @@ async function render() {
     const RS = MODE ? caveRanges(st.room) : null;
     const VIS = MODE === 'inbox' ? (t => !inRanges(t, RS)) : MODE === 'ep' ? (t => { const k = tKey(t); return k >= EP.cave.k1 && k <= EP.cave.k2; }) : null;
     const fileM = st.legacy || MODE ? [] : Object.keys(st.data.months || {}).map(m => m === 'none' ? '날짜 없음' : m);   // 달 파일 = 채팅한 달
-    if (fileM.length && !fileM.includes(st.onlyM)) { st.onlyM = fileM.sort().reverse()[0]; title.textContent = monName(st.onlyM); }   // 예전 색인(이야기 달)으로 들어왔을 때
+    if (fileM.length && !fileM.includes(st.onlyM)) { st.onlyM = fileM.sort().reverse()[0]; title.textContent = rTitle(); }   // 예전 색인(이야기 달)으로 들어왔을 때
     if (!MODE && st.onlyM && needFor(st.onlyM).length) {   // 고른 달이 든 파일만 더 불러옴
         main.innerHTML = '<p class="cv-empty">불러오는 중…</p>';
         const want = st.room; await loadFor(st.onlyM); if (st.room !== want) return;
@@ -1306,6 +1312,7 @@ const SVG = {
     check: '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
     undo: '<svg viewBox="0 0 24 24"><path d="M9 7L5 11l4 4"/><path d="M5 11h9a5 5 0 0 1 0 10h-2"/></svg>',
     x: '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+    find: '<svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg>',
     heart: '<svg viewBox="0 0 24 24"><path d="M12 19.5s-7-4.3-7-9.6A3.9 3.9 0 0 1 12 7.6a3.9 3.9 0 0 1 7 2.3c0 5.3-7 9.6-7 9.6z"/></svg>'
 };
 
@@ -1681,7 +1688,7 @@ async function skinSave(form) {
     note('상태창을 저장했어요 · ' + name);
 }
 // 날 · 메모리 정렬 (이 기기 기억): 최신순(기본) / 오래된순
-const sortOld = () => { try { return localStorage.getItem('cvd_sort') === 'old'; } catch (e) { return false; } };
+const sortOld = () => { try { const v = localStorage.getItem('cvd_sort'); return v ? v === 'old' : !HOST; } catch (e) { return !HOST; } };   // bang 기본 = 오래된 순
 async function saveIdx(fn, msg, loc) {
     if (loc && SRC) {   // MAIN 에서 보기 설정 · 색 → 드림홈 색인
         if (!canW()) throw new Error(noTok());
@@ -3185,7 +3192,7 @@ export function init(opt) {
     listen();
     kbInit();
     sbInit();
-    colInit(); roomPress(); applyCols(); applyView(); fabScroll(); epLong(); histInit();
+    colInit(); roomPress(); root.addEventListener('input', e => { if (e.target.matches('.cv-hfind input')) roomFilter(e.target.value); }); applyCols(); applyView(); fabScroll(); epLong(); histInit();
     root.querySelector('#cv-back').addEventListener('click', () => { if (history.state && history.state.cv) return history.back(); goBack(); });   // 방 열 때 쌓은 기록 하나 → 브라우저 뒤로와 같게
     root.querySelector('#cv-fab').addEventListener('click', e => {
         if (st.editing || st.styling) return work(e.currentTarget, '고친 글 저장 중…', saveEdit);
@@ -3346,6 +3353,7 @@ export function init(opt) {
         if (a === 'ep-mem' && ep && BAR.mem) return work(b, '시온 기억 저장 중…', () => epMem(ep));
         if (a === 'ep-del' && ep) { if (!await ask(`에피소드 '${ep.title}'을 지울까요? (턴은 그대로)`)) return; return work(b, '지우는 중…', async () => { const epDel = async () => { await saveRoom(cur => { cur.eps = (cur.eps || []).filter(x => x.id !== ep.id); }, '케덕 백업: 에피소드 지움'); redrawTools(); }, epAdd = async () => { await saveRoom(cur => { cur.eps = (cur.eps || []).filter(x => x.id !== ep.id).concat(ep).sort((x, y) => x.k1 < y.k1 ? 1 : -1); }, '케덕 백업: 에피소드'); redrawTools(); }; await epDel(); popRec('에피소드 지움', epAdd, epDel); }); }
         if (a === 'del-turn') { if (!await ask('이 턴(내 말 + 답 + 상태창)을 지울까요?')) return; return work(b, '지우는 중…', async () => { endEdit(true); await delTurns([b.dataset.v]); await again(); }); }
+        if (a === 'room-find') { const w = b.parentNode, i = w.querySelector('input'); i.hidden = !i.hidden; if (i.hidden) { i.value = ''; roomFilter(''); } else i.focus(); return; }
         if (a === 'sort') { try { localStorage.setItem('cvd_sort', sortOld() ? 'new' : 'old'); } catch (er) {} return again(); }
         if (a === 'del-day') { const ts = (st.groups && st.groups.get(b.dataset.v)) || []; if (!ts.length || !await ask(`${b.dataset.v} 의 ${ts.length}턴을 지울까요?`)) return; return work(b, '지우는 중…', async () => { endEdit(true); await delTurns(ts.map(t => t.id)); await again(); }); }
         if (a === 'ibx-all') return bundleRest();   // 카드 먼저 · 저장할 때 로딩 (bundleTurns)

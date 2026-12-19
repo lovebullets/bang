@@ -16,6 +16,10 @@
 .cv-list { display: flex; flex-direction: column; gap: 8px; margin-bottom: 16px; }
 .cv .cv-room { display: flex; flex-direction: column; align-items: flex-start; text-align: left; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--cw-round-m, 12px); }
 .cv-room span { font-size: .85em; color: var(--ink-2); }
+.cv-hfind { display: flex; justify-content: flex-end; align-items: center; gap: 6px; margin: -4px 0 6px; }
+.cv .cv-hfind input { flex: 1; min-width: 0; font: inherit; font-size: .9em; padding: 4px 10px; border: 1px solid var(--line); border-radius: 999px; background: transparent; color: inherit; }
+.cv-hfind .cv-ic svg { width: 16px; height: 16px; }
+.cv .cv-hroom[hidden], .cv .cv-hfind input[hidden] { display: none; }
 .cv-box { border-top: 1px solid var(--line); padding: 10px 0; }
 .cv-box summary, .cv-day summary { cursor: pointer; padding: 4px 0; }
 .cv-box ol { margin: 8px 0; padding-left: 20px; font-size: .9em; }

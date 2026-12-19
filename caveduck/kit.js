@@ -58,16 +58,18 @@ export function makeHist(o) {
         const from = dir ? H.fwd : H.back, to = dir ? H.back : H.fwd, h = from.pop();
         if (!h) return o.note(dir ? '다시 할 게 없어요' : '되돌릴 게 없어요');
         try { await (dir ? h.redo : h.undo)(); } catch (e) { from.push(h); throw e; }
-        to.push(h); o.note((dir ? '다시 했어요 · ' : '되돌렸어요 · ') + h.label); o.toast((dir ? '다시 함 · ' : '되돌림 · ') + h.label);
+        to.push(h); o.note((dir ? '다시 했어요 · ' : '되돌렸어요 · ') + h.label); o.toast((dir ? '다시 했어요 · ' : '되돌렸어요 · ') + h.label);
     };
     return H;
 }
-// 아래 검은 줄: 방금 한 것 · [되돌리기] [다시하기] (8초 뒤 사라짐) — 버튼은 data-act="pundo" · "predo"
+// 아래 검은 줄: 방금 한 것 · [되돌리기] [다시하기] → 8초 뒤엔 왼쪽 아래 작은 ↶ ↷ 로 접혀서 계속 남음 (시간 지나도 되돌리기) — 버튼은 data-act="pundo" · "predo" · ✕ = 아예 닫기
 export function undoBar(host, H, label) {
     if (!host || !host.isConnected) return;
     let u = host.querySelector('#cv-undo'); if (!u) { u = document.createElement('div'); u.id = 'cv-undo'; host.appendChild(u); }
-    u.innerHTML = `<span>${esc(label)}</span><button type="button" data-act="pundo"${H.back.length ? '' : ' disabled'}>${IC_UNDO}되돌리기</button><button type="button" data-act="predo"${H.fwd.length ? '' : ' disabled'}>${IC_REDO}다시하기</button><button type="button" class="x" data-act="undo-x" aria-label="닫기">✕</button>`;
-    u.hidden = false; clearTimeout(undoBar.t); undoBar.t = setTimeout(() => { u.hidden = true; }, 8000);
+    const b = H.back[H.back.length - 1], f = H.fwd[H.fwd.length - 1];
+    u.innerHTML = `<span>${esc(label)}</span><button type="button" data-act="pundo"${b ? '' : ' disabled'} title="되돌리기${b ? ' · ' + esc(b.label) : ''}">${IC_UNDO}<em>되돌리기</em></button><button type="button" data-act="predo"${f ? '' : ' disabled'} title="다시하기${f ? ' · ' + esc(f.label) : ''}">${IC_REDO}<em>다시하기</em></button><button type="button" class="x" data-act="undo-x" aria-label="닫기">✕</button>`;
+    u.classList.remove('mini'); u.hidden = false; clearTimeout(undoBar.t);
+    undoBar.t = setTimeout(() => { if (b || f) u.classList.add('mini'); else u.hidden = true; }, 8000);
 }
 
 // 형광펜 모음 상자: 전체 · 민트 · 핑크 + 줄 (누르면 [가기] [색 바꾸기] [삭제]) — 줄 메뉴 data-act: hl-go · hl-swap · hl-del · 거르기 hlf

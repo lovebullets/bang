@@ -186,7 +186,8 @@
                 var lead = (/^\s*/.exec(l) || [''])[0], body = l.trim().replace(/^(민트|핑크|모브)\s*[:：]\s*/, '');
                 if (/^\*[^*]+\*$/.test(body)) body = body.slice(1, -1);
                 if (k === 'nar') return lead + '*' + body + '*';
-                if (k === 'plain') return lead + body;
+                if (k === 'plain') return lead + body.replace(/^["“「『]([\s\S]*)["”」』]$/, '$1');
+                if (k === 'talk') return lead + (/^["“「『]/.test(body) ? body : '"' + body + '"');   // 기본 대사 = 따옴표 (이름 없이)
                 return lead + k + ': ' + body;
             });
         }
@@ -354,7 +355,7 @@
                     put(pre + tx, x.a, x.b, x.a + pre.length + n.length + 3, x.a + pre.length + n.length + 3 + body.length);
                 });
             }
-            if (a === 'talk') return pop(b, '<div class="wr-menu">' + [['nar', '나레이션 *…*'], ['민트', '민트: 대사'], ['핑크', '핑크: 대사'], ['모브', '모브: 대사']].concat(Object.keys(S.chars).filter(function (k) { return !/^(민트|핑크|모브)$/.test(k); }).map(function (k) { return [k, k + ': 대사']; })).concat([['plain', '보통 줄로']]).map(function (r) { return '<button type="button" data-v="' + esc(r[0]) + '">' + esc(r[1]) + '</button>'; }).join('') + '</div>', function (v) { role(v); });
+            if (a === 'talk') return pop(b, '<div class="wr-menu">' + [['talk', '대사 "…" (기본)'], ['nar', '나레이션 *…*'], ['민트', '민트: 대사'], ['핑크', '핑크: 대사'], ['모브', '모브: 대사']].concat(Object.keys(S.chars).filter(function (k) { return !/^(민트|핑크|모브)$/.test(k); }).map(function (k) { return [k, k + ': 대사']; })).concat([['plain', '보통 줄로']]).map(function (r) { return '<button type="button" data-v="' + esc(r[0]) + '">' + esc(r[1]) + '</button>'; }).join('') + '</div>', function (v) { role(v); });
             if (a === 'cut') { x = sel(); var c = x.v.slice(x.a, x.b).replace(/\s+/g, ' ').trim(); if (!c) return state('본문에서 글을 고르고 눌러요 → 한 줄 소개로', 'dirty'); $('.wr-sum').value = c.slice(0, 120); return changed(); }
             if (a === 'more') { W.classList.toggle('tb2', !W.classList.contains('tb2')); return; }
             // 툴바 ②

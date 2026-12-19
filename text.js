@@ -68,7 +68,7 @@
     }
 
     // 나레이션 문단을 끊는 줄 (다른 덩어리의 시작)
-    var SPECIAL = /^(```|\+\+\+(\s|$)|-{3,}$|\*{3,}$|_{3,}$|#{1,3}\s|@@|!\[[^\]]*\]\([^)\s]+\)$|♪\s|>(\s|$)|\[[^:\]\n]{1,20}[:：]|[\-•]\s|\*\s)/;
+    var SPECIAL = /^(```|\+\+\+(\s|$)|-{3,}$|\*{3,}$|_{3,}$|#{1,3}(?!#)\S|#{1,3}\s|@@|!\[[^\]]*\]\([^)\s]+\)$|♪\s|>(\s|$)|\[[^:\]\n]{1,20}[:：]|[\-•]\s|\*\s)/;
     var ROLE_NOW = null;
     function isSpecial(t) { return SPECIAL.test(t) || (ROLE_NOW && ROLE_NOW.test(t)); }
     function render(src, opt) {
@@ -105,7 +105,7 @@
                 i++; continue;
             }
             if (/^(-{3,}|\*{3,}|_{3,})$/.test(t)) { push('<hr class="tx-hr">'); i++; continue; }
-            if ((m = /^(#{1,3})\s+(.*)$/.exec(t))) { push('<h' + (m[1].length + 2) + ' class="tx-h">' + inline(m[2]) + '</h' + (m[1].length + 2) + '>'); i++; continue; }
+            if ((m = /^(#{1,3})(?!#)\s*(\S.*)$/.exec(t))) { push('<h' + (m[1].length + 2) + ' class="tx-h">' + inline(m[2]) + '</h' + (m[1].length + 2) + '>'); i++; continue; }
             if ((m = /^@@(>?)\s*(.*)$/.exec(t))) { push('<p class="tx-meta' + (m[1] ? ' r' : '') + '">' + inline(m[2]) + '</p>'); i++; continue; }
             if ((m = /^!\[([^\]]*)\]\(([^)\s]+)\)$/.exec(t))) {
                 var u = safeUrl(m[2]);
@@ -187,7 +187,7 @@
     // 미리보기 한 줄 (목록 요약 · 검색)
     function plain(src) {
         return String(src || '').replace(/```[\s\S]*?```/g, ' ').split('\n').map(function (l) {
-            return l.replace(/^\s*(\[[^:\]]{1,20}[:：]|[^\s:：]{1,12}\s*[:：]|@@>?|>|#{1,3}\s|\+\+\+|♪)/, '').replace(/!\[[^\]]*\]\([^)]*\)/g, '');
+            return l.replace(/^\s*(\[[^:\]]{1,20}[:：]|[^\s:：]{1,12}\s*[:：]|@@>?|>|#{1,3}(?!#)\s*|\+\+\+|♪)/, '').replace(/!\[[^\]]*\]\([^)]*\)/g, '');
         }).join(' ').replace(/<[^>]+>/g, '').replace(/\*+|\+\+|~~|==|\]$/g, '').replace(/\s+/g, ' ').trim();
     }
 

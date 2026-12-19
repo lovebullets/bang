@@ -14,7 +14,7 @@ const LOCAL = LOC ? LOC.base : 'data/caveduck/', LIDX = LOCAL + 'index.json';   
 let CB = LOCAL, IDX = LIDX;   // MAIN 이면 white 의 minjung/caveduck/ (setSrc)
 const roomPath = uuid => `${CB}${uuid}.json`;
 import { white } from './white.js?v=3';
-import { ask, B as KB, ICB, rowHtml as kRow, rowTap, IC_UNDO, IC_REDO, KSVG, makeHist, undoBar, hlBox } from './kit.js?v=1';   // 공통 조각 (white Log 도 같이 씀)
+import { ask, B as KB, ICB, rowHtml as kRow, rowTap, IC_UNDO, IC_REDO, KSVG, makeHist, undoBar, hlBox } from './kit.js?v=2';   // 공통 조각 (white Log 도 같이 씀)
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 let root, main, st = { room: null, data: null, idx: null };
 
@@ -923,7 +923,7 @@ const plainLast = id => PLAST && PLAST.tid === String(id) && (!PLAST.h || POPH.b
 async function plainUndo(btn) {
     const h = PLAST && PLAST.h; PLAST = null; if (!h) return;
     const i = POPH.back.indexOf(h); if (i < 0) return note('이미 되돌렸어요');
-    await work(btn, '되돌리는 중…', async () => { await h.undo(); POPH.back.splice(i, 1); POPH.fwd.push(h); note('되돌렸어요 · ' + h.label); window.dispatchEvent(new CustomEvent('bang-hist')); });
+    await work(btn, '되돌리는 중…', async () => { await h.undo(); POPH.back.splice(i, 1); POPH.fwd.push(h); note('되돌렸어요 · ' + h.label); undoToast('되돌렸어요 · ' + h.label); window.dispatchEvent(new CustomEvent('bang-hist')); });
 }
 // 한 일 → 아래 잠깐 '되돌리기 · 다시하기' (드래그 바 · 툴바와 같은 기록)
 function undoToast(label) { undoBar(root, POPH, label); }
@@ -951,7 +951,7 @@ function lineParts(s, ls, le) {
     const body = s.slice(i, e), out = { ls, le, i, e, kind: '', role: '', h: 0, narr: false };
     if (!body) return out;
     if (/^(-{3,}|\*{3,}|_{3,})$/.test(body)) { out.kind = 'hr'; return out; }
-    if ((m = /^#{1,3}\s+/.exec(body))) { out.h = m[0].trim().length; i += m[0].length; }
+    if ((m = /^#{1,3}(?!#)\s*(?=\S)/.exec(body))) { out.h = m[0].trim().length; i += m[0].length; }   // # 큰제목 · ## 중간 · ### 작은 (띄어쓰기 없어도)
     else if ((m = /^[*\-•]\s+/.exec(body)) && !isNarr(body)) { out.kind = 'li'; i += m[0].length; }
     if ((m = ROLE.exec(s.slice(i, e)))) { out.role = m[1]; i += m[0].length; }
     if (isNarr(s.slice(i, e))) { out.narr = true; i++; e--; }
@@ -1199,7 +1199,7 @@ function rawPoint(node, off) {
 const NAME = { mint: '민트', pink: '핑크', mob: '모브' };
 function lineSplit(l) {
     const lead = (/^\s*/.exec(l) || [''])[0];
-    let body = l.trim().replace(/^#{1,3}\s+/, '').replace(/^[\-•]\s+/, '');
+    let body = l.trim().replace(/^#{1,3}(?!#)\s*/, '').replace(/^[\-•]\s+/, '');
     if (/^\*\s+/.test(body) && !isNarr(body)) body = body.replace(/^\*\s+/, '');
     const r = ROLE.exec(body);
     return { lead, role: r ? r[1] : '', body: r ? body.slice(r[0].length) : body };
@@ -2022,7 +2022,7 @@ async function ltmTurn(text) {
 async function memAct(a, b) {
     const key = b.dataset.v;
     if (a === 'mem') return work(b, '시온 기억 저장 중…', () => toggleMem(key));
-    if (a === 'mem-undo') { const h = st.memHist.pop(); if (!h) return; return work(b, '되돌리는 중…', async () => { await h.fn(); redrawMem(); note('되돌렸어요 · ' + h.label); }); }
+    if (a === 'mem-undo') { const h = st.memHist.pop(); if (!h) return; return work(b, '되돌리는 중…', async () => { await h.fn(); redrawMem(); note('되돌렸어요 · ' + h.label); undoBar(root, { back: [], fwd: [] }, '되돌렸어요 · ' + h.label); }); }
     if (a === 'ltm-go' || a === 'had-go') {
         const x = a === 'ltm-go' ? ltmItems(true).find(y => y.key === key) : (st.cm || []).find(y => y.key === key);
         if (!x) return;
@@ -2382,8 +2382,8 @@ function kbDo(k) {
     if (k === 'h' || k === 'l') {
         const lines = full.slice(ls, le).split('\n'), has = lines.filter(l => l.trim());
         let f;
-        if (k === 'h') { const lv = (/^(#{1,3})\s/.exec((has[0] || '').trim()) || ['', ''])[1].length; f = l => { const r = l.trim().replace(/^#{1,3}\s+/, ''); return lv >= 3 ? r : '#'.repeat(lv + 1) + ' ' + r; }; }
-        else f = has.every(l => /^[*\-•]\s+/.test(l.trim())) ? l => l.trim().replace(/^[*\-•]\s+/, '') : l => '* ' + l.trim().replace(/^#{1,3}\s+/, '');
+        if (k === 'h') { const lv = (/^(#{1,3})(?!#)\s*\S/.exec((has[0] || '').trim()) || ['', ''])[1].length; f = l => { const r = l.trim().replace(/^#{1,3}(?!#)\s*/, ''); return lv >= 3 ? r : '#'.repeat(lv + 1) + ' ' + r; }; }
+        else f = has.every(l => /^[*\-•]\s+/.test(l.trim())) ? l => l.trim().replace(/^[*\-•]\s+/, '') : l => '* ' + l.trim().replace(/^#{1,3}(?!#)\s*/, '');
         const nt = lines.map(l => l.trim() ? f(l) : l).join('\n');
         if (nt !== full.slice(ls, le)) { putText(el, ls, le, nt); setSel(el, ls, ls + nt.length); }
         return;

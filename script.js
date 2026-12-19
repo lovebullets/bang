@@ -852,7 +852,7 @@
 
     /* ---------------- 길 찾기 ---------------- */
     /* ---------------- 케덕 백업 (white category/caveduck 복사본 · caveduck/) ---------------- */
-    var CAVE_V = 32, caveFrag = null, CIDX = null;
+    var CAVE_V = 33, caveFrag = null, CIDX = null;
     function loadCidx() {
         if (!window.ghdb) return;
         window.ghdb.repo().readJSON('data/caveduck/index.json', { rooms: {} }).then(function (x) { CIDX = x || { rooms: {} }; renderSide(); markSide(parseHash().route); }).catch(function () {});
@@ -984,7 +984,7 @@
     function tbClose() { if (TB.sheet) { TB.sheet.remove(); TB.sheet = null; } }
     function tbDraw() {
         if (!TB.sheet) return;
-        import(ENG + 'caveduck/kit.js?v=1').then(function (K) {
+        import(ENG + 'caveduck/kit.js?v=2').then(function (K) {
             if (!TB.sheet) return;
             TB.sheet.querySelector('.emb-shc').innerHTML = K.hlBox({ all: TB.hl, f: TB.f, open: true, rowOpen: TB.row, go: '그 글로', hint: (TB.b ? TB.b.name + ' · ' : '') + '글에서 드래그해서 칠한 부분', empty: '글에서 드래그 → 민트/핑크 형광',
                 sub: function (h) { var p = postBy(String(h.room).slice(2)); return esc((p && p.title) || h.char || '') + (p && p.date ? ' · ' + esc(fmtDate(p.date)) : ''); } });
@@ -997,7 +997,7 @@
         document.body.appendChild(sh);
         sh.addEventListener('click', async function (e) {
             if (e.target === sh || e.target.closest('.emb-shx')) return tbClose();
-            var K = await import(ENG + 'caveduck/kit.js?v=1');
+            var K = await import(ENG + 'caveduck/kit.js?v=2');
             var r = K.rowTap(sh, e); if (r) { TB.row = r.on ? r.id : null; return; }
             var b = e.target.closest('[data-act]'); if (!b) return;
             e.preventDefault();

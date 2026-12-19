@@ -70,8 +70,8 @@ i.solar-icon svg { width: var(--svg-m, 16px); height: var(--svg-m, 16px); }
 .tx u { text-decoration: underline; text-underline-offset: 3px; }
 .tx mark { background: rgba(255, 221, 87, .45); color: inherit; padding: 0 2px; }
 .tx span[style] { border-radius: 3px; padding: 0 2px; }
-.tx .tx-h { margin-top: 1.6em; font-size: 1.15em; font-weight: 700; line-height: 1.5; }
-.tx h4.tx-h { font-size: 1.05em; } .tx h5.tx-h { font-size: 1em; }
+.tx .tx-h { margin-top: 1.6em; font-size: 1.32em; font-weight: 700; line-height: 1.4; }   /* # 큰 · ## 중간 · ### 작은 */
+.tx h4.tx-h { font-size: 1.16em; line-height: 1.45; } .tx h5.tx-h { font-size: 1.04em; line-height: 1.5; }
 .tx .tx-meta { text-align: center; font-size: 12px; color: var(--tx-sub); line-height: 1.5; }
 .tx .tx-meta.r { text-align: right; }
 .tx .tx-hr { margin: 2em auto; width: 40%; border: 0; border-top: var(--border-solid); }

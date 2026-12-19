@@ -208,3 +208,6 @@
 .oc-kf-ed .oc-i { width: 15px; height: 15px; }
 .oc-hr { color: var(--color-font-sub) !important; opacity: .45; }
 .oc-hr.on { color: #e0587e !important; opacity: 1; } .oc-hr.on .oc-i { fill: currentColor; }
+
+/* OOC 직접 추가 (여러 줄) */
+.oc-popta { height: auto; min-height: 110px; padding: 12px 14px; text-align: left; resize: vertical; font-size: 15px; line-height: 1.5; }

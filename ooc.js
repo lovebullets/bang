@@ -179,6 +179,7 @@ const P = {
     go: '<path d="M7 17 17 7"/><path d="M8.5 7H17v8.5"/>',
     heart: '<path d="M12 19.5s-7.5-4.6-7.5-10A4.2 4.2 0 0 1 12 7a4.2 4.2 0 0 1 7.5 2.5c0 5.4-7.5 10-7.5 10z"/>',
     bm: '<path d="M7 4.5h10v15l-5-3.6-5 3.6z"/>',
+    plus: '<path d="M12 5v14M5 12h14"/>',
     check: '<circle cx="12" cy="12" r="9"/><path d="m8 12.3 2.8 2.8L16.3 9.5"/>'
 };
 const ic = n => `<svg class="oc-i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${P[n] || ''}</svg>`;
@@ -197,7 +198,7 @@ const DATE = /\d{4}\s*[.\-/년]\s*\d{1,2}\s*[.\-/월]\s*\d{1,2}|\d{1,2}\s*월\s*
 const MIN0 = 43;
 const opt = () => Object.assign({ min: MIN0, words: [] }, S.db.opt || {});
 function why(it) {
-    if (it.keep) return ''; const c = core(it.t), r = [], o = opt(), lc = low(c);
+    if (it.keep || it.m) return ''; const c = core(it.t), r = [], o = opt(), lc = low(c);
     if (it.j) r.push('AI'); if (o.min > 0 && c.length <= o.min) r.push('짧음'); if (DATE.test(c)) r.push('날짜');
     const w = (o.words || []).find(x => x && lc.includes(low(x))); if (w) r.push(`'${w}'`);
     return r.join(' · ');
@@ -244,7 +245,7 @@ function similar() {
 function itemHtml(id, no) {
     const it = S.db.items[id]; if (!it) return '';
     const c = catOf(it.c), se = serOf(it), w = why(it), ks = kwOf(it);
-    const sub = [`<b>${it.n}번</b>`, kd(it.z), `<span class="oc-cat">${esc(c ? c.name : '미분류')}</span>`]
+    const sub = [it.m && !it.n ? '<b>직접</b>' : `<b>${it.n}번</b>`, kd(it.z), `<span class="oc-cat">${esc(c ? c.name : '미분류')}</span>`]
         .concat(se && !/^s:/.test(S.tab) ? [`<span class="oc-ser">${ic('stack')}${esc(se.name)}</span>`] : [])
         .concat(ks.map(k => `<span class="oc-kw">#${esc(k.name)}</span>`))
         .concat(it.o ? ['<span>고친 글</span>'] : []).concat(it.v && it.v.length ? [`<span>묶음 ${it.v.length + 1}</span>`] : [])
@@ -350,6 +351,7 @@ function render() {
         <button type="button" data-a="ai" aria-label="AI 분류" title="AI 분류 (미분류 · 삭제 후보)">${ic('ai')}</button>
         <button type="button" data-a="opt" aria-label="설정" title="설정 (삭제 후보 글자 수 · 글)">${ic('gear')}</button>
         <button type="button" data-a="collect" aria-label="다시 모으기" title="다시 모으기 (드림홈 방 · MAIN 전부)">${ic('refresh')}</button>
+        <button type="button" data-a="add" aria-label="OOC 추가" title="OOC 직접 추가 (삭제 후보 · AI 분류 안 함)">${ic('plus')}</button>
         <span class="oc-sp"></span>
         <button type="button" data-a="undo" aria-label="되돌리기" title="되돌리기"${S.undo.length ? '' : ' disabled'}>${ic('undo')}</button>
         <button type="button" data-a="redo" aria-label="다시" title="다시"${S.redo.length ? '' : ' disabled'}>${ic('redo')}</button>
@@ -487,14 +489,14 @@ function pop(o) {
         const w = document.createElement('div'); w.className = 'oc-pop';
         const chips = (o.list || []).filter(Boolean);
         w.innerHTML = `<div class="oc-popc" role="dialog" aria-modal="true">${o.icon ? `<span class="oc-popi${o.danger ? ' danger' : ''}">${ic(o.icon)}</span>` : ''}<b class="oc-popt">${esc(o.title)}</b>${o.msg ? `<p class="oc-popm">${esc(o.msg)}</p>` : ''}`
-            + (o.input ? `<input class="oc-popin" value="${esc(o.value || '')}" placeholder="${esc(o.ph || '')}" maxlength="30" enterkeyhint="done" autocomplete="off">` : '')
+            + (o.area ? `<textarea class="oc-popin oc-popta" rows="5" placeholder="${esc(o.ph || '')}">${esc(o.value || '')}</textarea>` : o.input ? `<input class="oc-popin" value="${esc(o.value || '')}" placeholder="${esc(o.ph || '')}" maxlength="30" enterkeyhint="done" autocomplete="off">` : '')
             + (chips.length ? `<div class="oc-popl"><small>${esc(o.listLabel || '이미 있는 것 · 누르면 거기로')}</small><div>${chips.map(x => `<button type="button" data-pick="${esc(x)}">${esc(x)}</button>`).join('')}</div></div>` : '')
             + `<div class="oc-popb"><button type="button" class="no">${esc(o.no || '취소')}</button><button type="button" class="ok${o.danger ? ' danger' : ''}">${esc(o.ok || '확인')}</button></div></div>`;
         document.body.appendChild(w);
-        const inp = $('input', w), okB = $('.ok', w), val = () => inp ? inp.value.trim() : true;
+        const inp = $('.oc-popin', w), okB = $('.ok', w), val = () => inp ? inp.value.trim() : true;
         const sync = () => { if (inp) okB.disabled = !inp.value.trim(); }; sync();
         const done = v => { document.removeEventListener('keydown', key, true); w.classList.add('out'); setTimeout(() => w.remove(), 220); res(v); };
-        const key = e => { if (e.key === 'Escape') { e.preventDefault(); done(null); } else if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); if (val()) done(val()); } };
+        const key = e => { if (e.key === 'Escape') { e.preventDefault(); done(null); } else if (e.key === 'Enter' && !e.isComposing && !(o.area && !(e.metaKey || e.ctrlKey))) { e.preventDefault(); if (val()) done(val()); } };
         document.addEventListener('keydown', key, true);
         if (inp) inp.addEventListener('input', sync);
         w.addEventListener('click', e => { const p = e.target.closest('[data-pick]'); if (p) return done(p.dataset.pick); if (e.target === w || e.target.closest('.no')) done(null); else if (e.target.closest('.ok') && !okB.disabled) done(val()); });
@@ -554,12 +556,25 @@ function doPick(kind, v, name) {
     closeSheet(); setSelecting(false);
 }
 
+// 직접 추가: 삭제 후보 · AI 분류 안 함 (분류는 내가) · 키워드 · 찾기엔 잡힘 → 넣고 바로 정보 줄 열림
+async function addOne() {
+    if (!canW()) return toast('이 기기에 GitHub 토큰이 없어서 못 넣어요');
+    const t = await pop({ title: 'OOC 추가', msg: '삭제 후보 · AI 분류엔 안 들어가요', area: true, ph: 'OOC: …', icon: 'plus', ok: '넣기' });
+    if (!t) return;
+    const k = hid(t), db = S.db, ex = db.alias[k] || k;
+    if (db.items[ex]) { S.tab = 'all'; S.open.add(ex); S.info.add(ex); render(); return toast('이미 있어요 · 그 줄을 열었어요'); }
+    const now = new Date().toISOString();
+    act('넣었어요', d => { delete d.gone[k]; d.items[k] = { t, n: 0, src: [], a: now, z: now, add: now, m: 1 }; });
+    S.tab = 'all'; S.kw = '';
+    S.open.add(k); S.info.add(k); render();
+}
+
 /* ---------------- AI 분류 (cave-ai.yml · 사람이 '적용'해야 바뀜) ---------------- */
 async function aiAsk() {
     if (!canW()) return toast('이 기기에 GitHub 토큰이 없어요');
-    const db = S.db, un = Object.keys(db.items).filter(id => !catOf(db.items[id].c));
+    const db = S.db, un = Object.keys(db.items).filter(id => !catOf(db.items[id].c) && !db.items[id].m);   // 직접 넣은 건 내가 분류
     let send = un;
-    if (!un.length) { if (!await askOk('미분류가 없어요', '전부 다시 분류할까요? 적용하기 전엔 안 바뀌어요', '다시 분류')) return; send = Object.keys(db.items); }
+    if (!un.length) { if (!await askOk('미분류가 없어요', '전부 다시 분류할까요? 적용하기 전엔 안 바뀌어요', '다시 분류')) return; send = Object.keys(db.items).filter(id => !db.items[id].m); }
     if (!send.length) return toast('분류할 OOC 가 없어요');
     const at = new Date().toISOString();
     S.ai = { wait: true, req: at, all: !un.length }; render();
@@ -579,8 +594,8 @@ async function aiPoll(at, t0) {
 function aiApply() {
     const a = S.ai; if (!a || a.wait) return;
     act('AI 분류를 적용했어요', db => {
-        (a.cats || []).forEach(c => { const got = (c.ids || []).map(id => db.items[id]).filter(it => it && (a.all || !catOf(it.c))); if (!got.length) return; const cc = addCat(db, c.name); got.forEach(it => { it.c = cc.id; }); });
-        (a.junk || []).forEach(id => { const it = db.items[id]; if (it && !it.keep) it.j = 1; });
+        (a.cats || []).forEach(c => { const got = (c.ids || []).map(id => db.items[id]).filter(it => it && !it.m && (a.all || !catOf(it.c))); if (!got.length) return; const cc = addCat(db, c.name); got.forEach(it => { it.c = cc.id; }); });
+        (a.junk || []).forEach(id => { const it = db.items[id]; if (it && !it.keep && !it.m) it.j = 1; });
     });
     S.ai = null; render();
 }
@@ -732,6 +747,7 @@ async function onAct(a, b, e) {
     if (a === 'undo') return undoRedo(true);
     if (a === 'redo') return undoRedo(false);
     if (a === 'collect') return collect(true);
+    if (a === 'add') return addOne();
     if (a === 'ai') return S.ai && S.ai.wait ? toast('AI 가 분류하는 중이에요') : aiAsk();
     if (a === 'ai-ok') return aiApply();
     if (a === 'ai-x') { S.ai = null; try { localStorage.removeItem(LS + 'ooc_ai'); } catch (er) {} return render(); }

@@ -557,9 +557,9 @@ function doPick(kind, v, name) {
 }
 
 // 직접 추가: 삭제 후보 · AI 분류 안 함 (분류는 내가) · 키워드 · 찾기엔 잡힘 → 넣고 바로 정보 줄 열림
-async function addOne() {
+async function addOne(given) {
     if (!canW()) return toast('이 기기에 GitHub 토큰이 없어서 못 넣어요');
-    const t = await pop({ title: 'OOC 추가', msg: '삭제 후보 · AI 분류엔 안 들어가요', area: true, ph: 'OOC: …', icon: 'plus', ok: '넣기' });
+    const t = given || await pop({ title: 'OOC 추가', msg: '삭제 후보 · AI 분류엔 안 들어가요', area: true, ph: 'OOC: …', icon: 'plus', ok: '넣기' });
     if (!t) return;
     const k = hid(t), db = S.db, ex = db.alias[k] || k;
     if (db.items[ex]) { S.tab = 'all'; S.open.add(ex); S.info.add(ex); render(); return toast('이미 있어요 · 그 줄을 열었어요'); }
@@ -567,6 +567,38 @@ async function addOne() {
     act('넣었어요', d => { delete d.gone[k]; d.items[k] = { t, n: 0, src: [], a: now, z: now, add: now, m: 1 }; });
     S.tab = 'all'; S.kw = '';
     S.open.add(k); S.info.add(k); render();
+}
+
+// 글 드래그(꾹 눌러 고르기) → 고른 곳 밑에 작은 'OOC 추가' → 바로 직접 추가
+let selBtn = null, selTxt = '';
+function selWatch() {
+    if (selWatch.on) return; selWatch.on = 1;
+    let t = 0;
+    document.addEventListener('selectionchange', () => { clearTimeout(t); t = setTimeout(selPlace, 120); });
+    addEventListener('scroll', () => { if (selBtn && !selBtn.hidden) selPlace(); }, true);
+}
+function selPlace() {
+    const sel = getSelection(), hide = () => { if (selBtn) selBtn.hidden = true; selTxt = ''; };
+    if (!S.el || !S.el.isConnected || !sel || sel.isCollapsed || !sel.rangeCount) return hide();
+    const a = sel.anchorNode, f = sel.focusNode, inTx = n => { const e = n && (n.nodeType === 1 ? n : n.parentElement); return !!(e && S.el.contains(e) && e.closest('.oc-tx, .oc-info p, .oc-orig p')); };
+    if (!inTx(a) || !inTx(f)) return hide();
+    const txt = sel.toString().replace(/\u00a0/g, ' ').trim(); if (txt.length < 2) return hide();
+    if (!selBtn) {
+        selBtn = document.createElement('button'); selBtn.type = 'button'; selBtn.className = 'oc-selp'; selBtn.hidden = true;
+        selBtn.innerHTML = ic('plus') + '<span>OOC 추가</span>';
+        selBtn.addEventListener('pointerdown', e => e.preventDefault());   // 누르는 순간 고른 글이 풀리지 않게
+        selBtn.addEventListener('mousedown', e => e.preventDefault());
+        selBtn.addEventListener('click', () => { const v = selTxt; selBtn.hidden = true; try { getSelection().removeAllRanges(); } catch (e) {} if (v) addOne(v); });
+        document.body.appendChild(selBtn);
+    }
+    selTxt = txt;
+    const rs = sel.getRangeAt(0).getClientRects(), last = rs[rs.length - 1] || sel.getRangeAt(0).getBoundingClientRect(), first = rs[0] || last;
+    selBtn.hidden = false;
+    const w = selBtn.offsetWidth, h = selBtn.offsetHeight, bar = $('.oc-selbar:not([hidden])', S.el), lim = bar ? bar.getBoundingClientRect().top - 8 : innerHeight - 10;
+    let y = last.bottom + 30;   // 끝 손잡이 밑 (아이폰 기본 메뉴는 위)
+    if (y + h > lim) y = Math.max(8, first.top - h - 44);
+    const x = Math.min(innerWidth - w - 8, Math.max(8, last.right - w / 2));
+    selBtn.style.left = x + 'px'; selBtn.style.top = y + 'px';
 }
 
 /* ---------------- AI 분류 (cave-ai.yml · 사람이 '적용'해야 바뀜) ---------------- */
@@ -693,6 +725,7 @@ function wire(el) {
     });
     el.addEventListener('click', e => { if (refHeld && e.target.closest('.oc-ref')) { e.preventDefault(); e.stopPropagation(); refHeld = false; } }, true);
     el.addEventListener('click', onClick);
+    selWatch();
     el.addEventListener('change', onChange);
     el.addEventListener('submit', onSubmit);
     el.addEventListener('input', e => { if (e.target.id === 'oc-q') { S.q = e.target.value; S.lim = 200; clearTimeout(S.qT); S.qT = setTimeout(() => { const l = $('.oc-list', el); if (l) l.innerHTML = bodyHtml(); }, 160); } });

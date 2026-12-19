@@ -211,3 +211,9 @@
 
 /* OOC 직접 추가 (여러 줄) */
 .oc-popta { height: auto; min-height: 110px; padding: 12px 14px; text-align: left; resize: vertical; font-size: 15px; line-height: 1.5; }
+
+/* 글 드래그 → OOC 추가 (작은 알약 · 고른 곳 밑) */
+.oc-selp { position: fixed; z-index: 9600; display: inline-flex; align-items: center; gap: 5px; height: 32px; padding: 0 13px 0 10px; border: var(--border-solid); border-radius: 16px; background: var(--color-bg, #fff); color: var(--color-font, #222); box-shadow: 0 8px 24px rgba(0,0,0,.14); font-family: 'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', sans-serif; font-size: 12px; font-weight: 600; letter-spacing: -.01em; white-space: nowrap; cursor: pointer; -webkit-tap-highlight-color: transparent; animation: ocFade .25s cubic-bezier(.22,1,.36,1); }
+.oc-selp[hidden] { display: none; }
+.oc-selp .oc-i { width: 14px; height: 14px; color: var(--color-primary); }
+.oc-selp:active { transform: scale(.96); }

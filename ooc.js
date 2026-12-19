@@ -326,6 +326,7 @@ function bodyHtml() {
     let head = '';
     if (/^s:/.test(t)) { const s = db.sers.find(x => x.id === t.slice(2)); if (s) head = `<div class="oc-sh"><b>${ic('stack')}${esc(s.name)}</b><button type="button" data-a="ser-ren" data-v="${s.id}">이름</button><button type="button" data-a="ser-un" data-v="${s.id}">풀기</button></div>`; }
     if (t === 'cand') head = `<p class="oc-hint">짧은 것(${opt().min}자 이하) · 날짜 들어간 것${opt().words.length ? ' · 정한 글 들어간 것' : ''} · AI 가 그 장면에서만 쓴 것 같다고 본 것 · 확인하고 지우거나 '남기기' (남기면 여기서 빠짐)<br><button type="button" class="oc-selall" data-a="sel-all">${ic('check')}여기 전부 고르기</button> <button type="button" class="oc-selall" data-a="sel-30">${ic('check')}30개씩</button></p>`;
+    if ((S.q || '').trim() || S.kw) head += `<p class="oc-cnt-q"><b>${a.length}</b>개</p>`;   // 찾기 · 키워드 결과 수
     if (!a.length) return head + `<p class="oc-empty">${S.q || S.kw ? '찾는 게 없어요' : t === 'all' ? '아직 OOC 가 없어요 · 케덕 백업을 저장하면 자동으로 모여요' : '비어 있어요'}</p>`;
     return head + a.slice(0, S.lim).map((id, i) => itemHtml(id, /^s:/.test(t) ? i + 1 : 0)).join('') + (a.length > S.lim ? `<button type="button" class="oc-more" data-a="lim">${a.length - S.lim}개 더 보기</button>` : '');
 }

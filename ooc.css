@@ -234,3 +234,7 @@
 .oc-acts .oc-asp { flex: 1; }
 .oc-acts .oc-cph, .oc-acts .oc-cpb { border-color: transparent; background: none; margin: 0; animation: none; color: var(--color-font-sub); }
 .oc-acts .oc-cph.on { color: #e0587e; } .oc-acts .oc-cpb.on { color: var(--color-primary); }
+
+/* 찾기 결과 수 */
+.oc-cnt-q { margin: 10px 0 2px; color: var(--color-font-sub); font-size: 12px; }
+.oc-cnt-q b { color: var(--color-font); font-weight: 600; margin-right: 1px; font-variant-numeric: tabular-nums; }

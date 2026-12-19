@@ -1894,7 +1894,7 @@ function memBox() {
     const kind = x => x.type === 'turns' ? `턴 ${x.n || ''}개 · 얘기 나오면 원문` : String(x.key).startsWith('sel:') ? '고른 부분' : '케덕 메모리';
     const list = (had || []).slice().sort((a, b) => (b.at || '') < (a.at || '') ? -1 : 1);
     const hadRow = x => { const id = 'had:' + x.key, ed = st.rowEdit === id;
-        return rowHtml(id, `<p${ed ? ' contenteditable="plaintext-only" class="ed"' : ''}>${ed ? esc(x.text || '') : `<b>${esc(x.title || '')}</b> <small>${esc(kind(x))}${x.kw && x.kw.length ? ' · ' + esc(x.kw.join(', ')) : ''}</small><br>${esc(snip(x.memo || x.text || '', 90))}`}</p>`,
+        return rowHtml(id, `<p${ed ? ' contenteditable="plaintext-only" class="ed"' : ''}>${ed ? esc(x.text || '') : `<b>${esc(x.title || '')}</b> <small>${esc(kind(x))}${x.kw && x.kw.length ? ' · ' + esc(x.kw.join(', ')) : ''}</small><br>${esc(snip(x.memo || x.text || '', 90))}${x.note ? `<br><small>&lt;${esc(snip(x.note, 80))}&gt;</small>` : ''}`}</p>`,
             ed ? ICB('had-save', x.key, SVG.check, '저장') + ICB('ltm-cancel', x.key, SVG.x, '취소')
                : ICB('had-go', x.key, SVG.go, '턴으로') + ICB('had-edit', x.key, SVG.pen, '수정') + ICB('mem-del', x.key, SVG.trash, '빼기', 'del')); };
     const hid = (st.data.ltmHide || []).length, last = (st.memHist || [])[st.memHist ? st.memHist.length - 1 : 0];
@@ -1976,6 +1976,13 @@ async function putMem(key, entry, title, full) {
     const out = await (await R()).commit(`케덕 기억 ${entry ? '넣음' : '뺌'} ${title}`, {}, j);
     st.cm = (out[LETTERS].cave_mem || []).filter(x => x && x.room === room);
     note(entry ? `시온 기억에 넣었어요 · ${title}` : `뺐어요 · ${title}`);
+    if ((entry && entry.type === 'turns') || (old && old.type === 'turns') || gone.length) mixSoon();
+}
+// 턴 기억이 바뀌면 그날 하루 결산 최종본도 (letter.py cavemerge · 원본 결산은 그대로) — 잇달아 바꾸면 한 번만
+let mixT = 0;
+function mixSoon() {
+    clearTimeout(mixT);
+    mixT = setTimeout(async () => { try { await (await R()).api('/actions/workflows/letter.yml/dispatches', { method: 'POST', body: { ref: 'main', inputs: { mode: 'cavemerge', date: '' } } }); } catch (e) { console.warn('cavemerge', e); } }, 4000);
 }
 function redrawMem() {
     const old = root.querySelector('.cv-mems'); if (!old) return;
@@ -2007,9 +2014,9 @@ async function memAct(a, b) {
     if (a === 'ltm-edit' || a === 'had-edit') {
         const x = (st.cm || []).find(y => y.key === key);
         if (a === 'had-edit' && x && x.type === 'turns') {
-            const r = await ask({ title: '시온 기억 고치기', fields: [{ label: '제목', value: x.title || '', hint: '시온이가 늘 아는 한 줄' }, { label: '떠올릴 단어', value: (x.kw || []).join(', '), hint: '쉼표로' }, { label: '메모', value: x.memo || '', hint: '제목 옆에 늘 붙는 한 줄 · 비워도 돼요' }], ok: '저장' });
-            if (!r) return; const [title, kw, memo] = r;
-            return work(b, '저장 중…', async () => { await memPut(key, Object.assign(bare(x), { title: title.trim() || x.title, kw: kwOf(kw), memo: memo.trim() }), title.trim() || x.title); redrawMem(); });
+            const r = await ask({ title: '시온 기억 고치기', fields: [{ label: '제목', value: x.title || '', hint: '시온이가 늘 아는 한 줄' }, { label: '떠올릴 단어', value: (x.kw || []).join(', '), hint: '쉼표로' }, { label: '메모', value: x.memo || '', hint: '제목 옆에 늘 붙는 한 줄 · 비워도 돼요' }, { label: '결산 지시사항', value: x.note || '', ph: '안 넣으면 비워 두기', hint: NOTE_HINT }], ok: '저장' });
+            if (!r) return; const [title, kw, memo, nt] = r;
+            return work(b, '저장 중…', async () => { await memPut(key, Object.assign(bare(x), { title: title.trim() || x.title, kw: kwOf(kw), memo: memo.trim(), note: (nt || '').trim() }), title.trim() || x.title); redrawMem(); });
         }
         st.rowEdit = (a === 'ltm-edit' ? 'ltm:' : 'had:') + key; st.rowOpen = st.rowEdit; redrawMem();
         const p = root.querySelector('.cv-mems .cv-row.open p.ed'); if (p) { if (p.contentEditable !== 'plaintext-only') p.contentEditable = 'true'; p.focus(); }
@@ -2123,15 +2130,16 @@ function turnsText(ts) {
     }
     return out.join('\n').trim() + '\n';
 }
+const NOTE_HINT = '비우면 안 넣어요 · 적으면 그날 하루 결산에 <이 글> 그대로 들어가고 시온이가 감안해서 이어가요 (예: 어제까진 부대였어도 오늘 같이 지내는 게 자연스럽게)';
 const kwOf = s => [...new Set(String(s || '').split(/[,\s·/]+/).map(w => w.trim()).filter(w => w.length >= 2))].slice(0, 12);
 // 제목(늘 아는 한 줄) · 떠올릴 단어(대화에 나오면 원문 읽음) 묻고 넣기
 async function putTurns(key, ts, defTitle, memo) {
     if (!ts.length) return;
-    const r = await ask({ title: '시온 기억에 넣기', fields: [{ label: '제목', value: defTitle || '', hint: '시온이가 늘 아는 한 줄' }, { label: '떠올릴 단어', value: kwOf(defTitle).join(', '), hint: '쉼표로 · 대화에 이 단어나 그 날짜가 나오면 이 턴들 원문을 읽어요' }], ok: '넣기' });
-    if (!r || !r[0].trim()) return; const [title, kw] = r;
+    const r = await ask({ title: '시온 기억에 넣기', fields: [{ label: '제목', value: defTitle || '', hint: '시온이가 늘 아는 한 줄' }, { label: '떠올릴 단어', value: kwOf(defTitle).join(', '), hint: '쉼표로 · 대화에 이 단어나 그 날짜가 나오면 이 턴들 원문을 읽어요' }, { label: '결산 지시사항 (넣을 때만)', value: '', ph: '안 넣으면 비워 두기', hint: NOTE_HINT }], ok: '넣기' });
+    if (!r || !r[0].trim()) return; const [title, kw, nt] = r;
     const days = chatDays(st.data.turns), dm = new Map(st.data.turns.map((t, i) => [t, days[i]]));
     const ds = ts.map(t => dm.get(t)).filter(d => d && d !== '날짜 없음').sort();
-    await memPut(key, { type: 'turns', d: ds[0] || '', d2: ds[ds.length - 1] || '', title: title.trim(), memo: memo || '', kw: kwOf(kw), n: ts.length, ids: ts.map(t => String(t.id)) }, title.trim(), turnsText(ts));
+    await memPut(key, { type: 'turns', d: ds[0] || '', d2: ds[ds.length - 1] || '', title: title.trim(), memo: memo || '', kw: kwOf(kw), note: (nt || '').trim(), n: ts.length, ids: ts.map(t => String(t.id)) }, title.trim(), turnsText(ts));
 }
 async function mselPut() {
     const ts = st.data.turns.filter(t => st.msel.has(String(t.id)));

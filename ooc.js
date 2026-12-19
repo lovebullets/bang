@@ -176,6 +176,7 @@ const P = {
     none: '<circle cx="12" cy="12" r="8.5"/><path d="M8.5 12h7"/>',
     unfold: '<path d="m7.5 9.5 4.5-4.5 4.5 4.5M7.5 14.5l4.5 4.5 4.5-4.5"/>',
     fold: '<path d="m7.5 4.5 4.5 4.5 4.5-4.5M7.5 19.5 12 15l4.5 4.5"/>',
+    go: '<path d="M7 17 17 7"/><path d="M8.5 7H17v8.5"/>',
     check: '<circle cx="12" cy="12" r="9"/><path d="m8 12.3 2.8 2.8L16.3 9.5"/>'
 };
 const ic = n => `<svg class="oc-i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${P[n] || ''}</svg>`;
@@ -621,7 +622,7 @@ async function preview(a) {
     const nm = S.db.rooms[s + ':' + room] || (s === 'w' ? 'MAIN' : room.slice(0, 8));
     const old = document.querySelector('.oc-pv'); if (old) old.remove();
     const w = document.createElement('div'); w.className = 'oc-pv';
-    w.innerHTML = `<div class="oc-pvc" role="dialog" aria-modal="true"><div class="oc-pvh"><b>${esc(nm)}</b><i>${esc(kdt(a.dataset.at))}</i><button type="button" class="x" aria-label="닫기">${ic('x')}</button></div><div class="oc-pvb"><p class="oc-loading">불러오는 중…</p></div><div class="oc-pvf"><a href="${a.getAttribute('href')}" class="go">그 턴으로 가기</a></div></div>`;
+    w.innerHTML = `<div class="oc-pvc" role="dialog" aria-modal="true"><div class="oc-pvh"><div><b>${esc(nm)}</b><i>${esc(kdt(a.dataset.at))}</i></div><button type="button" class="x" aria-label="닫기">${ic('x')}</button></div><div class="oc-pvb"><p class="oc-loading">불러오는 중…</p></div><a href="${a.getAttribute('href')}" class="go" aria-label="그 턴으로 가기" title="그 턴으로 가기">${ic('go')}</a></div>`;
     document.body.appendChild(w);
     const done = () => { document.removeEventListener('keydown', key, true); w.classList.add('out'); setTimeout(() => w.remove(), 220); };
     const key = e => { if (e.key === 'Escape') { e.preventDefault(); done(); } };
@@ -630,9 +631,9 @@ async function preview(a) {
     const body = $('.oc-pvb', w);
     try {
         const t = await findTurn(s, room, tid, a.dataset.at);
-        if (!t) { body.innerHTML = '<p class="oc-empty">그 턴을 못 찾았어요 (지워졌을 수 있어요)</p>'; $('.oc-pvf', w).remove(); return; }
+        if (!t) { body.innerHTML = '<p class="oc-empty">그 턴을 못 찾았어요 (지워졌을 수 있어요)</p>'; $('.go', w).remove(); return; }
         const q = qOf(t), an = aOf(t);
-        body.innerHTML = (q ? `<div class="oc-pvq"><small>내 입력</small><p>${rich(q, it && it.t)}</p></div>` : '') + `<div class="oc-pva"><small>답</small><p>${an ? rich(an) : '(답 없음)'}</p></div>`;
+        body.innerHTML = (q ? `<p class="oc-pvq">${rich(q, it && it.t)}</p>` : '') + `<p class="oc-pva">${an ? rich(an) : '(답 없음)'}</p>`;
         const mk = $('mark', body); if (mk) mk.scrollIntoView({ block: 'center' });
     } catch (e) { body.innerHTML = `<p class="oc-empty">${esc(e.message || e)}</p>`; }
 }

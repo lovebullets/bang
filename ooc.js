@@ -104,7 +104,7 @@ async function scan(force, prog) {
     const srcs = [['b', repo(), 'data/caveduck/']];
     S.mainLocked = false;
     try { const w = (await import(ENG + 'caveduck/white.js?v=3')).white; if (await w.ready()) srcs.push(['w', w.repo, w.base]); else S.mainLocked = true; } catch (e) { S.mainLocked = true; }
-    const hits = [], sig = {}, names = {};
+    const hits = [], sig = {}, names = {}, live = {};
     for (const [s, r, b] of srcs) {
         const idx = await r.readJSON(b + 'index.json', { rooms: {} }).catch(() => ({ rooms: {} }));
         const rooms = Object.entries((idx && idx.rooms) || {});
@@ -123,12 +123,13 @@ async function scan(force, prog) {
                 if (prog) prog(`${names[rk]} ${m} 훑는 중…`);
                 const d = await r.readJSON(b + u + '/' + m + '.json', { turns: [] }).catch(() => null);
                 turns = turns.concat((d && d.turns) || []);
+                if (d) (live[rk] = live[rk] || {})[m] = new Set(((d && d.turns) || []).map(t => String(t.id)));   // 이 달에 지금 있는 턴 (지운 턴 빼기용)
             }
             sig[rk] = now;
             hits.push(...hitsOf(s, u, turns));
         }
     }
-    return { hits, sig, names };
+    return { hits, sig, names, live };
 }
 
 // 세트로 옮기기: 자리만 바뀐 두 줄은 하나로 묶고 (많이 쓴 쪽이 남음) · 새로 들어올 이름(세트 이름) → 지금 줄
@@ -141,6 +142,23 @@ function sets(db) {
         if (k !== l[0] && db.alias[k] !== l[0] && !db.items[k]) { db.alias[k] = l[0]; n++; }
     }
     for (const [k, g] of Object.entries(db.gone)) if (g && g.t && canSwap(g.t)) { const c = hid(g.t); if (c !== k && !db.gone[c] && !db.items[c] && !db.alias[c]) { db.gone[c] = 1; n++; } }
+    return n;
+}
+
+// 방에서 지운 턴(중복 정리 등) → 나온 곳에서 빼고 횟수 다시 · 나온 곳이 하나도 안 남으면 그 줄도 (내가 손댄 건 남김)
+const kmon = s => { const n = Date.parse(s); return isFinite(n) ? new Date(n + 9 * 3600e3).toISOString().slice(0, 7) : ''; };
+function prune(db, live) {
+    let n = 0;
+    for (const [id, it] of Object.entries(db.items)) {
+        const keep = it.src.filter(x => {
+            const p = x[0].split(':'), rk = p[0] + ':' + p[1], tid = p.slice(2).join(':').replace(/#\d+$/, '');
+            const ms = live && live[rk], m = x[1] ? kmon(x[1]) : 'none', set = ms && ms[m];
+            return !set || set.has(tid);
+        });
+        if (keep.length === it.src.length) continue;
+        n += it.src.length - keep.length; it.src = keep; it.n = keep.length;
+        if (!keep.length && !(it.c || it.kw || it.o || it.keep || it.se || (it.v && it.v.length))) delete db.items[id];
+    }
     return n;
 }
 
@@ -578,13 +596,13 @@ async function collect(force) {
         const full = force || S.db.pv !== PULLV;
         const r = await scan(full, t => setBusy(t));
         const changed = r.hits.length || S.db.pv !== PULLV || JSON.stringify(Object.assign({}, S.db.scan, r.sig)) !== JSON.stringify(S.db.scan);
-        let n = 0;
-        const apply = db => { Object.assign(db.rooms, r.names); n = addHits(db, r.hits); db.scan = Object.assign({}, db.scan, r.sig); db.pv = PULLV; };
+        let n = 0, gone = 0;
+        const apply = db => { Object.assign(db.rooms, r.names); n = addHits(db, r.hits); db.scan = Object.assign({}, db.scan, r.sig); db.pv = PULLV; gone = prune(db, r.live); };
         apply(S.db);
         if (changed && canW()) await repo().commit('OOC 서랍', {}, { [PATH]: { fallback: null, mutate(cur) { cur = fix(cur); apply(cur); return cur; } } });
         Object.keys(S.db.items).forEach(id => S.seen.add(id));
         setBusy(''); S.sim = null; if (!S.edit) render();
-        if (force || n) toast(n ? `새 OOC ${n}개 모았어요` : '새로 모을 OOC 가 없어요');
+        if (force || n || gone) toast([n ? `새 OOC ${n}개 모았어요` : force ? '새로 모을 OOC 가 없어요' : '', gone ? `지운 턴 ${gone}곳 뺐어요` : ''].filter(Boolean).join(' · '));
     } catch (e) { setBusy(''); toast('모으기 실패: ' + (e.message || e)); }
     S.collecting = false;
 }

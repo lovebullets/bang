@@ -244,7 +244,7 @@ async function saveIn(pk, onProg) {
         inc.length = 0; inc.push(...keep);
         if (!inc.length && !old) return { added: 0, changed: 0, same: 0, dup: dupN, ext: extN };
     }
-    const mSig = {}, mDup = {};   // 달 파일 사이 중복 (오래된 달 것 남김 · 커밋 다시 해도 같게 달마다 따로 셈)
+    const mSig = {}, mDup = {}, keptM = {};   // 달 파일 사이 중복 (오래된 달 것 남김 · 커밋 다시 해도 같게 달마다 따로 셈)
     const legacy = old && Array.isArray(old.turns) ? old.turns : [];
     const byMonth = {};
     const add = (m, k, t) => { (byMonth[m] = byMonth[m] || { legacy: [], inc: [] })[k].push(t); };
@@ -269,6 +269,7 @@ async function saveIn(pk, onProg) {
             const mine = new Set(); mDup[m] = 0;
             cur.turns = cur.turns.filter(t => { const g = sigOf(t); if (!g) return true; if ((prior.has(g) || mine.has(g)) && !t.edit) { mDup[m]++; return false; } mine.add(g); return true; });
             mSig[m] = mine;
+            keptM[m] = new Set(cur.turns.map(t => String(t.id)));   // OOC 서랍엔 중복 거른 뒤 남은 턴만
             sums[m] = sumOf(cur.turns);
             return cur;
         } };
@@ -311,7 +312,7 @@ async function saveIn(pk, onProg) {
     res.dup = dupN + Object.values(mDup).reduce((a, n) => a + n, 0);
     res.ext = extN;
     // OOC 서랍: 새로 들어온 턴의 내 인풋 중 OOC: 지시 (ooc.js · 실패해도 백업은 그대로)
-    if (!HOST) try { const o = await import(new URL('../ooc.js?v=' + ((window.BANG_V || {}).ooc || 1), import.meta.url).href); res.ooc = await o.addTurns(SRC ? 'w' : 'b', uuid, pk.memo || pk.charName || '', inc); } catch (er) { console.warn('[ooc]', er); }
+    if (!HOST) try { const o = await import(new URL('../ooc.js?v=' + ((window.BANG_V || {}).ooc || 1), import.meta.url).href); res.ooc = await o.addTurns(SRC ? 'w' : 'b', uuid, pk.memo || pk.charName || '', inc.filter(t => { const k = keptM[monthOf(t)]; return !k || k.has(String(t.id)); })); } catch (er) { console.warn('[ooc]', er); }
     window.dispatchEvent(new Event('bang-cave'));   // 사이드바 미분류 수
     return res;
 }

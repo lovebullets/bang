@@ -730,7 +730,7 @@ async function render() {
         if (ONLY === 'view') { if (st.idx.view) VIEW = st.idx.view; viewLoaded = Promise.resolve(); applyView.mine = true; applyView(); main.innerHTML = ''; viewSheet({ page: main }); return; }
         if (ONLY === 'hl') { st.hlOpen = true; main.innerHTML = homeHl(); applyCols(); applyView(); return; }
         if (ONLY === 'hearts') { main.innerHTML = await heartsHtml(); applyCols(); applyView(); return; }
-        st.skinOpen = true; main.innerHTML = skinBar(); return;
+        await loadSk(true); st.skinOpen = true; main.innerHTML = skinBar(); return;
     }
     if (MODE === 'inbox' && !st.room) return renderInbox();
     if (SRC && !await SRC.ready()) {   // MAIN: white 비밀번호 한 번 (이 기기에 키 기억)
@@ -1567,12 +1567,46 @@ function statusHtml(t) {
     if (!Object.keys(stVal(t)).length) return '';
     return `<div class="cv-st" data-st="${esc(t.id)}"><div class="cv-skin"></div></div>`;
 }
-const skins = () => (st.idx && st.idx.skins) || [];
+/* 상태창 모양(skins · caveOff)은 white · bang 공통 한 곳 = white minjung/caveduck/index.json
+   white(HOST) · MAIN 은 원래 거기 · bang 드림홈도 white 잠금이 풀린 기기면 거기서 읽고 씀 (못 풀었으면 bang 것만)
+   예전 bang 에만 있던 것도 같이 보이고, 저장할 때 white 로 옮겨짐 */
+const SKIDX = white.base + 'index.json';
+let SK = null, skP = null;   // SK: 공통 목록 { skins, caveOff } (bang 드림홈일 때만 · 나머지는 st.idx 가 곧 공통)
+const skShared = () => !!(HOST || SRC);
+function loadSk(force) {
+    if (skShared()) return Promise.resolve();
+    if (force) skP = null;
+    if (!skP) skP = (async () => { try { SK = (await white.ready()) ? await white.repo.readJSON(SKIDX, { rooms: {} }) : null; } catch (e) { SK = null; } })();
+    return skP;
+}
+const localSk = () => (!skShared() && st.idx && st.idx.skins) || [];
+const skins = () => {
+    if (skShared()) return (st.idx && st.idx.skins) || [];
+    const w = (SK && SK.skins) || [];
+    return w.concat(localSk().filter(x => !w.some(y => y.id === x.id)));
+};
+const caveOff = () => !!(skShared() ? st.idx && st.idx.caveOff : (SK ? SK.caveOff : st.idx && st.idx.caveOff));
+// 저장: 공통 자리(white index.json)에 · 예전 bang 것은 같이 옮기고 bang 에선 뺌
+async function saveSk(fn, msg) {
+    if (skShared()) return saveIdx(fn, msg);
+    await loadSk();
+    if (!SK) return saveIdx(fn, msg);   // white 잠금 안 풀린 기기 → bang 것만
+    if (!white.hasToken()) { const t = prompt('상태창은 white 와 같이 써요 · white 저장소 GitHub 토큰이 필요해요\n(usagiarchiving/white · Contents 읽기/쓰기)\n토큰 붙여넣기:'); if (t) white.setToken(t); }
+    if (!white.hasToken()) throw new Error('white 토큰이 없어요');
+    const old = localSk();
+    const out = await white.repo.commit(msg, {}, { [SKIDX]: { fallback: { rooms: {} }, mutate: cur => {
+        cur = cur || { rooms: {} };
+        cur.skins = (cur.skins || []).concat(old.filter(x => !(cur.skins || []).some(y => y.id === x.id)));
+        return fn(cur);
+    } } });
+    SK = out[SKIDX];
+    if (old.length || (st.idx && st.idx.caveOff)) try { await saveIdx(cur => { delete cur.skins; delete cur.caveOff; return cur; }, '케덕 백업: 상태창 white 로 옮김'); } catch (e) {}
+}
 // 내가 넣은 것(나중에 넣은 게 먼저) + 케덕 원본(방에 저장된 틀 · 지우지 않았고 고친 게 없을 때)
 function allSkins() {
     const out = skins().slice().reverse();
     const w = (st.data && st.data.widget) || (!st.room && st.hw);
-    if (w && w.template && !(st.idx && st.idx.caveOff) && !out.some(x => x.id === 'cave')) out.push({ id: 'cave', name: '케덕 원본', kind: 'html', code: w.template, auto: true });
+    if (w && w.template && !caveOff() && !out.some(x => x.id === 'cave')) out.push({ id: 'cave', name: '케덕 원본', kind: 'html', code: w.template, auto: true });
     return out;
 }
 // 이 상태창이 쓰는 칸들
@@ -1587,7 +1621,7 @@ function skinKeys(sk) {
 const fits = (sk, v) => { const ks = skinKeys(sk); return ks.length > 0 && ks.every(k => k in v); };
 function skinBar() {
     const list = allSkins();
-    return `<details class="cv-box cv-skins"${st.skinOpen ? ' open' : ''}><summary>상태창 <span class="cv-hint">· 칸이 맞으면 자동으로 그 모양 · 아니면 기본 목록</span></summary>
+    return `<details class="cv-box cv-skins"${st.skinOpen ? ' open' : ''}><summary>상태창 <span class="cv-hint">· 칸이 맞으면 자동으로 그 모양 · 아니면 기본 목록 · ${skShared() || SK ? 'white · bang 같이 씀' : 'MAIN 에서 white 잠금을 풀면 white 와 같이 씀'}</span></summary>
         <div class="cv-sks">${list.map(x => `<div class="cv-skrow"><div class="cv-sk"><b>${esc(x.name)}</b><span>${x.kind.toUpperCase()} · 칸 ${skinKeys(x).length}개</span></div>
             <button class="cv-skx" data-act="skin-edit" data-v="${esc(x.id)}" aria-label="고치기">✎</button><button class="cv-skx" data-act="skin-del" data-v="${esc(x.id)}" aria-label="지우기">✕</button></div>`).join('')
             || '<p class="cv-hint">아직 없어요 · 없으면 기본 목록으로 보여요</p>'}</div>
@@ -1606,6 +1640,7 @@ async function drawStatus(det) {
     if (box.dataset.drawn) return;
     box.dataset.drawn = '1';
     const t = st.data.turns.find(x => String(x.id) === det.dataset.st); if (!t) return;
+    await loadSk();
     const v = stVal(t), sk = allSkins().find(x => fits(x, v));
     // 맞는 모양이 없으면 기본 목록 · 접어 둠 (누르면 펼침)
     if (!sk) { box.innerHTML = `<details><summary>상태창</summary><dl>${Object.entries(v).map(([k, x]) => `<dt>${esc(k)}</dt><dd>${valHtml(typeof x === 'string' ? x : JSON.stringify(x))}</dd>`).join('')}</dl></details>`; return; }
@@ -1684,7 +1719,7 @@ async function skinSave(form) {
     if (kind === 'jsx' && !jsxName(code)) return note('JSX 에서 컴포넌트 함수를 못 찾았어요');
     const map = {}; form.querySelectorAll('[data-p]').forEach(el => { if (el.value.trim()) map[el.dataset.p] = el.value.trim(); });
     const id = form.dataset.id || 'sk' + Date.now().toString(36);
-    await saveIdx(cur => { cur.skins = (cur.skins || []).filter(x => x.id !== id).concat([{ id, name, kind, code, map }]); return cur; }, '케덕 백업: 상태창 ' + name);
+    await saveSk(cur => { cur.skins = (cur.skins || []).filter(x => x.id !== id).concat([{ id, name, kind, code, map }]); return cur; }, '케덕 백업: 상태창 ' + name);
     note('상태창을 저장했어요 · ' + name);
 }
 // 날 · 메모리 정렬 (이 기기 기억): 최신순(기본) / 오래된순
@@ -3370,7 +3405,7 @@ export function init(opt) {
             if (a === 'skin-del') {
                 const id = b.dataset.v, sk = allSkins().find(x => x.id === id);
                 if (!await ask(`상태창 '${sk ? sk.name : ''}'을 지울까요?`)) return;
-                return work(b, '지우는 중…', async () => { await saveIdx(cur => { cur.skins = (cur.skins || []).filter(x => x.id !== id); if (id === 'cave') cur.caveOff = true; return cur; }, '케덕 백업: 상태창 지움'); await again(); });
+                return work(b, '지우는 중…', async () => { await saveSk(cur => { cur.skins = (cur.skins || []).filter(x => x.id !== id); if (id === 'cave') cur.caveOff = true; return cur; }, '케덕 백업: 상태창 지움'); await again(); });
             }
         } catch (er) { return note('저장 실패: ' + (er.message || er)); }
         if (a === 'loader') { const ok = await copy(loaderCode(b.dataset.v)); flashBtn(b, ok); return note(ok ? `북마크 ${{ all: 2, new: 3 }[b.dataset.v] || 1} 복사했어요 · 북마크 주소에 붙여넣기` : '복사가 안 됐어요'); }

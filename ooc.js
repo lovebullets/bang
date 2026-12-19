@@ -41,7 +41,7 @@ export function pull(q) {
     return st.map((x, n) => s.slice(x.i, x.e > 0 ? x.e : (st[n + 1] ? st[n + 1].i : s.length)).trim()).filter(t => core(t).length >= 2);
 }
 export const core = t => String(t || '').trim().replace(/^[\[(【（{]\s*/, '').replace(/[\])】）}]\s*$/, '').replace(/^[*_]+\s*/, '').replace(/^ooc\s*[:：]\s*/i, '').replace(/^[*_]+\s*/, '').replace(/\s*[*_]+$/, '').trim();
-const key = t => core(t).toLowerCase().replace(/\s+/g, ' ');
+const key = t => core(t).toLowerCase().replace(/\s+/g, '');   // 같은 글 = 대소문자 · 띄어쓰기 전부 무시 (OOC: 짧 음 = OOC:짧음)
 function hsh(s) { let a = 0x811c9dc5, b = 0x9747b28c; for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); a = Math.imul(a ^ c, 16777619); b = Math.imul(b ^ c, 0x5bd1e995); b ^= b >>> 13; } return (a >>> 0).toString(36) + (b >>> 0).toString(36); }
 // NPC ↔ PC · {{char}} ↔ {{user}} 자리만 바뀐 글 = 한 세트 (같은 줄 · '바꿔 복사'로 반대쪽)
 const SWAP = /(?<![A-Za-z])(npc|pc)(?=s?(?![A-Za-z]))|\{\{\s*(char|user)\s*\}\}/gi;
@@ -134,13 +134,14 @@ async function scan(force, prog) {
 // 세트로 옮기기: 자리만 바뀐 두 줄은 하나로 묶고 (많이 쓴 쪽이 남음) · 새로 들어올 이름(세트 이름) → 지금 줄
 function sets(db) {
     let n = 0; const by = {};
-    for (const [id, it] of Object.entries(db.items)) { if (!canSwap(it.t) && !(it.v || []).some(canSwap)) continue; const k = hid(it.t); (by[k] = by[k] || []).push(id); }
+    for (const [id, it] of Object.entries(db.items)) { const k = hid(it.t); (by[k] = by[k] || []).push(id); }   // 같은 글(띄어쓰기 · 자리 바꿈만 다름) = 한 줄로 (예전 것도 열 때 묶음)
     for (const [k, l] of Object.entries(by)) {
         l.sort((x, y) => db.items[y].n - db.items[x].n);
         if (l.length > 1) { merge(db, l[0], l.slice(1)); n++; }
         if (k !== l[0] && db.alias[k] !== l[0] && !db.items[k]) { db.alias[k] = l[0]; n++; }
+        const it = db.items[l[0]]; if (it) (it.v || []).concat(it.o || []).forEach(t => { const c = hid(t); if (c !== l[0] && !db.items[c] && db.alias[c] !== l[0]) { db.alias[c] = l[0]; n++; } });   // 묶은 글도 새 기준으로
     }
-    for (const [k, g] of Object.entries(db.gone)) if (g && g.t && canSwap(g.t)) { const c = hid(g.t); if (c !== k && !db.gone[c] && !db.items[c] && !db.alias[c]) { db.gone[c] = { t: g.t, d: g.d, al: k }; n++; } }
+    for (const [k, g] of Object.entries(db.gone)) if (g && g.t) { const c = hid(g.t); if (c !== k && !db.gone[c] && !db.items[c] && !db.alias[c]) { db.gone[c] = { t: g.t, d: g.d, al: k }; n++; } }
     return n;
 }
 
@@ -433,7 +434,7 @@ function merge(db, main, others) {
         const b = db.items[id]; if (!b || id === main) continue;
         const have = new Set(m.src.map(x => x[0]));
         b.src.forEach(x => { if (!have.has(x[0])) m.src.push(x); });
-        m.v = [...new Set((m.v || []).concat([b.o || b.t, b.o ? b.t : null], b.v || []).filter(Boolean))].filter(t => t !== m.t);
+        m.v = [...new Set((m.v || []).concat([b.o || b.t, b.o ? b.t : null], b.v || []).filter(Boolean))].filter(t => t !== m.t && key(t) !== key(m.t));   // 띄어쓰기만 다른 건 따로 안 남김
         m.kw = [...new Set((m.kw || []).concat(b.kw || []))]; if (!m.kw.length) delete m.kw;
         if (!m.c && b.c) m.c = b.c;
         if (b.h) m.h = 1; if (b.b) m.b = 1;

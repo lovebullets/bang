@@ -1,0 +1,131 @@
+/* ==========================================================================
+   유리 알림 (공통 엔진 · bang · white 같이) — 화면 위에 뜨는 배너
+   - toast(제목, { description, action: { label, onClick }, ms }) → id · dismiss(id 없으면 전부)
+   - 여러 개면 최신 뒤로 겹쳐 쌓임 → 누르면 펼쳐서 목록 (머리: 알림 · 접기 · × → 한 번 더 = 모두 지우기)
+   - 위/아래로 밀기 · 모서리 × = 닫기 · 5초 뒤 저절로 (펼쳐 있거나 손/마우스 올려 있으면 멈춤)
+   - 글자 12px · 울렁거림(물결) 없음 · 색은 화면 바탕 밝기 따라 (밝음/어두움)
+   ========================================================================== */
+const EASE = 'cubic-bezier(.22,1,.36,1)';
+const CSS = `
+.gt{position:fixed;z-index:2147483000;top:calc(env(safe-area-inset-top,0px) + 10px);left:50%;transform:translateX(-50%);width:min(380px,calc(100vw - 20px));font-size:12px;line-height:1.45;pointer-events:none;-webkit-tap-highlight-color:transparent}
+@media (min-width:900px){.gt{left:auto;right:16px;transform:none}}
+.gt-hd{position:absolute;left:0;right:0;top:0;height:30px;display:flex;align-items:center;gap:6px;padding:0 4px 0 8px;opacity:0;transform:translateY(-6px);transition:opacity .3s ${EASE},transform .4s ${EASE};pointer-events:none}
+.gt.exp .gt-hd{opacity:1;transform:none;pointer-events:auto}
+.gt-hd b{height:26px;line-height:26px;padding:0 11px;border-radius:13px;font-weight:600;font-size:12px;margin-right:auto}
+.gt-hd button{height:26px;border:0;border-radius:13px;padding:0 10px;font:inherit;font-size:12px;color:inherit;cursor:pointer}
+.gt-x2{display:inline-flex;align-items:center;justify-content:center;min-width:26px;padding:0!important;overflow:hidden;white-space:nowrap;transition:min-width .35s ${EASE},padding .35s ${EASE}}
+.gt-x2.on{min-width:84px;padding:0 10px!important;color:#d0567a!important}
+.gt-x2 span{display:none}.gt-x2.on span{display:inline}.gt-x2.on svg{display:none}
+.gt-t{position:absolute;left:0;right:0;top:0;box-sizing:border-box;display:flex;align-items:center;gap:10px;padding:11px 14px;border-radius:18px;pointer-events:auto;touch-action:none;cursor:default;user-select:none;-webkit-user-select:none;
+ transition:transform .5s ${EASE},opacity .35s ${EASE};will-change:transform}
+.gt-t,.gt-hd button,.gt-hd b{background:rgba(255,255,255,.58);-webkit-backdrop-filter:blur(20px) saturate(180%);backdrop-filter:blur(20px) saturate(180%);border:1px solid rgba(255,255,255,.7);
+ box-shadow:0 12px 32px -10px rgba(0,0,0,.22),0 2px 6px rgba(0,0,0,.06),inset 0 1px 0 rgba(255,255,255,.85),inset 0 -1px 0 rgba(255,255,255,.25);color:#1d1d1f}
+.gt.dk .gt-t,.gt.dk .gt-hd button,.gt.dk .gt-hd b{background:rgba(40,40,46,.55);border-color:rgba(255,255,255,.14);box-shadow:0 12px 32px -10px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,255,255,.12);color:#f2f2f5}
+.gt.dk .gt-hd{color:#f2f2f5}
+.gt-t.drag{transition:none}
+.gt-tx{flex:1;min-width:0;transition:opacity .25s ${EASE}}
+.gt-tx b{display:block;font-weight:600;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gt-tx p{margin:1px 0 0;font-size:12px;opacity:.62;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.gt-t.back .gt-tx,.gt-t.back .gt-ac,.gt-t.back .gt-x{opacity:0}
+.gt-ac{flex:none;height:26px;padding:0 11px;border:0;border-radius:13px;font:inherit;font-size:12px;font-weight:600;color:inherit;background:rgba(0,0,0,.07);cursor:pointer;transition:opacity .25s ${EASE}}
+.gt.dk .gt-ac{background:rgba(255,255,255,.12)}
+.gt-x{position:absolute;top:-6px;right:-6px;width:20px;height:20px;padding:0;border-radius:50%;border:1px solid rgba(0,0,0,.08);background:rgba(255,255,255,.9);color:#666;display:flex;align-items:center;justify-content:center;cursor:pointer;opacity:0;transition:opacity .2s ease}
+.gt.dk .gt-x{background:rgba(50,50,56,.95);color:#ccc;border-color:rgba(255,255,255,.12)}
+.gt-t:hover .gt-x,.gt.exp .gt-x{opacity:1}
+@media (hover:none){.gt-t:not(.back) .gt-x{opacity:1}}
+.gt svg{width:11px;height:11px;stroke:currentColor;stroke-width:2.2;fill:none;stroke-linecap:round}
+`;
+const X = '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg>';
+let box, list = [], exp = false, hover = false, seq = 0;
+const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+function dark() {
+    let el = document.body, c;
+    for (; el; el = el.parentElement) { c = getComputedStyle(el).backgroundColor; if (c && !/rgba\(.*,\s*0\)|transparent/.test(c)) break; }
+    if (!el) c = getComputedStyle(document.documentElement).backgroundColor;
+    const m = (c || '').match(/\d+(\.\d+)?/g); if (!m) return matchMedia('(prefers-color-scheme: dark)').matches;
+    return (0.299 * m[0] + 0.587 * m[1] + 0.114 * m[2]) < 110;
+}
+function init() {
+    if (box && box.isConnected) return;
+    if (!document.getElementById('gt-css')) { const s = document.createElement('style'); s.id = 'gt-css'; s.textContent = CSS; document.head.appendChild(s); }
+    box = document.createElement('div'); box.className = 'gt'; box.setAttribute('role', 'status'); box.setAttribute('aria-live', 'polite');
+    box.innerHTML = `<div class="gt-hd"><b>알림</b><button type="button" class="gt-less">접기</button><button type="button" class="gt-x2" aria-label="모두 지우기">${X}<span>모두 지우기</span></button></div>`;
+    document.body.appendChild(box);
+    box.addEventListener('pointerenter', () => { hover = true; }); box.addEventListener('pointerleave', () => { hover = false; tick(); });
+    box.querySelector('.gt-less').onclick = () => setExp(false);
+    const x2 = box.querySelector('.gt-x2');
+    x2.onclick = e => { e.stopPropagation(); if (x2.classList.contains('on')) { x2.classList.remove('on'); dismiss(); } else x2.classList.add('on'); };
+    document.addEventListener('pointerdown', e => { if (!x2.contains(e.target)) x2.classList.remove('on'); }, true);
+}
+function setExp(v) { exp = v && list.length > 1; box.classList.toggle('exp', exp); if (!exp) box.querySelector('.gt-x2').classList.remove('on'); layout(); tick(); }
+function layout() {
+    if (!box) return;
+    box.classList.toggle('dk', dark());
+    let y = exp ? 36 : 0;
+    list.forEach((t, i) => {
+        const el = t.el; if (t.dy != null) return;
+        el.style.zIndex = String(100 - i);
+        el.classList.toggle('back', !exp && i > 0);
+        if (exp) { el.dataset.y = y; el.style.transform = `translateY(${y}px)`; el.style.opacity = '1'; y += el.offsetHeight + 8; }
+        else {
+            const h0 = list[0].el.offsetHeight, s = 1 - i * 0.05;
+            el.style.transform = `translateY(${h0 + i * 9 - el.offsetHeight}px) scale(${s})`;
+            el.style.transformOrigin = '50% 100%';
+            el.style.opacity = i > 2 ? '0' : String(1 - i * 0.12);
+        }
+    });
+    box.style.height = (exp ? y : (list[0] ? list[0].el.offsetHeight + Math.min(list.length - 1, 2) * 9 : 0)) + 'px';
+}
+// 시간: 펼쳐 있거나 올려 있으면 멈춤
+function tick() {
+    const now = Date.now();
+    list.forEach(t => {
+        clearTimeout(t.tm);
+        if (exp || hover || t.ms <= 0) { if (t.st) t.left -= now - t.st; t.st = 0; return; }
+        t.st = now; t.tm = setTimeout(() => close(t.id), Math.max(600, t.left));
+    });
+}
+export function toast(title, o) {
+    o = o || {}; init();
+    const id = ++seq, el = document.createElement('div');
+    el.className = 'gt-t';
+    el.innerHTML = `<div class="gt-tx"><b>${esc(title)}</b>${o.description ? `<p>${esc(o.description)}</p>` : ''}</div>` +
+        (o.action ? `<button type="button" class="gt-ac">${esc(o.action.label)}</button>` : '') + `<button type="button" class="gt-x" aria-label="닫기">${X}</button>`;
+    const t = { id, el, ms: o.ms == null ? 5000 : o.ms, left: o.ms == null ? 5000 : o.ms, st: 0 };
+    el.style.transform = 'translateY(-130%) scale(.92)'; el.style.opacity = '0';
+    box.appendChild(el); list.unshift(t);
+    if (o.action) el.querySelector('.gt-ac').onclick = e => { e.stopPropagation(); try { o.action.onClick && o.action.onClick(); } finally { close(id); } };
+    el.querySelector('.gt-x').onclick = e => { e.stopPropagation(); close(id); };
+    swipe(t);
+    el.getBoundingClientRect(); requestAnimationFrame(layout);
+    tick(); return id;
+}
+// 밀어서 닫기 (위 · 아래) · 그냥 톡 = 겹친 것 펼치기
+function swipe(t) {
+    const el = t.el; let y0 = 0, x0 = 0, on = false, moved = false, t0 = 0;
+    el.addEventListener('pointerdown', e => { if (e.target.closest('button')) return; on = true; moved = false; y0 = e.clientY; x0 = e.clientX; t0 = Date.now(); el.setPointerCapture(e.pointerId); });
+    el.addEventListener('pointermove', e => {
+        if (!on) return; const dy = e.clientY - y0;
+        if (!moved && Math.abs(dy) < 5 && Math.abs(e.clientX - x0) < 5) return;
+        moved = true; t.dy = dy; el.classList.add('drag');
+        el.style.transform = `translateY(${(exp ? parseFloat(el.dataset.y || 0) : 0) + dy * (dy < 0 ? 1 : .5)}px)`; el.style.opacity = String(Math.max(.2, 1 - Math.abs(dy) / 160));
+    });
+    const up = e => {
+        if (!on) return; on = false; el.classList.remove('drag');
+        const dy = t.dy || 0; t.dy = null;
+        if (!moved) { if (!exp && list.length > 1) setExp(true); return; }
+        const v = Math.abs(dy) / Math.max(1, Date.now() - t0);
+        if (Math.abs(dy) > 45 || v > .5) close(t.id, dy < 0 ? -1 : 1); else layout();
+    };
+    el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
+}
+function close(id, dir) {
+    const i = list.findIndex(t => t.id === id); if (i < 0) return;
+    const [t] = list.splice(i, 1); clearTimeout(t.tm);
+    t.el.style.pointerEvents = 'none';
+    t.el.style.transform = dir > 0 ? 'translateY(60px) scale(.96)' : 'translateY(-130%) scale(.92)'; t.el.style.opacity = '0';
+    setTimeout(() => t.el.remove(), 450);
+    if (list.length < 2) setExp(false); else layout();
+}
+export function dismiss(id) { if (id != null) return close(id); list.slice().forEach(t => close(t.id)); }

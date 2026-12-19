@@ -284,6 +284,8 @@
                 var newTree = await this.api('/git/trees', { method: 'POST', body: { base_tree: got[0].tree.sha, tree: tree }, onWait: onWait });
                 var newCommit = await this.api('/git/commits', { method: 'POST', body: { message: safeMsg(message), tree: newTree.sha, parents: [head] }, onWait: onWait });
                 await this.api('/git/refs/heads/' + BRANCH, { method: 'PATCH', body: { sha: newCommit.sha, force: false }, onWait: onWait });
+                // 되돌리기 엔진(undo.js)에 알림: 그 전 · 후 (기록은 기기 메모리에만)
+                try { var bef = {}; jks.forEach(function (jp, i) { bef[jp] = got[1][i]; }); window.dispatchEvent(new CustomEvent('ghdb-commit', { detail: { repo: this, base: this.base, message: message, head: head, sha: newCommit.sha, before: bef, after: results, raw: Object.keys(files).concat(tks) } })); } catch (e) {}
                 return results;
             } catch (e) {
                 if ((e.status === 422 || e.status === 409) && attempt < 3) continue;

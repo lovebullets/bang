@@ -14,7 +14,7 @@ const LOCAL = LOC ? LOC.base : 'data/caveduck/', LIDX = LOCAL + 'index.json';   
 let CB = LOCAL, IDX = LIDX;   // MAIN 이면 white 의 minjung/caveduck/ (setSrc)
 const roomPath = uuid => `${CB}${uuid}.json`;
 import { white } from './white.js?v=3';
-import { ask, B as KB, ICB, rowHtml as kRow, rowTap, IC_UNDO, IC_REDO, KSVG, makeHist, undoBar, hlBox } from './kit.js?v=2';   // 공통 조각 (white Log 도 같이 씀)
+import { ask, B as KB, ICB, rowHtml as kRow, rowTap, IC_UNDO, IC_REDO, KSVG, makeHist, undoBar, hlBox } from './kit.js?v=3';   // 공통 조각 (white Log 도 같이 씀)
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 let root, main, st = { room: null, data: null, idx: null };
 
@@ -1337,7 +1337,7 @@ function toolsHtml() {
         <div class="cv-pills">
             <button class="${st.pane === 'heart' ? 'on' : ''}" data-act="pane" data-v="heart"><span class="cv-hp">${SVG.heart}</span>${h}</button>
             <button class="${st.pane === 'ep' ? 'on' : ''}" data-act="pane" data-v="ep">에피소드 ${e}</button>
-            <button class="${plainTalk ? 'on' : ''}" data-act="plain">따옴표 없는 줄도 대사</button>
+            <button class="cv-plq${plainTalk ? ' on' : ''}" data-act="plain" aria-label="따옴표 없는 줄도 대사">${IC_Q}</button>
         </div>
         <div class="cv-pane">${paneHtml()}</div></div>`;
 }

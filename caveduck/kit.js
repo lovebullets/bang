@@ -62,14 +62,14 @@ export function makeHist(o) {
     };
     return H;
 }
-// 아래 검은 줄: 방금 한 것 · [되돌리기] [다시하기] → 8초 뒤엔 왼쪽 아래 작은 ↶ ↷ 로 접혀서 계속 남음 (시간 지나도 되돌리기) — 버튼은 data-act="pundo" · "predo" · ✕ = 아예 닫기
+// 아래 검은 줄: 방금 한 것 · [되돌리기] [다시하기] → 8초 뒤 사라짐 — 버튼은 data-act="pundo" · "predo" · ✕ = 아예 닫기
 export function undoBar(host, H, label) {
     if (!host || !host.isConnected) return;
     let u = host.querySelector('#cv-undo'); if (!u) { u = document.createElement('div'); u.id = 'cv-undo'; host.appendChild(u); }
     const b = H.back[H.back.length - 1], f = H.fwd[H.fwd.length - 1];
     u.innerHTML = `<span>${esc(label)}</span><button type="button" data-act="pundo"${b ? '' : ' disabled'} title="되돌리기${b ? ' · ' + esc(b.label) : ''}">${IC_UNDO}<em>되돌리기</em></button><button type="button" data-act="predo"${f ? '' : ' disabled'} title="다시하기${f ? ' · ' + esc(f.label) : ''}">${IC_REDO}<em>다시하기</em></button><button type="button" class="x" data-act="undo-x" aria-label="닫기">✕</button>`;
     u.classList.remove('mini'); u.hidden = false; clearTimeout(undoBar.t);
-    undoBar.t = setTimeout(() => { if (b || f) u.classList.add('mini'); else u.hidden = true; }, 8000);
+    undoBar.t = setTimeout(() => { u.hidden = true; }, 8000);   // 8초 뒤 사라짐 (왼쪽 아래 작은 ↶ 로 남기지 않음 · 되돌리기는 찾기 칸 밑 줄에)
 }
 
 // 형광펜 모음 상자: 전체 · 민트 · 핑크 + 줄 (누르면 [가기] [색 바꾸기] [삭제]) — 줄 메뉴 data-act: hl-go · hl-swap · hl-del · 거르기 hlf

@@ -99,6 +99,7 @@ html[data-theme="dark"] .cv-x .r.hl { background-color: rgba(196, 240, 233, .3);
 .cv-t > i .cv-plq svg.q, .cv .cv-sb .plq svg.q { fill: currentColor; stroke: none; }
 .cv .cv-sb .plq { gap: 1px; }
 .cv .cv-sb .plq svg { width: 14px; height: 14px; }
+.cv .cv-pills .cv-plq svg { width: 14px; height: 14px; fill: currentColor; }
 .cv-pills { display: flex; gap: 6px; margin: 8px 0 0; overflow-x: auto; scrollbar-width: none; }
 .cv-pills::-webkit-scrollbar { display: none; }
 .cv .cv-pills button { flex: none; display: inline-flex; align-items: center; gap: 4px; padding: 6px 12px; border-radius: 999px; background: var(--fill); font-size: .82em; color: var(--ink); }

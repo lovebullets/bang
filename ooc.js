@@ -557,14 +557,53 @@ function doPick(kind, v, name) {
 }
 
 // 직접 추가: 삭제 후보 · AI 분류 안 함 (분류는 내가) · 키워드 · 찾기엔 잡힘 → 넣고 바로 정보 줄 열림
+// 추가 카드 (툴바 + · 글 드래그 둘 다 이것 하나): 글 · 분류 · 시리즈 · 키워드 (정보 줄과 같은 모양)
+function addCard(t0) {
+    return new Promise(res => {
+        const old = document.querySelector('.oc-pop'); if (old) old.remove();
+        const db = S.db, kws = [];
+        const opt = (v, l) => `<option value="${esc(v)}">${esc(l)}</option>`;
+        const w = document.createElement('div'); w.className = 'oc-pop';
+        w.innerHTML = `<div class="oc-popc oc-addc" role="dialog" aria-modal="true">
+            <textarea class="oc-popin oc-popta" rows="5">${esc(t0 || '')}</textarea>
+            <div class="oc-addf">
+              <label class="oc-f"><span>분류</span><select data-k="c">${opt('', '미분류')}${db.cats.map(c => opt(c.id, c.name)).join('')}${opt('+', '+ 새 분류…')}</select><input class="oc-addn" data-k="cn" placeholder="새 분류 이름" hidden autocomplete="off"></label>
+              <label class="oc-f"><span>시리즈</span><select data-k="se">${opt('', '없음')}${db.sers.map(x => opt(x.id, x.name)).join('')}${opt('+', '+ 새 시리즈…')}</select><input class="oc-addn" data-k="sn" placeholder="새 시리즈 이름" hidden autocomplete="off"></label>
+              <div class="oc-f"><span>키워드</span><div class="oc-kc"><input data-k="kw" placeholder="+ 키워드" enterkeyhint="done" autocomplete="off" list="oc-kwl"></div></div>
+            </div>
+            <div class="oc-popb"><button type="button" class="no">취소</button><button type="button" class="ok">넣기</button></div></div>`;
+        document.body.appendChild(w);
+        const ta = $('textarea', w), okB = $('.ok', w), kc = $('.oc-kc', w), kin = $('[data-k=kw]', w), g = k => $(`[data-k=${k}]`, w);
+        const sync = () => { okB.disabled = !ta.value.trim(); }; sync(); ta.addEventListener('input', sync);
+        const chips = () => { $$('.oc-chip', kc).forEach(x => x.remove()); kin.insertAdjacentHTML('beforebegin', kws.map((n, i) => `<span class="oc-chip">#${esc(n)}<button type="button" data-x="${i}" aria-label="빼기">${ic('x')}</button></span>`).join('')); };
+        const addK = () => { const n = kin.value.trim().replace(/^#/, ''); kin.value = ''; if (n && !kws.some(x => low(x) === low(n))) { kws.push(n); chips(); } };
+        kin.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); addK(); } });
+        kin.addEventListener('change', addK);
+        ['c', 'se'].forEach(k => g(k).addEventListener('change', e => { const n = g(k === 'c' ? 'cn' : 'sn'); n.hidden = e.target.value !== '+'; if (!n.hidden) n.focus(); }));
+        const done = v => { document.removeEventListener('keydown', esc1, true); w.classList.add('out'); setTimeout(() => w.remove(), 220); res(v); };
+        const esc1 = e => { if (e.key === 'Escape') { e.preventDefault(); done(null); } };
+        document.addEventListener('keydown', esc1, true);
+        w.addEventListener('click', e => {
+            const x = e.target.closest('[data-x]'); if (x) { kws.splice(+x.dataset.x, 1); return chips(); }
+            if (e.target === w || e.target.closest('.no')) return done(null);
+            if (e.target.closest('.ok') && !okB.disabled) { addK(); const c = g('c').value, se = g('se').value; done({ t: ta.value.trim(), c: c === '+' ? '' : c, cn: c === '+' ? g('cn').value.trim() : '', se: se === '+' ? '' : se, sn: se === '+' ? g('sn').value.trim() : '', kw: kws }); }
+        });
+        setTimeout(() => { ta.focus(); if (!t0) return; ta.setSelectionRange(ta.value.length, ta.value.length); }, 80);
+    });
+}
 async function addOne(given) {
     if (!canW()) return toast('이 기기에 GitHub 토큰이 없어서 못 넣어요');
-    const t = given || await pop({ title: 'OOC 추가', msg: '삭제 후보 · AI 분류엔 안 들어가요', area: true, ph: 'OOC: …', icon: 'plus', ok: '넣기' });
-    if (!t) return;
-    const k = hid(t), db = S.db, ex = db.alias[k] || k;
+    const r = await addCard(given); if (!r || !r.t) return;
+    const t = r.t, k = hid(t), db = S.db, ex = db.alias[k] || k;
     if (db.items[ex]) { S.tab = 'all'; S.open.add(ex); S.info.add(ex); render(); return toast('이미 있어요 · 그 줄을 열었어요'); }
     const now = new Date().toISOString();
-    act('넣었어요', d => { delete d.gone[k]; d.items[k] = { t, n: 0, src: [], a: now, z: now, add: now, m: 1 }; });
+    act('넣었어요', d => {
+        delete d.gone[k];
+        const it = d.items[k] = { t, n: 0, src: [], a: now, z: now, add: now, m: 1 };
+        const c = r.cn ? addCat(d, r.cn) : d.cats.find(x => x.id === r.c); if (c) it.c = c.id;
+        const sr = r.sn ? addSer(d, r.sn) : d.sers.find(x => x.id === r.se); if (sr) setSer(d, k, sr.id);
+        const ks = r.kw.map(n => addKw(d, n)).filter(Boolean).map(x => x.id); if (ks.length) it.kw = [...new Set(ks)];
+    });
     S.tab = 'all'; S.kw = '';
     S.open.add(k); S.info.add(k); render();
 }

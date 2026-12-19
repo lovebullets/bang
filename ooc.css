@@ -217,3 +217,14 @@
 .oc-selp[hidden] { display: none; }
 .oc-selp .oc-i { width: 14px; height: 14px; color: var(--color-primary); }
 .oc-selp:active { transform: scale(.96); }
+
+/* 추가 카드 (툴바 + · 드래그 공통) · 아래 칸은 정보 줄(.oc-f)과 같은 모양 */
+.oc-addc { width: min(380px, 100%); padding: 16px 16px 14px; text-align: left; }
+.oc-addc .oc-popta { margin: 0; }
+.oc-addf { margin-top: 12px; }
+.oc-addf .oc-f { align-items: center; }
+.oc-addf .oc-f > span { padding-top: 0; }
+.oc-addn { height: 28px; min-width: 0; flex: 1; max-width: 160px; padding: 0 8px; border: var(--border-solid); border-radius: 8px; background: var(--color-bg); color: inherit; font: inherit; font-size: 16px; transform: scale(.75); transform-origin: left center; margin-right: -40px; }
+.oc-addn[hidden] { display: none; }
+.oc-addn { outline: none; transition: border-color .2s; }
+.oc-addn:focus { border-color: var(--color-primary); }

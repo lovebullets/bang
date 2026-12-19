@@ -167,6 +167,8 @@ const P = {
     merge: '<path d="M6 4v5a4 4 0 0 0 4 4h8M14 9l4 4-4 4M6 20v-4"/>',
     up: '<path d="m6 15 6-6 6 6"/>',
     swap: '<path d="M7 4 3.5 7.5 7 11"/><path d="M3.5 7.5H16"/><path d="m17 13 3.5 3.5L17 20"/><path d="M20.5 16.5H8"/>',
+    eye: '<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/>',
+    eyeoff: '<path d="M4 4l16 16"/><path d="M9.9 5.8A9.6 9.6 0 0 1 12 5.5c6 0 9.5 6.5 9.5 6.5a16 16 0 0 1-2.9 3.6M6.4 7.4A16 16 0 0 0 2.5 12s3.5 6.5 9.5 6.5a9 9 0 0 0 4-.9"/>',
     check: '<circle cx="12" cy="12" r="9"/><path d="m8 12.3 2.8 2.8L16.3 9.5"/>'
 };
 const ic = n => `<svg class="oc-i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${P[n] || ''}</svg>`;
@@ -178,6 +180,7 @@ const kdt = s => { if (!s) return ''; const d = new Date(Date.parse(s) + 9 * 360
 const words = k => [k.name].concat(k.w || []).map(low).map(x => x.trim()).filter(Boolean);
 const kwOf = it => S.db.kws.filter(k => (it.kw || []).includes(k.id) || words(k).some(w => low(it.t).includes(w)));
 const catOf = id => S.db.cats.find(c => c.id === id);
+const outOf = it => { const c = catOf(it.c); return !!(c && c.out); };
 const serOf = it => it.se && S.db.sers.find(s => s.id === it.se);
 const DATE = /\d{4}\s*[.\-/년]\s*\d{1,2}\s*[.\-/월]\s*\d{1,2}|\d{1,2}\s*월\s*\d{1,2}\s*일|[월화수목금토일]요일/;
 function why(it) { if (it.keep) return ''; const c = core(it.t), r = []; if (it.j) r.push('AI'); if (c.length < 30) r.push('짧음'); if (DATE.test(c)) r.push('날짜'); return r.join(' · '); }
@@ -186,6 +189,7 @@ function ids() {
     const db = S.db, q = low(S.q).trim();
     let a = Object.keys(db.items);
     const t = S.tab;
+    if (t === 'all') a = a.filter(id => !outOf(db.items[id]));   // '전체에서 빼기' 분류는 그 탭에서만
     if (t === 'cand') a = a.filter(id => why(db.items[id]));
     else if (/^c:/.test(t)) { const c = t.slice(2); a = a.filter(id => c ? db.items[id].c === c : !catOf(db.items[id].c)); }
     else if (/^s:/.test(t)) { const s = db.sers.find(x => x.id === t.slice(2)); return s ? s.ids.filter(id => db.items[id]) : []; }
@@ -258,14 +262,14 @@ function infoHtml(id) {
     </div>`;
 }
 function counts() {
-    const db = S.db, all = Object.values(db.items), c = { all: all.length, cand: all.filter(why).length, un: all.filter(it => !catOf(it.c)).length };
+    const db = S.db, all = Object.values(db.items), c = { all: all.filter(it => !outOf(it)).length, cand: all.filter(why).length, un: all.filter(it => !catOf(it.c)).length };
     db.cats.forEach(x => { c['c:' + x.id] = all.filter(it => it.c === x.id).length; });
     return c;
 }
 function tabsHtml() {
     const c = counts(), db = S.db, t = S.tab;
     const tb = (v, l, n, cls) => `<button type="button" class="oc-tab${t === v ? ' on' : ''}${cls ? ' ' + cls : ''}" data-a="tab" data-v="${esc(v)}">${esc(l)}${n != null ? `<i>${n}</i>` : ''}</button>`;
-    return tb('all', '전체', c.all) + db.cats.map(x => tb('c:' + x.id, x.name, c['c:' + x.id])).join('') + tb('c:', '미분류', c.un) +
+    return tb('all', '전체', c.all) + db.cats.map(x => tb('c:' + x.id, x.name, c['c:' + x.id], x.out ? 'oc-tab-out' : '')).join('') + tb('c:', '미분류', c.un) +
         tb('ser', '시리즈', db.sers.length) + tb('sim', '비슷한 것') + tb('cand', '삭제 후보', c.cand, 'oc-tab-cand') + tb('gone', '휴지통', Object.keys(db.gone).filter(k => db.gone[k] && db.gone[k].t != null).length) +
         `<button type="button" class="oc-tab oc-tab-ed" data-a="cats" aria-label="분류 편집">${ic('folder')}편집</button>`;
 }
@@ -484,9 +488,9 @@ function sheet(html, quiet) {
 }
 const closeSheet = () => { const sh = S.el && $('.oc-sheet', S.el); if (sh) { sh.hidden = true; sh.innerHTML = ''; } };
 function catsSheet(q) {
-    sheet(`<h3>분류 편집</h3><p class="oc-hint">이름 바꾸면 바로 · 지우면 그 분류 글은 미분류로</p>` +
-        S.db.cats.map((c, i) => `<div class="oc-er"><input data-f="cat-name" data-v="${c.id}" value="${esc(c.name)}">${i ? `<button type="button" data-a="cat-up" data-v="${c.id}" aria-label="위로">${ic('up')}</button>` : ''}<button type="button" class="oc-del" data-a="cat-del" data-v="${c.id}" aria-label="지우기">${ic('trash')}</button></div>`).join('') +
-        `<form class="oc-er" data-f="cat-add"><input placeholder="새 분류 이름" enterkeyhint="done"><button type="submit">추가</button></form><button type="button" class="oc-shx" data-a="sheet-x">닫기</button>`, q);
+    sheet(`<h3>분류 편집</h3><p class="oc-hint">이름 바꾸면 바로 · 지우면 그 분류 글은 미분류로 · 눈 끄면 '전체'에 안 나오고 그 분류 탭에서만 보여요</p>` +
+        S.db.cats.map((c, i) => `<div class="oc-er oc-cr"><input data-f="cat-name" data-v="${c.id}" value="${esc(c.name)}"><button type="button" class="oc-out${c.out ? ' off' : ''}" data-a="cat-out" data-v="${c.id}" aria-label="${c.out ? '전체에 넣기' : '전체에서 빼기'}" title="${c.out ? '전체에 안 나옴 · 누르면 넣기' : '전체에 나옴 · 누르면 빼기'}">${ic(c.out ? 'eyeoff' : 'eye')}</button>${i ? `<button type="button" data-a="cat-up" data-v="${c.id}" aria-label="위로">${ic('up')}</button>` : ''}<button type="button" class="oc-del" data-a="cat-del" data-v="${c.id}" aria-label="지우기">${ic('trash')}</button></div>`).join('') +
+        `<form class="oc-er oc-cr" data-f="cat-add"><input placeholder="새 분류 이름" enterkeyhint="done"><button type="submit">추가</button></form><button type="button" class="oc-shx" data-a="sheet-x">닫기</button>`, q);
 }
 function kwsSheet(q) {
     sheet(`<h3>키워드</h3><p class="oc-hint">글에 낱말이 들어 있으면 자동으로 붙어요 (대소문자 같게) · 여러 낱말을 쉼표로 = 한 키워드 (예: 룩북, 이미지, 프롬프트)</p>` +
@@ -655,6 +659,7 @@ async function onAct(a, b, e) {
     if (a === 'sim-merge') { const g = S.sim && S.sim[+v]; if (!g) return; return act(`${g.length}개를 하나로 묶었어요`, d => merge(d, g[0], g.slice(1))); }
     if (a === 'ser-ren') { const s = db.sers.find(x => x.id === v); const n = s && await askName('시리즈 이름 바꾸기', '시리즈 이름', null, s.name); if (!n) return; return act('시리즈 이름 바꿨어요', d => { d.sers.find(x => x.id === v).name = n.trim(); }); }
     if (a === 'ser-un') { if (!await askOk('시리즈를 풀까요?', '글은 그대로 남아요', '풀기')) return; S.tab = 'ser'; return act('시리즈를 풀었어요', d => { const s = d.sers.find(x => x.id === v); if (s) s.ids.forEach(id => { if (d.items[id]) delete d.items[id].se; }); d.sers = d.sers.filter(x => x.id !== v); }); }
+    if (a === 'cat-out') { const c = db.cats.find(x => x.id === v); if (!c) return; act(c.out ? `'${c.name}' 전체에 다시 나와요` : `'${c.name}' 전체에서 뺐어요 (그 탭에서만)`, d => { const x = d.cats.find(y => y.id === v); if (x.out) delete x.out; else x.out = 1; }); return catsSheet(1); }
     if (a === 'cat-up') return act('', d => { const i = d.cats.findIndex(x => x.id === v); if (i > 0) d.cats.splice(i - 1, 0, d.cats.splice(i, 1)[0]); }) && catsSheet(1);
     if (a === 'cat-del') { const c = db.cats.find(x => x.id === v); if (!c || !await askOk(`'${c.name}' 분류를 지울까요?`, '그 분류 글은 미분류로 가요', '지우기', 1)) return; act(`'${c.name}' 분류를 지웠어요`, d => { d.cats = d.cats.filter(x => x.id !== v); Object.values(d.items).forEach(it => { if (it.c === v) delete it.c; }); if (S.tab === 'c:' + v) S.tab = 'all'; }); return catsSheet(1); }
     if (a === 'kw-del') { const k = db.kws.find(x => x.id === v); if (!k || !await askOk(`#${k.name} 키워드를 지울까요?`, '글은 그대로예요', '지우기', 1)) return; act('키워드를 지웠어요', d => { d.kws = d.kws.filter(x => x.id !== v); Object.values(d.items).forEach(it => { if (it.kw) { it.kw = it.kw.filter(x => x !== v); if (!it.kw.length) delete it.kw; } }); if (S.kw === v) S.kw = ''; }); return kwsSheet(1); }

@@ -134,6 +134,10 @@
 .oc-shb h3 { margin: 0 0 4px; font-size: 15px; }
 .oc-er { display: flex; align-items: center; gap: 6px; margin: 8px 0; }
 .oc-er input { flex: 1; min-width: 0; height: 34px; padding: 0 10px; border: var(--border-solid); border-radius: 9px; background: transparent; color: inherit; font: inherit; font-size: 16px; }
+.oc-cr input { height: 32px; font-size: 13px; }
+.oc-out { color: var(--color-font-sub) !important; }
+.oc-out.off { opacity: .45; }
+.oc-tab-out:not(.on) { border-style: dashed; color: var(--color-font-sub); }
 .oc-kr input:first-child { flex: 0 0 34%; }
 .oc-er button { flex: none; display: flex; align-items: center; justify-content: center; height: 34px; min-width: 34px; padding: 0 10px; border: var(--border-solid); border-radius: 9px; background: none; color: var(--color-font); font-size: 12px; }
 .oc-er button[type=submit] { background: var(--color-font); border-color: var(--color-font); color: var(--color-bg); }

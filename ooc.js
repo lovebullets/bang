@@ -104,7 +104,7 @@ async function scan(force, prog) {
     const srcs = [['b', repo(), 'data/caveduck/']];
     S.mainLocked = false;
     try { const w = (await import(ENG + 'caveduck/white.js?v=3')).white; if (await w.ready()) srcs.push(['w', w.repo, w.base]); else S.mainLocked = true; } catch (e) { S.mainLocked = true; }
-    const hits = [], sig = {}, names = {}, live = {};
+    const hits = [], sig = {}, names = {};
     for (const [s, r, b] of srcs) {
         const idx = await r.readJSON(b + 'index.json', { rooms: {} }).catch(() => ({ rooms: {} }));
         const rooms = Object.entries((idx && idx.rooms) || {});
@@ -123,13 +123,12 @@ async function scan(force, prog) {
                 if (prog) prog(`${names[rk]} ${m} 훑는 중…`);
                 const d = await r.readJSON(b + u + '/' + m + '.json', { turns: [] }).catch(() => null);
                 turns = turns.concat((d && d.turns) || []);
-                if (d) (live[rk] = live[rk] || {})[m] = new Set(((d && d.turns) || []).map(t => String(t.id)));   // 이 달에 지금 있는 턴 (지운 턴 빼기용)
             }
             sig[rk] = now;
             hits.push(...hitsOf(s, u, turns));
         }
     }
-    return { hits, sig, names, live };
+    return { hits, sig, names };
 }
 
 // 세트로 옮기기: 자리만 바뀐 두 줄은 하나로 묶고 (많이 쓴 쪽이 남음) · 새로 들어올 이름(세트 이름) → 지금 줄
@@ -145,22 +144,7 @@ function sets(db) {
     return n;
 }
 
-// 방에서 지운 턴(중복 정리 등) → 나온 곳에서 빼고 횟수 다시 · 나온 곳이 하나도 안 남으면 그 줄도 (내가 손댄 건 남김)
 const kmon = s => { const n = Date.parse(s); return isFinite(n) ? new Date(n + 9 * 3600e3).toISOString().slice(0, 7) : ''; };
-function prune(db, live) {
-    let n = 0;
-    for (const [id, it] of Object.entries(db.items)) {
-        const keep = it.src.filter(x => {
-            const p = x[0].split(':'), rk = p[0] + ':' + p[1], tid = p.slice(2).join(':').replace(/#\d+$/, '');
-            const ms = live && live[rk], m = x[1] ? kmon(x[1]) : 'none', set = ms && ms[m];
-            return !set || set.has(tid);
-        });
-        if (keep.length === it.src.length) continue;
-        n += it.src.length - keep.length; it.src = keep; it.n = keep.length;
-        if (!keep.length && !(it.c || it.kw || it.o || it.keep || it.se || (it.v && it.v.length))) delete db.items[id];
-    }
-    return n;
-}
 
 /* ---------------- 화면 ---------------- */
 const S = { db: blank(), el: null, tab: 'all', kw: '', q: '', sort: 'z', lim: 200, open: new Set(), info: new Set(), sel: new Set(), selOrder: [], selecting: false, undo: [], redo: [], dirty: false, saveT: null, edit: null, sim: null, ai: null, busy: '', mainLocked: false };
@@ -276,7 +260,7 @@ function mark(h) {
 function refLink(x) {
     const [ref, at, sn] = x, p = ref.split(':'), s = p[0], room = p[1], tid = p.slice(2).join(':').replace(/#\d+$/, '');
     const nm = S.db.rooms[s + ':' + room] || (s === 'w' ? 'MAIN' : room.slice(0, 8));
-    return `<a class="oc-ref" href="#cvt=${s}/${encodeURIComponent(room)}/${encodeURIComponent(tid)}"><i>${esc(nm)} · ${esc(kdt(at))}</i><span>${esc(sn || '(답 없음)')}</span></a>`;
+    return `<a class="oc-ref" data-ref="${esc(ref)}" data-at="${esc(at || '')}" href="#cvt=${s}/${encodeURIComponent(room)}/${encodeURIComponent(tid)}"><i>${esc(nm)} · ${esc(kdt(at))}</i><span>${esc(sn || '(답 없음)')}</span></a>`;
 }
 function infoHtml(id) {
     const it = S.db.items[id], db = S.db, w = why(it);
@@ -596,15 +580,61 @@ async function collect(force) {
         const full = force || S.db.pv !== PULLV;
         const r = await scan(full, t => setBusy(t));
         const changed = r.hits.length || S.db.pv !== PULLV || JSON.stringify(Object.assign({}, S.db.scan, r.sig)) !== JSON.stringify(S.db.scan);
-        let n = 0, gone = 0;
-        const apply = db => { Object.assign(db.rooms, r.names); n = addHits(db, r.hits); db.scan = Object.assign({}, db.scan, r.sig); db.pv = PULLV; gone = prune(db, r.live); };
+        let n = 0;
+        const apply = db => { Object.assign(db.rooms, r.names); n = addHits(db, r.hits); db.scan = Object.assign({}, db.scan, r.sig); db.pv = PULLV; };
         apply(S.db);
         if (changed && canW()) await repo().commit('OOC 서랍', {}, { [PATH]: { fallback: null, mutate(cur) { cur = fix(cur); apply(cur); return cur; } } });
         Object.keys(S.db.items).forEach(id => S.seen.add(id));
         setBusy(''); S.sim = null; if (!S.edit) render();
-        if (force || n || gone) toast([n ? `새 OOC ${n}개 모았어요` : force ? '새로 모을 OOC 가 없어요' : '', gone ? `지운 턴 ${gone}곳 뺐어요` : ''].filter(Boolean).join(' · '));
+        if (force || n) toast(n ? `새 OOC ${n}개 모았어요` : '새로 모을 OOC 가 없어요');
     } catch (e) { setBusy(''); toast('모으기 실패: ' + (e.message || e)); }
     S.collecting = false;
+}
+
+/* ---------------- 턴 미리보기 (턴 가기 꾹) ---------------- */
+let refT = null, refHeld = false;
+const monC = new Map();
+async function srcRepo(s) {
+    if (s === 'b') return [repo(), 'data/caveduck/'];
+    const w = (await import(ENG + 'caveduck/white.js?v=3')).white;
+    if (!(await w.ready())) throw new Error('MAIN 이 잠겨 있어요 (MAIN 을 한 번 열면 돼요)');
+    return [w.repo, w.base];
+}
+async function findTurn(s, room, tid, at) {
+    const [r, b] = await srcRepo(s);
+    const get = async m => { const k = s + room + m; if (!monC.has(k)) monC.set(k, r.readJSON(b + room + '/' + m + '.json', null).catch(() => null)); const d = await monC.get(k); return ((d && d.turns) || []).find(t => String(t.id) === tid); };
+    const m0 = at ? kmon(at) : 'none'; let t = await get(m0); if (t) return t;
+    const info = await r.readJSON(b + room + '.json', null).catch(() => null); if (!info) return null;
+    if (Array.isArray(info.turns)) return info.turns.find(x => String(x.id) === tid) || null;
+    for (const m of Object.keys(info.months || {}).sort().reverse()) { if (m === m0) continue; t = await get(m); if (t) return t; }
+    return null;
+}
+// 글 → 화면 (별표 = 기울임 · 굵게 · 그 OOC 는 형광)
+function rich(txt, hl) {
+    let h = esc(txt);
+    if (hl) { const c = esc(core(hl)); if (c) { const i = h.toLowerCase().indexOf(c.toLowerCase()); if (i >= 0) h = h.slice(0, i) + '<mark>' + h.slice(i, i + c.length) + '</mark>' + h.slice(i + c.length); } }
+    return h.replace(/\*\*([^*\n]+)\*\*/g, '<b>$1</b>').replace(/\*([^*\n]+)\*/g, '<em>$1</em>').replace(/\n/g, '<br>');
+}
+async function preview(a) {
+    const ref = a.dataset.ref, p = ref.split(':'), s = p[0], room = p[1], tid = p.slice(2).join(':').replace(/#\d+$/, '');
+    const inf = a.closest('.oc-info'), it = inf && S.db.items[inf.dataset.id];
+    const nm = S.db.rooms[s + ':' + room] || (s === 'w' ? 'MAIN' : room.slice(0, 8));
+    const old = document.querySelector('.oc-pv'); if (old) old.remove();
+    const w = document.createElement('div'); w.className = 'oc-pv';
+    w.innerHTML = `<div class="oc-pvc" role="dialog" aria-modal="true"><div class="oc-pvh"><b>${esc(nm)}</b><i>${esc(kdt(a.dataset.at))}</i><button type="button" class="x" aria-label="닫기">${ic('x')}</button></div><div class="oc-pvb"><p class="oc-loading">불러오는 중…</p></div><div class="oc-pvf"><a href="${a.getAttribute('href')}" class="go">그 턴으로 가기</a></div></div>`;
+    document.body.appendChild(w);
+    const done = () => { document.removeEventListener('keydown', key, true); w.classList.add('out'); setTimeout(() => w.remove(), 220); };
+    const key = e => { if (e.key === 'Escape') { e.preventDefault(); done(); } };
+    document.addEventListener('keydown', key, true);
+    w.addEventListener('click', e => { if (e.target === w || e.target.closest('.x') || e.target.closest('.go')) done(); });
+    const body = $('.oc-pvb', w);
+    try {
+        const t = await findTurn(s, room, tid, a.dataset.at);
+        if (!t) { body.innerHTML = '<p class="oc-empty">그 턴을 못 찾았어요 (지워졌을 수 있어요)</p>'; $('.oc-pvf', w).remove(); return; }
+        const q = qOf(t), an = aOf(t);
+        body.innerHTML = (q ? `<div class="oc-pvq"><small>내 입력</small><p>${rich(q, it && it.t)}</p></div>` : '') + `<div class="oc-pva"><small>답</small><p>${an ? rich(an) : '(답 없음)'}</p></div>`;
+        const mk = $('mark', body); if (mk) mk.scrollIntoView({ block: 'center' });
+    } catch (e) { body.innerHTML = `<p class="oc-empty">${esc(e.message || e)}</p>`; }
 }
 
 /* ---------------- 누르기 (한 번 = 펼치기 · 두 번 = 정보 · 꾹 = 고르기) ---------------- */
@@ -624,7 +654,16 @@ function wire(el) {
         }, 480);
     });
     ['pointerup', 'pointercancel', 'pointermove'].forEach(t => el.addEventListener(t, e => { if (t !== 'pointermove' || Math.abs(e.clientX - pressXY[0]) + Math.abs(e.clientY - pressXY[1]) > 8) unpress(); }));
-    el.addEventListener('contextmenu', e => { if (e.target.closest('.oc-it') && !e.target.closest('textarea, input')) e.preventDefault(); });
+    el.addEventListener('contextmenu', e => { if ((e.target.closest('.oc-it') || e.target.closest('.oc-ref')) && !e.target.closest('textarea, input')) e.preventDefault(); });
+    // 턴 가기 꾹 = 그 턴만 미리보기 카드
+    el.addEventListener('pointerdown', e => {
+        const r = e.target.closest('.oc-ref'); if (!r) return;
+        clearTimeout(refT); refHeld = false; const xy = [e.clientX, e.clientY];
+        refT = setTimeout(() => { refHeld = true; if (navigator.vibrate) navigator.vibrate(12); preview(r); }, 450);
+        const stop = ev => { if (ev.type !== 'pointermove' || Math.abs(ev.clientX - xy[0]) + Math.abs(ev.clientY - xy[1]) > 8) { clearTimeout(refT); ['pointerup', 'pointercancel', 'pointermove'].forEach(t => r.removeEventListener(t, stop)); } };
+        ['pointerup', 'pointercancel', 'pointermove'].forEach(t => r.addEventListener(t, stop));
+    });
+    el.addEventListener('click', e => { if (refHeld && e.target.closest('.oc-ref')) { e.preventDefault(); e.stopPropagation(); refHeld = false; } }, true);
     el.addEventListener('click', onClick);
     el.addEventListener('change', onChange);
     el.addEventListener('submit', onSubmit);

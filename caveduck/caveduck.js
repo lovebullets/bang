@@ -842,7 +842,8 @@ async function render() {
     if (st.legacy) st.data.turns.forEach((t, i) => tno.set(String(t.id), i + 1));
     else { let base = 0; Object.keys(st.data.months || {}).sort().forEach(m => { const ts = st.mt[m]; if (ts) ts.slice().sort((a, b) => tKey(a) < tKey(b) ? -1 : 1).forEach((t, i) => tno.set(String(t.id), base + i + 1)); base += ts ? ts.length : ((st.data.months[m] || {}).count || 0); }); }
     const noB = t => tno.has(String(t.id)) ? `<button class="cv-tno" data-act="tno" data-v="${esc(t.id)}" aria-label="${tno.get(String(t.id))}번째 턴 · 원문 복사">#${tno.get(String(t.id))}</button>` : '';
-    const tools = (t, hasA) => `<button class="cv-plc" data-act="plain-t" data-v="${esc(t.id)}" aria-label="따옴표 없는 줄 대사로 바꾸기 (이 턴 · 그 날 · 그 달 · 에피소드)">따옴표 없어도 대사</button>`
+    const tools = (t, hasA) => `<button class="cv-plc cv-plq" data-act="plain-t" data-v="${esc(t.id)}" aria-label="따옴표 없는 줄 대사로 바꾸기 (이 턴 · 그 날 · 그 달 · 에피소드)">${IC_Q}</button>`
+        + `<button class="cv-plc cv-plq" data-act="plain-r" data-v="${esc(t.id)}" aria-label="대사로 바꾼 줄 따옴표 빼기 (이 턴 · 그 날 · 그 달 · 에피소드)">${IC_Q}${IC_UNDO}</button>`
         + (plainLast(t.id) ? `<button class="cv-plc cv-plx" data-act="plain-undo" aria-label="방금 대사로 바꾼 것 취소">${IC_UNDO}취소</button>` : '')
         + (BAR.mem ? `<button class="cv-ic cv-tmem${tmemOn(t.id) ? ' on' : ''}" data-act="tmem" data-v="${esc(t.id)}" aria-label="이 턴 시온 기억에">${SVG.mem}</button>` : '')
         + `<button class="cv-ic cv-heart${hearts[t.id] ? ' on' : ''}" data-act="heart" data-v="${esc(t.id)}" aria-label="하트">${SVG.heart}</button>`
@@ -931,13 +932,16 @@ let plainTalk = (() => { try { return localStorage.getItem(PLAIN) === '1'; } cat
 // 따옴표 없는 줄 → 대사 ("…" 붙임 · 원본은 그대로 · 고친 글로 저장 · 되돌리기 됨) · 이 턴 / 그 날 / 그 달 / 에피소드
 const plainLine = l => { if (!l.trim() || msgOf(l) != null || EMO.test(l)) return false; const x = lineSplit(l); return !x.role && !isNarr(x.body) && !/^([#>|<`~=+-]|\d+\.\s|```)/.test(x.body) && !/[*"“”「」『』[\]]/.test(x.body); };
 const toTalk = s => s.split('\n').map(l => plainLine(l) ? setRole(l, 'talk', true) : l).join('\n');
-async function plainConv(tid, btn) {
+const IC_Q = '<svg class="q" viewBox="0 0 24 24"><path d="M10 6H6a2 2 0 0 0-2 2v5h4v.5A3.5 3.5 0 0 1 4.5 17v2A5.5 5.5 0 0 0 10 13.5V6zM20 6h-4a2 2 0 0 0-2 2v5h4v.5a3.5 3.5 0 0 1-3.5 3.5v2a5.5 5.5 0 0 0 5.5-5.5V6z"/></svg>';
+// 거꾸로: 대사로 바꿨던 줄(원본엔 따옴표 없던 줄)만 따옴표 뺌 · 원래 따옴표 있던 대사는 그대로
+const fromTalk = (s, o) => { const org = new Set(clean(o).split('\n').filter(plainLine).map(l => l.trim())); return s.split('\n').map(l => { if (!l.trim() || msgOf(l) != null) return l; const u = setRole(l, 'talk', false); return u !== l && org.has(u.trim()) && setRole(u, 'talk', true) === l ? u : l; }).join('\n'); };
+async function plainConv(tid, btn, back) {
     if (String(tid) === 'post') return note('글에선 줄을 누르고 대사 버튼을 써요');
     if (st.editing || (st.styling && st.dirty.size)) return note('고친 것 먼저 ✓ 저장하고 눌러요');
     if (st.styling) endStyle();
     let t = st.data.turns.find(x => String(x.id) === String(tid)); if (!t) return;
     const d = st.sdMap.get(String(t.id)) || '', eps = (st.data.eps || []).concat(memEps()).filter(e => e.n && tKey(t) >= e.k1 && tKey(t) <= e.k2);
-    const scope = await ask({ title: '따옴표 없는 줄 → 대사', msg: '어디까지 바꿀까요? (원본은 그대로 · 되돌리기 됨)', choices: [['t', '이 턴']].concat(d && d !== '날짜 없음' ? [['d', '그 날'], ['m', '그 달']] : [], eps.map(e => ['e' + e.id, '에피소드 · ' + e.title])) });
+    const scope = await ask({ title: back ? '대사 → 따옴표 없는 줄 (거꾸로)' : '따옴표 없는 줄 → 대사', msg: '어디까지 바꿀까요? (원본은 그대로 · 되돌리기 됨)', choices: [['t', '이 턴']].concat(d && d !== '날짜 없음' ? [['d', '그 날'], ['m', '그 달']] : [], eps.map(e => ['e' + e.id, '에피소드 · ' + e.title])) });
     if (!scope) return;
     const ep = scope[0] === 'e' && eps.find(e => 'e' + e.id === scope);
     if (ep && moreMonths().length) await work(btn, '불러오는 중…', async () => { await loadAll(); await render(); });
@@ -945,14 +949,15 @@ async function plainConv(tid, btn) {
     const dOf = x => st.sdMap.get(String(x.id)) || '';
     const ts = st.data.turns.filter(x => scope === 't' ? x === t : scope === 'd' ? dOf(x) === d : scope === 'm' ? dOf(x).slice(0, 7) === d.slice(0, 7) : ep && tKey(x) >= ep.k1 && tKey(x) <= ep.k2);
     const ch = [], old = [];
-    ts.forEach(x => { const v = view(x); ['q', 'a'].forEach(part => { const s = v[part]; if (!s || s.trim() === '...') return; const nv = toTalk(s); if (nv !== s) { ch.push({ id: String(x.id), part, val: nv }); old.push({ id: String(x.id), part, val: s }); } }); });
-    if (!ch.length) return note('바꿀 줄이 없어요 (따옴표 없는 줄 없음)');
+    ts.forEach(x => { const v = view(x); ['q', 'a'].forEach(part => { const s = v[part]; if (!s || s.trim() === '...') return; const nv = back ? fromTalk(s, textOf(x.data)[part] || '') : toTalk(s); if (nv !== s) { ch.push({ id: String(x.id), part, val: nv }); old.push({ id: String(x.id), part, val: s }); } }); });
+    if (!ch.length) return note(back ? '되돌릴 줄이 없어요 (대사로 바꾼 줄 없음)' : '바꿀 줄이 없어요 (따옴표 없는 줄 없음)');
+    const L = back ? '따옴표 빼기' : '대사로';
     const put = async (c, msg) => { await saveTexts(c, msg); const y = window.scrollY; await render(); window.scrollTo(0, y); };
     await work(btn, '대사로 바꾸는 중…', async () => {
         PLAST = { tid: String(tid), h: null };   // 누른 턴 옆에 '취소' (되돌리기 시간 놓쳐도)
-        await put(ch, '케덕 백업: 대사로');
-        popRec(`대사로 · ${ch.length}곳`, () => put(old, '케덕 백업: 대사로 되돌림'), () => put(ch, '케덕 백업: 대사로'));
-        note(`따옴표 없는 줄을 대사로 바꿨어요 · ${ch.length}곳`);
+        await put(ch, '케덕 백업: ' + L);
+        popRec(`${L} · ${ch.length}곳`, () => put(old, `케덕 백업: ${L} 되돌림`), () => put(ch, '케덕 백업: ' + L));
+        note(back ? `대사로 바꾼 줄 따옴표를 뺐어요 · ${ch.length}곳` : `따옴표 없는 줄을 대사로 바꿨어요 · ${ch.length}곳`);
         PLAST.h = POPH.back[POPH.back.length - 1];
     });
 }
@@ -3123,7 +3128,7 @@ function barsHtml() {
         (BAR.clip ? B('act', 'clip', '기억 상자', '', ' data-v="mem"') + B('act', 'clip', '대사 예시', '', ' data-v="ex"') + '<i></i>' : '') +
         B('act', 'pm', 'M', 'mi', ' data-col="m"') + B('act', 'pp', 'P', 'pk', ' data-col="p"') + '<i></i>' +
         B('act', 'hlm', '민트 형광', 'mi', ' data-col="hm"') + B('act', 'hlp', '핑크 형광', 'pk', ' data-col="hp"') + '<i></i>' +
-        B('act', 'tplain', '따옴표 없어도 대사', 'plc') + B('act', 'theart', '♥', 'hh', ' aria-label="이 턴 하트"') + '</div>';
+        B('act', 'tplain', IC_Q, 'plc plq', ' aria-label="따옴표 없어도 대사"') + B('act', 'tplainx', IC_Q + IC_UNDO, 'plc plq', ' aria-label="대사 따옴표 빼기"') + B('act', 'theart', '♥', 'hh', ' aria-label="이 턴 하트"') + '</div>';
     const sb = `<div class="cv-sbr" data-for="none">${undo('s')}<span>글을 드래그하거나 줄을 눌러요 · M P · 형광은 꾹 누르면 색 바꾸기</span></div>
         <div class="cv-sbr" data-for="sel">${undo('s')}<i></i>
             ${B('s', 'b', '<b>B</b>')}${B('s', 'i', '<em>I</em>')}${B('s', 'u', '<u>U</u>')}${B('s', 's', '<s>S</s>')}<i></i>
@@ -3136,7 +3141,7 @@ function barsHtml() {
             ${B('s', 'nar', '나레')}${B('s', 'mint', '민트', 'mi')}${B('s', 'pink', '핑크', 'pk')}${B('s', 'mob', '모브')}${B('s', 'talk', '대사')}${B('s', 'msg', '메시지')}${B('s', 'plain', '보통')}
             ${B('s', 'del', IC_DEL, 'del', ' aria-label="이 줄 지우기"')}
             <b class="cv-br"></b><span class="cv-sbt">이 줄</span>${fmt('l', 'hl')}
-            <b class="cv-br"></b><span class="cv-sbt">이 턴 대사 전부</span>${B('s', 'allmint', '민트로', 'mi')}${B('s', 'allpink', '핑크로', 'pk')}<i></i>${fmt('t', 'thl')}<i></i>${B('act', 'tplain', '따옴표 없어도 대사', 'plc')}
+            <b class="cv-br"></b><span class="cv-sbt">이 턴 대사 전부</span>${B('s', 'allmint', '민트로', 'mi')}${B('s', 'allpink', '핑크로', 'pk')}<i></i>${fmt('t', 'thl')}<i></i>${B('act', 'tplain', IC_Q, 'plc plq', ' aria-label="따옴표 없어도 대사"') + B('act', 'tplainx', IC_Q + IC_UNDO, 'plc plq', ' aria-label="대사 따옴표 빼기"')}
         </div>`;
     return { pop, sb };
 }
@@ -3345,7 +3350,9 @@ export function init(opt) {
         if (a === 'heart') { const id = b.dataset.v; return work(b, '저장 중…', async () => { await toggleHeart(id); popRec('하트', () => toggleHeart(id), () => toggleHeart(id)); }); }
         if (a === 'plain-t') return plainConv(b.dataset.v, b);
         if (a === 'plain-undo') return plainUndo(b);
+        if (a === 'plain-r') return plainConv(b.dataset.v, b, 1);
         if (a === 'tplain') { const x = st.tsel || st.sl; if (!x) return note('턴 안의 글을 고르거나 줄을 눌러요'); popDone && st.tsel && popDone(); return plainConv(x.key.split('|')[0], b); }
+        if (a === 'tplainx') { const x = st.tsel || st.sl; if (!x) return note('턴 안의 글을 고르거나 줄을 눌러요'); popDone && st.tsel && popDone(); return plainConv(x.key.split('|')[0], b, 1); }
         if (a === 'dup') return dupClean();
         if (a === 'pane') {
             st.pane = st.pane === b.dataset.v ? null : (b.dataset.v || null); st.copyBox = null;

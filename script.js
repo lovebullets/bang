@@ -164,6 +164,7 @@
             html += '<li><a class="link_tit" href="#inbox" data-route="inbox">' + wrap(' cate--main', 'inbox', '미분류', left || '') + '</a></li>';
         }
         // OOC 서랍은 위 메뉴(형광펜 · 하트 아래 · bunny/index.html SITE.menu)
+        if (trashOf().length) html += '<li><a class="link_tit" href="#trash" data-route="trash">' + wrap(' cate--main', 'trash', '휴지통', trashOf().length) + '</a></li>';   // 글 휴지통
         html += '<li><a class="link_tit" href="#" data-route="">' + wrap(' cate--main', 'folder', '전체', posts.length) + '</a><ul class="category_list">';
         DB.boards.forEach(function (b) {
             if (b.hide || b.page) return;   // 숨김 · 다른 사이트 고정 페이지(white)는 여기 목록에 안 나옴
@@ -308,16 +309,16 @@
 
     /* ---------------- 글 보기 ---------------- */
     var viewSeq = 0;
-    async function renderPost(id) {
+    async function renderPost(id, tr) {
         var seq = ++viewSeq;
-        var p = postBy(id);
-        if (p && slugOf(p) !== id || p && /^p=/.test(location.hash.slice(1))) { try { history.replaceState(null, '', location.pathname + location.search + '#' + slugOf(p)); } catch (e) {} }   // 예전 주소 · id 로 들어와도 새 주소로
+        var p = tr || postBy(id);
+        if (!tr && p && slugOf(p) !== id || p && /^p=/.test(location.hash.slice(1))) { try { history.replaceState(null, '', location.pathname + location.search + '#' + slugOf(p)); } catch (e) {} }   // 예전 주소 · id 로 들어와도 새 주소로
         var sec = $('.section-container');
         sec.id = 'article';
         $('#pagination').parentNode.parentNode.style.display = 'none';
         if (!p) { $('#page').innerHTML = '<div class="not-found element"><div class="not-found-text">글을 찾지 못했어요</div></div>'; return; }
         markSide(p.board + (p.category && boardOf(p.board).cats ? '/' + p.category : ''));
-        var list = SITE.link && SITE.link[p.board] ? SITE.link[p.board] : '#' + p.board;
+        var list = tr ? '#trash' : SITE.link && SITE.link[p.board] ? SITE.link[p.board] : '#' + p.board;
         // 같은 게시판의 이전 · 다음 글
         var same = visible().filter(function (x) { return x.board === p.board; }).sort(function (a, b) { return (b.date || '').localeCompare(a.date || ''); });
         var i = same.indexOf(p), newer = same[i - 1], older = same[i + 1];
@@ -344,6 +345,16 @@
         window.scrollTo(0, 0);
         $('.act-del').addEventListener('click', function (e) { e.preventDefault(); delPost(p); });
         $('.act-view').addEventListener('click', function (e) { e.preventDefault(); postView(p); });
+        if (tr) {   // 휴지통 글: 되살리기 · 완전히 지우기만
+            var acts = $('.article-admin-actions'); [].forEach.call(acts.children, function (x) { x.style.display = 'none'; });
+            acts.insertAdjacentHTML('beforeend', '<span class="tr-note">휴지통 · ' + daysLeft(tr) + '일 남음</span><a href="#" class="tr-act" data-t="restore" title="되살리기" aria-label="되살리기">' + icon('back') + '</a><a href="#" class="tr-act del" data-t="purge" title="완전히 지우기" aria-label="완전히 지우기">' + icon('trash') + '</a>');
+            acts.addEventListener('click', async function (e) {
+                var a = e.target.closest('.tr-act'); if (!a) return; e.preventDefault();
+                if (a.dataset.t === 'purge' && !confirm('「' + (tr.title || '') + '」 완전히 지울까요? (되살릴 수 없어요)')) return;
+                try { if (a.dataset.t === 'restore') { await restoreTrash(tr.id); location.hash = slugOf(postBy(tr.id) || tr); } else { await purgeTrash([tr.id], '글: 완전히 지움'); location.hash = 'trash'; } } catch (er) { alert('못 했어요: ' + er.message); }
+            });
+            var nav = $('.post-nav'); if (nav) nav.style.display = 'none';
+        }
         var body = $('.post-body');
         if (p.cave) {   // 화 = 드림홈 케덕 방의 턴 묶음 · ✎ = 제목 · 시리즈 · 카테고리
             $('.act-view').style.display = 'none';
@@ -791,19 +802,81 @@
     }
 
     async function delPost(p) {
-        if (!confirm('「' + (p.title || '') + '」 지울까요?\n' + (p.cave ? '(턴은 미분류함으로 돌아가요)' : '(GitHub 기록에는 남아서 나중에 되살릴 수 있어요)'))) return;
-        var repo; try { repo = needRepo(); } catch (er) { alert(er.message); return; }
-        if (!repo) return;
-        var files = {}; if (p.file) files[p.file] = null;
+        if (!confirm('「' + (p.title || '') + '」 휴지통으로 옮길까요?\n' + TRASH_DAYS + '일 지나면 본문까지 완전히 지워져요 (그 전엔 휴지통에서 되살리기)' + (p.cave ? '\n(턴은 미분류함으로 돌아가요)' : ''))) return;
         try {
-            var res = await repo.commit('글: 삭제', files, { 'data/posts.json': { fallback: { boards: [], posts: [] }, mutate: function (db) {
-                db.posts = db.posts.filter(function (x) { return x.id !== p.id; }); return db;
-            } } }, null, {});
-            DB = res['data/posts.json'];
-            if (p.file) delete FRESH[p.file];
-            renderSide();
+            var now = new Date().toISOString();
+            if (!await trashCommit('글: 휴지통', {}, function (db) {
+                var cur = db.posts.find(function (x) { return x.id === p.id; }) || p;
+                db.posts = db.posts.filter(function (x) { return x.id !== p.id; });
+                db.trash.push(Object.assign({}, cur, { del: now }));
+            })) return;
             location.hash = p.cave ? (p.cave.src ? 'main' : 'inbox/' + p.cave.room) : p.board;
         } catch (er) { console.error('[del]', er); alert('지우지 못했어요: ' + er.message); }
+    }
+
+    /* ---------------- 글 휴지통 (posts.json trash · 본문 파일은 그대로 두다가 30일 뒤 또는 비우기 때 같이 지움) ---------------- */
+    var TRASH_DAYS = 30;
+    function trashOf() { return DB.trash || []; }
+    function daysLeft(t) { return Math.max(0, Math.ceil((Date.parse(t.del) + TRASH_DAYS * 864e5 - Date.now()) / 864e5)); }
+    async function trashCommit(msg, files, fn) {
+        var repo; try { repo = needRepo(); } catch (er) { alert(er.message); return false; }
+        if (!repo) return false;
+        var res = await repo.commit(msg, files, { 'data/posts.json': { fallback: { boards: [], posts: [] }, mutate: function (db) {
+            db.posts = db.posts || []; db.trash = db.trash || []; fn(db); if (!db.trash.length) delete db.trash; return db;
+        } } }, null, {});
+        DB = res['data/posts.json']; DB.boards = DB.boards || []; DB.posts = DB.posts || [];
+        renderSide(); tbSync();
+        return true;
+    }
+    // 진짜로 지움: 목록에서 빼고 본문 파일도 (사진은 글 안 data/images 그대로 · 글 기록은 GitHub 이력에 잠긴 채 남음)
+    function purgeTrash(ids, msg) {
+        var files = {};
+        trashOf().forEach(function (t) { if (ids.indexOf(t.id) >= 0 && t.file && !DB.posts.some(function (x) { return x.file === t.file; })) files[t.file] = null; });
+        return trashCommit(msg || '글: 휴지통 비움', files, function (db) { db.trash = db.trash.filter(function (t) { return ids.indexOf(t.id) < 0; }); });
+    }
+    function restoreTrash(id) {
+        return trashCommit('글: 되살림', {}, function (db) {
+            var t = db.trash.find(function (x) { return x.id === id; }); if (!t) return;
+            db.trash = db.trash.filter(function (x) { return x !== t; });
+            var q = Object.assign({}, t); delete q.del;
+            if (!db.posts.some(function (x) { return x.id === q.id; })) db.posts.push(q);
+        });
+    }
+    function autoPurge() {
+        if (!(window.ghdb && window.ghdb.hasToken())) return;
+        var old = trashOf().filter(function (t) { return !daysLeft(t); }).map(function (t) { return t.id; });
+        if (old.length) purgeTrash(old).catch(function (e) { console.warn('[trash]', e); });
+    }
+    function renderTrash() {
+        ++viewSeq;
+        $('.section-container').id = 'trash';
+        $('#pagination').parentNode.parentNode.style.display = 'none';
+        markSide('trash');
+        var list = trashOf().slice().sort(function (a, b) { return (b.del || '').localeCompare(a.del || ''); });
+        $('#page').innerHTML = '<section class="tr">' +
+            '<header class="tr-h"><div><div class="tr-k">TRASH</div><h2>휴지통</h2><p>지운 글은 ' + TRASH_DAYS + '일 동안 여기 있어요 · 그 뒤 또는 비우면 본문까지 완전히 지워져요</p></div>' +
+            (list.length ? '<button type="button" class="tr-empty" data-t="empty">' + icon('trash') + '비우기</button>' : '') + '</header>' +
+            (list.length ? list.map(function (t) {
+                var b = boardOf(t.board), d = daysLeft(t);
+                return '<div class="tr-row" data-id="' + esc(t.id) + '"><a class="tr-main" href="#trash=' + encodeURIComponent(t.id) + '"><b>' + esc(t.title || '(제목 없음)') + '</b>' +
+                    '<span>' + esc((b && b.name) || t.board || '') + (t.date ? ' · ' + esc(fmtDate(t.date)) : '') + ' · <em class="' + (d <= 3 ? 'soon' : '') + '">' + d + '일 남음</em></span></a>' +
+                    '<button type="button" data-t="restore" title="되살리기" aria-label="되살리기">' + icon('back') + '</button>' +
+                    '<button type="button" class="del" data-t="purge" title="완전히 지우기" aria-label="완전히 지우기">' + icon('trash') + '</button></div>';
+            }).join('') : '<p class="tr-none">휴지통이 비어 있어요</p>') + '</section>';
+        $('.tr').addEventListener('click', async function (e) {
+            var btn = e.target.closest('[data-t]'); if (!btn || btn.disabled) return;
+            var row = btn.closest('.tr-row'), id = row && row.dataset.id, t = btn.dataset.t;
+            var item = id && trashOf().find(function (x) { return x.id === id; });
+            if (t === 'empty' && !confirm('휴지통 글 ' + trashOf().length + '개를 완전히 지울까요? (되살릴 수 없어요)')) return;
+            if (t === 'purge' && !confirm('「' + ((item && item.title) || '') + '」 완전히 지울까요? (되살릴 수 없어요)')) return;
+            btn.disabled = true;
+            try {
+                if (t === 'restore') await restoreTrash(id);
+                else if (t === 'purge') await purgeTrash([id], '글: 완전히 지움');
+                else if (t === 'empty') await purgeTrash(trashOf().map(function (x) { return x.id; }));
+            } catch (er) { alert('못 했어요: ' + er.message); }
+            renderTrash();
+        });
     }
 
     /* ---------------- 사진 갤러리 (gallery.js · 필요할 때만 불러옴) ---------------- */
@@ -884,6 +957,9 @@
         if (o.route === 'cats') return renderCats();
         if (o.route === 'caveduck') return renderCave('');
         if (o.route === 'ooc') return renderOoc();
+        if (o.route === 'trash') return renderTrash();
+        var tj = /^trash=(.+)$/.exec(o.route);   // 휴지통 글 보기
+        if (tj) { var tp = trashOf().find(function (x) { return x.id === tj[1]; }); if (tp) return renderPost(tp.id, tp); location.hash = 'trash'; return; }
         var cj = /^cvt=([bw])\/([^/]+)\/(.+)$/.exec(o.route);   // OOC 서랍 → 그 턴 (b 드림홈 방 · w MAIN)
         if (cj) return renderCave('', cj[1] === 'w' ? { src: 'white', jump: { room: cj[2], tid: cj[3] }, mark: 'main' } : { jump: { room: cj[2], tid: cj[3] }, mark: 'caveduck' });
         var mm = /^main(?:\/(.+))?$/.exec(o.route);   // MAIN · MAIN/달
@@ -968,6 +1044,7 @@
         el.querySelector('[data-t=undo]').disabled = !h[0];
         el.querySelector('[data-t=redo]').disabled = !h[1];
         el.querySelector('[data-t=hl] small').textContent = TB.hl.length || '';
+        var tb = el.querySelector('[data-t=trash]'); if (tb) { tb.hidden = !trashOf().length; tb.querySelector('small').textContent = trashOf().length || ''; }
     }
     function tbSync() {
         var el = $('#emb-tb'); if (!el) return;
@@ -1033,6 +1110,7 @@
             else if (t === 'hl') tbSheet();
             else if (t === 'undo' || t === 'redo') tbMod().then(function (m) { return m.tbStep(t === 'redo'); }).catch(function (er) { alert(er.message || er); }).then(tbSync);
             else if (t === 'top') window.scrollTo({ top: 0, behavior: 'smooth' });
+            else if (t === 'trash') location.hash = 'trash';
         });
         window.addEventListener('hashchange', tbSync);
         window.addEventListener('bang-hist', function () { tbBtns(); setTimeout(tbSync, 50); });
@@ -1051,6 +1129,7 @@
         DB = got; DB.boards = DB.boards || []; DB.posts = DB.posts || [];
         renderSide();
         route();
+        autoPurge();
         tbSync();
         loadCidx();
         loadGidx();

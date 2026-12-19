@@ -15,6 +15,7 @@ GitHub Pages 정적 사이트 (lovebullets.github.io/bang). 빌드·테스트 �
   - 웹앱 아이콘: `#cats` 맨 위 '바꾸기' = 기본 (`bunny/icon.png` · 공개 파일 · data/ 밖) · **카테고리별** = 각 줄 옵션의 아이콘 · 앱 이름 → `bunny/icons/<id>-*.jpg` + posts.json boards[].app `{icon,name}` · 화면 바뀔 때 `appIdentity` 가 apple-touch-icon · 앱 이름 바꿈 (아이폰 '홈 화면에 추가' 때 그 카테고리 것) · manifest 링크는 뺌 (있으면 아이폰이 카테고리별 아이콘 무시)
   - white 에서 부를 땐 같은 줄이 white site.json categories[].icon/app 로 (setCats · `data/images/appicons/`)
   - 카테고리 숨김(👁) = posts.json boards[].hide (사이드바에서 빠짐)
+  - **글 휴지통** (`#trash` · `#trash=<id>` 보기): 글 삭제 = posts.json `trash[]` 로 옮김 (del 시각 · 본문 파일은 그대로) → 30일 지나면(열 때 autoPurge) 또는 비우기 · 완전히 지우기 때 본문 파일까지 지움 · 되살리기 = posts 로 돌려놓음 · 사이드바 '휴지통'(있을 때만) · white 안에선 떠 있는 툴바 휴지통 아이콘 · 갤러리는 원래 자기 휴지통
   - 사이트 기본 설정(제목 · 소개 · 메뉴)은 `bunny/index.html` 의 `SITE` · 카테고리별 목록 모양은 `#cats` 에서 (posts.json boards[].style · 양식 목록은 `kinds.js` · 글 ↔ 갤러리 언제든 바꿈, 글·사진은 그대로)
   - 카테고리 이름은 겹치면 저장 안 됨 (하위 포함)
 - `gallery.js` `gallery.css` — 사진 갤러리 카테고리 (style `ph-cap` 캡처 달력 · `ph-grid` 격자 · `ph-wall` 벽돌) · 목록 `data/gallery/` (형식은 data/README.md) · 사진 파일은 **따로 둔 공개 저장소 `lovebullets/bang-img-1`**(900MB 차면 -2, -3 … 사용자가 README 넣어 만들어야 함)

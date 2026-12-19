@@ -10,7 +10,7 @@
 (function () {
     var ENG = new URL('./', document.currentScript.src).href;
     var SP = window.BANG_SITE || null;
-    var V = { style: 1, site: 22, cvbase: 1, cv: 25, write: 6, gallery: 16, ghdb: 9, text: 2, writeJs: 6, script: 51, kinds: 1, ooc: 12, oocCss: 8 };
+    var V = { style: 1, site: 23, cvbase: 1, cv: 25, write: 6, gallery: 16, ghdb: 9, text: 2, writeJs: 6, script: 52, kinds: 1, ooc: 12, oocCss: 8 };
     var css = [['style.css', V.style], ['site.css', V.site], ['caveduck/base.css', V.cvbase], ['caveduck/caveduck.css', V.cv], ['write.css', V.write], ['gallery.css', V.gallery], ['ooc.css', V.oocCss]];
     var de = document.documentElement, left = css.length, show = function () { if (--left <= 0) de.style.visibility = ''; };
     de.style.visibility = 'hidden'; setTimeout(function () { left = 0; show(); }, 4000);   // CSS 다 받기 전엔 안 보이게 (깜빡임)
@@ -47,6 +47,7 @@
                 '<button type="button" data-t="hl" aria-label="형광펜 모음" title="형광펜 모음"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6.5h11M8 12h11M8 17.5h11"/><circle cx="4.5" cy="6.5" r="1"/><circle cx="4.5" cy="12" r="1"/><circle cx="4.5" cy="17.5" r="1"/></svg><small></small></button>' +
                 '<button type="button" data-t="undo" aria-label="되돌리기" title="되돌리기" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7L5 11l4 4"/><path d="M5 11h9a5 5 0 0 1 0 10h-2"/></svg></button>' +
                 '<button type="button" data-t="redo" aria-label="다시" title="다시" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 7l4 4-4 4"/><path d="M19 11h-9a5 5 0 0 0 0 10h2"/></svg></button>' +
+                '<button type="button" data-t="trash" aria-label="글 휴지통" title="글 휴지통" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9.5 7V4.5h5V7M6 7l1 13h10l1-13"/></svg><small></small></button>' +
                 '<button type="button" data-t="top" aria-label="맨 위로" title="맨 위로"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 14l6-6 6 6"/><path d="M6 5h12"/></svg></button></div>' : '') +
         '</div>');
     // 스크립트: 순서대로 (ghdb 는 부르는 쪽에 없을 때만 · 다른 사이트면 그 사이트 프로필로)

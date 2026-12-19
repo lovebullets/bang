@@ -9,7 +9,8 @@ import { esc, KDOW } from './common.js?v=1';
 
 const CAVE = /^https:\/\/([a-z0-9-]+\.)?caveduck\.io$/;
 const HOST = (window.BANG_SITE && window.BANG_SITE.cave) || null;   // white 케덕 백업 화면이 이 엔진을 부를 때: { base, grab, vdef } (데이터 = white minjung/caveduck/ 그대로)
-const LOCAL = HOST ? HOST.base : 'data/caveduck/', LIDX = LOCAL + 'index.json';   // 드림홈 자기 백업 · 보기 설정은 늘 여기
+const LOC = HOST || (window.BANG_SITE && window.BANG_SITE.cvLocal) || null;   // white 글 카테고리: 케덕 백업과 같은 곳 (보기 설정 · 형광펜 하나로) { base, vdef }
+const LOCAL = LOC ? LOC.base : 'data/caveduck/', LIDX = LOCAL + 'index.json';   // 드림홈 자기 백업 · 보기 설정은 늘 여기
 let CB = LOCAL, IDX = LIDX;   // MAIN 이면 white 의 minjung/caveduck/ (setSrc)
 const roomPath = uuid => `${CB}${uuid}.json`;
 import { white } from './white.js?v=3';
@@ -1711,7 +1712,7 @@ function ltmItems(all) {
 const rowHtml = (id, body, menu, badge) => kRow(id, body, menu, badge, st.rowOpen === id);
 // 드래그 팝업: 턴 글 → [민트 형광] [핑크 형광] [♥]
 // 드래그 팝업 되돌리기 · 다시하기 (형광 · ♥ · M P · 상자) — 바로 저장되는 것들이라 반대로 한 번 더 저장
-const POPH = makeHist({ note: t => note(t), toast: l => undoToast(l) }), popRec = POPH.rec, popHist = POPH.step;
+const POPH = makeHist({ note: t => note(t), toast: l => { undoToast(l); window.dispatchEvent(new CustomEvent('bang-hist')); } }), popRec = POPH.rec, popHist = POPH.step;
 // 드래그 팝업 M · P: 고른 글에 색 (글이 바뀌니까 바로 저장 · 되돌리기 됨)
 async function popMP(k) {
     const x = st.tsel; if (!x) return;
@@ -1817,7 +1818,7 @@ async function homeAct(a, b) {
     const id = b.dataset.v;
     if (a === 'hlf') { st.hlF = id; return redrawHome('cv-hls', homeHl()); }
     const h = ((st.idx && st.idx.hl) || []).find(y => y.id === id);
-    if (a === 'hl-go' && h) return ONLY ? jumpTo(h.room, h.tid) : openTurn(h.room, h.tid);
+    if (a === 'hl-go' && h) return ONLY || /^p:/.test(h.room) ? jumpTo(h.room, h.tid) : openTurn(h.room, h.tid);   // 글 형광펜은 그 글로
     const c = st.clips && (st.clips.items || []).find(y => y.id === id);
     if (a === 'clip-go' && c) return openTurn(c.room, c.tid);
     if (a === 'hl-del' && h) return work(b, '지우는 중…', async () => { await delHl(id); st.rowOpen = null; redrawHome('cv-hls', homeHl()); });
@@ -2517,7 +2518,7 @@ function colorSheet(k) {
    프사: 기본 · 일상 두 벌 · 내가 올린 사진(data/caveduck/img/ · 1:1 로 잘라서) 중에서 고름 */
 const IBB = { m: 'https://i.ibb.co/VYrHdHd8/IMG-6825.jpg', p: 'https://i.ibb.co/Rkb6NzhF/IMG-0550.jpg' };
 const VDEF = { fs: 15, lh: 1.6, ls: 0, g1: .8, gn: .8, gd: .8, gp: .8, g2: 1.15, bw: 90, sg: 16, ig: 18, mg: 14, nc: '', ni: 0, ds: 'color', ff: 'sans', ta: 'left', pre: 'base', mb: 'on', ti: 'tap' };
-if (HOST && HOST.vdef) Object.assign(VDEF, HOST.vdef);
+if (LOC && LOC.vdef) Object.assign(VDEF, LOC.vdef);
 const CHDEF = { m: { name: '하시온', nc: '#237768', bt: '#1d6f60', bb: '#eef8f3' }, p: { name: '김민정', nc: '#b5476f', bt: '#9b3e61', bb: '#fdf2f6' } };
 const PRES = [['base', '기본'], ['daily', '일상']];
 const VNC = ['#6b6b70', '#8a7a6a', '#5b6b82', '#6f7f6a', '#8a6a7c'];
@@ -3057,6 +3058,23 @@ function setSrc(w) {
     CB = SRC ? SRC.base : LOCAL; IDX = CB + 'index.json';
 }
 // bang 글 하나: 케덕 백업 틀(✎ · 툴바)을 넣고 본문을 그 안에
+/* 다른 사이트(white) 글 카테고리의 떠 있는 툴바 (Log 툴바처럼): 형광펜 모음 · 되돌리기 · 다시 — script.js tb* */
+export async function tbHls() {
+    if (SRC) return [];
+    if (!st.idx) st.idx = await (await LR()).readJSON(LIDX, { rooms: {} }).catch(() => ({ rooms: {} }));
+    return (st.idx && st.idx.hl) || [];
+}
+export async function tbHlAct(a, id) {
+    const hs = ((st.idx && st.idx.hl) || []).filter(y => y.id === id); if (!hs.length) return;
+    if (a === 'hl-del') { await delHls([id]); popRec('형광펜 지움', () => addHls(null, null, hs), () => delHls([id])); }
+    if (a === 'hl-swap') {
+        const h = hs[0], was = h.c, to = was === 'p' ? 'm' : 'p';
+        const set = c => saveIdx(cur => { const y = (cur.hl || []).find(z => z.id === id); if (y) y.c = c; return cur; }, '케덕 형광펜 색').then(() => { if (st.room === h.room) redrawX(h.tid + '|' + h.part); });
+        await set(to); popRec('형광펜 색', () => set(was), () => set(to));
+    }
+}
+export const tbStep = dir => popHist(dir);
+export const tbHist = () => [POPH.back.length, POPH.fwd.length];
 export async function postMount(box, frag, text, post, opt, hooks) {
     box.innerHTML = frag;
     init({ post: { text, post, opt, hooks } });

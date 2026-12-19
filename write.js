@@ -48,7 +48,7 @@
         C = core;
         var DB = C.db(), old = id ? DB.posts.find(function (x) { return x.id === id; }) : null;
         if (id && !old) return C.fail('글을 찾지 못했어요');
-        var p = JSON.parse(JSON.stringify(old || { board: (DB.boards[0] || {}).id, date: C.today() }));
+        var p = JSON.parse(JSON.stringify(old || { board: (C.board && C.board()) || (DB.boards[0] || {}).id, date: C.today() }));   // 새 글: 보던 카테고리 (툴바 글쓰기)
         var S = {   // 지금 고르고 있는 값
             board: p.board, category: p.category || '', date: p.date || C.today(), hidden: old ? !!p.hidden : true, pin: !!p.pin, at: p.at || '',
             tags: (p.tags || []).slice(), chars: JSON.parse(JSON.stringify(p.chars || {})), img: p.img || '', au: p.au || '',

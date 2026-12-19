@@ -525,6 +525,7 @@
         if (!window.bangWrite) { $('#page').innerHTML = '<div class="not-found element"><div class="not-found-text">글쓰기 화면을 못 불러왔어요</div></div>'; return; }
         window.bangWrite.open(id, {
             db: function () { return DB; },
+            board: function () { var b = TB.w; TB.w = null; return b; },
             today: today,
             fail: function (t) { $('#page').innerHTML = '<div class="not-found element"><div class="not-found-text">' + esc(t) + '</div></div>'; },
             repo: needRepo,
@@ -564,6 +565,7 @@
             Object.keys(grp).forEach(function (k) { ord = ord.concat(grp[k]); });
             R = ord;
         }
+        var START = SP && SP.pages ? SP.start || 'home' : null;   // 부른 사이트(white): 처음 열 화면도 여기서 (설정 창은 디자인만)
         var P = DB.posts.map(function (p) { return { b: p.board, c: p.category || '' }; });   // 옮긴 뒤 글 수 세기용
         var MV = [];   // 저장할 때 글 · 시리즈 옮기기 [{fb, fc, tb, tc}]
         var move = function (fb, fc, tb, tc) { MV.push({ fb: fb, fc: fc, tb: tb, tc: tc }); P.forEach(function (q) { if (q.b === fb && (fc == null || q.c === fc)) { q.b = tb; q.c = tc; } }); };
@@ -599,6 +601,7 @@
                 '<h2 class="cats-h">카테고리 편집</h2>' +
                 '<p class="cats-hint">맨 앞 화살표: 사이드바에서 하위 펼쳐 둘지 · 접어 둘지<br>꺾인 화살표: 위 카테고리의 하위로 넣기 · 하위를 카테고리로 꺼내기 (글도 같이 옮겨져요)<br>목록 모양: 카테고리마다 · <b>사진 갤러리</b>로 고르면 글 대신 사진을 올리는 칸이 돼요</p>' +
                 (SP ? '' : '<div class="cats-icon"><img id="cats-icon-img" src="bunny/icon.png?t=' + Date.now() + '" alt="" onerror="this.style.visibility=\'hidden\'"><div><b>기본 웹앱 아이콘</b><span>카테고리 사진을 안 정한 곳 · 첫 화면에서 홈 화면에 추가할 때 · 카테고리마다 따로는 아래 줄의 작은 사진</span></div><button type="button" class="cats-ib2" data-a="icon">바꾸기</button></div>') +
+                (START != null ? '<label class="cats-start"><span>처음 열 화면</span><select data-s="start">' + R.filter(function (r) { return r.t === 'b' && (!r.x.hide || r.id === START); }).map(function (r) { return '<option value="' + esc(r.id) + '"' + (r.id === START ? ' selected' : '') + '>' + esc(r.name || r.id) + '</option>'; }).join('') + '</select></label>' : '') +
                 '<p class="cats-hint cats-rule">⚠ 카테고리 이름은 <b>겹치면 안 돼요</b> (하위 이름 포함 · 띄어쓰기 · 대소문자 무시)</p>' +
                 '<p class="cats-dupw" hidden>빨간 줄 이름이 다른 것과 겹쳐요 · 바꿔야 저장돼요</p>' +
                 '<div class="cats-list">' + R.map(function (r, i) {
@@ -608,7 +611,7 @@
                     var hasSub = !sub && subs(r.id).length, ph = photo(r), pb0 = prevB(i);
                     var posts = sub ? 0 : P.filter(function (q) { return q.b === r.id; }).length, pics = sub ? 0 : galN(r.id);
                     var pg = pageR(r), hid = !sub && !!r.x.hide;
-                    var ap = r.x.app || {}, apSrc = ap.file ? ap.file.url : ap.icon ? appIconUrl(ap.icon) : (SP && SP.defIcon) || 'bunny/icon.png';
+                    var ap = (r.x && r.x.app) || {}, apSrc = ap.file ? ap.file.url : ap.icon ? appIconUrl(ap.icon) : (SP && SP.defIcon) || 'bunny/icon.png';
                     var appH = sub ? '' : '<div class="cats-app"><button type="button" class="cats-appic' + (ap.icon || ap.file ? ' on' : '') + '" data-a="appic" aria-label="홈 화면 사진 바꾸기" title="홈 화면 사진 (누르면 바꾸기)"><img src="' + esc(apSrc) + '" alt="" onerror="this.style.visibility=\'hidden\'"></button>' +
                         '<input class="cats-appn" data-s="app" value="' + esc(ap.name || '') + '" placeholder="홈 화면 이름 · ' + esc(r.name || '') + '">' +
                         (ap.icon || ap.file ? '<button type="button" class="cats-appx" data-a="appx" aria-label="기본 사진으로" title="기본 사진으로">기본</button>' : '') + '</div>';
@@ -635,7 +638,9 @@
         draw(); markDup();
         var box = $('#page');
         box.onchange = function (e) {
-            var t = e.target, row = t.closest('.cats-row'); if (!row || !t.dataset.s) return;
+            var t = e.target, row = t.closest('.cats-row');
+            if (t.dataset.s === 'start') { START = t.value; return; }
+            if (!row || !t.dataset.s) return;
             var r = R[+row.dataset.i];
             if (t.dataset.s === 'style') { r.x.style = t.value; if (/^ph-/.test(t.value) && r.x.orig == null) r.x.orig = t.value !== 'ph-cap'; draw(); markDup(); }
             if (t.dataset.s === 'orig') r.x.orig = t.checked;
@@ -728,7 +733,7 @@
                     if (SP && SP.onCats) await SP.onCats(R.filter(function (y) { return y.t === 'b'; }).map(function (y) {   // 그 사이트 메뉴(순서 · 이름 · 보임)도 같이
                         var ya2 = y.x.app || {};
                         return { hash: y.id, name: y.name.trim(), active: !y.x.hide, page: y.x.page || '', board: !y.x.page, photo: photo(y), icon: ya2.icon || '', app: ya2.name || '', iconBytes: ya2.file ? ya2.file.bytes : null };
-                    }));
+                    }), START != null ? { start: START } : null);
                     FOLD = {}; try { localStorage.removeItem(LS + 'fold'); } catch (er) {}   // 편집에서 정한 펼침 · 접힘이 기준
                     renderSide();
                     renderCats();   // 저장해도 이 화면 그대로
@@ -847,7 +852,7 @@
 
     /* ---------------- 길 찾기 ---------------- */
     /* ---------------- 케덕 백업 (white category/caveduck 복사본 · caveduck/) ---------------- */
-    var CAVE_V = 30, caveFrag = null, CIDX = null;
+    var CAVE_V = 31, caveFrag = null, CIDX = null;
     function loadCidx() {
         if (!window.ghdb) return;
         window.ghdb.repo().readJSON('data/caveduck/index.json', { rooms: {} }).then(function (x) { CIDX = x || { rooms: {} }; renderSide(); markSide(parseHash().route); }).catch(function () {});
@@ -936,13 +941,101 @@
             location.hash = q ? 'q=' + encodeURIComponent(q) : '';
         });
         $('#btn-write').addEventListener('click', function () { location.hash = 'write'; });
-        var ew = $('#emb-write'); if (ew) ew.addEventListener('click', function () { location.hash = 'write'; });   // 다른 사이트 안 (사이드바 없음)
+        tbWire();   // 다른 사이트 안 (사이드바 없음): 글 카테고리 떠 있는 툴바
         if (SP && SP.embed && window.parent !== window) {   // 부른 사이트 주소도 같이 (글 주소로 바꿔 적는 것까지)
             var tell = function () { try { window.parent.postMessage({ bang: 'hash', hash: location.hash.slice(1) }, location.origin); } catch (e) {} };
             window.addEventListener('hashchange', tell);
             var rs0 = history.replaceState; history.replaceState = function () { var r = rs0.apply(history, arguments); tell(); return r; };
         }
         window.addEventListener('hashchange', route);
+    }
+
+    /* ---------------- 다른 사이트(white) 안 글 카테고리 툴바 ----------------
+       white Log 툴바 모양 그대로 (세로 알약): 글쓰기 · 형광펜 모음(이 카테고리 글) · 되돌리기 · 다시 · 위로
+       글 · 웹진 같은 글 카테고리(목록 · 글 화면)에만 · 카테고리 편집 · 사진 갤러리 · 글쓰기 화면엔 없음
+       형광펜 · 되돌리기는 케덕 엔진 것 그대로 (caveduck.js tbHls · tbHlAct · tbStep · tbHist) */
+    var TB = { b: null, w: null, f: '', row: null, sheet: null, hl: [], m: null };
+    function tbBoard() {
+        var r = parseHash().route; if (!r || r === 'cats') return null;
+        var p = /^p=/.test(r) ? postBy(r.slice(2)) : /(^|\/)(\d{6}|nodate)-\d+$/.test(r) ? postBy(r) : null;
+        var b = DB.boards.find(function (x) { return x.id === (p ? p.board : r.split('/')[0]); });
+        return b && !isPhoto(b) ? b : null;
+    }
+    function tbMod() { return cave().then(function (m) { TB.m = m; return m; }); }
+    function tbBtns() {
+        var el = $('#emb-tb'); if (!el) return;
+        var h = TB.m ? TB.m.tbHist() : [0, 0];
+        el.querySelector('[data-t=undo]').disabled = !h[0];
+        el.querySelector('[data-t=redo]').disabled = !h[1];
+        el.querySelector('[data-t=hl] small').textContent = TB.hl.length || '';
+    }
+    function tbSync() {
+        var el = $('#emb-tb'); if (!el) return;
+        TB.b = tbBoard(); el.hidden = !TB.b;
+        if (!TB.b) { tbClose(); return; }
+        tbBtns();
+        var bid = TB.b.id;
+        tbMod().then(function (m) { return m.tbHls(); }).then(function (all) {
+            if (!TB.b || TB.b.id !== bid) return;
+            TB.hl = all.filter(function (h) { var p = /^p:/.test(h.room || '') && postBy(h.room.slice(2)); return p && p.board === bid; });
+            tbBtns(); if (TB.sheet) tbDraw();
+        }).catch(function (e) { console.warn('[tb]', e); });
+    }
+    function tbClose() { if (TB.sheet) { TB.sheet.remove(); TB.sheet = null; } }
+    function tbDraw() {
+        if (!TB.sheet) return;
+        import(ENG + 'caveduck/kit.js?v=1').then(function (K) {
+            if (!TB.sheet) return;
+            TB.sheet.querySelector('.emb-shc').innerHTML = K.hlBox({ all: TB.hl, f: TB.f, open: true, rowOpen: TB.row, go: '그 글로', hint: (TB.b ? TB.b.name + ' · ' : '') + '글에서 드래그해서 칠한 부분', empty: '글에서 드래그 → 민트/핑크 형광',
+                sub: function (h) { var p = postBy(String(h.room).slice(2)); return esc((p && p.title) || h.char || '') + (p && p.date ? ' · ' + esc(fmtDate(p.date)) : ''); } });
+        });
+    }
+    function tbSheet() {
+        if (TB.sheet) return tbClose();
+        var sh = TB.sheet = document.createElement('div'); sh.className = 'emb-sheet';
+        sh.innerHTML = '<div class="emb-sh" role="dialog" aria-label="형광펜 모음"><header><b>형광펜 모음</b><button type="button" class="emb-shx" aria-label="닫기"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header><div class="cv emb-shc"></div></div>';
+        document.body.appendChild(sh);
+        sh.addEventListener('click', async function (e) {
+            if (e.target === sh || e.target.closest('.emb-shx')) return tbClose();
+            var K = await import(ENG + 'caveduck/kit.js?v=1');
+            var r = K.rowTap(sh, e); if (r) { TB.row = r.on ? r.id : null; return; }
+            var b = e.target.closest('[data-act]'); if (!b) return;
+            e.preventDefault();
+            var a = b.dataset.act, id = b.dataset.v, h = TB.hl.find(function (y) { return y.id === id; });
+            if (a === 'hlf') { TB.f = id; return tbDraw(); }
+            if (a === 'hl-go' && h) { tbClose(); return tbGo(h); }
+            if ((a === 'hl-swap' || a === 'hl-del') && h) {
+                if (a === 'hl-del') TB.row = null;
+                try { await (await tbMod()).tbHlAct(a, id); } catch (er) { alert(er.message || er); }
+                tbSync();
+            }
+        });
+        tbDraw();
+    }
+    function tbGo(h) {   // 그 글로 → 칠한 곳 가운데 · 깜빡
+        var p = postBy(String(h.room).slice(2)); if (!p) return;
+        var to = slugOf(p);
+        if (parseHash().route !== to) location.hash = to;
+        var t0 = Date.now();
+        (function find() {
+            var m = document.querySelector('#page [data-h="' + CSS.escape(h.id) + '"]');
+            if (!m) { if (Date.now() - t0 < 4000) setTimeout(find, 150); return; }
+            m.scrollIntoView({ block: 'center', behavior: 'smooth' });
+            m.classList.remove('emb-flash'); void m.offsetWidth; m.classList.add('emb-flash');
+        })();
+    }
+    function tbWire() {
+        var el = $('#emb-tb'); if (!el) return;
+        el.addEventListener('click', function (e) {
+            var b = e.target.closest('[data-t]'); if (!b || b.disabled) return;
+            var t = b.dataset.t;
+            if (t === 'write') { TB.w = TB.b ? TB.b.id : null; location.hash = 'write'; }
+            else if (t === 'hl') tbSheet();
+            else if (t === 'undo' || t === 'redo') tbMod().then(function (m) { return m.tbStep(t === 'redo'); }).catch(function (er) { alert(er.message || er); }).then(tbSync);
+            else if (t === 'top') window.scrollTo({ top: 0, behavior: 'smooth' });
+        });
+        window.addEventListener('hashchange', tbSync);
+        window.addEventListener('bang-hist', function () { tbBtns(); setTimeout(tbSync, 50); });
     }
 
     async function start() {
@@ -958,6 +1051,7 @@
         DB = got; DB.boards = DB.boards || []; DB.posts = DB.posts || [];
         renderSide();
         route();
+        tbSync();
         loadCidx();
         loadGidx();
     }

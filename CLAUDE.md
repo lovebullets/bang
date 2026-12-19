@@ -9,7 +9,7 @@ GitHub Pages 정적 사이트 (lovebullets.github.io/bang). 빌드·테스트 �
   - `shell.js` = 관리 화면 뼈대 HTML · CSS 목록 · 스크립트 순서 · **버전(?v=)은 shell.js 의 `V` 에서만 올림** (bunny/index.html · white frame.html 은 shell.js 를 늘 새로 부름)
   - `kinds.js` = **카테고리 양식 한 곳** (목록 모양: 웹진 · 리스트 · 포스터(갤러리형) … · 사진 갤러리: 데일리 캡처 · 격자 · 벽돌 / 글쓰기 형식) → 새 양식은 여기 한 줄 + 그리는 곳 (파일 맨 위 설명)
   - 다른 사이트가 부를 때 `window.BANG_SITE = { owner, repo, tokenKey, imgPre, pre, name, embed, pages, onCats }` (ghdb · gallery · script 가 이걸로 저장소 · 토큰 · 사진 저장소 바꿈). white: `category/board/frame.html` 이 뱅.love/shell.js 를 부름 · 데이터는 white 저장소 (`data/posts.json` · `data/post/` · `data/gallery/` · 사진 `usagiarchiving/white-img-N`)
-  - embed: 사이드바 · 머리 숨김 + 떠 있는 글쓰기 버튼 · 주소는 부모에 알림 (postMessage `bang:'hash'`) · 카테고리 편집에 부모 고정 페이지 줄(이름 · 순서 · 숨김만) · 저장 때 `onCats` 로 white data/site.json 메뉴도 같이
+  - embed: 사이드바 · 머리 숨김 + 글 카테고리(글 · 웹진 …, 목록 · 글 화면)에만 떠 있는 툴바 `#emb-tb` (white Log 툴바 모양: 글쓰기 · 형광펜 모음 · 되돌리기 · 다시 · 위로 · script.js tb* ↔ caveduck.js tbHls/tbHlAct/tbStep) · 카테고리 편집 맨 위 '처음 열 화면'(SP.start → onCats(rows, {start})) · `cvLocal` = 글 보기 설정 · 형광펜을 케덕 백업과 같은 곳에서 · 주소는 부모에 알림 (postMessage `bang:'hash'`) · 카테고리 편집에 부모 고정 페이지 줄(이름 · 순서 · 숨김만) · 저장 때 `onCats` 로 white data/site.json 메뉴도 같이
   - 엔진 안 경로: 엔진 파일 = `ENG`(script 주소) · 데이터 = 화면 기준 주소(`document.baseURI`) — 엔진 안에서 상대 주소로 fetch/import 하지 말 것
 - 루트 `script.js` `style.css`(임시 스킨 GRAVITY 32) `site.css` — 관리 화면 (목록 · 글 보기)
   - 웹앱 아이콘: `#cats` 맨 위 '바꾸기' = 기본 (`bunny/icon.png` · 공개 파일 · data/ 밖) · **카테고리별** = 각 줄 옵션의 아이콘 · 앱 이름 → `bunny/icons/<id>-*.jpg` + posts.json boards[].app `{icon,name}` · 화면 바뀔 때 `appIdentity` 가 apple-touch-icon · 앱 이름 바꿈 (아이폰 '홈 화면에 추가' 때 그 카테고리 것) · manifest 링크는 뺌 (있으면 아이폰이 카테고리별 아이콘 무시)

@@ -568,7 +568,7 @@ function wire(el) {
         unpress(); pressed = false; pressXY = [e.clientX, e.clientY];
         pressT = setTimeout(() => {
             pressed = true;
-            if (S.selecting) { toggleOpen(c.dataset.id); if (navigator.vibrate) navigator.vibrate(10); return; }   // 고르는 중엔 꾹 = 펼치기 · 톡 = 고르기
+            if (S.selecting) return;   // 고르는 중엔 톡 = 고르기 · 타닥 = 펼치기 (onClick)
             S.selecting = true; render();
             toggleSel(c.dataset.id);
             const c2 = $(`.oc-it[data-id="${CSS.escape(c.dataset.id)}"]`, el); if (c2 && c2.animate) c2.animate([{ transform: 'scale(1)' }, { transform: 'scale(.97)', offset: .4 }, { transform: 'scale(1)' }], { duration: 420, easing: EASE });
@@ -590,7 +590,10 @@ function onClick(e) {
     const c = e.target.closest('.oc-it'); if (!c || e.target.closest('a, input, textarea, select, details')) return;
     if (pressed) { pressed = false; return; }
     const id = c.dataset.id;
-    if (S.selecting) return toggleSel(id);
+    if (S.selecting) {   // 톡 = 바로 고르기 · 타닥(두 번째 톡) = 고르기는 되돌리고 펼치기
+        if (tapId === id && tapT) { clearTimeout(tapT); tapT = null; tapId = null; toggleSel(id); return toggleOpen(id); }
+        toggleSel(id); clearTimeout(tapT); tapId = id; tapT = setTimeout(() => { tapT = null; tapId = null; }, 300); return;
+    }
     const s = getSelection();
     if (tapId === id && tapT) { clearTimeout(tapT); tapT = null; tapId = null; if (s) s.removeAllRanges(); if (S.info.has(id)) S.info.delete(id); else { S.info.add(id); S.open.add(id); } return redraw(id, true); }
     clearTimeout(tapT); tapId = id;

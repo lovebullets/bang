@@ -50,7 +50,7 @@ GitHub Pages 정적 사이트 (lovebullets.github.io/bang). 빌드·테스트 �
 - `vault-core.js` `vault.js` `sw.js` — 잠금(암호화) · `ghdb.js` — GitHub 토큰으로 커밋 (저장소 틀 `Repo` 하나 · MAIN 의 `caveduck/white.js` 도 `ghdb.makeRepo` 로 같은 틀 씀 · 데이터 JSON 은 들여쓰기 없이 저장)
 - `data/posts.json` — 글 목록 (형식은 `data/README.md`) · `data/post/<게시판>/<id>.txt` — 본문 (글 기호, 형식은 README) · `data/images/` — 사진
 - `caveduck/` — 케덕 백업 (white 에서 복사 · `#caveduck` · 데이터 `data/caveduck/`) · 보기 설정 `#view` (말풍선 너비 bw · 상태창 sg · 내 인풋 ig · 마크다운 mg 여백(위=아래) · 글별은 바뀐 칸만 posts.json view, 나머지는 메뉴 설정 따름) · 상태창 `#skins`
-  - 케덕 백업 첫 화면 카드 = 채팅방마다 하나 (`homeCards`): 제목 = 채팅방 이름(index.json rooms[].memo · 북마클릿 '채팅방 이름' 칸 · 그 방은 기기에 기억해서 다음에 자동으로 채움 · 없으면 캐릭터 이름) · 밑 = 만든 날짜(first) · 턴 수 · 꾹(`roomPress`) = 이름 바꾸기 · 목록에서 빼기(rooms[].hide · 턴 · 글 그대로 · 다시 보내면 돌아옴)
+  - **bang 만** (white = HOST 는 예전 달 카드 · 제목 달 그대로): 케덕 백업 첫 화면 카드 = 채팅방마다 하나 (오른쪽 위 돋보기 = 이름 · 날짜 찾기 · 방 안 제목도 채팅방 이름 · 기본 오래된 순) (`homeCards`): 제목 = 채팅방 이름(index.json rooms[].memo · 북마클릿 '채팅방 이름' 칸 · 그 방은 기기에 기억해서 다음에 자동으로 채움 · 없으면 캐릭터 이름) · 밑 = 만든 날짜(first) · 턴 수 · 꾹(`roomPress`) = 이름 바꾸기 · 목록에서 빼기(rooms[].hide · 턴 · 글 그대로 · 다시 보내면 돌아옴)
   - **글 화면도 같은 틀**: `.txt` 본문은 `caveduck.js postMount` 로 케덕 틀(#cv) 안에 그림 → 떠 있는 ✎ · 꾸미기 · 고치기 · 드래그 형광펜 · 되돌리기 공유 (한 곳 고치면 다 같이). 형광펜은 `data/caveduck/index.json` hl (room `p:<글id>`).
   - 카테고리 편집 `#cats` (posts.json boards · 순서 · 하위↔카테고리 · fold) · 메뉴 형광펜 `#hl` · 하트 `#hearts` (케덕 백업 첫 화면에서 뺌)
   - `caveduck/kit.js` = 케덕 엔진 **공통 조각** (확인 창 ask · 줄 메뉴 rowHtml/ICB/rowTap · 드래그 바 버튼 B · 되돌리기 makeHist/undoBar · 형광펜 상자 hlBox) — caveduck.js 와 white Log 툴바(sionlog/sltool.js)가 같이 import → 여기 고치면 둘 다

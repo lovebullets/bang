@@ -115,6 +115,11 @@ function roomFilter(q) {   // 채팅방 목록 찾기 (이름 · 날짜만)
     root.querySelectorAll('.cv-hroom').forEach(b => { b.hidden = !w.every(x => (b.dataset.q || '').includes(x)); });
 }
 function homeCards(rooms) {
+    if (HOST) {   // white: 예전 그대로 = 방 가리지 않고 달(채팅한 날) 카드 (최근 달이 위)
+        const all = [];
+        rooms.forEach(([id, r]) => { const sm = roomMons(r), ms = Object.keys(sm); if (!ms.length) all.push(['', monCards(id, r)]); ms.forEach(m => all.push([m === '날짜 없음' ? '0' : m, `<button class="cv-room" data-room="${esc(id)}" data-mon="${esc(m)}"><b>${monName(m)}</b><span>${esc(r.char || '이름 없음')}${sm[m] ? ` · ${sm[m]}턴` : ''}</span></button>`])); });
+        return all.sort((a, b) => a[0] < b[0] ? 1 : a[0] > b[0] ? -1 : 0).map(x => x[1]).join('');
+    }
     return rooms.filter(([, r]) => !r.hide).map(([id, r]) => `<button class="cv-room cv-hroom" data-room="${esc(id)}" data-q="${esc((roomName(r) + ' ' + roomMade(r) + ' ' + (r.first || '').slice(0, 10)).toLowerCase())}"><b>${esc(roomName(r))}</b><span>${[roomMade(r), (r.count || 0) + '턴'].filter(Boolean).join(' · ')}</span></button>`).join('');
 }
 function storyDays(turns) {
@@ -756,7 +761,7 @@ async function render() {
         if (st.room) return;
         const rooms = Object.entries(st.idx.rooms || {}).sort((a, b) => (b[1].at || '') < (a[1].at || '') ? -1 : 1);
         main.innerHTML = `
-            ${rooms.length > 1 ? `<div class="cv-hfind"><input type="search" placeholder="이름 · 날짜" hidden><button type="button" class="cv-ic" data-act="room-find" aria-label="찾기">${SVG.find}</button></div>` : ''}
+            ${rooms.length > 1 && !HOST ? `<div class="cv-hfind"><input type="search" placeholder="이름 · 날짜" hidden><button type="button" class="cv-ic" data-act="room-find" aria-label="찾기">${SVG.find}</button></div>` : ''}
             <section class="cv-list">${rooms.length ? homeCards(rooms)
                 : '<p class="cv-empty">아직 백업이 없어요.<br>아래 [북마크 만들기]부터 해 주세요.</p>'}</section>
             ${HOST ? `${homeHl()}${homeClips()}<button type="button" class="cv-box cv-vbtn" data-act="view"><b>보기 설정</b><span>글자 크기 · 행간 · 자간 · 대사 모양 · 간격</span><i>›</i></button>${skinBar()}` : ''}
@@ -788,7 +793,7 @@ async function render() {
     if (!st.idx) st.idx = await (await R()).readJSON(IDX, { rooms: {} }).catch(() => ({ rooms: {} }));
     const rIdx = (st.idx.rooms && st.idx.rooms[st.room]) || {};
     if (!st.onlyM) st.onlyM = Object.keys(roomMons(rIdx)).sort().reverse()[0] || '';
-    const rTitle = () => FIX ? (st.onlyM ? monName(st.onlyM) : 'MAIN') : (rIdx.memo || rIdx.char || (st.data && st.data.char) || (st.onlyM ? monName(st.onlyM) : '케덕 백업'));   // 방 안 제목 = 채팅방 이름
+    const rTitle = () => HOST ? (st.onlyM ? monName(st.onlyM) : (rIdx.char || (st.data && st.data.char) || '케덕 백업')) : FIX ? (st.onlyM ? monName(st.onlyM) : 'MAIN') : (rIdx.memo || rIdx.char || (st.data && st.data.char) || (st.onlyM ? monName(st.onlyM) : '케덕 백업'));   // 방 안 제목 = 채팅방 이름
     title.textContent = rTitle();
     if (!st.data) {
         main.innerHTML = '<p class="cv-empty">불러오는 중…</p>';

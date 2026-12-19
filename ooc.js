@@ -140,7 +140,7 @@ function sets(db) {
         if (l.length > 1) { merge(db, l[0], l.slice(1)); n++; }
         if (k !== l[0] && db.alias[k] !== l[0] && !db.items[k]) { db.alias[k] = l[0]; n++; }
     }
-    for (const [k, g] of Object.entries(db.gone)) if (g && g.t && canSwap(g.t)) { const c = hid(g.t); if (c !== k && !db.gone[c] && !db.items[c] && !db.alias[c]) { db.gone[c] = 1; n++; } }
+    for (const [k, g] of Object.entries(db.gone)) if (g && g.t && canSwap(g.t)) { const c = hid(g.t); if (c !== k && !db.gone[c] && !db.items[c] && !db.alias[c]) { db.gone[c] = { t: g.t, d: g.d, al: k }; n++; } }
     return n;
 }
 
@@ -287,7 +287,7 @@ function tabsHtml() {
     const c = counts(), db = S.db, t = S.tab;
     const tb = (v, l, n, cls) => `<button type="button" class="oc-tab${t === v ? ' on' : ''}${cls ? ' ' + cls : ''}" data-a="tab" data-v="${esc(v)}">${esc(l)}${n != null ? `<i>${n}</i>` : ''}</button>`;
     return tb('all', '전체', c.all) + db.cats.map(x => tb('c:' + x.id, x.name, c['c:' + x.id], x.out ? 'oc-tab-out' : '')).join('') + tb('c:', '미분류', c.un) +
-        tb('ser', '시리즈', db.sers.length) + tb('sim', '비슷한 것') + tb('cand', '삭제 후보', c.cand, 'oc-tab-cand') + tb('gone', '휴지통', Object.keys(db.gone).filter(k => db.gone[k] && db.gone[k].t != null).length) +
+        tb('ser', '시리즈', db.sers.length) + tb('sim', '비슷한 것') + tb('cand', '삭제 후보', c.cand, 'oc-tab-cand') + tb('gone', '휴지통', Object.keys(db.gone).filter(k => db.gone[k] && db.gone[k].t != null && !db.gone[k].al).length) +
         `<button type="button" class="oc-tab oc-tab-ed" data-a="cats" aria-label="분류 편집">${ic('folder')}편집</button>`;
 }
 function kwsHtml() {
@@ -302,10 +302,10 @@ function bodyHtml() {
         return db.sers.map(s => `<button type="button" class="oc-sr" data-a="tab" data-v="s:${s.id}"><b>${esc(s.name)}</b><i>${s.ids.filter(id => db.items[id]).length}개</i></button>`).join('');
     }
     if (t === 'gone') {
-        const g = Object.entries(db.gone).filter(([, v]) => v && v.t != null).sort((a, b) => (b[1].d > a[1].d ? 1 : -1));
+        const g = Object.entries(db.gone).filter(([, v]) => v && v.t != null && !v.al).sort((a, b) => (b[1].d > a[1].d ? 1 : -1));
         if (!g.length) return '<p class="oc-empty">휴지통이 비었어요</p>';
         const left = d => Math.max(0, Math.ceil((Date.parse(d) + TRASH_DAYS * 864e5 - Date.now()) / 864e5));
-        return `<p class="oc-hint">지운 건 다시 모아도 안 들어와요 · 되살리면 다시 모을 때 들어와요 · ${TRASH_DAYS}일 지나면 글은 자동으로 비워요 (용량)<br><button type="button" class="oc-selall oc-del" data-a="trash-empty">${ic('trash')}휴지통 비우기</button></p>` + g.map(([k, v]) => `<div class="oc-gn"><p>${esc(v.t)}</p><i>${left(v.d)}일 남음</i><button type="button" data-a="restore" data-v="${k}">되살리기</button></div>`).join('');
+        return `<p class="oc-hint">휴지통에 있는 동안은 다시 모아도 안 들어와요 · ${TRASH_DAYS}일 지나거나 비우면 흔적 없이 지워요<br><button type="button" class="oc-selall oc-del" data-a="trash-empty">${ic('trash')}휴지통 비우기</button></p>` + g.map(([k, v]) => `<div class="oc-gn"><p>${esc(v.t)}</p><i>${left(v.d)}일 남음</i><button type="button" data-a="restore" data-v="${k}">되살리기</button></div>`).join('');
     }
     if (t === 'sim') {
         S.sim = S.sim || similar();
@@ -411,7 +411,7 @@ function kill(db, id) {
     const it = db.items[id]; if (!it) return;
     const d = new Date().toISOString();
     db.gone[id] = { t: it.t.slice(0, 300), d };
-    Object.keys(db.alias).forEach(k => { if (db.alias[k] === id) { db.gone[k] = 1; delete db.alias[k]; } });
+    Object.keys(db.alias).forEach(k => { if (db.alias[k] === id) { db.gone[k] = { t: db.gone[id].t, d, al: id }; delete db.alias[k]; } });
     db.sers.forEach(s => { s.ids = s.ids.filter(x => x !== id); });
     delete db.items[id]; S.sel.delete(id); S.info.delete(id); S.open.delete(id);
 }
@@ -494,7 +494,7 @@ const askOk = (title, msg, ok, danger) => pop({ title, msg, ok, danger, icon: da
 // 휴지통: 오래된 것(또는 전부) 글은 비우고 표시만 (다시 모아도 안 들어오게)
 function purge(db, all) {
     let n = 0; const lim = Date.now() - TRASH_DAYS * 864e5;
-    for (const k in db.gone) { const g = db.gone[k]; if (g && g.t != null && (all || !(Date.parse(g.d) > lim))) { db.gone[k] = 1; n++; } }
+    for (const k in db.gone) { const g = db.gone[k]; if (!g || g.t == null || all || !(Date.parse(g.d) > lim)) { delete db.gone[k]; n++; } }   // 흔적 없이 지움 (예전 표시 1 도)
     return n;
 }
 // 손으로 분류를 정하면 = 남길 글 (삭제 후보에서 빠짐)
@@ -741,8 +741,8 @@ async function onAct(a, b, e) {
     if (a === 'del') { const it = db.items[v]; if (!it) return; return act('지웠어요', d => kill(d, v)); }
     if (a === 'keep') return act('남겼어요 (삭제 후보에서 빠짐)', d => { const it = d.items[v]; if (it) { it.keep = 1; delete it.j; } });
     if (a === 'kwx') { const id = b.closest('.oc-info').dataset.id; return act('키워드 뺐어요', d => { const it = d.items[id]; it.kw = (it.kw || []).filter(x => x !== v); if (!it.kw.length) delete it.kw; }); }
-    if (a === 'trash-empty') { const n = Object.values(db.gone).filter(g => g && g.t != null).length; if (!n || !await askOk('휴지통을 비울까요?', `${n}개 · 비우면 되살릴 수 없어요 (다시 모아도 안 들어와요)`, '비우기', 1)) return; return act(`휴지통을 비웠어요 (${n}개)`, d => { purge(d, true); }); }
-    if (a === 'restore') return act('되살렸어요 (다시 모을 때 들어와요)', d => { delete d.gone[v]; });
+    if (a === 'trash-empty') { const n = Object.values(db.gone).filter(g => g && g.t != null && !g.al).length; if (!Object.keys(db.gone).length || !await askOk('휴지통을 비울까요?', `${n}개 · 흔적 없이 지워요 (되살릴 수 없어요)`, '비우기', 1)) return; return act(`휴지통을 비웠어요 (${n}개)`, d => { purge(d, true); }); }
+    if (a === 'restore') return act('되살렸어요 (다시 모을 때 들어와요)', d => { delete d.gone[v]; Object.keys(d.gone).forEach(k => { if (d.gone[k] && d.gone[k].al === v) delete d.gone[k]; }); });
     if (a === 'sim-merge') { const g = S.sim && S.sim[+v]; if (!g) return; return act(`${g.length}개를 하나로 묶었어요`, d => merge(d, g[0], g.slice(1))); }
     if (a === 'ser-ren') { const s = db.sers.find(x => x.id === v); const n = s && await askName('시리즈 이름 바꾸기', '시리즈 이름', null, s.name); if (!n) return; return act('시리즈 이름 바꿨어요', d => { d.sers.find(x => x.id === v).name = n.trim(); }); }
     if (a === 'ser-un') { if (!await askOk('시리즈를 풀까요?', '글은 그대로 남아요', '풀기')) return; S.tab = 'ser'; return act('시리즈를 풀었어요', d => { const s = d.sers.find(x => x.id === v); if (s) s.ids.forEach(id => { if (d.items[id]) delete d.items[id].se; }); d.sers = d.sers.filter(x => x.id !== v); }); }

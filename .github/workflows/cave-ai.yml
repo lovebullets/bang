@@ -24,6 +24,7 @@ jobs:
       GEMINI_API_KEY_3: ${{ secrets.GEMINI_API_KEY_3 }}
       GEMINI_API_KEY_2: ${{ secrets.GEMINI_API_KEY_2 }}
       VAULT_KEY: ${{ secrets.VAULT_KEY }}
+      DATA_TOKEN: ${{ secrets.DATA_TOKEN }}   # 데이터 저장소로 옮긴 케덕 · OOC 읽기 (bang-caveduck-N · bang-ooc-N)
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

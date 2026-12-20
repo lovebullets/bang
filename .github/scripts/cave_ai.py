@@ -18,16 +18,13 @@ import vault as VLT   # 저장소 잠금 (VAULT_KEY) · 잠긴 파일 풀고 결
 
 
 def load(p, fb=None):
+    # 데이터 저장소로 옮긴 파일(data/stores.json 길)은 거기서 · 나눠 저장한 파일은 합쳐서 (vault.read_bytes)
     try:
-        with open(p, 'rb') as f:
-            b = f.read()
+        b = VLT.read_bytes(p)
     except FileNotFoundError:
         return fb
-    if VLT.is_sealed(b):
-        try:
-            b = VLT.open_bytes(b)
-        except Exception:
-            raise RuntimeError('잠긴 파일을 못 풀었어요 (VAULT_KEY 확인)')
+    except VLT.VaultError:
+        raise RuntimeError('잠긴 파일을 못 풀었어요 (VAULT_KEY 확인)')
     return json.loads(b.decode('utf-8'))
 
 

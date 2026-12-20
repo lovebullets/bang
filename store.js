@@ -1,0 +1,176 @@
+/* ==========================================================================
+   store.js — 데이터 저장소 엔진 (공통 엔진 · bang · white 같이 씀, 복사본 금지)
+   - 기록을 코드 저장소 밖, 목적별 데이터 저장소에 나눠 둠 (white-hasion-1, bang-ooc-1 …)
+   - 어느 목적이 몇 번 저장소를 쓰는지 = 코드 저장소의 data/stores.json (잠김 · 로테이션 워크플로가 고침)
+       { v: 1,
+         limits: { warn: 650, prepare: 750, min: 780, max: 880, ceil: 900, days: 14 },   ← MB · days = 몇 일 뒤를 내다볼지
+         kinds: { <목적>: { prefix: 'white-hasion-', cur: 1,
+                            repos: [ { n: 1, from: '0000-00' }, { n: 2, from: '2027-03' } ],   ← 그 달부터 그 저장소
+                            moved: { '2026-08': 2 } } },                                     ← 닫힌 저장소에서 옮겨 온 달
+         hist: { <저장소 이름>: [ ['2026-12-20', 123.4], … ] },                              ← 로테이션이 잰 크기(MB)
+         notices: { <목적>: { id, kind, n, stage: 'soon' | 'ready', resolved } } }            ← 새 저장소 공지 (목적마다)
+   - 파일 이름에 YYYY-MM 이 있으면 그 달이 있는 저장소, 없으면(상태 파일) 지금 저장소
+   - 닫힌 저장소의 기록을 지울 땐 그 저장소는 안 건드리고 지금 저장소 tombs.json 에 삭제 표시만 (읽을 때 뺌 · store-clean 이 모아서 진짜로 지움)
+   - stores.json 이 없으면 enabled = false → 부르는 쪽은 예전 경로 그대로
+   쓰기: const S = await (await import('https://xn--oi3b.love/store.js?v=1')).open();  S.enabled && S.read('hasion', 'chat/2026-12.json', [])
+   ========================================================================== */
+
+const TOMBS = 'tombs.json', DAY_START_H = 4, PART_MAX = 1024 * 1024;
+const MONTH_RE = /(?:^|[\/_.-])(\d{4}-\d{2})(?=[\/_.-]|$)/;
+
+// 파일 이름 속 달 ('' = 달 없음 · 상태 파일)
+export function monthOf(file) { const m = MONTH_RE.exec(String(file || '')); return m ? m[1] : ''; }
+
+// 지금 달 (한국 시간 · 하루 시작 새벽 4시 · letter.py DAY_START_H 와 같게)
+export function month(d) {
+    const t = (d ? new Date(d) : new Date()).getTime() + 9 * 3600e3 - DAY_START_H * 3600e3;
+    return new Date(t).toISOString().slice(0, 7);
+}
+
+// 조각 고르기: sizes = 그 달 조각들 바이트 [1번, 2번 …] · add = 이번에 늘어날 바이트 → 쓸 조각 번호 (1부터)
+export function pickPart(sizes, add, max) {
+    sizes = sizes || []; max = max || PART_MAX;
+    if (!sizes.length) return 1;
+    return sizes[sizes.length - 1] + (add || 0) > max ? sizes.length + 1 : sizes.length;
+}
+
+// 삭제 표시 반영: id 가 ids 에 든 줄 빼기 (맨 위 배열 · 한 단계 안쪽 배열)
+export function filterIds(data, ids) {
+    if (!ids || !ids.length || data == null) return data;
+    const gone = new Set(ids.map(String));
+    const keep = a => a.filter(x => !(x && typeof x === 'object' && x.id != null && gone.has(String(x.id))));
+    if (Array.isArray(data)) return keep(data);
+    if (typeof data === 'object') {
+        const out = {};
+        for (const k in data) out[k] = Array.isArray(data[k]) ? keep(data[k]) : data[k];
+        return out;
+    }
+    return data;
+}
+
+// 목적 k 의 파일이 있는 저장소 번호
+export function whereIn(S, k, file) {
+    const K = S.kinds[k], m = monthOf(file);
+    if (!m) return K.cur;
+    if (K.moved && K.moved[m]) return K.moved[m];
+    let n = K.repos[0].n;
+    for (const r of K.repos) if (r.from <= m) n = r.n;
+    return n;
+}
+
+class Store {
+    constructor(cfg) {
+        cfg = cfg || {};
+        this.g = cfg.ghdb || window.ghdb;
+        this.code = cfg.code || this.g.repoName;      // 코드 저장소 (stores.json 있는 곳)
+        this.path = cfg.path || 'data/stores.json';
+        this.S = null; this.tc = {};
+    }
+    get enabled() { return !!this.S; }
+    async load(force) {
+        if (this.S && !force) return this.S;
+        const S = await this.g.repo(this.code).readJSON(this.path, null);
+        this.S = S && S.kinds ? S : null;
+        return this.S;
+    }
+    K(k) { const K = this.S && this.S.kinds[k]; if (!K) throw new Error('저장소 목록에 없는 종류: ' + k); return K; }
+    name(k, n) { const K = this.K(k); return K.prefix + (n || K.cur); }
+    where(k, file) { this.K(k); return whereIn(this.S, k, file); }
+    repo(k, n) { return this.g.repo(this.name(k, n)); }
+
+    // 지금 저장소의 삭제 표시 (30초 기억)
+    async tombs(k, fresh) {
+        const c = this.tc[k];
+        if (c && !fresh && Date.now() - c.at < 30e3) return c.list;
+        const T = await this.repo(k).readJSON(TOMBS, { list: [] });
+        const list = (T && T.list) || [];
+        this.tc[k] = { at: Date.now(), list: list };
+        return list;
+    }
+    async read(k, file, fallback) {
+        await this.load();
+        const n = this.where(k, file), nm = this.name(k, n);
+        const d = await this.repo(k, n).readJSON(file, fallback);
+        if (n === this.K(k).cur) return d;
+        const ids = [];
+        (await this.tombs(k)).forEach(t => { if (t.r === nm && t.p === file) (t.ids || []).forEach(i => ids.push(i)); });
+        return filterIds(d, ids);
+    }
+    // 고치기: mutate(지금 값) → 새 값 · 닫힌 저장소의 달이면 그 달 파일만 지금 저장소로 옮겨서 고침
+    async write(k, file, mutate, message, fallback) {
+        await this.load();
+        const K = this.K(k), n = this.where(k, file), j = {};
+        if (n === K.cur) {
+            j[file] = { fallback: fallback, mutate: mutate };
+            return this.repo(k).commit(message, {}, j);
+        }
+        const old = await this.read(k, file, fallback);
+        j[file] = { fallback: old, mutate: mutate };
+        const out = await this.repo(k).commit(message, {}, j);
+        await this.setMoved(k, monthOf(file), K.cur);
+        return out;
+    }
+    async setMoved(k, m, n) {
+        const self = this, j = {};
+        j[this.path] = { fallback: this.S, mutate: function (S) {
+            S = S && S.kinds ? S : self.S;
+            const K = S.kinds[k]; K.moved = K.moved || {}; K.moved[m] = n;
+            self.S = S; return S;
+        } };
+        return this.g.repo(this.code).commit('저장소 목록: 달 옮김', {}, j);
+    }
+    // 지우기 표시: 닫힌 저장소 파일이면 true (표시만 남김) · 지금 저장소 파일이면 false (부르는 쪽이 그냥 고치면 됨)
+    async tomb(k, file, ids) {
+        await this.load();
+        const n = this.where(k, file);
+        if (n === this.K(k).cur || !ids || !ids.length) return false;
+        const row = { r: this.name(k, n), p: file, ids: ids.map(String), at: new Date().toISOString() }, j = {};
+        j[TOMBS] = { fallback: { list: [] }, mutate: function (T) { T = T && T.list ? T : { list: [] }; T.list.push(row); return T; } };
+        await this.repo(k).commit('삭제 표시', {}, j);
+        delete this.tc[k];
+        return true;
+    }
+
+    // 새 저장소 공지 (브라우저마다 한 번 · '다시 안 보기' · 토큰이 새 저장소에 쓸 수 있으면 '해결' → 어디서도 안 뜸)
+    async notice() {
+        await this.load();
+        const all = (this.S && this.S.notices) || {};
+        const N = Object.keys(all).map(k => all[k]).find(x => x && !x.resolved);
+        if (!N) return;
+        const nm = this.name(N.kind, N.n), key = 'store-notice-' + N.id;
+        if (N.stage === 'ready' && this.g.hasToken()) {
+            let ok = false;
+            try { const r = await this.g.repo(nm).api('', { allow404: true }); ok = !!(r && r.permissions && r.permissions.push); } catch (e) {}
+            if (ok) {
+                const self = this, j = {};
+                j[this.path] = { fallback: this.S, mutate: function (S) { const x = S && S.notices && S.notices[N.kind]; if (x && x.id === N.id) x.resolved = true; self.S = S; return S; } };
+                try { await this.g.repo(this.code).commit('저장소 공지 해결', {}, j); } catch (e) { console.warn('[store]', e); }
+                return;
+            }
+        }
+        try { if (localStorage.getItem(key)) return; } catch (e) {}
+        const msg = N.stage === 'ready'
+            ? '새 저장소 ' + nm + ' 가 생겼어요. GitHub 토큰 설정(Fine-grained tokens → 이 토큰 → Repository access)에 ' + nm + ' 를 추가해 주세요. 곧 기록이 그쪽에 저장돼요.'
+            : '저장소가 곧 차요. 며칠 안에 ' + nm + ' 가 생기면 GitHub 토큰에 추가해 달라고 다시 알려 드릴게요.';
+        showBar(msg, function () { try { localStorage.setItem(key, '1'); } catch (e) {} });
+    }
+}
+
+function showBar(msg, never) {
+    if (document.getElementById('store-bar')) return;
+    const b = document.createElement('div');
+    b.id = 'store-bar';
+    b.style.cssText = 'position:fixed;left:12px;right:12px;bottom:12px;z-index:99999;padding:12px 14px;border-radius:12px;background:rgba(30,30,34,.92);color:#fff;font-size:13px;line-height:1.5;box-shadow:0 6px 24px rgba(0,0,0,.25);display:flex;gap:10px;align-items:flex-start';
+    const t = document.createElement('div'); t.style.flex = '1'; t.textContent = msg;
+    const btn = (label, fn) => { const x = document.createElement('button'); x.textContent = label; x.style.cssText = 'flex:none;background:none;border:1px solid rgba(255,255,255,.4);color:#fff;border-radius:8px;padding:3px 8px;font:inherit;cursor:pointer'; x.onclick = fn; return x; };
+    b.appendChild(t);
+    b.appendChild(btn('다시 안 보기', function () { never(); b.remove(); }));
+    b.appendChild(btn('닫기', function () { b.remove(); }));
+    document.body.appendChild(b);
+}
+
+export async function open(cfg) {
+    const s = new Store(cfg);
+    try { await s.load(); } catch (e) { console.warn('[store] 목록을 못 읽음', e); }
+    return s;
+}

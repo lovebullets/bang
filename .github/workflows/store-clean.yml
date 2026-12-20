@@ -1,0 +1,49 @@
+# 삭제 표시 정리 (공통 · white 와 bang 이 불러 씀 · 엔진 store.py)
+#   지금 저장소 tombs.json 의 삭제 표시를 닫힌 저장소에 반영하고, 그 저장소 기록을 커밋 한 장으로 접음 (옛 버전 사라짐 · 되돌릴 수 없음)
+#   apply: false 면 미리보기만 (무엇을 지울지 요약만) · fold_current: 지금 저장소 기록도 접기
+#   부르는 쪽 (매달 1일 새벽 4시 · 수동):
+#     jobs:
+#       clean:
+#         uses: lovebullets/bang/.github/workflows/store-clean.yml@main
+#         with: { apply: true }
+#         secrets: { STORE_ADMIN: ${{ secrets.STORE_ADMIN }}, VAULT_KEY: ${{ secrets.VAULT_KEY }} }
+name: store-clean
+on:
+  workflow_call:
+    inputs:
+      apply:
+        type: boolean
+        default: false
+      fold_current:
+        type: boolean
+        default: false
+    secrets:
+      STORE_ADMIN:
+        required: true
+      VAULT_KEY:
+        required: true
+permissions:
+  contents: read
+concurrency:
+  group: store-${{ github.repository }}
+  cancel-in-progress: false
+jobs:
+  clean:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: lovebullets/bang
+          path: _engine
+          sparse-checkout: store.py
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install --quiet cryptography
+      - name: 정리
+        env:
+          STORE_ADMIN: ${{ secrets.STORE_ADMIN }}
+          VAULT_KEY: ${{ secrets.VAULT_KEY }}
+        run: python _engine/store.py clean ${{ inputs.apply && '--apply' || '' }} ${{ inputs.fold_current && '--fold-current' || '' }}

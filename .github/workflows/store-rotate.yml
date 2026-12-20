@@ -1,0 +1,50 @@
+# 데이터 저장소 로테이션 (공통 · white 와 bang 이 불러 씀 · 엔진 store.py)
+#   크기 재기 → 650MB 알림 → 750MB 다음 저장소 만들기 → 780~880MB 사이 속도 보고 넘어가기 (900MB 천장)
+#   부르는 쪽 (하루 한 번):
+#     jobs:
+#       rotate:
+#         uses: lovebullets/bang/.github/workflows/store-rotate.yml@main
+#         secrets: { STORE_ADMIN: ${{ secrets.STORE_ADMIN }}, VAULT_KEY: ${{ secrets.VAULT_KEY }} }
+#   data/stores.json 이 없으면 아무것도 안 함
+name: store-rotate
+on:
+  workflow_call:
+    secrets:
+      STORE_ADMIN:
+        required: true
+      VAULT_KEY:
+        required: true
+permissions:
+  contents: write
+concurrency:
+  group: store-${{ github.repository }}
+  cancel-in-progress: false
+jobs:
+  rotate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: lovebullets/bang
+          path: _engine
+          sparse-checkout: store.py
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install --quiet cryptography
+      - name: 로테이션
+        env:
+          STORE_ADMIN: ${{ secrets.STORE_ADMIN }}
+          VAULT_KEY: ${{ secrets.VAULT_KEY }}
+        run: python _engine/store.py rotate
+      - name: 목록 저장
+        run: |
+          git config user.name store-bot
+          git config user.email store-bot@users.noreply.github.com
+          git add data/stores.json 2>/dev/null || exit 0
+          git diff --cached --quiet && exit 0
+          git commit -q -m '저장소 목록 갱신'
+          for i in 1 2 3 4; do git push -q origin HEAD:${GITHUB_REF_NAME} && exit 0; git pull -q --rebase origin ${GITHUB_REF_NAME}; done
+          exit 1

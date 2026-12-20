@@ -1,0 +1,339 @@
+"""store.py — 데이터 저장소 엔진 (파이썬판 · 공통 엔진 · store.js 와 같은 규칙)
+
+봇(letter.py · insta.py · usage.py …)과 로테이션 · 정리 워크플로가 씀. bang 저장소에 하나만 두고,
+워크플로가 시작할 때 lovebullets/bang 에서 받아 씀 (white 에 복사본 두지 말 것).
+
+규칙 (store.js 머리 주석과 같음)
+- 목록 = 코드 저장소 data/stores.json (잠김). 목적(kind)마다 저장소 번호 · 어느 달이 어디 있는지
+- 파일 이름에 YYYY-MM 이 있으면 그 달 저장소, 없으면 지금 저장소
+- 닫힌 저장소 기록 삭제 = 지금 저장소 tombs.json 에 표시만 → clean 이 모아서 진짜로 지우고 그 저장소 기록을 한 장으로 접음
+
+  python store.py where <kind> <file>      # 그 파일이 있는 저장소 이름
+  python store.py rotate                   # 크기 재기 · 알림 · 새 저장소 준비 · 넘어가기 (STORE_ADMIN)
+  python store.py clean [--apply] [--fold-current]
+                                           # 삭제 표시 반영 + 닫힌 저장소 기록 접기 (기본은 미리보기만)
+
+환경 변수: VAULT_KEY (잠금) · STORE_ADMIN (저장소 만들기 · 쓰기) · STORE_CODE_DIR (코드 저장소 위치, 기본 현재 폴더)
+잠금 함수는 부른 쪽 저장소의 .github/scripts/vault.py 를 씀 (open_bytes · seal_text 만).
+"""
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import urllib.error
+import urllib.request
+from datetime import datetime, timedelta, timezone
+
+CODE = os.path.abspath(os.environ.get('STORE_CODE_DIR') or '.')
+sys.path.insert(0, os.path.join(CODE, '.github', 'scripts'))
+import vault  # noqa: E402  (부른 쪽 저장소의 vault.py)
+
+PATH = 'data/stores.json'
+TOMBS = 'tombs.json'
+KST = timezone(timedelta(hours=9))
+DAY_START_H = 4
+MONTH_RE = re.compile(r'(?:^|[/_.-])(\d{4}-\d{2})(?=[/_.-]|$)')
+LIMITS = {'warn': 650, 'prepare': 750, 'min': 780, 'max': 880, 'ceil': 900, 'days': 14}
+
+
+def month_of(f):
+    m = MONTH_RE.search(str(f or ''))
+    return m.group(1) if m else ''
+
+
+def this_month(now=None):
+    now = now or datetime.now(KST)
+    return (now - timedelta(hours=DAY_START_H)).strftime('%Y-%m')
+
+
+def filter_ids(data, ids):
+    if not ids or data is None:
+        return data
+    gone = {str(i) for i in ids}
+
+    def keep(a):
+        return [x for x in a if not (isinstance(x, dict) and x.get('id') is not None and str(x.get('id')) in gone)]
+    if isinstance(data, list):
+        return keep(data)
+    if isinstance(data, dict):
+        return {k: keep(v) if isinstance(v, list) else v for k, v in data.items()}
+    return data
+
+
+def read_json(p, default=None):
+    if not os.path.exists(p):
+        return default
+    with open(p, 'rb') as f:
+        return json.loads(vault.open_bytes(f.read()).decode('utf-8'))
+
+
+def write_json(p, obj):
+    os.makedirs(os.path.dirname(p) or '.', exist_ok=True)
+    raw = json.dumps(obj, ensure_ascii=False, separators=(',', ':')).encode('utf-8')
+    with open(p, 'wb') as f:
+        f.write(vault.seal_text(raw))
+
+
+def where_in(S, k, f):
+    K = S['kinds'][k]
+    m = month_of(f)
+    if not m:
+        return K['cur']
+    if (K.get('moved') or {}).get(m):
+        return K['moved'][m]
+    n = K['repos'][0]['n']
+    for r in K['repos']:
+        if r['from'] <= m:
+            n = r['n']
+    return n
+
+
+# ---------------- GitHub ----------------
+def token():
+    t = (os.environ.get('STORE_ADMIN') or os.environ.get('DATA_TOKEN') or '').strip()
+    if not t:
+        sys.exit('STORE_ADMIN(또는 DATA_TOKEN) Secret 이 없어요')
+    return t
+
+
+def api(path, method='GET', body=None, ok404=False):
+    req = urllib.request.Request('https://api.github.com' + path, method=method,
+                                 data=json.dumps(body).encode() if body is not None else None,
+                                 headers={'Authorization': 'Bearer ' + token(), 'Accept': 'application/vnd.github+json',
+                                          'X-GitHub-Api-Version': '2022-11-28', 'User-Agent': 'store.py'})
+    try:
+        with urllib.request.urlopen(req) as r:
+            t = r.read()
+            return json.loads(t) if t else None
+    except urllib.error.HTTPError as e:
+        if ok404 and e.code == 404:
+            return None
+        raise SystemExit(f'GitHub {method} {path} → {e.code}')
+
+
+def git(*a, cwd=None):
+    subprocess.run(['git', *a], cwd=cwd, check=True, stdout=subprocess.DEVNULL)
+
+
+def clone(owner, name, dest):
+    url = f'https://x-access-token:{token()}@github.com/{owner}/{name}.git'
+    subprocess.run(['git', 'clone', '-q', '--depth', '1', url, dest], check=True)
+    git('config', 'user.name', 'store-bot', cwd=dest)
+    git('config', 'user.email', 'store-bot@users.noreply.github.com', cwd=dest)
+
+
+def push(dest, message):
+    git('add', '-A', cwd=dest)
+    if subprocess.run(['git', 'diff', '--cached', '--quiet'], cwd=dest).returncode == 0:
+        return False
+    git('commit', '-q', '-m', message, cwd=dest)
+    for _ in range(4):
+        if subprocess.run(['git', 'push', '-q', 'origin', 'HEAD:main'], cwd=dest).returncode == 0:
+            return True
+        git('pull', '-q', '--rebase', 'origin', 'main', cwd=dest)
+    raise SystemExit('push 실패')
+
+
+# ---------------- 목록 ----------------
+class Stores:
+    def __init__(self, code=CODE):
+        self.code = code
+        self.p = os.path.join(code, PATH)
+        self.S = read_json(self.p)
+        if not self.S or 'kinds' not in self.S:
+            self.S = None
+
+    @property
+    def enabled(self):
+        return self.S is not None
+
+    def owner(self):
+        return self.S.get('owner') or os.environ.get('GITHUB_REPOSITORY_OWNER')
+
+    def limits(self):
+        return {**LIMITS, **(self.S.get('limits') or {})}
+
+    def name(self, k, n=None):
+        K = self.S['kinds'][k]
+        return K['prefix'] + str(n or K['cur'])
+
+    def where(self, k, f):
+        return self.name(k, where_in(self.S, k, f))
+
+    def save(self):
+        write_json(self.p, self.S)
+
+
+# ---------------- 로테이션 ----------------
+def repo_mb(owner, name):
+    r = api(f'/repos/{owner}/{name}', ok404=True)
+    return None if r is None else r.get('size', 0) / 1024
+
+
+def growth(hist, days=7):
+    """최근 며칠 하루 평균 몇 MB 늘었나"""
+    if not hist or len(hist) < 2:
+        return 0.0
+    last = hist[-1]
+    t_last = datetime.fromisoformat(last[0])
+    old = next((h for h in hist if (t_last - datetime.fromisoformat(h[0])).days <= days), hist[0])
+    d = max(1, (t_last - datetime.fromisoformat(old[0])).days)
+    return max(0.0, (last[1] - old[1]) / d)
+
+
+def decide(mb, per_day, L, resolved):
+    """넘어갈지: 880 이면 무조건 · 780 넘고 days 일 뒤 예상이 900 넘으면 (토큰 해결됐을 때만)"""
+    if mb >= L['max']:
+        return True
+    return resolved and mb >= L['min'] and mb + per_day * L['days'] >= L['ceil']
+
+
+def create_repo(owner, name):
+    me = api('/user')
+    path = '/user/repos' if me and me.get('login', '').lower() == owner.lower() else f'/orgs/{owner}/repos'
+    api(path, 'POST', {'name': name, 'private': False, 'auto_init': True,
+                       'description': '잠긴 데이터 저장소 (store.js 로테이션)'})
+
+
+def copy_now(owner, src, dst, mon):
+    """이번 달 파일 + 달 없는 상태 파일을 새 저장소로 (바이트 그대로 · 잠긴 채)"""
+    tmp = tempfile.mkdtemp()
+    try:
+        a, b = os.path.join(tmp, 'a'), os.path.join(tmp, 'b')
+        clone(owner, src, a)
+        clone(owner, dst, b)
+        for root, dirs, files in os.walk(a):
+            dirs[:] = [d for d in dirs if d != '.git']
+            for fn in files:
+                rel = os.path.relpath(os.path.join(root, fn), a).replace(os.sep, '/')
+                if rel.lower() == 'readme.md':
+                    continue
+                m = month_of(rel)
+                if m and m != mon:
+                    continue
+                os.makedirs(os.path.dirname(os.path.join(b, rel)) or b, exist_ok=True)
+                shutil.copy2(os.path.join(a, rel), os.path.join(b, rel))
+        push(b, '이어받기')
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
+def cmd_rotate():
+    st = Stores()
+    if not st.enabled:
+        print('data/stores.json 이 없어서 할 일 없음')
+        return
+    S, L, owner = st.S, st.limits(), st.owner()
+    today, mon = datetime.now(KST).strftime('%Y-%m-%d'), this_month()
+    out = []
+    for k, K in S['kinds'].items():
+        cur = st.name(k)
+        mb = repo_mb(owner, cur)
+        if mb is None:
+            out.append(f'{cur}: 저장소가 없어요')
+            continue
+        h = [x for x in S.setdefault('hist', {}).setdefault(cur, []) if x[0] != today]
+        h.append([today, round(mb, 1)])
+        S['hist'][cur] = h[-30:]
+        per = growth(S['hist'][cur])
+        nxt_n = K['cur'] + 1
+        nxt = st.name(k, nxt_n)
+        N = S.setdefault('notices', {}).get(k)
+        mine = bool(N and N.get('n') == nxt_n)
+        line = f'{cur}: {mb:.0f}MB · 하루 +{per:.1f}MB'
+        if mb >= L['warn'] and not mine:
+            S['notices'][k] = N = {'id': f'{nxt}:soon', 'kind': k, 'n': nxt_n, 'stage': 'soon', 'resolved': False, 'at': today}
+            mine = True
+            line += ' · 알림 시작'
+        if mb >= L['prepare'] and repo_mb(owner, nxt) is None:
+            create_repo(owner, nxt)
+            line += f' · {nxt} 만듦'
+        if mine and N.get('stage') == 'soon' and repo_mb(owner, nxt) is not None:
+            N.update({'id': f'{nxt}:ready', 'stage': 'ready', 'resolved': False})
+        if repo_mb(owner, nxt) is not None and decide(mb, per, L, bool(mine and N.get('resolved'))):
+            copy_now(owner, cur, nxt, mon)
+            K['repos'].append({'n': nxt_n, 'from': mon})
+            K['cur'] = nxt_n
+            if mine and N.get('resolved'):
+                S['notices'].pop(k, None)
+            line += f' · {nxt} 로 넘어감'
+        out.append(line)
+    st.save()
+    summary('\n'.join(out))
+
+
+# ---------------- 정리 (삭제 표시 반영 · 기록 접기) ----------------
+def fold(dest, message='정리'):
+    """기록을 커밋 한 장으로 접기 (지금 파일 그대로 · 옛 버전 전부 사라짐) — 되돌릴 수 없음"""
+    git('checkout', '-q', '--orphan', '_fold', cwd=dest)
+    git('add', '-A', cwd=dest)
+    git('commit', '-q', '-m', message, cwd=dest)
+    git('push', '-q', '-f', 'origin', '_fold:main', cwd=dest)
+
+
+def cmd_clean(apply=False, fold_current=False):
+    st = Stores()
+    if not st.enabled:
+        print('data/stores.json 이 없어서 할 일 없음')
+        return
+    owner, out = st.owner(), []
+    tmp = tempfile.mkdtemp()
+    try:
+        for k in st.S['kinds']:
+            cur = st.name(k)
+            cdir = os.path.join(tmp, cur)
+            clone(owner, cur, cdir)
+            T = read_json(os.path.join(cdir, TOMBS), {'list': []}) or {'list': []}
+            by = {}
+            for t in T.get('list', []):
+                by.setdefault(t['r'], []).append(t)
+            done = []
+            for r, ts in by.items():
+                if r == cur:
+                    continue
+                d = os.path.join(tmp, r)
+                clone(owner, r, d)
+                for t in ts:
+                    p = os.path.join(d, t['p'])
+                    if os.path.exists(p):
+                        write_json(p, filter_ids(read_json(p), t.get('ids')))
+                out.append(f'{r}: 삭제 표시 {len(ts)}개' + (' 반영 · 기록 접음' if apply else ' (미리보기)'))
+                if apply:
+                    git('add', '-A', cwd=d)
+                    fold(d)
+                    done += ts
+            if apply and done:
+                T['list'] = [t for t in T['list'] if t not in done]
+                write_json(os.path.join(cdir, TOMBS), T)
+                push(cdir, '삭제 표시 정리')
+            if apply and fold_current:
+                fold(cdir)
+                out.append(f'{cur}: 기록 접음')
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+    summary('\n'.join(out) or '정리할 것 없음')
+
+
+def summary(text):
+    print(text)
+    p = os.environ.get('GITHUB_STEP_SUMMARY')
+    if p:
+        with open(p, 'a', encoding='utf-8') as f:
+            f.write(text + '\n')
+
+
+if __name__ == '__main__':
+    a = sys.argv[1:]
+    if not a:
+        sys.exit(__doc__)
+    if a[0] == 'where' and len(a) == 3:
+        print(Stores().where(a[1], a[2]))
+    elif a[0] == 'rotate':
+        cmd_rotate()
+    elif a[0] == 'clean':
+        cmd_clean('--apply' in a, '--fold-current' in a)
+    else:
+        sys.exit(__doc__)

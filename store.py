@@ -11,7 +11,7 @@
   python store.py where <kind> <file>      # 그 파일이 있는 저장소 이름
   python store.py rotate                   # 크기 재기 · 알림 · 새 저장소 준비 · 넘어가기 (STORE_ADMIN)
   python store.py pull                     # 길 바꾼 목적들의 지금 저장소를 _data/<이름>/ 에 최신으로 받음 (DATA_TOKEN)
-  python store.py push "<메시지>"          # _data/ 에서 바뀐 저장소를 커밋 · 올림 (밀리면 1 로 끝남 → 부른 쪽이 다시 받고 다시 적용)
+  python store.py push "<메시지>"          # _data/ 에서 바뀐 저장소를 커밋 · 올림 · 끝 코드 0 바뀐 것 없음 · 10 올림 · 1 밀림(최신으로 되돌림 → 다시 적용)
   python store.py clean [--apply] [--fold-current]
                                            # 삭제 표시 반영 + 닫힌 저장소 기록 접기 (기본은 미리보기만)
 
@@ -338,9 +338,11 @@ def cmd_pull():
 
 
 def cmd_push(message):
+    """0 = 바뀐 것 없음 · 10 = 올림 · 1 = 밀림 (최신으로 되돌렸으니 다시 적용)"""
     if not os.path.isdir(DATA):
         return 0
     bad = 0
+    pushed = False
     for name in sorted(os.listdir(DATA)):
         d = os.path.join(DATA, name)
         if not os.path.isdir(os.path.join(d, '.git')):
@@ -350,9 +352,13 @@ def cmd_push(message):
             continue
         git('commit', '-q', '-m', message, cwd=d)
         if subprocess.run(['git', 'push', '-q', 'origin', 'HEAD:main'], cwd=d).returncode:
-            print(f'{name}: 밀림 (다시 받아서 다시 적용해야 함)')
+            print(f'{name}: 밀림 → 최신으로 되돌림 (부른 쪽이 다시 적용)')
+            git('fetch', '-q', '--depth=1', 'origin', 'main', cwd=d)
+            git('reset', '-q', '--hard', 'FETCH_HEAD', cwd=d)
             bad = 1
-    return bad
+        else:
+            pushed = True
+    return 1 if bad else (10 if pushed else 0)
 
 
 # ---------------- 정리 (삭제 표시 반영 · 기록 접기) ----------------

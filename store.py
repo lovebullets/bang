@@ -10,6 +10,8 @@
 
   python store.py where <kind> <file>      # 그 파일이 있는 저장소 이름
   python store.py rotate                   # 크기 재기 · 알림 · 새 저장소 준비 · 넘어가기 (STORE_ADMIN)
+  python store.py pull                     # 길 바꾼 목적들의 지금 저장소를 _data/<이름>/ 에 최신으로 받음 (DATA_TOKEN)
+  python store.py push "<메시지>"          # _data/ 에서 바뀐 저장소를 커밋 · 올림 (밀리면 1 로 끝남 → 부른 쪽이 다시 받고 다시 적용)
   python store.py clean [--apply] [--fold-current]
                                            # 삭제 표시 반영 + 닫힌 저장소 기록 접기 (기본은 미리보기만)
 
@@ -304,6 +306,55 @@ def cmd_rotate():
     summary('\n'.join(out))
 
 
+# ---------------- 봇: 데이터 저장소 받기 · 올리기 ----------------
+DATA = os.path.join(CODE, '_data')
+
+
+def routed_repos(st):
+    ks = sorted({r['kind'] for r in st.S.get('routes') or [] if r.get('on') is not False})
+    return [st.name(k) for k in ks]
+
+
+def cmd_pull():
+    st = Stores()
+    if not st.enabled:
+        return
+    owner = st.owner()
+    for name in routed_repos(st):
+        d = os.path.join(DATA, name)
+        if os.path.isdir(os.path.join(d, '.git')):
+            git('fetch', '-q', '--depth=1', 'origin', 'main', cwd=d)
+            git('reset', '-q', '--hard', 'FETCH_HEAD', cwd=d)
+        else:
+            os.makedirs(DATA, exist_ok=True)
+            clone(owner, name, d)
+    # 코드 저장소에 _data/ 가 올라가지 않게
+    ex = os.path.join(CODE, '.git', 'info', 'exclude')
+    if os.path.isdir(os.path.dirname(ex)):
+        cur = open(ex).read() if os.path.exists(ex) else ''
+        if '_data/' not in cur:
+            with open(ex, 'a') as f:
+                f.write('\n_data/\n.github/_engine/\n')
+
+
+def cmd_push(message):
+    if not os.path.isdir(DATA):
+        return 0
+    bad = 0
+    for name in sorted(os.listdir(DATA)):
+        d = os.path.join(DATA, name)
+        if not os.path.isdir(os.path.join(d, '.git')):
+            continue
+        git('add', '-A', cwd=d)
+        if subprocess.run(['git', 'diff', '--cached', '--quiet'], cwd=d).returncode == 0:
+            continue
+        git('commit', '-q', '-m', message, cwd=d)
+        if subprocess.run(['git', 'push', '-q', 'origin', 'HEAD:main'], cwd=d).returncode:
+            print(f'{name}: 밀림 (다시 받아서 다시 적용해야 함)')
+            bad = 1
+    return bad
+
+
 # ---------------- 정리 (삭제 표시 반영 · 기록 접기) ----------------
 def fold(dest, message='정리'):
     """기록을 커밋 한 장으로 접기 (지금 파일 그대로 · 옛 버전 전부 사라짐) — 되돌릴 수 없음"""
@@ -372,6 +423,10 @@ if __name__ == '__main__':
         print(Stores().where(a[1], a[2]))
     elif a[0] == 'rotate':
         cmd_rotate()
+    elif a[0] == 'pull':
+        cmd_pull()
+    elif a[0] == 'push' and len(a) == 2:
+        sys.exit(cmd_push(a[1]))
     elif a[0] == 'clean':
         cmd_clean('--apply' in a, '--fold-current' in a)
     else:

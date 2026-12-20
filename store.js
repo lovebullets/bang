@@ -48,6 +48,22 @@ export function filterIds(data, ids) {
     return data;
 }
 
+// 읽기 쉬운 저장 모양 (풀었을 때): 맨 위 칸마다 한 줄 · 기록 배열은 기록 하나에 한 줄 (세 단계 안쪽까지)
+//   { "v":1, "kind":"chat", "month":"2026-12",
+//     "items":[ {…},
+//               {…} ] }   ← 줄 단위로 바로 복사 · 내보내기 · store.py stringify 와 같은 결과
+export function stringify(v) { return ser(v, 0) + '\n'; }
+function isRecs(a) { return Array.isArray(a) && a.length > 0 && a.every(x => x && typeof x === 'object' && !Array.isArray(x)); }
+function ser(v, d) {
+    if (d <= 2 && isRecs(v)) return '[\n' + v.map(x => JSON.stringify(x)).join(',\n') + '\n]';
+    if (d < 2 && v && typeof v === 'object' && !Array.isArray(v)) {
+        const ks = Object.keys(v).filter(k => v[k] !== undefined && typeof v[k] !== 'function');
+        if (!ks.length) return '{}';
+        return '{\n' + ks.map(k => JSON.stringify(k) + ':' + ser(v[k], d + 1)).join(',\n') + '\n}';
+    }
+    return JSON.stringify(v);
+}
+
 // 목적 k 의 파일이 있는 저장소 번호
 export function whereIn(S, k, file) {
     const K = S.kinds[k], m = monthOf(file);

@@ -63,6 +63,26 @@ def filter_ids(data, ids):
     return data
 
 
+def _c(v):
+    return json.dumps(v, ensure_ascii=False, separators=(',', ':'))
+
+
+def stringify(v):
+    """읽기 쉬운 저장 모양 (store.js stringify 와 같은 결과): 맨 위 칸마다 한 줄 · 기록 배열은 기록 하나에 한 줄"""
+    def recs(a):
+        return isinstance(a, list) and a and all(isinstance(x, dict) for x in a)
+
+    def ser(x, d):
+        if d <= 2 and recs(x):
+            return '[\n' + ',\n'.join(_c(i) for i in x) + '\n]'
+        if d < 2 and isinstance(x, dict):
+            if not x:
+                return '{}'
+            return '{\n' + ',\n'.join(_c(k) + ':' + ser(val, d + 1) for k, val in x.items()) + '\n}'
+        return _c(x)
+    return ser(v, 0) + '\n'
+
+
 def read_json(p, default=None):
     if not os.path.exists(p):
         return default
@@ -72,7 +92,7 @@ def read_json(p, default=None):
 
 def write_json(p, obj):
     os.makedirs(os.path.dirname(p) or '.', exist_ok=True)
-    raw = json.dumps(obj, ensure_ascii=False, separators=(',', ':')).encode('utf-8')
+    raw = stringify(obj).encode('utf-8')
     with open(p, 'wb') as f:
         f.write(vault.seal_text(raw))
 

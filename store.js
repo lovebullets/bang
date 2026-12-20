@@ -109,7 +109,13 @@ class Store {
         if (this.S && !force) return this.S;
         const S = await this.g.repo(this.code).readJSON(this.path, null);
         this.S = S && S.kinds ? S : null;
+        this.at = Date.now();
         return this.S;
+    }
+    // 목록을 20초마다 다시 읽음 (열려 있던 화면도 길 바꾸기를 곧 따라가게)
+    async fresh() {
+        if (Date.now() - (this.at || 0) > 20e3) { try { await this.load(true); } catch (e) { console.warn('[store]', e); } }
+        return this;
     }
     K(k) { const K = this.S && this.S.kinds[k]; if (!K) throw new Error('저장소 목록에 없는 종류: ' + k); return K; }
     name(k, n) { const K = this.K(k); return K.prefix + (n || K.cur); }

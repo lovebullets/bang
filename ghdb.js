@@ -236,7 +236,7 @@
     /* 데이터 저장소 길 바꾸기 (공통 엔진 store.js · white ghdb 와 같은 규칙)
        이 저장소의 data/stores.json routes 에 있는 옛 경로는 목적별 데이터 저장소에서 읽고 씀 · 없으면 예전 그대로
        데이터 저장소는 이 저장소와 같은 계정 · 토큰 · 잠금으로 (c 를 물려받음) */
-    var STORES = 'data/stores.json', STORE_JS = 'https://xn--oi3b.love/store.js?v=2', DREPO = {};
+    var STORES = 'data/stores.json', STORE_JS = 'https://xn--oi3b.love/store.js?v=3', DREPO = {};
     R.store = function () {
         if (this.c.noStore) return Promise.resolve(null);
         if (!this._sp) {
@@ -261,11 +261,18 @@
     R.routed = async function (path) {
         if (path === STORES || this.c.noStore) return null;
         var s = await this.store();
+        if (s) await s.fresh();
         var rt = s && s.enabled && s.route(path);
         return rt ? { s: s, kind: rt.kind, file: rt.file } : null;
     };
+    // 옮긴 파일: 데이터 저장소에 아직 없으면 옛 자리 (처음 저장할 때 옛 내용을 바탕으로 생김)
+    var NONE = {};
+    R.readRouted = async function (rt, path, fallback) {
+        var v = await rt.s.read(rt.kind, rt.file, NONE);
+        return v === NONE ? this.readJSON0(path, fallback) : v;
+    };
     R.readJSON = async function (path, fallback, atRef) {
-        if (!atRef) { var rt = await this.routed(path); if (rt) return rt.s.read(rt.kind, rt.file, fallback); }
+        if (!atRef) { var rt = await this.routed(path); if (rt) return this.readRouted(rt, path, fallback); }
         return this.readJSON0(path, fallback, atRef);
     };
     // 파일 바이트 그대로 (잠긴 채)
@@ -302,7 +309,9 @@
             if (!moved.length) return self.commit0(message, files, json, onWait, text);
             if (Object.keys(local).length || Object.keys(files).length || Object.keys(text).length) Object.assign(out, await self.commit0(message, files, local, onWait, text));
             for (var i = 0; i < moved.length; i++) {
-                var m = moved[i], r = await m[1].s.write(m[1].kind, m[1].file, json[m[0]].mutate, message, json[m[0]].fallback);
+                var m = moved[i], cur = await m[1].s.read(m[1].kind, m[1].file, NONE);
+                var fb = cur === NONE ? await self.readJSON0(m[0], json[m[0]].fallback) : json[m[0]].fallback;
+                var r = await m[1].s.write(m[1].kind, m[1].file, json[m[0]].mutate, message, fb);
                 out[m[0]] = r && r[m[1].file] !== undefined ? r[m[1].file] : r;
             }
             return out;

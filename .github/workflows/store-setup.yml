@@ -1,0 +1,41 @@
+# 데이터 저장소 준비 (white 의 store-setup 과 같은 방식 · .github/scripts/store_setup.py)
+#   토큰 확인 · 저장소 만들기 (bang-archive · bang-post-1 · bang-caveduck-1 · bang-ooc-1) · bang 전체 기록 백업
+#   실행: .github/store-setup/request.txt 를 고쳐서 올리면 돌아감 (또는 Actions → Run workflow)
+#   결과: .github/store-setup/result.txt (토큰 · 내용 · 파일 이름은 안 남김 · 공개 저장소)
+name: store-setup
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/store-setup/request.txt']
+permissions:
+  contents: write
+concurrency:
+  group: store-setup
+  cancel-in-progress: false
+jobs:
+  setup:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install --quiet cryptography
+      - name: 준비
+        env:
+          STORE_ADMIN: ${{ secrets.STORE_ADMIN }}
+          DATA_TOKEN: ${{ secrets.DATA_TOKEN }}
+          VAULT_KEY: ${{ secrets.VAULT_KEY }}
+          GH_TOKEN: ${{ github.token }}
+        run: python .github/scripts/store_setup.py
+      - name: 결과 저장
+        if: always()
+        run: |
+          git config user.name store-bot
+          git config user.email store-bot@users.noreply.github.com
+          git add .github/store-setup/result.txt
+          git diff --cached --quiet && exit 0
+          git commit -q -m '저장소 준비 결과'
+          for i in 1 2 3 4; do git push -q origin HEAD:main && exit 0; git pull -q --rebase origin main; done
+          exit 1

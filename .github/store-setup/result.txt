@@ -1,0 +1,18 @@
+== 토큰
+STORE_ADMIN: 있음 · 계정 lovebullets
+DATA_TOKEN: 있음 · 계정 lovebullets
+== 저장소
+bang-archive: 만듦
+bang-post-1: 만듦
+bang-caveduck-1: 만듦
+bang-ooc-1: 만듦
+== 백업 (bang → bang-archive)
+올림: 릴리스 bang-full-2026-12-20 · bang.bundle 210MB (받은 크기 같음) · 브랜치 13개 · 태그 0개 · main 0e54537
+== 백업 되살려 보기 bang-full-2026-12-20
+bang-full-2026-12-20: 210MB · 되살림 됨 · 연결 검사 통과 · 브랜치 13개 · 커밋 726개 (main 726개)
+  지금 bang 과 같은 브랜치 13/13 · main 0e54537
+== DATA_TOKEN 쓰기 권한
+bang-post-1: 쓰기 됨
+bang-caveduck-1: 쓰기 됨
+bang-ooc-1: 쓰기 됨
+bang-img-1: 쓰기 됨

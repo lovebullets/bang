@@ -116,6 +116,7 @@ def where_in(S, k, f):
 # ---------------- 큰 파일 나누기 (store.js splitDoc / joinDoc 와 같은 결과) ----------------
 MONTH_AT = re.compile(r'^(\d{4})-(\d{2})')
 CHUNK = 32
+HASHN = 16
 
 
 def fnv(s):
@@ -211,6 +212,14 @@ def split_doc(doc, spec, cur=None):
                 put(nm, run)
             _set_rest(base, key, None)
             idx[key] = names
+        elif mode == 'hash' and isinstance(v, dict):
+            by = {}
+            for k, x in v.items():
+                by.setdefault(fnv(k) % HASHN, {})[k] = x
+            for i in sorted(by):
+                put('h' + str(i), by[i])
+            _set_rest(base, key, None)
+            idx[key] = names
         elif mode == 'list' and isinstance(v, list):
             def m_of(x):
                 m = MONTH_AT.match(str(x.get('at') or '')) if isinstance(x, dict) else None
@@ -283,7 +292,7 @@ def join_doc(base, parts, spec=None):
     return out
 
 
-VER = 5   # store.js VER 와 같게
+VER = 7   # store.js VER 와 같게
 
 
 def all_paths(S):

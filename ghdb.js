@@ -236,7 +236,7 @@
     /* 데이터 저장소 길 바꾸기 (공통 엔진 store.js · white ghdb 와 같은 규칙)
        이 저장소의 data/stores.json paths 에 있는 옛 경로는 목적별 데이터 저장소에서 읽고 씀 · 없으면 예전 그대로
        데이터 저장소는 이 저장소와 같은 계정 · 토큰 · 잠금으로 (c 를 물려받음) */
-    var STORES = 'data/stores.json', STORE_JS = 'https://xn--oi3b.love/store.js?v=6', DREPO = {}, mod = null;
+    var STORES = 'data/stores.json', STORE_JS = 'https://xn--oi3b.love/store.js?v=7', DREPO = {}, mod = null;
     R.store = function () {
         if (this.c.noStore) return Promise.resolve(null);
         if (!this._sp) {

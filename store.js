@@ -74,7 +74,7 @@ function ser(v, d) {
    - 저장할 땐 바뀐 조각 + 바탕만 다시 씀 (대화 하나 붙여도 이번 달 조각만) → 저장소가 천천히 참
    - 조각 이름은 2026_12 (밑줄) → 달 파일로 안 보여서 바탕과 늘 같은 저장소에 있고 로테이션 때 같이 옮겨 감
    - store.py split_doc / join_doc 와 같은 결과 */
-const MONTH_AT = /^(\d{4})-(\d{2})/, CHUNK = 32;
+const MONTH_AT = /^(\d{4})-(\d{2})/, CHUNK = 32, HASHN = 16;
 // FNV-1a 32비트 (UTF-8) · store.py fnv 와 같음
 export function fnv(str) { let h = 0x811c9dc5; for (const b of new TextEncoder().encode(str)) { h ^= b; h = Math.imul(h, 0x01000193) >>> 0; } return h >>> 0; }
 // 길 하나에서 이 파일의 split 규칙 (파일 길: split · 폴더 길: splitFiles [{ re, split }])
@@ -103,6 +103,10 @@ export function splitDoc(doc, spec, cur) {
                 run.push(x);
             });
             if (run.length || !names.length) put(nm, run);
+        } else if (mode === 'hash' && v && typeof v === 'object' && !Array.isArray(v)) {   // 큰 사전: 칸 이름 해시로 16묶음 (하나 늘면 그 묶음만)
+            const by = {};
+            for (const k of Object.keys(v)) (by[fnv(k) % HASHN] = by[fnv(k) % HASHN] || {})[k] = v[k];
+            Object.keys(by).map(Number).sort((a, b) => a - b).forEach(i => put('h' + i, by[i]));
         } else if (mode === 'list' && Array.isArray(v)) {
             const mOf = x => { const m = x && typeof x === 'object' && MONTH_AT.exec(String(x.at || '')); return m ? m[1] + '-' + m[2] : ''; };
             let cut = v.findIndex(x => { const m = mOf(x); return !m || m >= prev; });
@@ -158,7 +162,7 @@ export function joinDoc(base, parts, spec) {
 
 // 길 목록: paths (엔진 4부터) + paths2 (엔진 5부터 · 나눠 저장 split 처럼 옛 엔진이 잘못 읽으면 안 되는 길)
 //   need: 이 엔진 번호보다 크면 건너뜀 (앞으로 바뀔 때 옛 화면이 엉뚱하게 따라가지 않게)
-export const VER = 5;
+export const VER = 7;
 export function allPaths(S) { return [].concat((S && S.paths) || [], (S && S.paths2) || []).filter(r => !(r.need > VER)); }
 
 // 목적 k 의 파일이 있는 저장소 번호

@@ -111,6 +111,20 @@ def where_in(S, k, f):
     return n
 
 
+def route_in(S, path):
+    """옛 경로 → (kind, 데이터 저장소 안 경로) · 길 바꿀 것 없으면 None (store.js routeIn 과 같음)"""
+    for r in (S or {}).get('routes') or []:
+        if r.get('on') is False:
+            continue
+        frm = r['from']
+        if frm.endswith('/'):
+            if path.startswith(frm):
+                return r['kind'], (r.get('to') or '') + path[len(frm):]
+        elif path == frm:
+            return r['kind'], r.get('to') or frm
+    return None
+
+
 # ---------------- GitHub ----------------
 def token():
     t = (os.environ.get('STORE_ADMIN') or os.environ.get('DATA_TOKEN') or '').strip()
@@ -182,6 +196,11 @@ class Stores:
 
     def where(self, k, f):
         return self.name(k, where_in(self.S, k, f))
+
+    def route(self, path):
+        """옛 경로 → (저장소 이름, 그 안 경로) 또는 None"""
+        rt = route_in(self.S, path) if self.S else None
+        return None if rt is None else (self.where(rt[0], rt[1]), rt[1])
 
     def save(self):
         write_json(self.p, self.S)

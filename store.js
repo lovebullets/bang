@@ -11,6 +11,8 @@
          notices: { <목적>: { id, kind, n, stage: 'soon' | 'ready', resolved } } }            ← 새 저장소 공지 (목적마다)
    - 파일 이름에 YYYY-MM 이 있으면 그 달이 있는 저장소, 없으면(상태 파일) 지금 저장소
    - 닫힌 저장소의 기록을 지울 땐 그 저장소는 안 건드리고 지금 저장소 tombs.json 에 삭제 표시만 (읽을 때 뺌 · store-clean 이 모아서 진짜로 지움)
+   - routes: [{ from: 'minjung/letters.json', kind: 'hasion', to: 'letters.json' }, { from: 'minjung/caveduck/', kind: 'caveduck', to: '' }]
+       화면 · 봇은 옛 경로 그대로 쓰고, ghdb 가 여기서 길을 바꿈 (from 이 / 로 끝나면 폴더 전체 · on: false 면 아직 옛 자리)
    - stores.json 이 없으면 enabled = false → 부르는 쪽은 예전 경로 그대로
    쓰기: const S = await (await import('https://xn--oi3b.love/store.js?v=1')).open();  S.enabled && S.read('hasion', 'chat/2026-12.json', [])
    ========================================================================== */
@@ -74,6 +76,26 @@ export function whereIn(S, k, file) {
     return n;
 }
 
+// 옛 경로 → { kind, file } (데이터 저장소 안 경로) · 길 바꿀 것 없으면 null
+export function routeIn(S, path) {
+    for (const r of (S && S.routes) || []) {
+        if (r.on === false) continue;
+        const dir = r.from.slice(-1) === '/';
+        if (dir ? path.indexOf(r.from) === 0 : path === r.from)
+            return { kind: r.kind, file: dir ? (r.to || '') + path.slice(r.from.length) : (r.to || r.from) };
+    }
+    return null;
+}
+// 데이터 저장소 안 경로 → 옛 경로 (실시간 알림을 옛 경로로 보낼 때)
+export function unrouteIn(S, kind, file) {
+    for (const r of (S && S.routes) || []) {
+        if (r.on === false || r.kind !== kind) continue;
+        if (r.from.slice(-1) === '/') { const to = r.to || ''; if (file.indexOf(to) === 0) return r.from + file.slice(to.length); }
+        else if (file === (r.to || r.from)) return r.from;
+    }
+    return null;
+}
+
 class Store {
     constructor(cfg) {
         cfg = cfg || {};
@@ -93,6 +115,14 @@ class Store {
     name(k, n) { const K = this.K(k); return K.prefix + (n || K.cur); }
     where(k, file) { this.K(k); return whereIn(this.S, k, file); }
     repo(k, n) { return this.g.repo(this.name(k, n)); }
+    route(path) { return this.S ? routeIn(this.S, path) : null; }
+    unroute(k, file) { return unrouteIn(this.S, k, file); }
+    // 실시간 알림용: 길이 바뀐 목적들의 지금 저장소 이름
+    liveRepos() {
+        const ks = {};
+        ((this.S && this.S.routes) || []).forEach(r => { if (r.on !== false) ks[r.kind] = 1; });
+        return Object.keys(ks).map(k => ({ kind: k, name: this.name(k) }));
+    }
 
     // 지금 저장소의 삭제 표시 (30초 기억)
     async tombs(k, fresh) {
@@ -117,11 +147,11 @@ class Store {
         await this.load();
         const K = this.K(k), n = this.where(k, file), j = {};
         if (n === K.cur) {
-            j[file] = { fallback: fallback, mutate: mutate };
+            j[file] = { fallback: fallback, mutate: mutate, text: stringify };
             return this.repo(k).commit(message, {}, j);
         }
         const old = await this.read(k, file, fallback);
-        j[file] = { fallback: old, mutate: mutate };
+        j[file] = { fallback: old, mutate: mutate, text: stringify };
         const out = await this.repo(k).commit(message, {}, j);
         await this.setMoved(k, monthOf(file), K.cur);
         return out;
@@ -141,7 +171,7 @@ class Store {
         const n = this.where(k, file);
         if (n === this.K(k).cur || !ids || !ids.length) return false;
         const row = { r: this.name(k, n), p: file, ids: ids.map(String), at: new Date().toISOString() }, j = {};
-        j[TOMBS] = { fallback: { list: [] }, mutate: function (T) { T = T && T.list ? T : { list: [] }; T.list.push(row); return T; } };
+        j[TOMBS] = { fallback: { list: [] }, text: stringify, mutate: function (T) { T = T && T.list ? T : { list: [] }; T.list.push(row); return T; } };
         await this.repo(k).commit('삭제 표시', {}, j);
         delete this.tc[k];
         return true;

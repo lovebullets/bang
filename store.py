@@ -113,9 +113,147 @@ def where_in(S, k, f):
     return n
 
 
+# ---------------- 큰 파일 나누기 (store.js splitDoc / joinDoc 와 같은 결과) ----------------
+MONTH_AT = re.compile(r'^(\d{4})-(\d{2})')
+
+
+def _prev_month(m):
+    y, mm = map(int, m.split('-'))
+    mm -= 1
+    if not mm:
+        y, mm = y - 1, 12
+    return f'{y}-{mm:02d}'
+
+
+def _get_at(o, key):
+    for k in key.split('.'):
+        if not isinstance(o, dict):
+            return None
+        o = o.get(k)
+    return o
+
+
+def _set_rest(base, key, val):
+    ks = key.split('.')
+    o = base
+    for k in ks[:-1]:
+        o[k] = dict(o.get(k) or {})
+        o = o[k]
+    if val is None:
+        o.pop(ks[-1], None)
+    else:
+        o[ks[-1]] = val
+
+
+def part_file(file, key, name):
+    return re.sub(r'\.json$', '', file) + '/' + key + '/' + name + '.json'
+
+
+def split_doc(doc, spec, cur=None):
+    """→ (바탕, {'chat/2026_12': 값 …})"""
+    if not isinstance(doc, dict) or not spec:
+        return doc, {}
+    cur = cur or this_month()
+    prev = _prev_month(cur)
+    base = dict(doc)
+    base.pop('_split', None)
+    parts, idx = {}, {}
+    for key, mode in spec.items():
+        v = _get_at(doc, key)
+        if v is None:
+            continue
+        names = []
+
+        def put(name, val):
+            n, i = name, 2
+            while n in names:
+                n = f'{name}~{i}'
+                i += 1
+            names.append(n)
+            parts[key + '/' + n] = val
+        if mode == 'list' and isinstance(v, list):
+            def m_of(x):
+                m = MONTH_AT.match(str(x.get('at') or '')) if isinstance(x, dict) else None
+                return f'{m.group(1)}-{m.group(2)}' if m else ''
+            cut = next((i for i, x in enumerate(v) if not m_of(x) or m_of(x) >= prev), len(v))
+            if cut > 0:
+                put('old', v[:cut])
+            run, rm = None, ''
+            for x in v[cut:]:
+                m = m_of(x) or rm or cur
+                if run is None or m != rm:
+                    if run is not None:
+                        put(rm.replace('-', '_'), run)
+                    run, rm = [], m
+                run.append(x)
+            if run is not None:
+                put(rm.replace('-', '_'), run)
+            _set_rest(base, key, None)
+            idx[key] = names
+        elif mode == 'dates' and isinstance(v, dict):
+            old, per, rest = {}, {}, {}
+            for k, x in v.items():
+                m = MONTH_AT.match(k)
+                mm = f'{m.group(1)}-{m.group(2)}' if m else ''
+                if not mm:
+                    rest[k] = x
+                elif mm < prev:
+                    old[k] = x
+                else:
+                    per.setdefault(mm, {})[k] = x
+            if old:
+                put('old', old)
+            for m in sorted(per):
+                put(m.replace('-', '_'), per[m])
+            if not names:
+                continue
+            _set_rest(base, key, rest or None)
+            idx[key] = names
+    if idx:
+        base['_split'] = idx
+    return base, parts
+
+
+def join_doc(base, parts, spec=None):
+    if not isinstance(base, dict) or not base.get('_split'):
+        return base
+    out = json.loads(json.dumps(base))
+    out.pop('_split', None)
+    for key, names in base['_split'].items():
+        vals = []
+        for n in names:
+            if key + '/' + n not in parts:
+                raise KeyError('조각이 없어요: ' + key + '/' + n)
+            vals.append(parts[key + '/' + n])
+        mode = (spec or {}).get(key) or ('list' if vals and isinstance(vals[0], list) else 'dates')
+        ks = key.split('.')
+        o = out
+        for k in ks[:-1]:
+            if not isinstance(o.get(k), dict):
+                o[k] = {}
+            o = o[k]
+        if mode == 'list':
+            o[ks[-1]] = [x for v in vals for x in v]
+        else:
+            d = {}
+            for v in vals:
+                d.update(v)
+            d.update(o.get(ks[-1]) or {})
+            o[ks[-1]] = d
+    return out
+
+
+VER = 5   # store.js VER 와 같게
+
+
+def all_paths(S):
+    """paths (엔진 4부터) + paths2 (엔진 5부터) · need 가 VER 보다 크면 건너뜀"""
+    return [r for r in ((S or {}).get('paths') or []) + ((S or {}).get('paths2') or []) if not (r.get('need') or 0) > VER]
+
+
 def route_in(S, path):
     """옛 경로 → (kind, 데이터 저장소 안 경로) · 길 바꿀 것 없으면 None (store.js routeIn 과 같음)"""
-    for r in (S or {}).get('paths') or []:
+    for r in all_paths(S):
         if r.get('on') is False:
             continue
         frm = r['from']
@@ -311,7 +449,7 @@ DATA = os.path.join(CODE, '_data')
 
 
 def routed_repos(st):
-    ks = sorted({r['kind'] for r in st.S.get('paths') or [] if r.get('on') is not False})
+    ks = sorted({r['kind'] for r in all_paths(st.S) if r.get('on') is not False})
     return [st.name(k) for k in ks]
 
 

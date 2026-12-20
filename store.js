@@ -66,6 +66,85 @@ function ser(v, d) {
     return JSON.stringify(v);
 }
 
+/* ---------------- 큰 파일 나누기 (칸별 · 달별 조각) ----------------
+   길(paths)에 split: { "chat": "list", "status.talk": "list", "days": "dates" } 가 있으면
+   letters.json 한 파일을 바탕(letters.json · _split 목록) + 조각(letters/chat/2026_12.json …) 으로 나눠 저장.
+   - list: 기록 배열 · 기록의 at 달로 이어진 묶음마다 조각 (순서 그대로) · 지난달보다 옛 앞부분은 old 하나로
+   - dates: '2026-12-20' 같은 날짜 칸 사전 · 달마다 조각 · 지난달보다 옛 날짜는 old · 날짜 아닌 칸은 바탕에 그대로
+   - 저장할 땐 바뀐 조각 + 바탕만 다시 씀 (대화 하나 붙여도 이번 달 조각만) → 저장소가 천천히 참
+   - 조각 이름은 2026_12 (밑줄) → 달 파일로 안 보여서 바탕과 늘 같은 저장소에 있고 로테이션 때 같이 옮겨 감
+   - store.py split_doc / join_doc 와 같은 결과 */
+const MONTH_AT = /^(\d{4})-(\d{2})/;
+function prevMonth(m) { let [y, mm] = m.split('-').map(Number); mm -= 1; if (!mm) { y -= 1; mm = 12; } return y + '-' + String(mm).padStart(2, '0'); }
+function getAt(o, key) { const ks = key.split('.'); let v = o; for (const k of ks) { if (!v || typeof v !== 'object') return undefined; v = v[k]; } return v; }
+export function partFile(file, key, name) { return String(file).replace(/\.json$/, '') + '/' + key + '/' + name + '.json'; }
+export function splitDoc(doc, spec, cur) {
+    if (!doc || typeof doc !== 'object' || Array.isArray(doc) || !spec) return { base: doc, parts: {} };
+    const prev = prevMonth(cur || month()), base = Object.assign({}, doc), parts = {}, idx = {};
+    delete base._split;
+    for (const key of Object.keys(spec)) {
+        const v = getAt(doc, key);
+        if (v === undefined) continue;
+        const mode = spec[key], names = [];
+        const put = (name, val) => { let n = name, i = 2; while (names.includes(n)) n = name + '~' + i++; names.push(n); parts[key + '/' + n] = val; };
+        if (mode === 'list' && Array.isArray(v)) {
+            const mOf = x => { const m = x && typeof x === 'object' && MONTH_AT.exec(String(x.at || '')); return m ? m[1] + '-' + m[2] : ''; };
+            let cut = v.findIndex(x => { const m = mOf(x); return !m || m >= prev; });
+            if (cut < 0) cut = v.length;
+            if (cut > 0) put('old', v.slice(0, cut));
+            let run = null, rm = '';
+            for (let i = cut; i < v.length; i++) {
+                const m = mOf(v[i]) || rm || cur || month();
+                if (!run || m !== rm) { if (run) put(rm.replace('-', '_'), run); run = []; rm = m; }
+                run.push(v[i]);
+            }
+            if (run) put(rm.replace('-', '_'), run);
+        } else if (mode === 'dates' && v && typeof v === 'object' && !Array.isArray(v)) {
+            const old = {}, per = {}, rest = {};
+            for (const k of Object.keys(v)) {
+                const m = MONTH_AT.exec(k), mm = m ? m[1] + '-' + m[2] : '';
+                if (!mm) rest[k] = v[k]; else if (mm < prev) old[k] = v[k]; else (per[mm] = per[mm] || {})[k] = v[k];
+            }
+            if (Object.keys(old).length) put('old', old);
+            Object.keys(per).sort().forEach(m => put(m.replace('-', '_'), per[m]));
+            if (!names.length) continue;   // 날짜 칸이 없으면 나누지 않음
+            setRest(base, key, Object.keys(rest).length ? rest : undefined);
+            idx[key] = names; continue;
+        } else continue;
+        setRest(base, key, undefined);
+        idx[key] = names;
+    }
+    if (Object.keys(idx).length) base._split = idx;
+    return { base, parts };
+}
+function setRest(base, key, val) {   // 바탕에서 그 칸 빼기 (status.talk → status 를 복사해서 talk 만)
+    const ks = key.split('.');
+    let o = base;
+    for (let i = 0; i < ks.length - 1; i++) { o[ks[i]] = Object.assign({}, o[ks[i]]); o = o[ks[i]]; }
+    if (val === undefined) delete o[ks[ks.length - 1]]; else o[ks[ks.length - 1]] = val;
+}
+// parts: { 'chat/2026_12': 값 … } (없는 조각이 있으면 오류 · 반쪽 데이터로 저장하지 않게)
+export function joinDoc(base, parts, spec) {
+    if (!base || typeof base !== 'object' || !base._split) return base;
+    const out = JSON.parse(JSON.stringify(base));
+    delete out._split;
+    for (const key of Object.keys(base._split)) {
+        const vals = base._split[key].map(n => { const v = parts[key + '/' + n]; if (v === undefined) throw new Error('조각이 없어요: ' + key + '/' + n); return v; });
+        const mode = (spec && spec[key]) || (Array.isArray(vals[0]) ? 'list' : 'dates');
+        const ks = key.split('.');
+        let o = out;
+        for (let i = 0; i < ks.length - 1; i++) { if (!o[ks[i]] || typeof o[ks[i]] !== 'object') o[ks[i]] = {}; o = o[ks[i]]; }
+        const last = ks[ks.length - 1];
+        o[last] = mode === 'list' ? [].concat(...vals) : Object.assign({}, ...vals, o[last] || {});
+    }
+    return out;
+}
+
+// 길 목록: paths (엔진 4부터) + paths2 (엔진 5부터 · 나눠 저장 split 처럼 옛 엔진이 잘못 읽으면 안 되는 길)
+//   need: 이 엔진 번호보다 크면 건너뜀 (앞으로 바뀔 때 옛 화면이 엉뚱하게 따라가지 않게)
+export const VER = 5;
+export function allPaths(S) { return [].concat((S && S.paths) || [], (S && S.paths2) || []).filter(r => !(r.need > VER)); }
+
 // 목적 k 의 파일이 있는 저장소 번호
 export function whereIn(S, k, file) {
     const K = S.kinds[k], m = monthOf(file);
@@ -78,20 +157,21 @@ export function whereIn(S, k, file) {
 
 // 옛 경로 → { kind, file } (데이터 저장소 안 경로) · 길 바꿀 것 없으면 null
 export function routeIn(S, path) {
-    for (const r of (S && S.paths) || []) {
+    for (const r of allPaths(S)) {
         if (r.on === false) continue;
         const dir = r.from.slice(-1) === '/';
         if (dir ? path.indexOf(r.from) === 0 : path === r.from)
-            return { kind: r.kind, file: dir ? (r.to || '') + path.slice(r.from.length) : (r.to || r.from) };
+            return { kind: r.kind, file: dir ? (r.to || '') + path.slice(r.from.length) : (r.to || r.from), split: dir ? null : (r.split || null) };
     }
     return null;
 }
 // 데이터 저장소 안 경로 → 옛 경로 (실시간 알림을 옛 경로로 보낼 때)
 export function unrouteIn(S, kind, file) {
-    for (const r of (S && S.paths) || []) {
+    for (const r of allPaths(S)) {
         if (r.on === false || r.kind !== kind) continue;
         if (r.from.slice(-1) === '/') { const to = r.to || ''; if (file.indexOf(to) === 0) return r.from + file.slice(to.length); }
         else if (file === (r.to || r.from)) return r.from;
+        else if (r.split && file.indexOf(String(r.to || r.from).replace(/\.json$/, '') + '/') === 0) return r.from;   // 조각 → 원래 파일
     }
     return null;
 }
@@ -126,7 +206,7 @@ class Store {
     // 실시간 알림용: 길이 바뀐 목적들의 지금 저장소 이름
     liveRepos() {
         const ks = {};
-        ((this.S && this.S.paths) || []).forEach(r => { if (r.on !== false) ks[r.kind] = 1; });
+        allPaths(this.S).forEach(r => { if (r.on !== false) ks[r.kind] = 1; });
         return Object.keys(ks).map(k => ({ kind: k, name: this.name(k) }));
     }
 

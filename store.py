@@ -115,6 +115,34 @@ def where_in(S, k, f):
 
 # ---------------- 큰 파일 나누기 (store.js splitDoc / joinDoc 와 같은 결과) ----------------
 MONTH_AT = re.compile(r'^(\d{4})-(\d{2})')
+CHUNK = 32
+
+
+def fnv(s):
+    """FNV-1a 32비트 (UTF-8) · store.js fnv 와 같음"""
+    h = 0x811c9dc5
+    for b in s.encode('utf-8'):
+        h = ((h ^ b) * 0x01000193) & 0xffffffff
+    return h
+
+
+def _b36(n):
+    d = '0123456789abcdefghijklmnopqrstuvwxyz'
+    out = ''
+    while True:
+        n, r = divmod(n, 36)
+        out = d[r] + out
+        if not n:
+            return out
+
+
+def split_for(r, rel):
+    if r.get('split'):
+        return r['split']
+    for f in r.get('splitFiles') or []:
+        if re.search(f['re'], rel):
+            return f['split']
+    return None
 
 
 def _prev_month(m):
@@ -171,7 +199,19 @@ def split_doc(doc, spec, cur=None):
                 i += 1
             names.append(n)
             parts[key + '/' + n] = val
-        if mode == 'list' and isinstance(v, list):
+        if mode == 'chunks' and isinstance(v, list):
+            run, nm = [], 'p0'
+            for i, x in enumerate(v):
+                xid = str(x['id']) if isinstance(x, dict) and x.get('id') is not None else ''
+                if i > 0 and xid and fnv(xid) % CHUNK == 0:
+                    put(nm, run)
+                    run, nm = [], 'p' + _b36(fnv(xid))
+                run.append(x)
+            if run or not names:
+                put(nm, run)
+            _set_rest(base, key, None)
+            idx[key] = names
+        elif mode == 'list' and isinstance(v, list):
             def m_of(x):
                 m = MONTH_AT.match(str(x.get('at') or '')) if isinstance(x, dict) else None
                 return f'{m.group(1)}-{m.group(2)}' if m else ''
@@ -232,7 +272,7 @@ def join_doc(base, parts, spec=None):
             if not isinstance(o.get(k), dict):
                 o[k] = {}
             o = o[k]
-        if mode == 'list':
+        if mode in ('list', 'chunks'):
             o[ks[-1]] = [x for v in vals for x in v]
         else:
             d = {}

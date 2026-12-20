@@ -236,7 +236,7 @@
     /* 데이터 저장소 길 바꾸기 (공통 엔진 store.js · white ghdb 와 같은 규칙)
        이 저장소의 data/stores.json paths 에 있는 옛 경로는 목적별 데이터 저장소에서 읽고 씀 · 없으면 예전 그대로
        데이터 저장소는 이 저장소와 같은 계정 · 토큰 · 잠금으로 (c 를 물려받음) */
-    var STORES = 'data/stores.json', STORE_JS = 'https://xn--oi3b.love/store.js?v=5', DREPO = {}, mod = null;
+    var STORES = 'data/stores.json', STORE_JS = 'https://xn--oi3b.love/store.js?v=6', DREPO = {}, mod = null;
     R.store = function () {
         if (this.c.noStore) return Promise.resolve(null);
         if (!this._sp) {
@@ -267,12 +267,12 @@
         var s = await this.store();
         if (s) await s.fresh();
         var rt = s && s.enabled && s.route(path);
-        return rt ? { s: s, kind: rt.kind, file: rt.file } : null;
+        return rt ? { s: s, kind: rt.kind, file: rt.file, split: rt.split || null } : null;
     };
     // 옮긴 파일: 데이터 저장소에 아직 없으면 옛 자리 (처음 저장할 때 옛 내용을 바탕으로 생김)
     var NONE = {};
     R.readRouted = async function (rt, path, fallback) {
-        var v = await rt.s.read(rt.kind, rt.file, NONE);
+        var v = rt.split && rt.s.readDoc ? await rt.s.readDoc(rt.kind, rt.file, rt.split, NONE) : await rt.s.read(rt.kind, rt.file, NONE);
         return v === NONE ? this.readJSON0(path, fallback) : v;
     };
     R.readJSON = async function (path, fallback, atRef) {
@@ -313,6 +313,14 @@
             if (!moved.length) return self.commit0(message, files, json, onWait, text);
             if (Object.keys(local).length || Object.keys(files).length || Object.keys(text).length) Object.assign(out, await self.commit0(message, files, local, onWait, text));
             for (var i = 0; i < moved.length; i++) {
+                if (moved[i][1].split) {   // 나눠 저장 (store.js writeDoc · 바뀐 조각 + 바탕만 커밋 하나로)
+                    var mp = moved[i][0], rs = moved[i][1];
+                    if (!rs.s.writeDoc) throw new Error('저장 엔진이 옛 버전이에요. 새로고침해 주세요.');
+                    var w = await rs.s.writeDoc(rs.kind, rs.file, rs.split, json[mp].mutate, message, function () { return self.readJSON0(mp, json[mp].fallback); });
+                    try { var b = {}, a = {}; b[mp] = w.before; a[mp] = w.after; window.dispatchEvent(new CustomEvent('ghdb-commit', { detail: { repo: self, base: self.base, message: message, before: b, after: a, raw: [] } })); } catch (e) {}
+                    out[mp] = w.after;
+                    continue;
+                }
                 var m = moved[i], cur = await m[1].s.read(m[1].kind, m[1].file, NONE);
                 var fb = cur === NONE ? await self.readJSON0(m[0], json[m[0]].fallback) : json[m[0]].fallback;
                 var r = await m[1].s.write(m[1].kind, m[1].file, json[m[0]].mutate, message, fb);
@@ -320,6 +328,32 @@
             }
             return out;
         })();
+    };
+    // 커밋 하나로 여러 파일: build(head) → { 경로: 글자 } (잠금은 이 저장소 규칙대로) · 그 사이 다른 커밋이 생기면 build 부터 다시
+    R.commitFiles = function (message, build, onWait) {
+        var self = this, q = QUEUE[this.base] || Promise.resolve();
+        var job = q.then(async function () {
+            self.need();
+            for (var attempt = 0; attempt < 5; attempt++) {
+                var head = (await self.api('/git/ref/heads/' + BRANCH, { onWait: onWait })).object.sha;
+                var c = await self.api('/git/commits/' + head, { onWait: onWait });
+                var files = await build(head), ps = Object.keys(files);
+                if (!ps.length) return files;
+                var sealed = await Promise.all(ps.map(function (p) { return self.seal(p, files[p]); }));
+                var tree = ps.map(function (p, i) { return { path: p, mode: '100644', type: 'blob', content: sealed[i] }; });
+                try {
+                    var nt = await self.api('/git/trees', { method: 'POST', body: { base_tree: c.tree.sha, tree: tree }, onWait: onWait });
+                    var nc = await self.api('/git/commits', { method: 'POST', body: { message: safeMsg(message), tree: nt.sha, parents: [head] }, onWait: onWait });
+                    await self.api('/git/refs/heads/' + BRANCH, { method: 'PATCH', body: { sha: nc.sha, force: false }, onWait: onWait });
+                    return files;
+                } catch (e) {
+                    if ((e.status === 422 || e.status === 409) && attempt < 4) continue;
+                    throw e;
+                }
+            }
+        });
+        QUEUE[this.base] = job.catch(function () {});
+        return job;
     };
     R.commit0 = function (message, files, json, onWait, text) {
         var self = this, q = QUEUE[this.base] || Promise.resolve();

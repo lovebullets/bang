@@ -74,7 +74,15 @@ function ser(v, d) {
    - 저장할 땐 바뀐 조각 + 바탕만 다시 씀 (대화 하나 붙여도 이번 달 조각만) → 저장소가 천천히 참
    - 조각 이름은 2026_12 (밑줄) → 달 파일로 안 보여서 바탕과 늘 같은 저장소에 있고 로테이션 때 같이 옮겨 감
    - store.py split_doc / join_doc 와 같은 결과 */
-const MONTH_AT = /^(\d{4})-(\d{2})/;
+const MONTH_AT = /^(\d{4})-(\d{2})/, CHUNK = 32;
+// FNV-1a 32비트 (UTF-8) · store.py fnv 와 같음
+export function fnv(str) { let h = 0x811c9dc5; for (const b of new TextEncoder().encode(str)) { h ^= b; h = Math.imul(h, 0x01000193) >>> 0; } return h >>> 0; }
+// 길 하나에서 이 파일의 split 규칙 (파일 길: split · 폴더 길: splitFiles [{ re, split }])
+export function splitFor(r, rel) {
+    if (r.split) return r.split;
+    for (const f of r.splitFiles || []) if (new RegExp(f.re).test(rel)) return f.split;
+    return null;
+}
 function prevMonth(m) { let [y, mm] = m.split('-').map(Number); mm -= 1; if (!mm) { y -= 1; mm = 12; } return y + '-' + String(mm).padStart(2, '0'); }
 function getAt(o, key) { const ks = key.split('.'); let v = o; for (const k of ks) { if (!v || typeof v !== 'object') return undefined; v = v[k]; } return v; }
 export function partFile(file, key, name) { return String(file).replace(/\.json$/, '') + '/' + key + '/' + name + '.json'; }
@@ -87,7 +95,15 @@ export function splitDoc(doc, spec, cur) {
         if (v === undefined) continue;
         const mode = spec[key], names = [];
         const put = (name, val) => { let n = name, i = 2; while (names.includes(n)) n = name + '~' + i++; names.push(n); parts[key + '/' + n] = val; };
-        if (mode === 'list' && Array.isArray(v)) {
+        if (mode === 'chunks' && Array.isArray(v)) {   // 길이로 나눔: 기록 id 해시로 경계 (중간에 넣거나 고쳐도 그 묶음만 바뀜)
+            let run = [], nm = 'p0';
+            v.forEach((x, i) => {
+                const id = x && typeof x === 'object' && x.id != null ? String(x.id) : '';
+                if (i > 0 && id && fnv(id) % CHUNK === 0) { put(nm, run); run = []; nm = 'p' + fnv(id).toString(36); }
+                run.push(x);
+            });
+            if (run.length || !names.length) put(nm, run);
+        } else if (mode === 'list' && Array.isArray(v)) {
             const mOf = x => { const m = x && typeof x === 'object' && MONTH_AT.exec(String(x.at || '')); return m ? m[1] + '-' + m[2] : ''; };
             let cut = v.findIndex(x => { const m = mOf(x); return !m || m >= prev; });
             if (cut < 0) cut = v.length;
@@ -135,7 +151,7 @@ export function joinDoc(base, parts, spec) {
         let o = out;
         for (let i = 0; i < ks.length - 1; i++) { if (!o[ks[i]] || typeof o[ks[i]] !== 'object') o[ks[i]] = {}; o = o[ks[i]]; }
         const last = ks[ks.length - 1];
-        o[last] = mode === 'list' ? [].concat(...vals) : Object.assign({}, ...vals, o[last] || {});
+        o[last] = mode === 'list' || mode === 'chunks' ? [].concat(...vals) : Object.assign({}, ...vals, o[last] || {});
     }
     return out;
 }
@@ -161,7 +177,7 @@ export function routeIn(S, path) {
         if (r.on === false) continue;
         const dir = r.from.slice(-1) === '/';
         if (dir ? path.indexOf(r.from) === 0 : path === r.from)
-            return { kind: r.kind, file: dir ? (r.to || '') + path.slice(r.from.length) : (r.to || r.from), split: dir ? null : (r.split || null) };
+            return { kind: r.kind, file: dir ? (r.to || '') + path.slice(r.from.length) : (r.to || r.from), split: splitFor(r, dir ? path.slice(r.from.length) : '') };
     }
     return null;
 }
@@ -218,6 +234,41 @@ class Store {
         const list = (T && T.list) || [];
         this.tc[k] = { at: Date.now(), list: list };
         return list;
+    }
+    // 나눠 저장한 파일 읽기 (바탕 + 조각 합침) · 없으면 none
+    async readDoc(k, file, spec, none) {
+        const base = await this.read(k, file, none);
+        if (base === none || !spec || !base || !base._split) return base;
+        return joinDoc(base, (await this.readParts(k, file, base)).vals, spec);
+    }
+    async readParts(k, file, base, repo, at) {
+        const keys = [], out = { vals: {}, texts: {} }, NO = {};
+        Object.keys((base && base._split) || {}).forEach(key => base._split[key].forEach(n => keys.push([key, n])));
+        const vals = await Promise.all(keys.map(([key, n]) => { const f = partFile(file, key, n); return repo ? repo.readJSON(f, NO, at) : this.read(k, f, NO); }));
+        keys.forEach(([key, n], i) => { if (vals[i] !== NO) { out.vals[key + '/' + n] = vals[i]; out.texts[key + '/' + n] = stringify(vals[i]); } });
+        return out;
+    }
+    // 나눠 저장: 지금 값을 합쳐 읽고 → 고치고 → 다시 나눠서 바뀐 조각 + 바탕만 커밋 하나로 (repo.commitFiles · 그 사이 누가 쓰면 처음부터)
+    //   first(): 데이터 저장소에 아직 없을 때 쓸 옛 내용 · 돌려줌 { before, after }
+    async writeDoc(k, file, spec, mutate, message, first) {
+        await this.load();
+        const repo = this.repo(k, this.where(k, file)), NO = {}, out = {};
+        if (!repo.commitFiles) throw new Error('이 화면의 저장 코드가 옛 버전이에요. 새로고침해 주세요.');
+        await repo.commitFiles(message, async head => {
+            const base = await repo.readJSON(file, NO, head);
+            let cur, old = { texts: {} }, baseText = null;
+            if (base === NO) cur = await first();
+            else { old = await this.readParts(k, file, base, repo, head); cur = joinDoc(base, old.vals, spec); baseText = stringify(base); }
+            out.before = cur;
+            const next = mutate(JSON.parse(JSON.stringify(cur == null ? null : cur)));
+            out.after = next;
+            const sp = splitDoc(next, spec, month()), files = {};
+            Object.keys(sp.parts).forEach(key => { const t = stringify(sp.parts[key]), i = key.indexOf('/'); if (old.texts[key] !== t) files[partFile(file, key.slice(0, i), key.slice(i + 1))] = t; });
+            const bt = stringify(sp.base);
+            if (bt !== baseText) files[file] = bt;
+            return files;
+        });
+        return out;
     }
     async read(k, file, fallback) {
         await this.load();

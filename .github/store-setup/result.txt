@@ -2,15 +2,27 @@
 STORE_ADMIN: 있음 · 계정 lovebullets
 DATA_TOKEN: 있음 · 계정 lovebullets
 == 저장소
-bang-archive: 만듦
-bang-post-1: 만듦
-bang-caveduck-1: 만듦
-bang-ooc-1: 만듦
+bang-archive: 이미 있음 (private)
+bang-post-1: 이미 있음 (public)
+bang-caveduck-1: 이미 있음 (public)
+bang-ooc-1: 이미 있음 (public)
 == 백업 (bang → bang-archive)
-올림: 릴리스 bang-full-2026-12-20 · bang.bundle 210MB (받은 크기 같음) · 브랜치 13개 · 태그 0개 · main 0e54537
-== 백업 되살려 보기 bang-full-2026-12-20
-bang-full-2026-12-20: 210MB · 되살림 됨 · 연결 검사 통과 · 브랜치 13개 · 커밋 726개 (main 726개)
-  지금 bang 과 같은 브랜치 13/13 · main 0e54537
+이미 있음: 릴리스 bang-full-2026-12-20 · bang.bundle 210MB
+== 길 켜기 (옮겨 적기 → data/stores.json → 옛 파일 막이)
+사이트 확인: 새 엔진
+옮겨 적음: 파일 1개 · 조각 16개 (bang cce7ede) → bang-ooc-1
+bang-ooc-1: 올림
+확인: bang-ooc-1 파일 1개 같음 · 전부 잠김
+옮겨 적음: 파일 4개 · 조각 9개 (bang cce7ede) → bang-caveduck-1
+bang-caveduck-1: 올림
+확인: bang-caveduck-1 파일 4개 같음 · 전부 잠김
+길 켬: 5개 (caveduck, ooc)
+== 길 상태
+길 caveduck: 켜짐 4 · 꺼짐 0 · 나눠 저장 2
+길 ooc: 켜짐 1 · 꺼짐 0 · 나눠 저장 1
+bang-caveduck-1: 커밋 2개 · 파일 13개 (잠김 13) · 0.1MB · GitHub 집계 0.0MB
+bang-ooc-1: 커밋 2개 · 파일 17개 (잠김 17) · 2.3MB · GitHub 집계 0.0MB
+bang 옛 자리: 막이 5개 · 아직 데이터 0개
 == DATA_TOKEN 쓰기 권한
 bang-post-1: 쓰기 됨
 bang-caveduck-1: 쓰기 됨

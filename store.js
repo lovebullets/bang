@@ -317,6 +317,17 @@ class Store {
     // 새 저장소 공지 (브라우저마다 한 번 · '다시 안 보기' · 토큰이 새 저장소에 쓸 수 있으면 '해결' → 어디서도 안 뜸)
     async notice() {
         await this.load();
+        // 지금 쓰는 데이터 저장소에 이 기기 토큰이 쓸 수 있는지 (고른 저장소만 토큰이면 새 저장소를 넣어야 함)
+        if (this.S && this.g.hasToken()) {
+            const miss = [];
+            for (const r of this.liveRepos()) {
+                try { const x = await this.g.repo(r.name).api('', { allow404: true }); if (!(x && x.permissions && x.permissions.push)) miss.push(r.name); } catch (e) { miss.push(r.name); }
+            }
+            if (miss.length) {
+                showBar('이 기기 GitHub 토큰으로는 ' + miss.join(', ') + ' 에 저장할 수 없어요. GitHub → Settings → Developer settings → Fine-grained tokens → 이 토큰 → Repository access 에 추가해 주세요 (Contents 읽기 · 쓰기).', null);
+                return;
+            }
+        }
         const all = (this.S && this.S.notices) || {};
         const N = Object.keys(all).map(k => all[k]).find(x => x && !x.resolved);
         if (!N) return;
@@ -347,7 +358,7 @@ function showBar(msg, never) {
     const t = document.createElement('div'); t.style.flex = '1'; t.textContent = msg;
     const btn = (label, fn) => { const x = document.createElement('button'); x.textContent = label; x.style.cssText = 'flex:none;background:none;border:1px solid rgba(255,255,255,.4);color:#fff;border-radius:8px;padding:3px 8px;font:inherit;cursor:pointer'; x.onclick = fn; return x; };
     b.appendChild(t);
-    b.appendChild(btn('다시 안 보기', function () { never(); b.remove(); }));
+    if (never) b.appendChild(btn('다시 안 보기', function () { never(); b.remove(); }));
     b.appendChild(btn('닫기', function () { b.remove(); }));
     document.body.appendChild(b);
 }

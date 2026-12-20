@@ -236,7 +236,7 @@
     /* 데이터 저장소 길 바꾸기 (공통 엔진 store.js · white ghdb 와 같은 규칙)
        이 저장소의 data/stores.json routes 에 있는 옛 경로는 목적별 데이터 저장소에서 읽고 씀 · 없으면 예전 그대로
        데이터 저장소는 이 저장소와 같은 계정 · 토큰 · 잠금으로 (c 를 물려받음) */
-    var STORES = 'data/stores.json', STORE_JS = 'https://xn--oi3b.love/store.js?v=3', DREPO = {};
+    var STORES = 'data/stores.json', STORE_JS = 'https://xn--oi3b.love/store.js?v=3', DREPO = {}, mod = null;
     R.store = function () {
         if (this.c.noStore) return Promise.resolve(null);
         if (!this._sp) {
@@ -247,10 +247,14 @@
                 repo: function (n) {
                     if (n === self.name) return self;
                     var k = self.base + '|' + n;
-                    return DREPO[k] || (DREPO[k] = new Repo(n, Object.assign({}, self.c, { owner: self.owner, site: null, label: n, noStore: true })));
+                    // 데이터 저장소(공개)는 안의 경로와 상관없이 늘 잠금 · 읽기 쉬운 모양 (store.js stringify)
+                    return DREPO[k] || (DREPO[k] = new Repo(n, Object.assign({}, self.c, { owner: self.owner, site: null, label: n, noStore: true,
+                        seal: function (p, t) { return self.seal('data/' + p, t); },
+                        sealBytes: function (p, b) { return self.sealB(p == null ? null : 'data/' + p, b); },
+                        fmt: function (v) { return mod ? mod.stringify(v) : JSON.stringify(v) + '\n'; } })));
                 }
             };
-            this._sp = import(STORE_JS).then(function (m) { return m.open({ ghdb: g, code: self.name }); }, async function (e) {
+            this._sp = import(STORE_JS).then(function (m) { mod = m; return m.open({ ghdb: g, code: self.name }); }, async function (e) {
                 var S = await self.readJSON0(STORES, null).catch(function () { return null; });
                 if (S && (S.routes || []).some(function (r) { return r.on !== false; })) { self._sp = null; throw new Error('저장 엔진(store.js)을 못 불러와서 멈췄어요. 잠시 뒤 다시 해 주세요.'); }
                 console.warn('[ghdb] store.js', e); return null;
@@ -340,7 +344,7 @@
             tks.forEach(function (tp, i) { tree.push({ path: tp, mode: '100644', type: 'blob', content: got[2][i] }); });
             jks.forEach(function (jp, i) { results[jp] = json[jp].mutate(JSON.parse(JSON.stringify(got[1][i]))); });
             // 데이터 JSON 은 줄바꿈 · 들여쓰기 없이 (어차피 잠기면 통째로 바뀌어서 들여쓰기는 용량만 먹음)
-            var sealed = await Promise.all(jks.map(function (jp) { return self.seal(jp, json[jp].text ? json[jp].text(results[jp]) : JSON.stringify(results[jp]) + '\n'); }));
+            var sealed = await Promise.all(jks.map(function (jp) { return self.seal(jp, json[jp].text ? json[jp].text(results[jp]) : self.c.fmt ? self.c.fmt(results[jp]) : JSON.stringify(results[jp]) + '\n'); }));
             jks.forEach(function (jp, i) { tree.push({ path: jp, mode: '100644', type: 'blob', content: sealed[i] }); });
             try {
                 var newTree = await this.api('/git/trees', { method: 'POST', body: { base_tree: got[0].tree.sha, tree: tree }, onWait: onWait });

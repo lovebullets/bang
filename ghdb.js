@@ -229,9 +229,44 @@
         var b = await this.fetchRaw(path, atRef);
         return b == null ? null : this.openText(b);
     };
-    R.readJSON = async function (path, fallback, atRef) {
+    R.readJSON0 = async function (path, fallback, atRef) {
         var t = await this.readText(path, atRef);
         return t == null ? fallback : JSON.parse(t);
+    };
+    /* 데이터 저장소 길 바꾸기 (공통 엔진 store.js · white ghdb 와 같은 규칙)
+       이 저장소의 data/stores.json routes 에 있는 옛 경로는 목적별 데이터 저장소에서 읽고 씀 · 없으면 예전 그대로
+       데이터 저장소는 이 저장소와 같은 계정 · 토큰 · 잠금으로 (c 를 물려받음) */
+    var STORES = 'data/stores.json', STORE_JS = 'https://xn--oi3b.love/store.js?v=2', DREPO = {};
+    R.store = function () {
+        if (this.c.noStore) return Promise.resolve(null);
+        if (!this._sp) {
+            var self = this;
+            var g = {
+                repoName: self.name,
+                hasToken: function () { return !!self.tok(); },
+                repo: function (n) {
+                    if (n === self.name) return self;
+                    var k = self.base + '|' + n;
+                    return DREPO[k] || (DREPO[k] = new Repo(n, Object.assign({}, self.c, { owner: self.owner, site: null, label: n, noStore: true })));
+                }
+            };
+            this._sp = import(STORE_JS).then(function (m) { return m.open({ ghdb: g, code: self.name }); }, async function (e) {
+                var S = await self.readJSON0(STORES, null).catch(function () { return null; });
+                if (S && (S.routes || []).some(function (r) { return r.on !== false; })) { self._sp = null; throw new Error('저장 엔진(store.js)을 못 불러와서 멈췄어요. 잠시 뒤 다시 해 주세요.'); }
+                console.warn('[ghdb] store.js', e); return null;
+            });
+        }
+        return this._sp;
+    };
+    R.routed = async function (path) {
+        if (path === STORES || this.c.noStore) return null;
+        var s = await this.store();
+        var rt = s && s.enabled && s.route(path);
+        return rt ? { s: s, kind: rt.kind, file: rt.file } : null;
+    };
+    R.readJSON = async function (path, fallback, atRef) {
+        if (!atRef) { var rt = await this.routed(path); if (rt) return rt.s.read(rt.kind, rt.file, fallback); }
+        return this.readJSON0(path, fallback, atRef);
     };
     // 파일 바이트 그대로 (잠긴 채)
     R.readBytes = async function (path) {
@@ -256,6 +291,24 @@
     // 커밋 하나로: files = { 경로: blobSha 또는 null(삭제) }, json = { 경로: { mutate: fn(현재값)→새값, fallback } }, text = { 경로: 글자 }
     // 같은 저장소 커밋은 줄 세움 (동시에 하면 서로 덮음)
     R.commit = function (message, files, json, onWait, text) {
+        var self = this;
+        if (this.c.noStore) return this.commit0(message, files, json, onWait, text);
+        return (async function () {
+            files = files || {}; json = json || {}; text = text || {};
+            var moved = [], local = {}, out = {}, p;
+            for (p in json) { var rt = await self.routed(p); if (rt) moved.push([p, rt]); else local[p] = json[p]; }
+            for (p in files) if (await self.routed(p)) throw new Error('이 파일은 데이터 저장소로 옮겨져서 여기서 못 써요: ' + p);
+            for (p in text) if (await self.routed(p)) throw new Error('이 파일은 데이터 저장소로 옮겨져서 여기서 못 써요: ' + p);
+            if (!moved.length) return self.commit0(message, files, json, onWait, text);
+            if (Object.keys(local).length || Object.keys(files).length || Object.keys(text).length) Object.assign(out, await self.commit0(message, files, local, onWait, text));
+            for (var i = 0; i < moved.length; i++) {
+                var m = moved[i], r = await m[1].s.write(m[1].kind, m[1].file, json[m[0]].mutate, message, json[m[0]].fallback);
+                out[m[0]] = r && r[m[1].file] !== undefined ? r[m[1].file] : r;
+            }
+            return out;
+        })();
+    };
+    R.commit0 = function (message, files, json, onWait, text) {
         var self = this, q = QUEUE[this.base] || Promise.resolve();
         var job = q.then(function () { return self._commit(message, files, json, onWait, text); });
         QUEUE[this.base] = job.catch(function () {});
@@ -278,7 +331,7 @@
             tks.forEach(function (tp, i) { tree.push({ path: tp, mode: '100644', type: 'blob', content: got[2][i] }); });
             jks.forEach(function (jp, i) { results[jp] = json[jp].mutate(JSON.parse(JSON.stringify(got[1][i]))); });
             // 데이터 JSON 은 줄바꿈 · 들여쓰기 없이 (어차피 잠기면 통째로 바뀌어서 들여쓰기는 용량만 먹음)
-            var sealed = await Promise.all(jks.map(function (jp) { return self.seal(jp, JSON.stringify(results[jp]) + '\n'); }));
+            var sealed = await Promise.all(jks.map(function (jp) { return self.seal(jp, json[jp].text ? json[jp].text(results[jp]) : JSON.stringify(results[jp]) + '\n'); }));
             jks.forEach(function (jp, i) { tree.push({ path: jp, mode: '100644', type: 'blob', content: sealed[i] }); });
             try {
                 var newTree = await this.api('/git/trees', { method: 'POST', body: { base_tree: got[0].tree.sha, tree: tree }, onWait: onWait });

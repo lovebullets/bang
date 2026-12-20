@@ -27,6 +27,7 @@ GitHub Pages 정적 사이트 (lovebullets.github.io/bang). 빌드·테스트 �
   - 하트 = 사진 오른쪽 위 모서리 톡만 (어두운 사진 흰 하트 · 밝은 사진 회색) · 북마크(bm) = 두 번째 · 목록엔 하트만 보임 · 캡처는 손 대거나 스크롤해도 사진 그대로 (site.css 버튼 눌림 효과를 gallery.css 에서 뺌) · 꾹 눌러 고르는 순간에만 한 번 줄었다 돌아옴 (gallery.js pointerdown) · 격자·벽돌 갤러리는 버튼 눌림 효과 그대로 · 툴바는 아이콘만
   - 사진첩 열면 글처럼 세로로 (#gl-alb · PC 기본 2열 · 꾹 눌러 끌기 = 옆(2열)/위아래(1열) 배치 → 대표 사진 lay 에 저장 · 안 끌고 떼면 메뉴: 대표로 · 빼기 …) · 원본 보기: 옆 검은 곳 톡 · 위/아래로 밀기 = 닫기 · 모션은 cubic-bezier(.22,1,.36,1)
   - 낱장 · 사진첩 둘 다 (white '빛이 꺾이는 각도'처럼): 올릴 때 '사진첩 하나로 묶기' + 대표 고르기 · 고르기 → 묶기(먼저 고른 게 대표)/풀기 · 보기 방식 전체/일별/월별/월별 앨범 · 찾기(제목·글·#태그·날짜) · 수정(제목·글·태그·날짜, 여러 장은 한꺼번에)
+  - **찾기 = 사진 속 글자도** (공통 엔진 `ocr.js`): 찾기 칸 열면 그 카테고리 사진을 최신 것부터 브라우저 Worker 에서 읽음 (한국어 PP-OCRv5 mobile det + korean rec · onnxruntime-web jsDelivr · 모델은 Hugging Face snowfluke/ppu-paddle-ocr-models → 안 되면 GitHub 미러 · 기기 Cache Storage) · **저장소엔 아무것도 안 올림** · 읽은 글자는 vault 로 잠가서 기기 IndexedDB `bang-ocr` (카테고리마다 한 덩어리 · `OCR_V` 올리면 다시 읽음) · 띄어쓰기 무시하고 맞춤 · ocr.js 고치면 gallery.js 안 `ocr.js?v=` 올림
   - 크게 보기 오른쪽 아래 ⓘ = NovelAI inspect 같은 정보 (PNG 글자 칸 · 없으면 투명도 숨은 정보) · AI 정보 있는 원본만 보임 (올릴 때 ai:1) · 원본 저장(공유 시트) · 복사
 - `ooc.js` `ooc.css` — **OOC 서랍** (`#ooc` · 위 메뉴 형광펜 · 하트 아래 = bunny/index.html SITE.menu): 김민정 인풋 중 OOC: 지시 모음 · 데이터 `data/caveduck/ooc.json` (형식 data/README.md)
   - 모으기: 케덕 백업 저장 때 자동 (`caveduck.js saveIn → addTurns`) · 서랍 열면 바뀐 달만 훑기 (드림홈 방 + MAIN · MAIN 잠겨 있으면 건너뜀) · 새로고침 아이콘 = 전부 다시

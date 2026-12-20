@@ -195,7 +195,7 @@ function filtered() {
     if (S.fav) a = a.filter(i => i.fav);
     if (S.bm) a = a.filter(i => i.bm);
     if (S.tag) a = a.filter(i => (i.tags || []).includes(S.tag));
-    if (S.q) a = a.filter(i => hay(i).includes(S.q));
+    if (S.q) { const q2 = S.q.replace(/\s+/g, ''); a = a.filter(i => hay(i).includes(S.q) || (q2 && (OCR.txt[i.id] || '').includes(q2))); }   // 사진 속 글자도
     if (S.view === 'malb' && S.mon) a = a.filter(i => i.at.slice(0, 7) === S.mon);
     a.sort((x, y) => (x.at < y.at ? -1 : x.at > y.at ? 1 : 0) * (S.order === 'asc' ? 1 : -1));
     // 사진첩: 한 칸 (대표 사진) · 누르면 그 안 사진들
@@ -227,7 +227,7 @@ function draw() {
             '<button type="button" class="gl-upbtn" data-a="upload" title="올리기" aria-label="올리기">' + ic('up') + '</button>' +
             '<div class="gl-vmenu" hidden>' + Object.keys(VIEWS).map(k => '<button type="button" data-a="vset" data-v="' + k + '"' + (k === S.view ? ' class="on"' : '') + '>' + VIEWS[k] + '</button>').join('') + '</div>' +
           '</nav>' +
-          '<div class="gl-search"' + (S.search || S.q ? '' : ' hidden') + '>' + ic('search') + '<input id="gl-q" type="search" placeholder="제목 · 글 · #태그 · 날짜 (2025.03)" autocomplete="off" value="' + esc(S.q) + '"><span class="gl-qn"></span></div>' +
+          '<div class="gl-search"' + (S.search || S.q ? '' : ' hidden') + '>' + ic('search') + '<input id="gl-q" type="search" placeholder="제목 · 글 · #태그 · 날짜 (2025.03) · 사진 속 글자" autocomplete="off" value="' + esc(S.q) + '"><span class="gl-qn"></span><span class="gl-ocr" hidden></span></div>' +
           (kind === 'cap' && S.cal && !S.trash ? '<div class="gl-cal" id="gl-cal"></div>' : '') +
           '<div class="gl-tags" id="gl-tags"' + (S.tags || S.tag ? '' : ' hidden') + '></div>' +
           (S.trash ? '<div class="gl-trashnote">휴지통 · ' + TRASH_DAYS + '일 지나면 저절로 지워져요 (그때 사진 저장소 용량도 돌아와요)' +
@@ -238,12 +238,13 @@ function draw() {
         '</section>';
     ROOT.onclick = onClick;
     const q = $('#gl-q', ROOT); let qT = null;
-    if (q) q.oninput = () => { clearTimeout(qT); qT = setTimeout(() => { S.q = q.value.trim().toLowerCase(); feed.reset(); }, 200); };
+    if (q) q.oninput = () => { clearTimeout(qT); qT = setTimeout(() => { S.q = q.value.trim().toLowerCase(); feed.reset(); ocrKick(); }, 200); };
     if ($('#gl-cal', ROOT)) drawCal();
     drawTags();
     feed.reset();
     drawSelBar();
     drawUp();
+    ocrNote(); if (S.search || S.q) ocrKick();
 }
 
 /* 달력: 동그라미 · 찍은 날은 옅은 민트 (많을수록 진하게) · 누르면 그 날로 */
@@ -300,7 +301,7 @@ const feed = {
         this.list.forEach(x => { const n = albN(x); [x.at.slice(0, 10), x.at.slice(0, 7)].forEach(k => { this.per[k] = (this.per[k] || 0) + n; }); });
         if (S.view === 'malb' && S.mon) f.innerHTML = '<button type="button" class="gl-mback" data-a="mback">' + ic('left') + '<b>' + (+S.mon.slice(5)) + '월</b><span>' + S.mon.slice(0, 4) + '</span><i>' + num(total) + '장</i></button>';
         if (!this.list.length) {
-            f.innerHTML = '<div class="gl-empty">' + (S.trash ? '휴지통이 비어 있어요' : S.fav || S.bm || S.tag ? '맞는 사진이 없어요' :
+            f.innerHTML = '<div class="gl-empty">' + (S.trash ? '휴지통이 비어 있어요' : S.q && OCR.run ? '아직 맞는 사진이 없어요 · 사진 속 글자 읽는 중이라 더 나올 수 있어요' : S.fav || S.bm || S.tag || S.q ? '맞는 사진이 없어요' :
                 '아직 사진이 없어요<br><button type="button" class="gl-upbtn" data-a="upload">' + ic('up') + '<span>사진 올리기</span></button><small>' +
                 (KIND() === 'cap' ? '찍은(캡처한) 날짜 · 시간 순서로 저절로 정리돼요 · 몇 천 장도 한 번에 골라도 돼요' : '원본 그대로(메타데이터 · AI 정보 포함) 암호화해서 보관해요') + '</small>') + '</div>';
             return;
@@ -516,6 +517,72 @@ function fullUrl(it) {
     return FULL[it.id] || (FULL[it.id] = fullBytes(it).then(b => URL.createObjectURL(new Blob([b], { type: it.ft || 'image/png' }))).catch(e => { delete FULL[it.id]; throw e; }));
 }
 
+/* ---------------- 사진 속 글자 찾기 (ocr.js · 찾기 칸이 열려 있을 때만) ----------------
+   - 찾기 칸을 열면 이 카테고리 사진을 최신 것부터 하나씩 브라우저에서 읽음 (한국어 PP-OCRv5 · 저장소엔 아무것도 안 올림)
+   - 읽은 글자는 vault 로 잠가서 기기 IndexedDB 에만 (카테고리마다 한 덩어리) → 다음엔 바로 찾음 · 읽는 중에도 맞는 사진이 바로 나옴 */
+const OCR = { mod: null, bid: null, txt: {}, run: false, done: 0, total: 0, err: '', dirty: 0, saveT: null, hitT: null, gen: 0 };
+const ocrMod = () => OCR.mod || (OCR.mod = import(new URL('./ocr.js?v=1', import.meta.url).href).catch(e => { OCR.mod = null; throw e; }));
+const ocrKey = bid => (SP.repo || 'bang') + ':' + bid;
+async function ocrLoad(m, bid) {
+    if (OCR.bid === bid) return;
+    OCR.bid = bid; OCR.txt = {};
+    try {
+        const v = await m.idbGet(ocrKey(bid)); if (!v) return;
+        const j = JSON.parse(new TextDecoder().decode(await window.vault.open(new Uint8Array(v))));
+        if (j && j.v === m.OCR_V && OCR.bid === bid) OCR.txt = j.t || {};
+    } catch (e) { console.warn('[ocr] 기기에 둔 글자를 못 읽었어요', e); }
+}
+function ocrSave(m) {
+    clearTimeout(OCR.saveT);
+    OCR.saveT = setTimeout(async () => {
+        if (!OCR.dirty || !OCR.bid) return; const bid = OCR.bid, n = OCR.dirty; OCR.dirty = 0;
+        try {
+            const plain = new TextEncoder().encode(JSON.stringify({ v: m.OCR_V, t: OCR.txt }));
+            const sealed = await window.vault.sealBytes('data/gallery.bin', plain);   // 잠금 켜져 있으면 잠가서만
+            await m.idbSet(ocrKey(bid), sealed);
+        } catch (e) { OCR.dirty += n; console.warn('[ocr] 저장 못 함', e); }
+    }, 1500);
+}
+function ocrNote() {
+    const el = ROOT && $('.gl-ocr', ROOT); if (!el) return;
+    const t = OCR.err ? '사진 속 글자는 못 읽었어요 (' + OCR.err + ')' : OCR.run ? (OCR.done ? '사진 속 글자 읽는 중 ' + num(OCR.done) + ' / ' + num(OCR.total) : '사진 속 글자 읽기 준비 중… (처음 한 번 모델 받기 약 18MB)') : '';
+    el.textContent = t; el.hidden = !t;
+}
+async function ocrKick() {
+    if (!(S.search || S.q) || OCR.run || !B || !ITEMS.length) return ocrNote();
+    if (!unlocked()) { OCR.err = '잠금이 풀린 상태에서만 돼요'; return ocrNote(); }
+    const bid = B.id, ctx = CTX, gen = ++OCR.gen, alive = () => OCR.gen === gen && CTX === ctx && ctx.alive() && B && B.id === bid && ROOT && !!$('#gl-q', ROOT) && (S.search || S.q);   // 다른 화면 가면 멈춤
+    OCR.run = true; OCR.err = ''; OCR.done = 0; ocrNote();
+    try {
+        const m = await ocrMod();
+        await ocrLoad(m, bid);
+        const todo = () => ITEMS.filter(i => !i.del && OCR.txt[i.id] == null && (i.r || LOCALF[i.id])).sort((x, y) => (x.at < y.at ? 1 : x.at > y.at ? -1 : 0));
+        let list = todo(); OCR.total = list.length;
+        if (!list.length) return;
+        ocrNote();
+        await m.warm();
+        while (list.length && alive()) {
+            const it = list.shift();
+            let text = '';
+            try { text = await m.read(await fullBytes(it), it.ft); }
+            catch (e) { if (/모델|import|Worker|fetch|wasm|시작/i.test(String(e && e.message))) throw e; console.warn('[ocr] 사진 하나 건너뜀', it.id, e); }
+            if (OCR.bid !== bid) break;
+            OCR.txt[it.id] = m.norm(text); OCR.dirty++; OCR.done++; ocrSave(m); ocrNote();
+            const q2 = (S.q || '').replace(/\s+/g, '');
+            if (q2 && OCR.txt[it.id].includes(q2) && !hay(it).includes(S.q)) { clearTimeout(OCR.hitT); OCR.hitT = setTimeout(() => { if (alive()) feed.reset(); }, 800); }   // 새로 맞은 사진 → 목록 다시
+            if (!list.length) { list = todo(); OCR.total = OCR.done + list.length; }   // 그 사이 올린 사진도
+        }
+    } catch (e) {
+        OCR.err = String((e && e.message) || e).slice(0, 60); console.warn('[ocr]', e);
+    } finally {
+        if (OCR.gen === gen) {
+            OCR.run = false; ocrNote();
+            if (S.q && CTX === ctx && ctx.alive() && ROOT && $('#gl-feed', ROOT) && B && B.id === bid) feed.reset();
+            if (!OCR.err && CTX !== ctx && CTX && CTX.alive() && (S.search || S.q)) setTimeout(ocrKick, 0);   // 그 사이 다른 카테고리로 옮겼으면 거기서 다시
+        }
+    }
+}
+
 /* ---------------- 누르기 ---------------- */
 let tapT = null, tapId = null, pressT = null, pressed = false;
 function onClick(e) {
@@ -567,7 +634,7 @@ function act(a, el, e) {
     if (a === 'upload') return startPick();
     if (a === 'view') return vmenu($('.gl-vmenu', ROOT).hidden);
     if (a === 'vset') { S.view = el.dataset.v; S.mon = null; lsSet('gl-v-' + B.id, S.view); return draw(); }
-    if (a === 'search') { const s = $('.gl-search', ROOT); S.search = s.hidden; s.hidden = !s.hidden; el.classList.toggle('on', !s.hidden); if (!s.hidden) $('#gl-q', ROOT).focus(); else if (S.q) { S.q = ''; $('#gl-q', ROOT).value = ''; feed.reset(); } return; }
+    if (a === 'search') { const s = $('.gl-search', ROOT); S.search = s.hidden; s.hidden = !s.hidden; el.classList.toggle('on', !s.hidden); if (!s.hidden) $('#gl-q', ROOT).focus(); else if (S.q) { S.q = ''; $('#gl-q', ROOT).value = ''; feed.reset(); } ocrKick(); return; }
     if (a === 'fm') { const m = el.dataset.m; if (S.openM.has(m)) S.openM.delete(m); else { S.openM.add(m); S.calY = +m.slice(0, 4); S.calM = +m.slice(5, 7); drawCal(); } return feed.swapM(m); }
     if (a === 'fd') { const d = el.dataset.d; if (S.openD.has(d)) S.openD.delete(d); else S.openD.add(d); return feed.swapD(d); }
     if (a === 'mopen' || a === 'mback') { S.mon = a === 'mopen' ? el.dataset.m : null; feed.reset(); const fd = $('#gl-feed', ROOT); if (fd && fd.getBoundingClientRect().top < 0) window.scrollTo(0, fd.getBoundingClientRect().top + window.scrollY - 70); return; }

@@ -19,6 +19,8 @@ on:
   push:
     branches: [main]
     paths: ['data/**']
+  schedule:
+    - cron: '17,47 * * * *'   # 데이터 저장소로 옮긴 글 · 케덕 · OOC 의 외부 이미지 링크 (bang 에 올라오는 게 없어서 30분마다)
 
 permissions:
   contents: write
@@ -32,6 +34,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       VAULT_KEY: ${{ secrets.VAULT_KEY }}
+      DATA_TOKEN: ${{ secrets.DATA_TOKEN }}   # 데이터 저장소 (localize-data · data-push)
     steps:
       - uses: actions/checkout@v4
       - name: 잠금 설정 확인
@@ -58,10 +61,15 @@ jobs:
             python .github/scripts/vault.py localize
             python .github/scripts/vault.py encrypt-all
             python .github/scripts/vault.py verify-all
+            python .github/scripts/vault.py localize-data
             git add -A
-            git diff --cached --quiet && { echo '이미 모두 잠겨 있어요'; exit 0; }
-            git commit -q -m '보안: 암호화'
-            git push -q origin HEAD:main && exit 0
-            sleep $((i * 3))
+            if ! git diff --cached --quiet; then
+              git commit -q -m '보안: 암호화'
+              git push -q origin HEAD:main || { sleep $((i * 3)); continue; }
+            fi
+            rc=0; python .github/scripts/vault.py data-push '보안: 이미지 옮김' || rc=$?
+            [ $rc -eq 1 ] && { sleep $((i * 3)); continue; }
+            [ $rc -eq 0 ] || [ $rc -eq 10 ] || exit 1
+            echo '모두 잠겨 있어요'; exit 0
           done
           exit 1

@@ -236,7 +236,7 @@
     /* 데이터 저장소 길 바꾸기 (공통 엔진 store.js · white ghdb 와 같은 규칙)
        이 저장소의 data/stores.json paths 에 있는 옛 경로는 목적별 데이터 저장소에서 읽고 씀 · 없으면 예전 그대로
        데이터 저장소는 이 저장소와 같은 계정 · 토큰 · 잠금으로 (c 를 물려받음) */
-    var STORES = 'data/stores.json', STORE_JS = 'https://xn--oi3b.love/store.js?v=7', DREPO = {}, mod = null;
+    var STORES = 'data/stores.json', STORE_JS = 'https://xn--oi3b.love/store.js?v=8', DREPO = {}, mod = null;
     R.store = function () {
         if (this.c.noStore) return Promise.resolve(null);
         if (!this._sp) {
@@ -275,6 +275,13 @@
         var v = rt.split && rt.s.readDoc ? await rt.s.readDoc(rt.kind, rt.file, rt.split, NONE) : await rt.s.read(rt.kind, rt.file, NONE);
         return v === NONE ? this.readJSON0(path, fallback) : v;
     };
+    // 글자 파일 (글 본문 등): 옮긴 경로면 데이터 저장소 것 · 거기 없으면 옛 자리 · 옮긴 경로가 아니면 undefined (부른 쪽이 원래대로)
+    R.routedText = async function (path) {
+        var rt = await this.routed(path);
+        if (!rt) return undefined;
+        var t = await rt.s.repo(rt.kind, rt.s.where(rt.kind, rt.file)).readText(rt.file);
+        return t == null ? this.readText(path) : t;
+    };
     R.readJSON = async function (path, fallback, atRef) {
         if (!atRef) { var rt = await this.routed(path); if (rt) return this.readRouted(rt, path, fallback); }
         return this.readJSON0(path, fallback, atRef);
@@ -306,12 +313,14 @@
         if (this.c.noStore) return this.commit0(message, files, json, onWait, text);
         return (async function () {
             files = files || {}; json = json || {}; text = text || {};
-            var moved = [], local = {}, out = {}, p;
+            var moved = [], local = {}, out = {}, p, lfiles = {}, ltext = {}, raws = {}, nraw = 0;
             for (p in json) { var rt = await self.routed(p); if (rt) moved.push([p, rt]); else local[p] = json[p]; }
-            for (p in files) if (await self.routed(p)) throw new Error('이 파일은 데이터 저장소로 옮겨져서 여기서 못 써요: ' + p);
-            for (p in text) if (await self.routed(p)) throw new Error('이 파일은 데이터 저장소로 옮겨져서 여기서 못 써요: ' + p);
-            if (!moved.length) return self.commit0(message, files, json, onWait, text);
-            if (Object.keys(local).length || Object.keys(files).length || Object.keys(text).length) Object.assign(out, await self.commit0(message, files, local, onWait, text));
+            // 옮긴 곳의 글자 파일 · 지우기(null) → 그 데이터 저장소에 커밋 (사진처럼 미리 올린 blob 은 저장소가 달라서 못 씀)
+            for (p in files) { var rf = await self.routed(p); if (!rf) { lfiles[p] = files[p]; continue; } if (files[p] !== null) throw new Error('이 파일은 데이터 저장소로 옮겨져서 여기서 못 써요: ' + p); var nf = rf.s.name(rf.kind, rf.s.where(rf.kind, rf.file)); (raws[nf] = raws[nf] || { rt: rf, files: {}, text: {} }).files[rf.file] = null; nraw++; }
+            for (p in text) { var rx = await self.routed(p); if (!rx) { ltext[p] = text[p]; continue; } var nx = rx.s.name(rx.kind, rx.s.where(rx.kind, rx.file)); (raws[nx] = raws[nx] || { rt: rx, files: {}, text: {} }).text[rx.file] = text[p]; nraw++; }
+            if (!moved.length && !nraw) return self.commit0(message, files, json, onWait, text);
+            if (Object.keys(local).length || Object.keys(lfiles).length || Object.keys(ltext).length) Object.assign(out, await self.commit0(message, lfiles, local, onWait, ltext));
+            for (var nm in raws) await raws[nm].rt.s.g.repo(nm).commit0(message, raws[nm].files, {}, onWait, raws[nm].text);
             for (var i = 0; i < moved.length; i++) {
                 if (moved[i][1].split) {   // 나눠 저장 (store.js writeDoc · 바뀐 조각 + 바탕만 커밋 하나로)
                     var mp = moved[i][0], rs = moved[i][1];

@@ -292,7 +292,7 @@ def join_doc(base, parts, spec=None):
     return out
 
 
-VER = 7   # store.js VER 와 같게
+VER = 8   # store.js VER 와 같게
 
 
 def all_paths(S):
@@ -307,6 +307,8 @@ def route_in(S, path):
             continue
         frm = r['from']
         if frm.endswith('/'):
+            if path.startswith(frm) and any(path[len(frm):].startswith(s) for s in r.get('skip') or []):
+                continue   # 폴더 안 남겨 둘 곳 (엔진 8)
             if path.startswith(frm):
                 return r['kind'], (r.get('to') or '') + path[len(frm):]
         elif path == frm:

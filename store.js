@@ -162,7 +162,7 @@ export function joinDoc(base, parts, spec) {
 
 // 길 목록: paths (엔진 4부터) + paths2 (엔진 5부터 · 나눠 저장 split 처럼 옛 엔진이 잘못 읽으면 안 되는 길)
 //   need: 이 엔진 번호보다 크면 건너뜀 (앞으로 바뀔 때 옛 화면이 엉뚱하게 따라가지 않게)
-export const VER = 7;
+export const VER = 8;
 export function allPaths(S) { return [].concat((S && S.paths) || [], (S && S.paths2) || []).filter(r => !(r.need > VER)); }
 
 // 목적 k 의 파일이 있는 저장소 번호
@@ -180,6 +180,7 @@ export function routeIn(S, path) {
     for (const r of allPaths(S)) {
         if (r.on === false) continue;
         const dir = r.from.slice(-1) === '/';
+        if (dir && path.indexOf(r.from) === 0 && (r.skip || []).some(s => path.slice(r.from.length).indexOf(s) === 0)) continue;   // 폴더 안 남겨 둘 곳 (엔진 8 · 예: 케덕 ai/ 는 코드 저장소에)
         if (dir ? path.indexOf(r.from) === 0 : path === r.from)
             return { kind: r.kind, file: dir ? (r.to || '') + path.slice(r.from.length) : (r.to || r.from), split: splitFor(r, dir ? path.slice(r.from.length) : '') };
     }

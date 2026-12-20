@@ -180,24 +180,21 @@ MONTHS = [{'re': r'^\d{4}-\d{2}\.json$', 'split': {'turns': 'chunks'}}]
 def routes_for(key):
     if key == 'ooc':   # OOC 서랍 2.4MB · 저장마다 통째로 → 글 16묶음
         return [{'from': CAVE + 'ooc.json', 'kind': 'ooc', 'to': 'ooc.json', 'split': {'items': 'hash'}}]
-    if key == 'caveduck':
-        out = [{'from': CAVE + 'index.json', 'kind': 'caveduck', 'to': 'index.json'},
-               {'from': CAVE + 'sigs.json', 'kind': 'caveduck', 'to': 'sigs.json'}]
-        for fn in sorted(os.listdir(CAVE)):
-            u = fn[:-5] if fn.endswith('.json') else fn
-            if not UUID.match(u):
-                continue
-            if fn.endswith('.json'):
-                out.append({'from': CAVE + fn, 'kind': 'caveduck', 'to': fn, 'split': {'ltmAcc': 'hash'}})
-            elif os.path.isdir(CAVE + fn):
-                out.append({'from': CAVE + fn + '/', 'kind': 'caveduck', 'to': fn + '/', 'splitFiles': MONTHS})
-        return out
+    if key == 'caveduck':   # 케덕 백업 폴더째 (새 방도) · ai/ (AI 제안 · cave-ai 봇) · img/ (프사 사진 blob) 는 bang 에 · OOC 서랍은 위 길이 먼저
+        return [{'from': CAVE, 'kind': 'caveduck', 'to': '', 'skip': ['ai/', 'img/'], 'need': 8,
+                 'splitFiles': [{'re': r'^[0-9a-f-]{36}/\d{4}-\d{2}\.json$', 'split': {'turns': 'chunks'}},
+                                {'re': r'^[0-9a-f-]{36}\.json$', 'split': {'ltmAcc': 'hash'}}]}]
+    if key == 'post':   # 글 목록 · 글 본문(.txt) · 갤러리 목록 → bang-post-… (본문 글자 파일은 엔진 8 부터)
+        return [{'from': 'data/posts.json', 'kind': 'post', 'to': 'posts.json', 'need': 8},
+                {'from': 'data/post/', 'kind': 'post', 'to': 'post/', 'need': 8},
+                {'from': 'data/gallery/', 'kind': 'post', 'to': 'gallery/', 'need': 8}]
     return []
 
 
-LIVE = [('https://xn--oi3b.love/store.js?v=7', 'HASHN'),
-        ('https://xn--oi3b.love/ghdb.js?v=17', 'store.js?v=7'),
-        ('https://xn--oi3b.love/shell.js', 'ghdb: 17')]
+LIVE = [('https://xn--oi3b.love/store.js?v=8', 'r.skip'),
+        ('https://xn--oi3b.love/ghdb.js?v=18', 'routedText'),
+        ('https://xn--oi3b.love/script.js?v=60', 'routedText'),
+        ('https://xn--oi3b.love/shell.js', 'ghdb: 18')]
 FENCE = '이 파일은 데이터 저장소 {repo} 로 옮겼어요. 화면을 새로고침해 주세요. (예전 화면이 여기에 쓰지 못하게 막아 둔 것)'
 
 
@@ -270,6 +267,19 @@ def _read_doc(vault, eng, q, sp):
     return vault._read_split(q, sp) if sp and isinstance(w, dict) and w.get('_split') else w
 
 
+def _left(S, eng, r, rel):
+    """폴더 길 안에서 옮기지 않는 파일: 설명 .md · skip (ai/ · img/) · 다른 길이 이미 맡은 것 (OOC 서랍 · 예전 방 길 → 이미 옮김 · 막이)"""
+    if rel.lower().endswith('.md') or any(rel.startswith(s) for s in r.get('skip') or []):
+        return True
+    for x in eng.all_paths(S):
+        if x.get('on') is False or x['from'] == r['from']:
+            continue
+        p = r['from'] + rel
+        if (x['from'].endswith('/') and p.startswith(x['from'])) or p == x['from']:
+            return True
+    return False
+
+
 def routes_on(keys):
     """옮기기 (한 번에): bang 최신 내용을 데이터 저장소에 옮겨 적고(나눠 저장 규칙대로) → 다시 받아 같은지 확인
     → data/stores.json 에 길 → bang 옛 파일엔 '옮겼어요' 막이. 되돌리기: routes-off:<이름>"""
@@ -305,6 +315,8 @@ def routes_on(keys):
                 for root, _, fs in os.walk(r['from']):
                     for fn in fs:
                         rel = os.path.relpath(os.path.join(root, fn), r['from']).replace(os.sep, '/')
+                        if _left(S, eng, r, rel):
+                            continue
                         jobs.append((r, os.path.join(r['from'], rel), r['to'] + rel, eng.split_for(r, rel)))
             else:
                 jobs.append((r, r['from'], r['to'], eng.split_for(r, '')))
@@ -346,13 +358,20 @@ def routes_on(keys):
         # 2) 길 적기 + 3) 옛 파일 막이 → bang 에 커밋 하나로
         changed = ['data/stores.json']
         for r in todo:
+            files = [os.path.join(rt, f).replace(os.sep, '/') for rt, _, fs in os.walk(r['from']) for f in fs] if r['from'].endswith('/') else [r['from']]
+            files = [fp for fp in files if not (r['from'].endswith('/') and _left(S, eng, r, fp[len(r['from']):]))]
+            if r['from'].endswith('/'):   # 이 폴더 길이 대신하는 예전 길 (같은 목적 · 같은 안 경로) 은 뺌
+                for x in [x for x in S['paths'] + S['paths2'] if x['kind'] == r['kind'] and x['from'] != r['from'] and x['from'].startswith(r['from'])]:
+                    rel = x['from'][len(r['from']):]
+                    if (r.get('to') or '') + rel != (x.get('to') or x['from']):
+                        raise RuntimeError('예전 길과 안 경로가 달라서 안 바꿈')
+                    (S['paths'] if x in S['paths'] else S['paths2']).remove(x)
             cur = next((x for x in S['paths'] + S['paths2'] if x['from'] == r['from']), None)
             if cur:
                 cur.clear()
                 cur.update(r)
             else:
                 S['paths2'].append(dict(r))
-            files = [os.path.join(rt, f).replace(os.sep, '/') for rt, _, fs in os.walk(r['from']) for f in fs] if r['from'].endswith('/') else [r['from']]
             for fp in files:
                 if fp.lower().endswith('.md'):
                     continue
@@ -390,21 +409,30 @@ def routes_off(keys):
                     eng.clone(OWNER, name, d)
                 if cur['from'].endswith('/'):
                     src = os.path.join(d, cur['to'])
+                    rels = []
                     for rt, dirs, fs in os.walk(src):
                         dirs[:] = [x for x in dirs if x != '.git']
-                        for fn in fs:
-                            rel = os.path.relpath(os.path.join(rt, fn), src).replace(os.sep, '/')
-                            if '/' in rel and (cur.get('splitFiles') or eng.split_for(cur, rel.split('/')[0] + '.json')):
-                                continue   # 조각 폴더 (바탕 파일에서 합침 · 방 정보 조각도 이 폴더 안에 있음)
-                            dst = os.path.join(cur['from'], rel)
-                            sp = eng.split_for(cur, rel)
-                            os.makedirs(os.path.dirname(dst), exist_ok=True)
-                            if sp and rel.endswith('.json'):
-                                with open(dst, 'wb') as f:
-                                    f.write(vault.seal_text(eng.stringify(_read_doc(vault, eng, os.path.join(src, rel), sp)).encode('utf-8')))
-                            else:
-                                shutil.copyfile(os.path.join(src, rel), dst)
-                            changed.append(dst)
+                        rels += [os.path.relpath(os.path.join(rt, fn), src).replace(os.sep, '/') for fn in fs]
+                    bases = set()   # 나눠 저장한 파일 (바탕) → 그 이름 폴더 안은 조각
+                    for rel in rels:
+                        if rel.endswith('.json') and eng.split_for(cur, rel):
+                            try:
+                                for k in (vault._read_file_json(os.path.join(src, rel)).get('_split') or {}):
+                                    bases.add(rel[:-5] + '/' + k + '/')   # 조각 자리: <파일>/<칸>/<이름>.json
+                            except Exception:
+                                pass
+                    for rel in rels:
+                        if any(rel.startswith(x) for x in bases) or rel.lower().endswith('.md') or any(rel.startswith(s) for s in cur.get('skip') or []):
+                            continue   # 조각 (바탕 파일에서 합침) · 설명
+                        dst = os.path.join(cur['from'], rel)
+                        sp = eng.split_for(cur, rel)
+                        os.makedirs(os.path.dirname(dst), exist_ok=True)
+                        if sp and rel.endswith('.json'):
+                            with open(dst, 'wb') as f:
+                                f.write(vault.seal_text(eng.stringify(_read_doc(vault, eng, os.path.join(src, rel), sp)).encode('utf-8')))
+                        else:
+                            shutil.copyfile(os.path.join(src, rel), dst)
+                        changed.append(dst)
                 elif os.path.exists(os.path.join(d, cur['to'])):
                     obj = _read_doc(vault, eng, os.path.join(d, cur['to']), eng.split_for(cur, ''))
                     with open(cur['from'], 'wb') as f:
@@ -445,7 +473,7 @@ def check():
     for x in allp:
         if x.get('on') is False:
             continue
-        files = [os.path.join(rt, f) for rt, _, ff in os.walk(x['from']) for f in ff if not f.lower().endswith('.md')] if x['from'].endswith('/') else [x['from']]
+        files = [os.path.join(rt, f) for rt, _, ff in os.walk(x['from']) for f in ff if not _left(S, eng, x, os.path.join(rt, f)[len(x['from']):])] if x['from'].endswith('/') else [x['from']]
         for f in files:
             if not os.path.isfile(f):
                 continue

@@ -425,6 +425,50 @@ def cmd_localize():
     print(f'옮긴 이미지 {len(done)}개 · 고친 파일 {files}개 · 못 받은 이미지 {len(fail)}개')
 
 
+def cmd_localize_data():
+    """데이터 저장소(data/stores.json 길)로 옮긴 글 · 케덕 · OOC 도 외부 이미지 링크 → bang data/images (localize 와 같음)
+    받아 둔 _data/<이름>/ 에서 고치고 · 올리기는 data-push"""
+    if not _stores():
+        print('길 없음 · 건너뜀')
+        return
+    need_key()
+    eng = _engine()
+    eng.cmd_pull()
+    os.makedirs(os.path.join(ROOT, 'data', 'images'), exist_ok=True)
+    done, fail, files = {}, set(), 0
+    for name in sorted(os.listdir(DATA_DIR)) if os.path.isdir(DATA_DIR) else []:
+        top = os.path.join(DATA_DIR, name)
+        for rt, dirs, fs in os.walk(top):
+            dirs[:] = [d for d in dirs if d != '.git']
+            for fn in fs:
+                if fn.lower().endswith('.md') or not fn.lower().endswith(TEXT_EXT):
+                    continue
+                p = os.path.join(rt, fn)
+                raw = open(p, 'rb').read()
+                if not is_sealed(raw[:8]):
+                    continue
+                text = open_bytes(raw).decode('utf-8')
+                urls = [u for u in set(URL_RE.findall(text)) if is_image_url(u)]
+                if not urls:
+                    continue
+                changed = text
+                for u in sorted(urls, key=len, reverse=True):
+                    if u not in done and u not in fail:
+                        try:
+                            img, ext = clean_image(download(u.replace('&amp;', '&')))
+                            iname = 'data/images/%s.%s' % (secrets.token_hex(10), ext)
+                            open(os.path.join(ROOT, iname), 'wb').write(seal_bin(img))
+                            done[u] = iname
+                        except Exception:
+                            fail.add(u)
+                    if u in done:
+                        changed = changed.replace(u, done[u])
+                if changed != text:
+                    open(p, 'wb').write(seal_text(changed.encode('utf-8')))
+                    files += 1
+    print(f'데이터 저장소: 옮긴 이미지 {len(done)}개 · 고친 파일 {files}개 · 못 받은 이미지 {len(fail)}개')
+
+
 def cmd_check():
     if not enabled():
         sys.exit('vault.json 이 없어요 (사이트에서 잠금 설정을 먼저)')
@@ -482,6 +526,8 @@ if __name__ == '__main__':
             cmd_check()
         elif a[:1] == ['localize']:
             cmd_localize()
+        elif a[:1] == ['localize-data']:
+            cmd_localize_data()
         elif a[:1] == ['encrypt-all']:
             cmd_encrypt_all()
         elif a[:1] == ['verify-all']:

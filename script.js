@@ -72,6 +72,9 @@
     var FRESH = {};   // 방금 저장한 것 (GitHub Pages 가 새로 올라오기 전까지 이걸 보여 줌)
     async function loadText(path) {
         if (FRESH[path] != null) return FRESH[path];
+        // 데이터 저장소로 옮긴 파일 (data/stores.json 길 · 글 본문 · posts.json) 은 거기서
+        var R0 = window.ghdb && window.ghdb.repo && window.ghdb.repo();
+        if (R0 && R0.routedText) { var t = await R0.routedText(path); if (t != null) return t; if (t === null) throw new Error(path + ' 404'); }
         return new TextDecoder().decode(await loadBytes(path));
     }
     // 사진 주소: 저장소 안(data/)이면 잠금 켜졌을 때 풀어서 blob 주소로 (원래 파일 이름·주소가 화면에 안 남음)

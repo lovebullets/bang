@@ -115,7 +115,7 @@ def where_in(S, k, f):
 
 def route_in(S, path):
     """옛 경로 → (kind, 데이터 저장소 안 경로) · 길 바꿀 것 없으면 None (store.js routeIn 과 같음)"""
-    for r in (S or {}).get('routes') or []:
+    for r in (S or {}).get('paths') or []:
         if r.get('on') is False:
             continue
         frm = r['from']
@@ -311,7 +311,7 @@ DATA = os.path.join(CODE, '_data')
 
 
 def routed_repos(st):
-    ks = sorted({r['kind'] for r in st.S.get('routes') or [] if r.get('on') is not False})
+    ks = sorted({r['kind'] for r in st.S.get('paths') or [] if r.get('on') is not False})
     return [st.name(k) for k in ks]
 
 

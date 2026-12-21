@@ -905,8 +905,8 @@ async function render() {
     if (st.legacy) st.data.turns.forEach((t, i) => tno.set(String(t.id), i + 1));
     else { let base = 0; Object.keys(st.data.months || {}).sort().forEach(m => { const ts = st.mt[m]; if (ts) ts.slice().sort((a, b) => tKey(a) < tKey(b) ? -1 : 1).forEach((t, i) => tno.set(String(t.id), base + i + 1)); base += ts ? ts.length : ((st.data.months[m] || {}).count || 0); }); }
     const noB = t => tno.has(String(t.id)) ? `<button class="cv-tno" data-act="tno" data-v="${esc(t.id)}" aria-label="${tno.get(String(t.id))}번째 턴 · 원문 복사">#${tno.get(String(t.id))}</button>` : '';
-    const tools = (t, hasA) => `<button class="cv-plc cv-plq" data-act="plain-t" data-v="${esc(t.id)}" aria-label="따옴표 없는 줄 대사로 바꾸기 (이 턴 · 그 날 · 그 달 · 에피소드)">${IC_Q}</button>`
-        + `<button class="cv-plc cv-plq" data-act="plain-r" data-v="${esc(t.id)}" aria-label="대사로 바꾼 줄 따옴표 빼기 (이 턴 · 그 날 · 그 달 · 에피소드)">${IC_Q}${IC_UNDO}</button>`
+    const tools = (t, hasA) => `<button class="cv-plc cv-plq" data-act="plain-t" data-v="${esc(t.id)}" aria-label="이 턴 따옴표 없는 줄 대사로 바꾸기">${IC_Q}</button>`
+        + `<button class="cv-plc cv-plq" data-act="plain-r" data-v="${esc(t.id)}" aria-label="이 턴 대사로 바꾼 줄 따옴표 빼기">${IC_Q}${IC_UNDO}</button>`
         + (plainLast(t.id) ? `<button class="cv-plc cv-plx" data-act="plain-undo" aria-label="방금 대사로 바꾼 것 취소">${IC_UNDO}취소</button>` : '')
         + (BAR.mem ? `<button class="cv-ic cv-tmem${tmemOn(t.id) ? ' on' : ''}" data-act="tmem" data-v="${esc(t.id)}" aria-label="이 턴 시온 기억에">${SVG.mem}</button>` : '')
         + `<button class="cv-ic cv-heart${hearts[t.id] ? ' on' : ''}" data-act="heart" data-v="${esc(t.id)}" aria-label="하트">${SVG.heart}</button>`
@@ -998,19 +998,21 @@ const toTalk = s => s.split('\n').map(l => plainLine(l) ? setRole(l, 'talk', tru
 const IC_Q = '<svg class="q" viewBox="0 0 24 24"><path d="M10 6H6a2 2 0 0 0-2 2v5h4v.5A3.5 3.5 0 0 1 4.5 17v2A5.5 5.5 0 0 0 10 13.5V6zM20 6h-4a2 2 0 0 0-2 2v5h4v.5a3.5 3.5 0 0 1-3.5 3.5v2a5.5 5.5 0 0 0 5.5-5.5V6z"/></svg>';
 // 거꾸로: 대사로 바꿨던 줄(원본엔 따옴표 없던 줄)만 따옴표 뺌 · 원래 따옴표 있던 대사는 그대로
 const fromTalk = (s, o) => { const org = new Set(clean(o).split('\n').filter(plainLine).map(l => l.trim())); return s.split('\n').map(l => { if (!l.trim() || msgOf(l) != null) return l; const u = setRole(l, 'talk', false); return u !== l && org.has(u.trim()) && setRole(u, 'talk', true) === l ? u : l; }).join('\n'); };
-async function plainConv(tid, btn, back) {
+// one: 턴 머리 아이콘 = 그 턴에 바로 (안 묻고) · ids: 드래그로 여러 턴 고르면 '선택 범위 · n턴' 도 고를 수 있음
+async function plainConv(tid, btn, back, one, ids) {
     if (String(tid) === 'post') return note('글에선 줄을 누르고 대사 버튼을 써요');
     if (st.editing || (st.styling && st.dirty.size)) return note('고친 것 먼저 ✓ 저장하고 눌러요');
     if (st.styling) endStyle();
     let t = st.data.turns.find(x => String(x.id) === String(tid)); if (!t) return;
     const d = st.sdMap.get(String(t.id)) || '', eps = (st.data.eps || []).concat(memEps()).filter(e => e.n && tKey(t) >= e.k1 && tKey(t) <= e.k2);
-    const scope = await ask({ title: back ? '대사 → 따옴표 없는 줄 (거꾸로)' : '따옴표 없는 줄 → 대사', msg: '어디까지 바꿀까요? (원본은 그대로 · 되돌리기 됨)', choices: [['t', '이 턴']].concat(d && d !== '날짜 없음' ? [['d', '그 날'], ['m', '그 달']] : [], eps.map(e => ['e' + e.id, '에피소드 · ' + e.title])) });
+    const sel = ids && ids.length > 1 ? new Set(ids.map(String)) : null;
+    const scope = one ? 't' : await ask({ title: back ? '대사 → 따옴표 없는 줄 (거꾸로)' : '따옴표 없는 줄 → 대사', msg: '어디까지 바꿀까요? (원본은 그대로 · 되돌리기 됨)', choices: (sel ? [['s', `선택 범위 · ${sel.size}턴`]] : []).concat([['t', '이 턴']], d && d !== '날짜 없음' ? [['d', '그 날'], ['m', '그 달']] : [], eps.map(e => ['e' + e.id, '에피소드 · ' + e.title])) });
     if (!scope) return;
     const ep = scope[0] === 'e' && eps.find(e => 'e' + e.id === scope);
     if (ep && moreMonths().length) await work(btn, '불러오는 중…', async () => { await loadAll(); await render(); });
     t = st.data.turns.find(x => String(x.id) === String(tid)) || t;
     const dOf = x => st.sdMap.get(String(x.id)) || '';
-    const ts = st.data.turns.filter(x => scope === 't' ? x === t : scope === 'd' ? dOf(x) === d : scope === 'm' ? dOf(x).slice(0, 7) === d.slice(0, 7) : ep && tKey(x) >= ep.k1 && tKey(x) <= ep.k2);
+    const ts = st.data.turns.filter(x => scope === 's' ? sel.has(String(x.id)) : scope === 't' ? x === t : scope === 'd' ? dOf(x) === d : scope === 'm' ? dOf(x).slice(0, 7) === d.slice(0, 7) : ep && tKey(x) >= ep.k1 && tKey(x) <= ep.k2);
     const ch = [], old = [];
     ts.forEach(x => { const v = view(x); ['q', 'a'].forEach(part => { const s = v[part]; if (!s || s.trim() === '...') return; const nv = back ? fromTalk(s, textOf(x.data)[part] || '') : toTalk(s); if (nv !== s) { ch.push({ id: String(x.id), part, val: nv }); old.push({ id: String(x.id), part, val: s }); } }); });
     if (!ch.length) return note(back ? '되돌릴 줄이 없어요 (대사로 바꾼 줄 없음)' : '바꿀 줄이 없어요 (따옴표 없는 줄 없음)');
@@ -1901,14 +1903,17 @@ function memSelWatch() {
     const an = s.anchorNode && (s.anchorNode.nodeType === 1 ? s.anchorNode : s.anchorNode.parentElement);
     const sec = BAR.mem && an && an.closest && an.closest('.cv-mems [data-sec]');
     if (sec && st.cm) { memSel = { text: t, sec: sec.dataset.sec, d: sec.dataset.d || '' }; st.tsel = null; return popShow('mem'); }
-    const x = an && an.closest && an.closest('.cv-t .cv-x');
+    const r0 = s.rangeCount && s.getRangeAt(0), sn = r0 && (r0.startContainer.nodeType === 1 ? r0.startContainer : r0.startContainer.parentElement);
+    const x = (sn && sn.closest && sn.closest('.cv-t .cv-x')) || (an && an.closest && an.closest('.cv-t .cv-x'));   // 위로 끌어도 시작 턴 기준
     if (x && st.room) {
-        const r = s.getRangeAt(0), key = xKey(x), raw = rawKey(key);
+        const r = r0, key = xKey(x), raw = rawKey(key);
         let a = rawPoint(r.startContainer, r.startOffset), b = x.contains(r.endContainer) ? rawPoint(r.endContainer, r.endOffset) : raw.length;
         if (a == null || b == null || b <= a) return;
         while (a < b && /\s/.test(raw[a])) a++;
         while (b > a && /\s/.test(raw[b - 1])) b--;
-        st.tsel = { key, a, b, vis: t };
+        // 여러 턴에 걸쳐 드래그하면 걸친 턴들 (따옴표 버튼 '선택 범위')
+        const ids = x.contains(r.endContainer) ? [] : [...new Set([...root.querySelectorAll('.cv-t[data-tid]')].filter(el => r.intersectsNode(el)).map(el => el.dataset.tid).filter(v => v && v !== 'post'))];
+        st.tsel = { key, a, b, vis: t, ids };
         return popShow('turn');
     }
 }
@@ -3411,11 +3416,10 @@ export function init(opt) {
         if (['mem', 'mem-undo', 'ltm-go', 'had-go', 'ltm-edit', 'had-edit', 'ltm-cancel', 'ltm-save', 'had-save', 'ltm-hide', 'ltm-unhide', 'mem-del'].includes(a)) { e.preventDefault(); return memAct(a, b); }
         if (a === 'tno') { const t = st.data.turns.find(x => String(x.id) === b.dataset.v); if (!t) return; const no = (b.dataset.lbl || b.textContent).replace(/\D/g, ''), ok = await copy(JSON.stringify({ id: t.id, at: t.at, edit: t.edit, data: t.data }, null, 1)); flashBtn(b, ok); return note(ok ? `${no}번째 턴 원문 복사했어요 · Claude 한테 붙여넣기` : '복사가 안 됐어요'); }
         if (a === 'heart') { const id = b.dataset.v; return work(b, '저장 중…', async () => { await toggleHeart(id); popRec('하트', () => toggleHeart(id), () => toggleHeart(id)); }); }
-        if (a === 'plain-t') return plainConv(b.dataset.v, b);
+        if (a === 'plain-t') return plainConv(b.dataset.v, b, 0, 1);
         if (a === 'plain-undo') return plainUndo(b);
-        if (a === 'plain-r') return plainConv(b.dataset.v, b, 1);
-        if (a === 'tplain') { const x = st.tsel || st.sl; if (!x) return note('턴 안의 글을 고르거나 줄을 눌러요'); popDone && st.tsel && popDone(); return plainConv(x.key.split('|')[0], b); }
-        if (a === 'tplainx') { const x = st.tsel || st.sl; if (!x) return note('턴 안의 글을 고르거나 줄을 눌러요'); popDone && st.tsel && popDone(); return plainConv(x.key.split('|')[0], b, 1); }
+        if (a === 'plain-r') return plainConv(b.dataset.v, b, 1, 1);
+        if (a === 'tplain' || a === 'tplainx') { const x = st.tsel || st.sl; if (!x) return note('턴 안의 글을 고르거나 줄을 눌러요'); const ids = st.tsel && st.tsel.ids; popDone && st.tsel && popDone(); return plainConv(x.key.split('|')[0], b, a === 'tplainx' ? 1 : 0, 0, ids); }
         if (a === 'dup') return dupClean();
         if (a === 'pane') {
             st.pane = st.pane === b.dataset.v ? null : (b.dataset.v || null); st.copyBox = null;

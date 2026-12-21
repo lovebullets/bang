@@ -281,15 +281,15 @@
         if (d.media && !(d.media.files || []).length) delete d.media;
         return d;
     }
-    function packet() {
+    function packet(list) {
         return {
             type: 'cvd-data', v: 1, uuid: S.uuid, url: location.href, mode: MODE, want: learned() ? 0 : 1,
             charName: opts.charName.trim() || S.charName, userName: opts.userName.trim() || S.userName,
             memo: (function () { var m = root.querySelector('#memo'), v = m ? m.value.trim() : ''; try { if (v && S.uuid) localStorage.setItem('cvd_room_' + S.uuid, v); } catch (e) {} return v; })(),   // 채팅방 이름 (드림홈 카드 제목 · 이 방은 다음에 자동으로 채움)
             grabbed_at: new Date().toISOString(),
             // 상태창 틀(HTML 2만 자 · 매 턴 같음)은 턴마다 넣지 않고 가장 최근 것 하나만 따로 · 상태창 값은 턴에 그대로
-            widget: S.chats.reduce(function (w, c) { var d = c.content && c.content.data; return d && d.player_widget_template ? { template: d.player_widget_template, labels: d.player_widget_template_labels || null } : w; }, null),
-            turns: S.chats.map(function (c) {
+            widget: list.reduce(function (w, c) { var d = c.content && c.content.data; return d && d.player_widget_template ? { template: d.player_widget_template, labels: d.player_widget_template_labels || null } : w; }, null),
+            turns: list.map(function (c) {
                 var d = c.content && c.content.data;
                 var up = c.updated_at || (c.content && c.content.updated_at) || '';
                 return up ? { id: c.id, at: timeOf(c), up: up, data: slim(d) } : { id: c.id, at: timeOf(c), data: slim(d) };
@@ -298,7 +298,13 @@
     }
     function send() {
         if (!S.chats.length) { unbusy(); say(MODE === 'new' ? '보낼 새 턴이 없어요 · 이미 다 ' + NAME + '에 있어요' : ''); return; }
-        var pk = packet(), done = false, tries = 0, sent = 0, heard = 0, tick = 0, lastSend = 0;
+        // 중복은 맨 처음에 (북마크 1 · 2 · 3 같이): 이 기기에서 이 사이트에 보낸 적 있는 글(지문 = 내 말 + 답)은 빼고 보냄
+        // 케덕에서 고치거나 다시 뽑은 턴은 글이 달라서 그대로 감 · 사이트도 받은 뒤 한 번 더 견줘서 바뀐 게 없으면 아무것도 안 씀
+        var force = S.force; S.force = false;
+        var list = force ? S.chats : S.chats.filter(function (c) { var g = sigOf(c); return !(g && SENT.has(g)); }), skip = S.chats.length - list.length;
+        var skipTxt = skip ? ' · 이미 보낸 ' + skip + '턴은 뺐어요' : '';
+        if (!list.length) { unbusy(); $('msg').innerHTML = esc('보낼 새 턴이 없어요 · ' + skip + '턴 다 이미 ' + NAME + '에 보냈어요') + '<br><button class="m" data-a="force">그래도 다시 보내기</button>'; return; }
+        var pk = packet(list), done = false, tries = 0, sent = 0, heard = 0, tick = 0, lastSend = 0;
         pk.rid = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);   // 이번 보내기 번호: 사이트가 같은 걸 두 번 저장하지 않게 · 중간에 사라지면 다시 보냄
         var w = window.open(HOME, WIN);
         if (!w) { unbusy(); say('새 창이 막혔어요. 다시 눌러 주세요.'); return; }
@@ -308,9 +314,9 @@
             var d = e.data; if (d.rid && d.rid !== pk.rid) return;
             heard = Date.now();
             // ready = 사이트가 이번 것을 모름 (처음 · 또는 잠금 풀리기 전에 보낸 게 사라짐) → 보냄 (사이트는 rid 로 한 번만 저장)
-            if (d.type === 'cvd-ready' && Date.now() - lastSend > 3000) { lastSend = Date.now(); e.source.postMessage(pk, e.origin); say(NAME + '에 보내는 중…' + (sent++ ? ' (다시 보냄)' : '') + ' 저장될 때까지 기다려 주세요'); bar(0.05); }
+            if (d.type === 'cvd-ready' && Date.now() - lastSend > 3000) { lastSend = Date.now(); e.source.postMessage(pk, e.origin); say(NAME + '에 ' + list.length + '턴 보내는 중…' + (sent++ ? ' (다시 보냄)' : '') + skipTxt + ' · 저장될 때까지 기다려 주세요'); bar(0.05); }
             if (d.type === 'cvd-progress') { tries = 0; say(d.msg); if (d.p != null) bar(d.p); }
-            if (d.type === 'cvd-saved') { done = true; cleanup(); bar(1); remember(S.chats.concat((d.known || []).map(function (g) { return { sig: g }; }))); if (d.known) learned(1); say(NAME + '에 저장했어요 · 새로 ' + d.added + '턴' + (d.changed ? ' · 바뀐 ' + d.changed + '턴' : '') + ' · 중복 ' + d.same + '턴' + (d.ext ? ' · 메인 · 다른 방과 겹쳐서 뺀 ' + d.ext + '턴' : '') + (d.dup ? ' · 글이 같은 ' + d.dup + '턴은 하나로' : '')); }
+            if (d.type === 'cvd-saved') { done = true; cleanup(); bar(1); remember(S.chats.concat((d.known || []).map(function (g) { return { sig: g }; }))); if (d.known) learned(1); say(NAME + (d.none ? '에 이미 다 있어요 · 아무것도 안 썼어요' : '에 저장했어요 · 새로 ' + d.added + '턴' + (d.changed ? ' · 바뀐 ' + d.changed + '턴' : '')) + ' · 중복 ' + d.same + '턴' + (d.ext ? ' · 메인 · 다른 방과 겹쳐서 뺀 ' + d.ext + '턴' : '') + (d.dup ? ' · 글이 같은 ' + d.dup + '턴은 하나로' : '') + skipTxt); }
             if (d.type === 'cvd-error') { done = true; cleanup(); bar(-1); say('저장 실패: ' + d.msg); }
         }
         function hello() { SITES.forEach(function (o) { try { w.postMessage({ type: 'cvd-hello', rid: pk.rid }, o); } catch (e) {} }); }   // 어느 주소로 열렸든
@@ -423,7 +429,7 @@
         var a = b.dataset.a;
         if (a === 'x') return host.remove();
         if (S.busy && a !== 'fold' && a !== 'unfold') return say('앞에 누른 게 아직 처리 중이에요 · 잠깐만요');
-        var long = a === 'n' || a === 'more' || a === 'less' || a === 'send' || a === 'copy' || a === 'file' || a === 'pk' || a === 'probe';
+        var long = a === 'n' || a === 'more' || a === 'less' || a === 'send' || a === 'force' || a === 'copy' || a === 'file' || a === 'pk' || a === 'probe';
         if (long) { S.busy = true; S.busyBtn = b; b.classList.add('busy'); $('w').classList.add('busy'); }
         try {
             if (a === 'fold' || a === 'unfold') { var f = a === 'fold'; $('w').classList.toggle('fold', f); try { localStorage.setItem('cvd_grab_fold', f ? '1' : ''); } catch (er) {} return; }
@@ -435,9 +441,10 @@
             if (a === 'copy') say((await copyText(transcript())) ? '복사했어요 · ' + S.chats.length + '턴' : '복사가 안 됐어요');
             if (a === 'file') await exportFile();
             if (a === 'send') send();
+            if (a === 'force') { S.force = true; send(); }   // 이미 보낸 것도 전부 (사이트에서 지웠을 때 등)
             if (a === 'probe') say((await copyText(probe())) ? '구조를 복사했어요 · Claude 한테 붙여넣어 주세요' : '복사가 안 됐어요');
         } catch (err) { say('오류: ' + (err && err.message || err)); }
-        finally { if (long && a !== 'send') unbusy(); }   // 드림홈 보내기는 저장이 끝날 때까지
+        finally { if (long && a !== 'send' && a !== 'force') unbusy(); }   // 드림홈 보내기는 저장이 끝날 때까지
     });
     function unbusy() { S.busy = false; if (S.busyBtn) S.busyBtn.classList.remove('busy'); S.busyBtn = null; $('w').classList.remove('busy'); }
     load().catch(function (err) { $('st').textContent = err.message || String(err); say(''); });

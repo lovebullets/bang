@@ -278,7 +278,7 @@ async function saveIn(pk, onProg) {
         const ext = await extSigs(uuid, subProg(onProg, .04, .15));
         const keep = inc.filter(t => { const h = hOf(t); if (h && ext.has(h)) { extN++; return false; } return true; });
         inc.length = 0; inc.push(...keep);
-        if (!inc.length && !old) return { added: 0, changed: 0, same: 0, dup: dupN, ext: extN };
+        if (!inc.length && !old) return { added: 0, changed: 0, same: 0, dup: dupN, ext: extN, none: 1 };
     }
     const mSig = {}, mDup = {}, keptM = {};   // 달 파일 사이 중복 (오래된 달 것 남김 · 커밋 다시 해도 같게 달마다 따로 셈)
     const legacy = old && Array.isArray(old.turns) ? old.turns : [];
@@ -287,6 +287,27 @@ async function saveIn(pk, onProg) {
     legacy.forEach(t => add(monthOf(t), 'legacy', Object.assign({}, t, { data: slim(t.data) })));
     inc.forEach(t => add(monthOf(t), 'inc', t));
     const sums = {};
+    // 먼저 견줘 보기 (쓰기 전에): 이미 똑같이 있는 달은 아예 안 씀 — 잠근 파일은 내용이 같아도 다시 쓰면 새 파일이라 저장소만 커짐
+    // 같은 id 로 이미 있고 안 바뀐 턴 · 다른 id 인데 글이 똑같은 턴 → 중복 (달 하나라도 새 턴 · 바뀐 턴이 있으면 그 달만 씀)
+    let preDup = 0;
+    if (!legacy.length) {
+        const ms = Object.keys(byMonth).sort();
+        for (let i = 0; i < ms.length; i += 6) {
+            if (onProg) onProg(`이미 있는 턴과 견주는 중 ${Math.min(i + 6, ms.length)}/${ms.length}`, .15 * Math.min(i + 6, ms.length) / ms.length);
+            await Promise.all(ms.slice(i, i + 6).map(async m => {
+                const cur = await repo.readJSON(monthPath(uuid, m), null).catch(() => undefined);
+                if (!cur || !Array.isArray(cur.turns)) return;   // 새 달 · 못 읽음 → 예전처럼 씀
+                const ids = new Set(cur.turns.map(t => String(t.id))), have = new Set(cur.turns.map(sigOf).filter(Boolean));
+                const fresh = byMonth[m].inc.filter(t => { const g = sigOf(t); return ids.has(String(t.id)) || !(g && have.has(g)); });
+                const r = { added: 0, changed: 0, same: 0 };
+                mergeInto(JSON.parse(JSON.stringify(cur)), fresh, now, r);
+                if (r.added || r.changed) return;
+                preDup += byMonth[m].inc.length - fresh.length;
+                resM[m] = r; mSig[m] = have; keptM[m] = new Set(); delete byMonth[m];   // 이 달은 그대로 (뒤 달 중복 거르기엔 이 달 글도 셈)
+            }));
+        }
+    }
+    const touched = Object.keys(byMonth).length > 0;
     // 턴이 많으면 달 파일들을 나눠서 저장 (한 번에 1500턴 안팎) → 마지막에 방 파일 · 색인
     const batches = []; let bt = [], bn = 0;
     for (const m of Object.keys(byMonth).sort()) {
@@ -312,7 +333,14 @@ async function saveIn(pk, onProg) {
       if (onProg) onProg(batches.length > 1 ? `저장 중 ${bi + 1}/${batches.length} · ${batches[bi][0]}${batches[bi].length > 1 ? ' ~ ' + batches[bi][batches[bi].length - 1] : ''}` : `턴 저장 중… ${inc.length}턴`, .16 + .68 * bi / batches.length);
       await repo.commit('케덕 백업 ' + (pk.charName || uuid.slice(0, 8)) + (batches.length > 1 ? ` (${bi + 1}/${batches.length})` : ''), {}, j);
     }
-    if (onProg) onProg('방 정보 · 메모리 저장 중…', .86);
+    // 바뀐 달이 하나도 없고 방 이름 · 캐릭터도 그대로면 방 정보도 안 씀 (커밋 0개)
+    let metaSame = false;
+    if (!touched) {
+        const r0 = ((await repo.readJSON(IDX, { rooms: {} }).catch(() => null)) || {}).rooms || {};
+        const o = r0[uuid];
+        metaSame = !!o && !o.hide && (!pk.memo || o.memo === String(pk.memo).slice(0, 60)) && (!pk.charName || o.char === pk.charName);
+    }
+    if (onProg) onProg(metaSame ? '이미 다 있어요 · 아무것도 안 써요' : '방 정보 · 메모리 저장 중…', .86);
     const j = {};
     let total = {};
     j[roomPath(uuid)] = { fallback: null, mutate(cur) {
@@ -343,14 +371,15 @@ async function saveIn(pk, onProg) {
         cur.rooms[uuid] = [...new Set((cur.rooms[uuid] || []).concat(inc.map(hOf).filter(Boolean)))];
         return cur;
     } };
-    await repo.commit('케덕 백업 ' + (pk.charName || uuid.slice(0, 8)) + ' · 방 정보', {}, j);
+    if (!metaSame) await repo.commit('케덕 백업 ' + (pk.charName || uuid.slice(0, 8)) + ' · 방 정보', {}, j);
     const res = { added: 0, changed: 0, same: 0 };
+    if (!touched) res.none = 1;   // 쓴 턴 없음 (북마클릿 · 받는 카드에 '이미 다 있어요')
     Object.values(resM).forEach(r => { res.added += r.added; res.changed += r.changed; res.same += r.same; });
-    res.dup = dupN + Object.values(mDup).reduce((a, n) => a + n, 0);
+    res.dup = dupN + preDup + Object.values(mDup).reduce((a, n) => a + n, 0);
     res.ext = extN;
     // OOC 서랍: 새로 들어온 턴의 내 인풋 중 OOC: 지시 (ooc.js · 실패해도 백업은 그대로)
-    if (!HOST && onProg) onProg('OOC 서랍 정리 중…', .92);
-    if (!HOST) try { const o = await import(new URL('../ooc.js?v=' + ((window.BANG_V || {}).ooc || 1), import.meta.url).href); res.ooc = await o.addTurns(SRC ? 'w' : 'b', uuid, pk.memo || pk.charName || '', inc.filter(t => { const k = keptM[monthOf(t)]; return !k || k.has(String(t.id)); })); } catch (er) { console.warn('[ooc]', er); }
+    if (!HOST && touched && onProg) onProg('OOC 서랍 정리 중…', .92);
+    if (!HOST && touched) try { const o = await import(new URL('../ooc.js?v=' + ((window.BANG_V || {}).ooc || 1), import.meta.url).href); res.ooc = await o.addTurns(SRC ? 'w' : 'b', uuid, pk.memo || pk.charName || '', inc.filter(t => { const k = keptM[monthOf(t)]; return !k || k.has(String(t.id)); })); } catch (er) { console.warn('[ooc]', er); }
     window.dispatchEvent(new Event('bang-cave'));   // 사이드바 미분류 수
     return res;
 }
@@ -422,8 +451,8 @@ function listen() {
             if (e.data.want || e.data.mode === 'new') try { r.known = await knownOf(pk.uuid, subProg(prog, .93, .99)); } catch (er) {}   // 북마클릿 3: 이 방 이미 있는 턴 지문
             job.res = r; job.p = 1;
             tell(job);
-            const sum = `새로 ${r.added}턴${r.changed ? ` · 바뀐 ${r.changed}턴` : ''} · 중복 ${r.same}턴${r.dup ? ` · 글이 같은 ${r.dup}턴은 하나로` : ''}${r.ext ? ` · 메인 · 다른 방과 겹쳐서 뺀 ${r.ext}턴` : ''}${r.ooc ? ` · OOC 서랍에 ${r.ooc}개` : ''}`;
-            note('저장했어요 · ' + sum); card.done('저장했어요', sum);
+            const sum = (r.none ? '아무것도 안 썼어요 · ' : '') + `새로 ${r.added}턴${r.changed ? ` · 바뀐 ${r.changed}턴` : ''} · 중복 ${r.same}턴${r.dup ? ` · 글이 같은 ${r.dup}턴은 하나로` : ''}${r.ext ? ` · 메인 · 다른 방과 겹쳐서 뺀 ${r.ext}턴` : ''}${r.ooc ? ` · OOC 서랍에 ${r.ooc}개` : ''}`;
+            note((r.none ? '이미 다 있어요 · ' : '저장했어요 · ') + sum); card.done(r.none ? '이미 다 있어요' : '저장했어요', sum);
             if (!SRC && !FIX && !HOST) location.hash = 'inbox/' + pk.uuid;   // 받은 방 → 미분류함에서 바로 묶기
             else { st.room = pk.uuid; st.data = null; render(); }
         } catch (er) {

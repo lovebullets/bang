@@ -156,34 +156,34 @@
         var n = S.pool.length; poolPut(S.page);
         if (S.pool.length === n) S.page.has_next = false;   // 새 턴이 하나도 안 늘면 끝 (같은 묶음만 계속 와서 멈추지 않던 것)
     }
-    async function fillN(n) {   // 최근 n턴
-        while (S.pool.length < n && S.page.has_next && S.page.chats.length) { say('최근 ' + n + '턴 받는 중… ' + S.pool.length + '턴'); await older(); }
+    // 북마크 1 · 2 · 3 공통: 위(옛날)로 더 읽는 고리 하나 — 모드마다 '언제 멈출지(enough)' · 보일 말(label)만 다름
+    // 끝(has_next 없음) · 빈 묶음 · 2만 턴 · 새 턴 안 늘어남(older) 이면 어느 모드든 멈춤
+    async function readOlder(enough, label) {
+        while (!enough() && S.page.has_next && S.page.chats.length && S.pool.length < 20000) { say(label()); await older(); }
+    }
+    async function fillN(n) {   // 1: 최근 n턴
+        await readOlder(function () { return S.pool.length >= n; }, function () { return '최근 ' + n + '턴 받는 중… ' + S.pool.length + '턴'; });
         S.chats = S.pool.slice(0, n).reverse();
         S.how = '최근 ' + S.chats.length + '턴';
         S.end = !S.page.has_next && S.pool.length <= n;
     }
-    // 새 턴만: 최근부터 읽다가 보낸 적 있는 글이 STOP_RUN 턴 연속이면 멈춤 (그 위는 이미 드림홈에 있음)
+    // 3: 새 턴만 — 최근부터 읽다가 보낸 적 있는 글이 STOP_RUN 턴 연속이면 멈춤 (그 위는 이미 사이트에 있음)
     async function fillNew() {
         var run = 0, i = 0, stop = false, out = [];
         if (!learned()) say('이 방은 이 기기에서 아직 기억이 없어요 · 이번만 끝까지 읽어요');
-        for (;;) {
-            for (; i < S.pool.length; i++) {
+        await readOlder(function () {
+            for (; i < S.pool.length && !stop; i++) {
                 var c = S.pool[i], g = sigOf(c);
-                if (g && SENT.has(g)) { if (++run >= STOP_RUN) { stop = true; break; } }
+                if (g && SENT.has(g)) { if (++run >= STOP_RUN) stop = true; }
                 else { run = 0; out.push(c); }
             }
-            if (stop || !S.page.has_next || !S.page.chats.length || S.pool.length >= 20000) break;
-            say('새 턴 찾는 중… ' + out.length + '턴 (읽은 ' + S.pool.length + ')');
-            await older();
-        }
+            return stop;
+        }, function () { return '새 턴 찾는 중… ' + out.length + '턴 (읽은 ' + S.pool.length + ')'; });
         S.chats = out.reverse();
         S.how = stop ? '새 턴만 (보낸 적 있는 데서 멈춤)' : '새 턴만 (끝까지 읽음)'; S.end = true;
     }
-    async function fillAll() {
-        while (S.page.has_next && S.page.chats.length && S.pool.length < 20000) {
-            say('전부 받는 중… ' + S.pool.length + '턴');
-            await older();
-        }
+    async function fillAll() {   // 2: 대화 전부
+        await readOlder(function () { return false; }, function () { return '전부 받는 중… ' + S.pool.length + '턴'; });
         S.chats = S.pool.slice().reverse();   // 오래된 순
         S.how = '대화 전부'; S.end = true;
     }

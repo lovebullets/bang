@@ -225,7 +225,7 @@ async function mainSigs(onProg) {
     MAING = g;
     return (MAINS = new Set(h));
 }
-/* 북마클릿 3 (새 턴만) 이 '이미 있는 턴'을 알게: 저장 뒤 이 방 턴 전부 (드림홈은 + 메인) 의 지문을 북마클릿 해시(grab.js hash)로 돌려줌
+/* (예전 북마클릿 3 · pk.kh 없을 때만) '이미 있는 턴'을 알게: 저장 뒤 이 방 턴 전부 (드림홈은 + 메인) 의 지문을 북마클릿 해시(grab.js hash)로 돌려줌
    → 케덕 이 기기 localStorage 에만 기억 (저장소엔 아무것도 더 안 씀) */
 function gsh(str) { let h1 = 0x811c9dc5, h2 = 5381; for (let i = 0; i < str.length; i++) { const c = str.charCodeAt(i); h1 = Math.imul(h1 ^ c, 16777619); h2 = (Math.imul(h2, 33) + c) | 0; } return (h1 >>> 0).toString(36) + (h2 >>> 0).toString(36); }
 const gOf = t => { const g = sigOf(t); return g ? gsh(g) : ''; };
@@ -246,6 +246,25 @@ async function knownOf(uuid, onProg) {
         if (!MAING) { MAINS = null; await mainSigs(onProg).catch(() => {}); }
         (MAING || []).forEach(g => out.add(g));
     }
+    return [...out];
+}
+/* 북마크 3 (새 턴만) 이 보내기 전에 묻는 '이미 있는 턴' — 방(uuid)이 아니라 글 지문(hsh)으로:
+   이 방(분기면 묶일 방) 턴 전부 + 드림홈은 메인 방 · 다른 방(sigs.json) 전부 → 처음 보는 분기 방 · 메인방도 이미 있는 데서 멈춤
+   북마클릿은 같은 hsh 로 견줌 (grab.js hsh) · 저장소엔 아무것도 안 씀 */
+async function knownH(d, onProg) {
+    if (!UUID.test(d.uuid || '')) throw new Error('케덕 방 정보가 없어요');
+    const to = (await branchOf({ uuid: d.uuid, charName: d.charName || '' }, true)).uuid;
+    const repo = await R(), out = new Set();
+    const room = (await repo.readJSON(roomPath(to), {}).catch(() => ({}))) || {};
+    let turns = Array.isArray(room.turns) ? room.turns : [];
+    const ms = Object.keys(room.months || {});
+    for (let i = 0; i < ms.length; i += 6) {
+        if (onProg) onProg(`이미 있는 턴 확인 중 ${Math.min(i + 6, ms.length)}/${ms.length}`);
+        const ds = await Promise.all(ms.slice(i, i + 6).map(m => repo.readJSON(monthPath(to, m), { turns: [] }).catch(() => null)));
+        ds.forEach(x => { turns = turns.concat((x && x.turns) || []); });
+    }
+    turns.forEach(t => { const h = hOf(t); if (h) out.add(h); });
+    if (!SRC && !HOST) { MAINS = null; (await extSigs(to, onProg)).forEach(h => out.add(h)); }   // 메인 잠겨 있으면 여기서 막힘 (저장도 어차피 못 함)
     return [...out];
 }
 async function extSigs(uuid, onProg) {
@@ -388,7 +407,7 @@ async function saveIn(pk, onProg) {
    처음 보는 방이면 기존 방에 합칠지 물어봄 → 색인 alias {갈래 uuid: 합칠 방} · 같은 글은 저장할 때 하나로 */
 // 분기 방(케덕 uuid 가 달라도) → 같은 캐릭터 메인 방 하나로 자동 합침 (같은 글은 저장할 때 하나로 · 분기 정리는 드림홈에서)
 const BANG_SPLIT = !HOST;   // white: 분기 방은 메인 방으로 자동 합침 (예전 그대로)
-async function branchOf(pk) {
+async function branchOf(pk, dry) {   // dry = 묶을 방만 찾고 색인엔 안 씀 (북마크 3 '이미 있는 턴' 물어볼 때)
     const idx = await (await R()).readJSON(IDX, { rooms: {} }).catch(() => ({ rooms: {} }));
     const rooms = idx.rooms || {};
     let to = (idx.alias || {})[pk.uuid];
@@ -398,7 +417,7 @@ async function branchOf(pk) {
         const same = list.filter(([, r]) => r.char && pk.charName && r.char === pk.charName), cand = (same.length ? same : list.filter(([, r]) => !r.char || !pk.charName))[0];
         if (cand) {
             to = cand[0];
-            await saveIdx(cur => { cur.alias = Object.assign({}, cur.alias || {}, { [pk.uuid]: to }); return cur; }, '케덕 백업: 분기 방 → 메인 방');
+            if (!dry) await saveIdx(cur => { cur.alias = Object.assign({}, cur.alias || {}, { [pk.uuid]: to }); return cur; }, '케덕 백업: 분기 방 → 메인 방');
         }
     }
     return to && to !== pk.uuid ? Object.assign({}, pk, { uuid: to, from: pk.uuid }) : pk;
@@ -406,6 +425,7 @@ async function branchOf(pk) {
 
 /* ---------------- 북마클릿에서 받기 ---------------- */
 const JOBS = window.__cvdJobs || (window.__cvdJobs = {});
+const KNOWN = window.__cvdKnown || (window.__cvdKnown = {});   // 북마크 3 '이미 있는 턴' 물음 (rid 별)
 /* 받는 화면 진행 카드 (사진 올리기 현황 막대처럼): 위 가운데 · 받은 턴 수 · 지금 하는 일 · 막대 · 걸린 시간 → 끝나면 ✓ 결과 (톡 = 닫기 · 10초 뒤 저절로) */
 function recvCard(sub) {
     let c = document.getElementById('cv-recv');
@@ -435,6 +455,16 @@ function listen() {
         // 보내기 번호(rid)별 상태: 같은 걸 다시 보내도 한 번만 저장 · 물어보면 진행/결과 다시 알려 줌 (중간에 사라진 건 ready → 북마클릿이 다시 보냄)
         const rid = e.data.rid, J = JOBS[rid];
         const tell = j => reply(j.res ? Object.assign({ type: 'cvd-saved', rid }, j.res) : j.err ? { type: 'cvd-error', rid, msg: j.err } : { type: 'cvd-progress', rid, msg: j.msg, p: j.p });
+        // 북마크 3: 보내기 전에 '이미 있는 턴' 물어봄 (hello 에 ask · rid 마다 한 번만 셈 · 물을 때마다 진행/결과 · 답도 progress 에 실어서 — white 바깥 창 중계가 아는 형식 그대로)
+        if (e.data.type === 'cvd-hello' && e.data.ask === 'known' && rid && !J) {
+            let k = KNOWN[rid];
+            const say = () => reply(k.h ? { type: 'cvd-progress', rid, kh: 1, h: k.h, msg: '이미 있는 턴 ' + k.h.length + '개' } : k.err ? { type: 'cvd-error', rid, msg: k.err } : { type: 'cvd-progress', rid, msg: k.msg, p: null });
+            if (!k) {
+                k = KNOWN[rid] = { msg: '이미 있는 턴 확인 중…' }; note(k.msg);
+                knownH(e.data, m => { k.msg = m; }).then(h => { k.h = h; note(''); }, er => { k.err = er.message || String(er); note('확인 실패: ' + k.err); }).then(say);
+            }
+            return say();
+        }
         if (e.data.type === 'cvd-hello') return J ? tell(J) : reply({ type: 'cvd-ready' });
         if (e.data.type !== 'cvd-data' || !Array.isArray(e.data.turns)) return;
         if (J) return tell(J);
@@ -448,7 +478,7 @@ function listen() {
         try {
             const pk = await branchOf(e.data);
             const r = await save(pk, prog);
-            if (e.data.want || e.data.mode === 'new') try { r.known = await knownOf(pk.uuid, subProg(prog, .93, .99)); } catch (er) {}   // 북마클릿 3: 이 방 이미 있는 턴 지문
+            if (!e.data.kh && (e.data.want || e.data.mode === 'new')) try { r.known = await knownOf(pk.uuid, subProg(prog, .93, .99)); } catch (er) {}   // 북마클릿 3: 이 방 이미 있는 턴 지문
             job.res = r; job.p = 1;
             tell(job);
             const sum = (r.none ? '아무것도 안 썼어요 · ' : '') + `새로 ${r.added}턴${r.changed ? ` · 바뀐 ${r.changed}턴` : ''} · 중복 ${r.same}턴${r.dup ? ` · 글이 같은 ${r.dup}턴은 하나로` : ''}${r.ext ? ` · 메인 · 다른 방과 겹쳐서 뺀 ${r.ext}턴` : ''}${r.ooc ? ` · OOC 서랍에 ${r.ooc}개` : ''}`;
@@ -837,7 +867,7 @@ async function render() {
                 </ol>
                 <div class="cv-bmv"><b>1 · 최근 턴</b><span>기본 10턴 · 케덕에서 위로 올려 불러온 만큼 · +10 더보기 (평소엔 이걸로)</span><div class="cv-btns"><button data-act="loader" data-v="">북마크 1 복사</button><button data-act="full" data-v="" class="sub">전체 코드 1</button></div></div>
                 <div class="cv-bmv"><b>2 · 대화 전부</b><span>처음 백업 · 빠진 거 채울 때 (턴이 많으면 나눠서 저장 · 몇 분)</span><div class="cv-btns"><button data-act="loader" data-v="all">북마크 2 복사</button><button data-act="full" data-v="all" class="sub">전체 코드 2</button></div></div>
-                <div class="cv-bmv"><b>3 · 새 턴만</b><span>이 기기에서 보낸 적 있는 글이 5턴 연속 나오면 그 위는 안 읽어요 · 분기 방도 같은 글에서 멈춤 (처음엔 2로 한 번 보내 두기)</span><div class="cv-btns"><button data-act="loader" data-v="new">북마크 3 복사</button><button data-act="full" data-v="new" class="sub">전체 코드 3</button></div></div>
+                <div class="cv-bmv"><b>3 · 새 턴만</b><span>이미 있는 글이 3턴 연속 나오면 그 위는 안 읽어요 · 방이 아니라 글로 봐서 분기 방 · 메인방 · 다른 기기에서 보낸 것도 같은 글에서 멈춤 (보낼 때 사이트에서 이미 있는 턴을 받아 와요)</span><div class="cv-btns"><button data-act="loader" data-v="new">북마크 3 복사</button><button data-act="full" data-v="new" class="sub">전체 코드 3</button></div></div>
                 <p class="cv-hint">북마크 코드는 늘 최신 버전을 불러와요. 케덕이 막으면 전체 코드로 (고칠 때마다 다시 붙여넣기). 둘 다 만들어 두고 이름을 '케덕 백업 1' · '2' · '3'으로.</p>
             </details>
             <details class="cv-box"><summary>붙여넣기로 넣기</summary>

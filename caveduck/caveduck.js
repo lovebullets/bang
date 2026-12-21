@@ -202,7 +202,7 @@ const sigOf = t => { const x = textOf(t.data || {}), s = ((x.q || '') + '\u0001'
 const SIGS = LOCAL + 'sigs.json';
 function hsh(s) { let a = 0x811c9dc5, b = 0x9747b28c; for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); a = Math.imul(a ^ c, 16777619); b = Math.imul(b ^ c, 0x5bd1e995); b ^= b >>> 13; } return (a >>> 0).toString(36) + (b >>> 0).toString(36); }
 const hOf = t => { const g = sigOf(t); return g ? hsh(g) : ''; };
-let MAINS = null;
+let MAINS = null, MAINI = [];   // MAINI = 메인 방 턴 id (북마크 3: 케덕이 나중에 글을 다듬어 지문이 달라져도 같은 턴으로)
 async function mainSigs(onProg) {
     if (MAINS) return MAINS;
     if (!await white.ready()) throw new Error('메인이랑 겹치는 턴을 빼야 해서 MAIN 잠금을 먼저 풀어 주세요 (사이드바 MAIN → 갠홈 비밀번호)');
@@ -212,7 +212,7 @@ async function mainSigs(onProg) {
     if (!top) return (MAINS = new Set());
     const room = (await r.readJSON(b + top[0] + '.json', {})) || {};
     const key = top[0] + '|' + JSON.stringify(room.months || {}) + '|' + (Array.isArray(room.turns) ? room.turns.length : '');
-    try { const c = JSON.parse(localStorage.getItem('bang_main_sigs') || 'null'); if (c && c.k === key && c.g) { MAING = c.g; return (MAINS = new Set(c.h)); } } catch (e) {}
+    try { const c = JSON.parse(localStorage.getItem('bang_main_sigs') || 'null'); if (c && c.k === key && c.g && c.i) { MAING = c.g; MAINI = c.i; return (MAINS = new Set(c.h)); } } catch (e) {}
     let turns = Array.isArray(room.turns) ? room.turns : [];
     const ms = Object.keys(room.months || {});
     for (let i = 0; i < ms.length; i++) {
@@ -220,9 +220,9 @@ async function mainSigs(onProg) {
         const d = await r.readJSON(b + top[0] + '/' + ms[i] + '.json', { turns: [] });
         turns = turns.concat((d && d.turns) || []);
     }
-    const h = [...new Set(turns.map(hOf).filter(Boolean))], g = [...new Set(turns.map(gOf).filter(Boolean))];
-    try { localStorage.setItem('bang_main_sigs', JSON.stringify({ k: key, h, g })); } catch (e) {}
-    MAING = g;
+    const h = [...new Set(turns.map(hOf).filter(Boolean))], g = [...new Set(turns.map(gOf).filter(Boolean))], ids = [...new Set(turns.map(t => String(t.id)))];
+    try { localStorage.setItem('bang_main_sigs', JSON.stringify({ k: key, h, g, i: ids })); } catch (e) {}
+    MAING = g; MAINI = ids;
     return (MAINS = new Set(h));
 }
 /* (예전 북마클릿 3 · pk.kh 없을 때만) '이미 있는 턴'을 알게: 저장 뒤 이 방 턴 전부 (드림홈은 + 메인) 의 지문을 북마클릿 해시(grab.js hash)로 돌려줌
@@ -251,10 +251,10 @@ async function knownOf(uuid, onProg) {
 /* 북마크 3 (새 턴만) 이 보내기 전에 묻는 '이미 있는 턴' — 방(uuid)이 아니라 글 지문(hsh)으로:
    이 방(분기면 묶일 방) 턴 전부 + 드림홈은 메인 방 · 다른 방(sigs.json) 전부 → 처음 보는 분기 방 · 메인방도 이미 있는 데서 멈춤
    북마클릿은 같은 hsh 로 견줌 (grab.js hsh) · 저장소엔 아무것도 안 씀 */
-async function knownH(d, onProg) {
+async function knownH(d, onProg) {   // → { h: 글 지문, ids: 턴 id } (id = 같은 턴인데 케덕이 저장 뒤 글을 다듬었거나 고친 것도 '있는 턴'으로)
     if (!UUID.test(d.uuid || '')) throw new Error('케덕 방 정보가 없어요');
     const to = (await branchOf({ uuid: d.uuid, charName: d.charName || '' }, true)).uuid;
-    const repo = await R(), out = new Set();
+    const repo = await R(), out = new Set(), ids = new Set();
     const room = (await repo.readJSON(roomPath(to), {}).catch(() => ({}))) || {};
     let turns = Array.isArray(room.turns) ? room.turns : [];
     const ms = Object.keys(room.months || {});
@@ -263,9 +263,9 @@ async function knownH(d, onProg) {
         const ds = await Promise.all(ms.slice(i, i + 6).map(m => repo.readJSON(monthPath(to, m), { turns: [] }).catch(() => null)));
         ds.forEach(x => { turns = turns.concat((x && x.turns) || []); });
     }
-    turns.forEach(t => { const h = hOf(t); if (h) out.add(h); });
-    if (!SRC && !HOST) { MAINS = null; (await extSigs(to, onProg)).forEach(h => out.add(h)); }   // 메인 잠겨 있으면 여기서 막힘 (저장도 어차피 못 함)
-    return [...out];
+    turns.forEach(t => { const h = hOf(t); if (h) out.add(h); if (t.id != null) ids.add(String(t.id)); });
+    if (!SRC && !HOST) { MAINS = null; (await extSigs(to, onProg)).forEach(h => out.add(h)); MAINI.forEach(i => ids.add(i)); }   // 메인 잠겨 있으면 여기서 막힘 (저장도 어차피 못 함)
+    return { h: [...out], ids: [...ids] };
 }
 async function extSigs(uuid, onProg) {
     const o = new Set(await mainSigs(onProg));
@@ -458,10 +458,10 @@ function listen() {
         // 북마크 3: 보내기 전에 '이미 있는 턴' 물어봄 (hello 에 ask · rid 마다 한 번만 셈 · 물을 때마다 진행/결과 · 답도 progress 에 실어서 — white 바깥 창 중계가 아는 형식 그대로)
         if (e.data.type === 'cvd-hello' && e.data.ask === 'known' && rid && !J) {
             let k = KNOWN[rid];
-            const say = () => reply(k.h ? { type: 'cvd-progress', rid, kh: 1, h: k.h, msg: '이미 있는 턴 ' + k.h.length + '개' } : k.err ? { type: 'cvd-error', rid, msg: k.err } : { type: 'cvd-progress', rid, msg: k.msg, p: null });
+            const say = () => reply(k.h ? { type: 'cvd-progress', rid, kh: 1, h: k.h, ids: k.ids, msg: '이미 있는 턴 ' + k.h.length + '개' } : k.err ? { type: 'cvd-error', rid, msg: k.err } : { type: 'cvd-progress', rid, msg: k.msg, p: null });
             if (!k) {
                 k = KNOWN[rid] = { msg: '이미 있는 턴 확인 중…' }; note(k.msg);
-                knownH(e.data, m => { k.msg = m; }).then(h => { k.h = h; note(''); }, er => { k.err = er.message || String(er); note('확인 실패: ' + k.err); }).then(say);
+                knownH(e.data, m => { k.msg = m; }).then(r => { k.h = r.h; k.ids = r.ids; note(''); }, er => { k.err = er.message || String(er); note('확인 실패: ' + k.err); }).then(say);
             }
             return say();
         }

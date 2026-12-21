@@ -16,6 +16,8 @@
     var NAME = WH ? '갠홈' : '드림홈';
     var SITES = WH ? ['https://hasion.love'] : ['https://lovebullets.github.io', 'https://xn--oi3b.love', 'https://www.xn--oi3b.love'];
     var HOME = WH ? 'https://hasion.love/#caveduck' : 'https://xn--oi3b.love/bunny/#caveduck', WIN = WH ? 'cvd_home' : 'cvd_bang';
+    // 새로 읽은 화면으로 (전에 열어 둔 창이 있으면 주소 # 만 바뀌어서 예전 코드가 그대로 남음 → ?t= 로 새로 염)
+    function fresh() { return HOME.replace('#', '?t=' + Date.now() + '#'); }
     var API = location.origin + '/api/';
     var UUID_RE = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;
     var OPT_KEY = 'cvd_grab_opts';
@@ -41,7 +43,7 @@
         return c.__s;
     }
     function sigOf(c) { var t = sigStr(c); return t ? hash(t) : ''; }
-    var KH = new Set();   // 사이트가 보내기 전에 알려 준 '이미 있는 턴' (hsh)
+    var KH = new Set(), KI = new Set();   // 사이트가 보내기 전에 알려 준 '이미 있는 턴' (KH = 글 지문 hsh · KI = 턴 id)
     function known(c) { var t = sigStr(c); return !!t && (SENT.has(hash(t)) || KH.has(hsh(t))); }
     var SENT = (function () { try { return new Set(JSON.parse(localStorage.getItem(SIG_KEY) || '[]')); } catch (e) { return new Set(); } })();
     // 사이트에게 이 방 '이미 있는 턴' 지문을 받은 적 있나 (방마다 한 번 · 그 뒤론 보낸 것만 더함)
@@ -187,8 +189,9 @@
         var run = 0, i = 0, stop = false, out = [];
         await readOlder(function () {
             for (; i < S.pool.length && !stop; i++) {
-                var c = S.pool[i];
-                if (known(c)) { if (++run >= STOP_RUN) stop = true; }
+                var c = S.pool[i], sk = known(c);
+                // 같은 턴(id)이 이미 있으면 글이 조금 달라도 (케덕이 저장 뒤 답을 다듬음 · 고침) 있는 턴으로 셈 · 안 보냄 (고친 걸 다시 보내려면 북마크 1)
+                if (sk || KI.has(String(c.id))) { if (++run >= STOP_RUN) stop = true; }
                 else { run = 0; out.push(c); }
             }
             return stop || (!full && S.pool.length >= LOAD_CAP);
@@ -325,22 +328,22 @@
         function build() {
             list = force ? S.chats : S.chats.filter(function (c) { return !known(c); }); skip = S.chats.length - list.length;
             skipTxt = skip ? ' · 이미 보낸 ' + skip + '턴은 뺐어요' : '';
-            pk = packet(list); pk.rid = rid; if (NEWK) pk.kh = 1;
+            pk = packet(list); pk.rid = rid; if (gotH) pk.kh = 1;
         }
         if (!NEWK) {
             build();
             if (!list.length) { unbusy(); $('msg').innerHTML = esc('보낼 새 턴이 없어요 · ' + skip + '턴 다 이미 ' + NAME + '에 보냈어요') + '<br><button class="m" data-a="force">그래도 다시 보내기</button>'; return; }
         }
-        var phase = NEWK ? 'known' : 'data', readyN = 0;
+        var phase = NEWK ? 'known' : 'data', readyN = 0, reloaded = false, gotH = false;
         var done = false, tries = 0, sent = 0, heard = 0, tick = 0, lastSend = 0;
-        var w = window.open(HOME, WIN);
+        var w = window.open(WH ? HOME : fresh(), WIN);
         if (!w) { unbusy(); say('새 창이 막혔어요. 다시 눌러 주세요.'); return; }
         $('pg').firstChild.style.width = '0'; say(NAME + ' 여는 중… (잠금이 있으면 풀어 주세요)' + (NEWK ? ' · 이미 있는 턴부터 확인해요' : ' · 저장될 때까지 기다려 주세요')); bar(0.02);
         function post(src, origin) { lastSend = Date.now(); src.postMessage(pk, origin); say(NAME + '에 ' + list.length + '턴 보내는 중…' + (sent++ ? ' (다시 보냄)' : '') + skipTxt + ' · 저장될 때까지 기다려 주세요'); bar(0.05); }
         // 사이트가 알려 준 지문 받음 (h 없음 = 예전 사이트 → 이 기기 기억으로만)
-        async function gotKnown(h, src, origin) {
+        async function gotKnown(h, src, origin, ids) {
             phase = 'wait';
-            (h || []).forEach(function (x) { KH.add(x); }); if (h) learned(1);
+            (h || []).forEach(function (x) { KH.add(x); }); (ids || []).forEach(function (x) { KI.add(String(x)); }); if (h) { learned(1); gotH = true; }
             say(h ? NAME + '에 이미 있는 턴 ' + h.length + '개 확인 · 새 턴 찾는 중…' : '새 턴 찾는 중…');
             try { await fillNew(true); }
             catch (er) { done = true; cleanup(); bar(-1); return say('케덕에서 못 읽었어요: ' + (er && er.message || er)); }
@@ -355,10 +358,13 @@
             if (d.type === 'cvd-error') { done = true; cleanup(); bar(-1); return say((phase === 'data' ? '저장 실패: ' : '확인 실패: ') + d.msg); }
             if (phase !== 'data') {
                 if (phase !== 'known') return;
-                if (d.type === 'cvd-progress' && d.kh) return gotKnown(Array.isArray(d.h) ? d.h : [], e.source, e.origin);
+                if (d.type === 'cvd-progress' && d.kh) return gotKnown(Array.isArray(d.h) ? d.h : [], e.source, e.origin, Array.isArray(d.ids) ? d.ids : []);
                 if (d.type === 'cvd-progress') { tries = 0; return say(d.msg); }
                 // 예전 사이트는 물어봐도 ready 만 함 (처음 열릴 때 한 번 오는 ready 말고 또 오면)
-                if (d.type === 'cvd-ready' && ++readyN >= 3) return gotKnown(null, e.source, e.origin);
+                if (d.type === 'cvd-ready' && ++readyN >= 3) {
+                    if (!reloaded) { reloaded = true; readyN = 0; tries = 0; say(NAME + ' 창이 예전 화면이라 새로 여는 중…'); try { w.location.replace(fresh()); } catch (er) {} return; }   // 예전 코드 → 새로 읽게 한 번
+                    return gotKnown(null, e.source, e.origin);
+                }
                 return;
             }
             // ready = 사이트가 이번 것을 모름 (처음 · 또는 잠금 풀리기 전에 보낸 게 사라짐) → 보냄 (사이트는 rid 로 한 번만 저장)

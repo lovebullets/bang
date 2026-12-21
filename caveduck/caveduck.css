@@ -226,9 +226,10 @@ html[data-theme="dark"] .cv-rv-bar i { background: #f4f4f5; }
 .cv .cv-fab.busy svg { opacity: 0; }
 .cv .cv-fab.busy::after { border-color: rgba(0,0,0,.15); border-top-color: #111; }
 
-/* 지우기 버튼: ✎ 고치는 중에만 보임 */
+/* 지우기 버튼: ✎ 고치는 중에만 보임 (턴 머리 줄은 늘) */
 .cv .cv-del { display: none; color: #c0392b; }
 .cv-editing .cv-del { display: inline-flex; }
+.cv-t > i .cv-del { display: inline-flex; }   /* 턴 머리 줄(두 번 누르면 · 늘 보기)엔 늘 · 날짜 줄 지우기는 고치는 중에만 */
 .cv-day summary { align-items: center; }
 .cv-editing .cv-day summary span { flex: 1; text-align: right; margin-right: 2px; }
 .cv-roomdel { display: none; justify-content: center; margin-top: 24px; }

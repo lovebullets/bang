@@ -58,6 +58,10 @@
 } ] }
 ```
 
+## caveduck/index.json — log (작업 타임라인 · caveduck.js tlBox)
+- `log: [{ t, u, f?, v, n, a, c, d, k1?, k2?, tot?, nm?, z? }]` 백업 저장 한 번에 한 줄 · 최근 100줄만 · 방 정보 커밋에 같이 (따로 커밋 없음)
+- t 저장한 때 · k1/k2 받은 턴 처음/끝 (UTC `YYYY-MM-DDTHH:MM`) · u 방 · f 분기 방 · v `r|a|n` 북마크 1·2·3 · `p`(+원래 북마크) 붙여넣기 · n 받은 턴 · a 새로 · c 바뀐 · d 중복 · tot 저장 뒤 방 전체 턴 · nm 그때 방 이름 · z 이미 다 있음 (커밋 0개라 기기 localStorage `cvd_tlq:<색인>` 에 두었다가 다음 저장 때 같이)
+
 ## caveduck/ooc.json — OOC 서랍 (ooc.js · #ooc)
 김민정 인풋 중 `OOC:` 로 시작하는 지시 (`[OOC: …]` `(ooc: …)` 괄호 안 · 줄 첫머리 `OOC: …` · 대소문자 무시)
 - `{ v:1, items:{ <id>: 글 }, alias:{ <id>: 묶인 id }, gone:{ <id>: {t, d} 또는 1 }, rooms:{ "b:<방>" | "w:<MAIN 방>": 이름 }, cats:[{id, name}], kws:[{id, name, w:[같이 볼 낱말]}], sers:[{id, name, ids:[순서]}], scan:{ "b:<방>": {<YYYY-MM>: 달 요약} } }`

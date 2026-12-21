@@ -122,6 +122,85 @@ function homeCards(rooms) {
     }
     return rooms.filter(([, r]) => !r.hide).map(([id, r]) => `<button class="cv-room cv-hroom" data-room="${esc(id)}" data-q="${esc((roomName(r) + ' ' + roomMade(r) + ' ' + (r.first || '').slice(0, 10)).toLowerCase())}"><b>${esc(roomName(r))}</b><span>${[roomMade(r), (r.count || 0) + '턴'].filter(Boolean).join(' · ')}</span></button>`).join('');
 }
+
+/* ---------------- 작업 타임라인 (홈 · 붙여넣기 밑) ----------------
+   백업을 저장할 때마다(북마클릿 · 붙여넣기) 한 줄 → 색인(index.json) log 에 같이 (커밋 늘지 않음 · 같이 잠김 · 최근 TL_MAX 줄만)
+   줄 = { t: 저장한 때(UTC 분까지), u: 방, f: 분기 방(묶여 들어왔을 때), v: r|a|n = 북마크 1·2·3 · p? = 붙여넣기(+원래 북마크),
+          n: 받은 턴, a: 새로, c: 바뀐, d: 중복(같은 턴 · 글 같은 턴 · 메인/다른 방과 겹친 턴), k1 · k2: 받은 턴 처음 · 끝(UTC 분까지),
+          tot: 저장 뒤 방 전체 턴, nm: 그때 방 이름, z: 1 = 이미 다 있음 }
+   아무것도 안 쓴 저장(z · 커밋 0개)은 이 기기에 두었다가(TLQ) 다음 저장 커밋에 같이 올림 */
+const TL_MAX = 100, TLM = { recent: 'r', all: 'a', new: 'n' };
+const TLC = { r: '북마크 1', a: '북마크 2', n: '북마크 3', p: '붙여넣기' }, TLW = { r: '최근 턴', a: '대화 전부', n: '새 턴만' };
+const tlqKey = () => 'cvd_tlq:' + IDX;
+const tlQ = () => { try { const q = JSON.parse(localStorage.getItem(tlqKey()) || '[]'); return Array.isArray(q) ? q : []; } catch (e) { return []; } };
+const tlQSet = q => { try { if (q.length) localStorage.setItem(tlqKey(), JSON.stringify(q.slice(-20))); else localStorage.removeItem(tlqKey()); } catch (e) {} };
+const tlPush = (log, add) => (Array.isArray(log) ? log : []).concat(add).sort((a, b) => a.t < b.t ? -1 : 1).slice(-TL_MAX);
+function tlLine(pk, res, now) {
+    const ts = (pk.turns || []).map(t => Date.parse(t && t.at)).filter(x => x > 0).sort((a, b) => a - b);
+    const m = x => new Date(x).toISOString().slice(0, 16);
+    const o = { t: now.slice(0, 16), u: pk.uuid, v: pk.via === 'p' ? 'p' + (TLM[pk.mode] || '') : (TLM[pk.mode] || 'r'), n: (pk.turns || []).length, a: res.added || 0, c: res.changed || 0, d: (res.same || 0) + (res.dup || 0) + (res.ext || 0) };
+    if (pk.from) o.f = pk.from;
+    if (ts.length) { o.k1 = m(ts[0]); o.k2 = m(ts[ts.length - 1]); }
+    if (res.none) o.z = 1;
+    const nm = String(pk.memo || pk.charName || '').slice(0, 30); if (nm) o.nm = nm;
+    return o;
+}
+const tlMD = t => { const k = kst(t); return k ? `${+k.slice(5, 7)}.${k.slice(8, 10)} ${k.slice(11, 16)}` : ''; };
+const tlFull = t => kst(t) ? kDate(dayOf(t)) + ' ' + hm(t) : '';
+const tlName = x => { const r = ((st.idx && st.idx.rooms) || {})[x.u]; return r ? roomName(r) : (x.nm || '지운 방'); };
+const tlNum = n => Number(n || 0).toLocaleString('ko-KR');
+function tlRes(x) {
+    if (x.z) return '이미 다 있어요 · 새로 쓴 턴 없음';
+    return [`새로 ${tlNum(x.a)}턴`, x.c ? `바뀐 ${tlNum(x.c)}턴` : '', x.d ? `중복 ${tlNum(x.d)}턴` : ''].filter(Boolean).join(' · ');
+}
+const tlDay = t => { const k = dayOf(t); return k ? `${+k.slice(5, 7)}.${k.slice(8, 10)}` : ''; };
+const tlSpan = x => x.k1 ? (dayOf(x.k1) === dayOf(x.k2) ? tlDay(x.k1) : `${tlDay(x.k1)} ~ ${tlDay(x.k2)}`) : '';
+function tlAll() {   // 저장된 줄 + 이 기기에 둔 줄 · 정렬 · 거르기
+    const log = ((st.idx && st.idx.log) || []).map(x => Object.assign({}, x)).concat(tlQ().map(x => Object.assign({ q: 1 }, x)));
+    log.sort((a, b) => a.t < b.t ? -1 : 1);
+    if (log.length) log[log.length - 1].last = 1;
+    return log;
+}
+function tlBox() {
+    const all = tlAll(), f = st.tlf || '', rf = st.tlr || '', old = localStorage.getItem('cvd_tlsort') === 'old';
+    let list = all.filter(x => (!f || x.v[0] === f) && (!rf || x.u === rf));
+    if (!old) list.reverse();
+    st.tlList = list;
+    const cats = ['r', 'a', 'n', 'p'].filter(c => all.some(x => x.v[0] === c));
+    const cut = st.tlMore ? list.length : 5, more = list.length - cut;
+    const row = (x, i) => `<li><button type="button" class="cv-tli" data-act="tl-open" data-v="${i}"><i class="cv-tld${x.last ? ' on' : ''}"></i>`
+        + `<small>${esc(TLC[x.v[0]] || '백업')}<em>·</em>${esc(tlMD(x.t))}${x.q ? '<em>·</em>이 기기' : ''}</small>`
+        + `<b>${esc(tlName(x))}${x.f ? ' <u>분기</u>' : ''}</b>`
+        + `<span>${esc([tlRes(x), tlSpan(x) ? tlSpan(x) + ' 대화' : '', x.tot ? `총 ${tlNum(x.tot)}턴` : ''].filter(Boolean).join(' · '))}</span></button></li>`;
+    return `<section class="cv-box cv-tl">
+        <div class="cv-tlh"><div><b>작업 타임라인</b><small>누르거나 꾹 누르면 자세히 보여요</small></div><button type="button" class="cv-ic" data-act="tl-sort" aria-label="${old ? '최신 순으로' : '오래된 순으로'}" title="${old ? '오래된 순' : '최신 순'}">${SVG.sort}</button></div>
+        <div class="cv-tlt"><button type="button" class="${!f ? 'on' : ''}" data-act="tl-f" data-v="">전체</button>${cats.map(c => `<button type="button" class="${f === c ? 'on' : ''}" data-act="tl-f" data-v="${c}">${TLC[c]}</button>`).join('')}</div>
+        ${rf ? `<div class="cv-tlr"><span>${esc(tlName({ u: rf, nm: (all.find(x => x.u === rf) || {}).nm }))}만</span><button type="button" data-act="tl-room" data-v="">전체 방 보기</button></div>` : ''}
+        <div class="cv-tlc">${list.length ? `<ol>${list.slice(0, cut).map(row).join('')}</ol>${more > 0 ? `<button type="button" class="cv-tlm" data-act="tl-more">${more}개 더 보기</button>` : ''}`
+            : `<p class="cv-hint">${all.length ? '여기엔 아직 없어요' : '북마크나 붙여넣기로 백업을 저장하면 여기에 한 줄씩 쌓여요'}</p>`}</div>
+    </section>`;
+}
+async function tlOpen(i) {
+    const x = (st.tlList || [])[+i]; if (!x) return;
+    const rooms = (st.idx && st.idx.rooms) || {}, r = rooms[x.u], c = x.v[0];
+    const how = c === 'p' ? '붙여넣기' + (TLC[x.v[1]] ? ` (${TLC[x.v[1]]} 내용)` : '') : `${TLC[c]} · ${TLW[c]}`;
+    const lines = [
+        `백업한 때  ${tlFull(x.t)}`,
+        `보낸 방법  ${how}`,
+        `받은 턴  ${tlNum(x.n)}턴${x.k1 ? `\n  ${tlFull(x.k1)}\n  ~ ${tlFull(x.k2)}` : ''}`,
+        `결과  ${tlRes(x)}`,
+        x.tot ? `그때 방 전체  ${tlNum(x.tot)}턴` : '',
+        r && roomMade(r) ? `방 첫 턴  ${roomMade(r)}${r.count ? ` · 지금 ${tlNum(r.count)}턴` : ''}` : '',
+        r && r.memo && r.char ? `캐릭터  ${r.char}` : '',
+        x.f ? '분기 방에서 보낸 걸 이 방에 묶었어요' : '',
+        r ? '' : '이 방은 지금 목록에 없어요',
+        x.q ? '이 기기에만 있어요 · 다음 백업 저장 때 같이 올라가요' : ''
+    ].filter(Boolean).join('\n');
+    const ch = (r ? [['open', '이 방 열기']] : []).concat(st.tlr === x.u ? [] : [['only', '이 방만 보기']]);
+    const v = await ask({ title: tlName(x), msg: lines, choices: ch, no: '닫기' });
+    if (v === 'only') { st.tlr = x.u; st.tlMore = false; redrawHome('cv-tl', tlBox()); }
+    if (v === 'open') { st.room = x.u; st.data = null; st.open = null; st.onlyM = null; st.openFor = null; await render(); window.scrollTo(0, 0); }
+}
 function storyDays(turns) {
     let last = '';
     const out = turns.map(t => { const d = storyDate(t); if (d) last = d; return d || last; });
@@ -297,7 +376,7 @@ async function saveIn(pk, onProg) {
         const ext = await extSigs(uuid, subProg(onProg, .04, .15));
         const keep = inc.filter(t => { const h = hOf(t); if (h && ext.has(h)) { extN++; return false; } return true; });
         inc.length = 0; inc.push(...keep);
-        if (!inc.length && !old) return { added: 0, changed: 0, same: 0, dup: dupN, ext: extN, none: 1 };
+        if (!inc.length && !old) { const r = { added: 0, changed: 0, same: 0, dup: dupN, ext: extN, none: 1 }; tlQSet(tlQ().concat([tlLine(pk, r, now)])); return r; }
     }
     const mSig = {}, mDup = {}, keptM = {};   // 달 파일 사이 중복 (오래된 달 것 남김 · 커밋 다시 해도 같게 달마다 따로 셈)
     const legacy = old && Array.isArray(old.turns) ? old.turns : [];
@@ -360,6 +439,12 @@ async function saveIn(pk, onProg) {
         metaSame = !!o && !o.hide && (!pk.memo || o.memo === String(pk.memo).slice(0, 60)) && (!pk.charName || o.char === pk.charName);
     }
     if (onProg) onProg(metaSame ? '이미 다 있어요 · 아무것도 안 써요' : '방 정보 · 메모리 저장 중…', .86);
+    const res = { added: 0, changed: 0, same: 0 };
+    if (!touched) res.none = 1;   // 쓴 턴 없음 (북마클릿 · 받는 카드에 '이미 다 있어요')
+    Object.values(resM).forEach(r => { res.added += r.added; res.changed += r.changed; res.same += r.same; });
+    res.dup = dupN + preDup + Object.values(mDup).reduce((a, n) => a + n, 0);
+    res.ext = extN;
+    const tl = tlLine(pk, res, now), tlq = tlQ();   // 작업 타임라인 한 줄 (+ 이 기기에 둔 줄)
     const j = {};
     let total = {};
     j[roomPath(uuid)] = { fallback: null, mutate(cur) {
@@ -383,6 +468,8 @@ async function saveIn(pk, onProg) {
         if (pk.memo) r.memo = String(pk.memo).slice(0, 60);   // 북마클릿에 쓴 채팅방 이름 (비우면 그대로)
         delete r.hide;   // 목록에서 뺐던 방도 다시 보내면 돌아옴
         Object.assign(r, total, { at: now });   // 달 파일 → 방 파일 순서로 합친 뒤라 턴 수 · 날짜 범위가 들어 있음
+        if (total.count) tl.tot = total.count;
+        cur.log = tlPush(cur.log, tlq.concat([tl]));   // 작업 타임라인
         return cur;
     } };
     if (!SRC && !HOST) j[SIGS] = { fallback: { rooms: {} }, mutate(cur) {
@@ -390,12 +477,8 @@ async function saveIn(pk, onProg) {
         cur.rooms[uuid] = [...new Set((cur.rooms[uuid] || []).concat(inc.map(hOf).filter(Boolean)))];
         return cur;
     } };
-    if (!metaSame) await repo.commit('케덕 백업 ' + (pk.charName || uuid.slice(0, 8)) + ' · 방 정보', {}, j);
-    const res = { added: 0, changed: 0, same: 0 };
-    if (!touched) res.none = 1;   // 쓴 턴 없음 (북마클릿 · 받는 카드에 '이미 다 있어요')
-    Object.values(resM).forEach(r => { res.added += r.added; res.changed += r.changed; res.same += r.same; });
-    res.dup = dupN + preDup + Object.values(mDup).reduce((a, n) => a + n, 0);
-    res.ext = extN;
+    if (!metaSame) { await repo.commit('케덕 백업 ' + (pk.charName || uuid.slice(0, 8)) + ' · 방 정보', {}, j); if (tlq.length) tlQSet([]); }
+    else { const r0 = ((st.idx && st.idx.rooms) || {})[uuid]; if (r0 && r0.count) tl.tot = r0.count; tlQSet(tlq.concat([tl])); }   // 커밋 0개 → 이 기기에 두었다가 다음 저장 때 같이
     // OOC 서랍: 새로 들어온 턴의 내 인풋 중 OOC: 지시 (ooc.js · 실패해도 백업은 그대로)
     if (!HOST && touched && onProg) onProg('OOC 서랍 정리 중…', .92);
     if (!HOST && touched) try { const o = await import(new URL('../ooc.js?v=' + ((window.BANG_V || {}).ooc || 1), import.meta.url).href); res.ooc = await o.addTurns(SRC ? 'w' : 'b', uuid, pk.memo || pk.charName || '', inc.filter(t => { const k = keptM[monthOf(t)]; return !k || k.has(String(t.id)); })); } catch (er) { console.warn('[ooc]', er); }
@@ -874,7 +957,8 @@ async function render() {
                 <p class="cv-hint">자동으로 못 보냈을 때 북마클릿의 [백업 내용 복사]를 여기에</p>
                 <textarea id="cv-paste" rows="4" placeholder="여기에 붙여넣기"></textarea>
                 <div class="cv-btns"><button data-act="paste">저장</button></div>
-            </details>`;
+            </details>
+            ${tlBox()}`;
         if (BAR.clip) {
             if (st.clipOpen && !st.clips) loadClips().then(() => { if (!st.room) redrawHome('cv-clips', homeClips()); });
             const tc = +(localStorage.getItem('cvd_aiclip') || 0);
@@ -3047,15 +3131,15 @@ function fabScroll() {
 function roomPress() {
     let tm = null, x0 = 0, y0 = 0, fired = false;
     root.addEventListener('pointerdown', e => {
-        const b = e.target.closest('.cv-hroom'); if (!b) return;
+        const b = e.target.closest('.cv-hroom, .cv-tli'); if (!b) return;
         fired = false; x0 = e.clientX; y0 = e.clientY; clearTimeout(tm);
-        tm = setTimeout(() => { fired = true; try { navigator.vibrate && navigator.vibrate(8); } catch (er) {} roomMenu(b.dataset.room); }, 450);
+        tm = setTimeout(() => { fired = true; try { navigator.vibrate && navigator.vibrate(8); } catch (er) {} if (b.classList.contains('cv-tli')) tlOpen(b.dataset.v); else roomMenu(b.dataset.room); }, 450);
     });
     const stop = () => clearTimeout(tm);
     root.addEventListener('pointermove', e => { if (Math.abs(e.clientX - x0) + Math.abs(e.clientY - y0) > 10) stop(); });
     root.addEventListener('pointerup', stop); root.addEventListener('pointercancel', stop);
-    root.addEventListener('contextmenu', e => { if (e.target.closest('.cv-hroom')) e.preventDefault(); });
-    root.addEventListener('click', e => { if (fired && e.target.closest('.cv-hroom')) { e.preventDefault(); e.stopImmediatePropagation(); fired = false; } }, true);
+    root.addEventListener('contextmenu', e => { if (e.target.closest('.cv-hroom, .cv-tli')) e.preventDefault(); });
+    root.addEventListener('click', e => { if (fired && e.target.closest('.cv-hroom, .cv-tli')) { e.preventDefault(); e.stopImmediatePropagation(); fired = false; } }, true);
 }
 async function roomMenu(u) {
     const r = ((st.idx && st.idx.rooms) || {})[u]; if (!r) return;
@@ -3497,6 +3581,11 @@ export function init(opt) {
         if (a === 'ep-mem' && ep && BAR.mem) return work(b, '시온 기억 저장 중…', () => epMem(ep));
         if (a === 'ep-del' && ep) { if (!await ask(`에피소드 '${ep.title}'을 지울까요? (턴은 그대로)`)) return; return work(b, '지우는 중…', async () => { const epDel = async () => { await saveRoom(cur => { cur.eps = (cur.eps || []).filter(x => x.id !== ep.id); }, '케덕 백업: 에피소드 지움'); redrawTools(); }, epAdd = async () => { await saveRoom(cur => { cur.eps = (cur.eps || []).filter(x => x.id !== ep.id).concat(ep).sort((x, y) => x.k1 < y.k1 ? 1 : -1); }, '케덕 백업: 에피소드'); redrawTools(); }; await epDel(); popRec('에피소드 지움', epAdd, epDel); }); }
         if (a === 'del-turn') { if (!await ask('이 턴(내 말 + 답 + 상태창)을 지울까요?')) return; return work(b, '지우는 중…', async () => { endEdit(true); await delTurns([b.dataset.v]); await again(); }); }
+        if (a === 'tl-open') return tlOpen(b.dataset.v);
+        if (a === 'tl-f') { st.tlf = b.dataset.v; st.tlMore = false; return redrawHome('cv-tl', tlBox()); }
+        if (a === 'tl-room') { st.tlr = b.dataset.v || ''; st.tlMore = false; return redrawHome('cv-tl', tlBox()); }
+        if (a === 'tl-more') { st.tlMore = true; return redrawHome('cv-tl', tlBox()); }
+        if (a === 'tl-sort') { try { if (localStorage.getItem('cvd_tlsort') === 'old') localStorage.removeItem('cvd_tlsort'); else localStorage.setItem('cvd_tlsort', 'old'); } catch (er) {} return redrawHome('cv-tl', tlBox()); }
         if (a === 'room-find') { const w = b.parentNode, i = w.querySelector('input'); i.hidden = !i.hidden; if (i.hidden) { i.value = ''; roomFilter(''); } else i.focus(); return; }
         if (a === 'sort') { try { localStorage.setItem('cvd_sort', sortOld() ? 'new' : 'old'); } catch (er) {} return again(); }
         if (a === 'del-day') { const ts = (st.groups && st.groups.get(b.dataset.v)) || []; if (!ts.length || !await ask(`${b.dataset.v} 의 ${ts.length}턴을 지울까요?`)) return; return work(b, '지우는 중…', async () => { endEdit(true); await delTurns(ts.map(t => t.id)); await again(); }); }
@@ -3527,6 +3616,7 @@ export function init(opt) {
         if (a === 'paste') {
             const ta = root.querySelector('#cv-paste');
             let pk; try { pk = JSON.parse(ta.value.trim()); } catch (er) { return note('케덕 백업 내용이 아니에요'); }
+            if (pk && typeof pk === 'object') pk.via = 'p';   // 작업 타임라인 '붙여넣기'
             return work(b, '케덕 백업 저장 중…', async () => { pk = await branchOf(pk); const r = await save(pk); ta.value = ''; note(`저장했어요 · 새로 ${r.added}턴${r.changed ? ` · 바뀐 ${r.changed}턴` : ''} · 중복 ${r.same}턴${r.ooc ? ` · OOC 서랍에 ${r.ooc}개` : ''}`); st.room = pk.uuid; st.data = null; st.open = null; st.onlyM = null; st.openFor = null; await render(); });
         }
     });

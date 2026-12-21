@@ -757,3 +757,33 @@ html[data-theme="dark"] .cv-vd-color .cv-x .t-p { color: #f3a5c3; }
 .cv .cv-vbtn b { font-weight: inherit; }
 .cv .cv-vbtn span { flex: 1; font-size: 11px; color: var(--ink-2); }
 .cv .cv-vbtn i { font-style: normal; color: var(--ink-2); }
+
+/* 작업 타임라인 (홈 · 붙여넣기 밑 · caveduck.js tlBox) — 포인트 색 = 지금 스킨 색(--color-primary) */
+.cv-tl { --tl: var(--color-primary, var(--pri)); padding-top: 14px; }
+.cv-tlh { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
+.cv-tlh b { display: block; font-size: 1.15em; font-weight: 700; }
+.cv-tlh small { display: block; font-size: .8em; color: var(--ink-2); margin-top: 2px; }
+.cv .cv-tlh .cv-ic { flex: none; width: 30px; height: 30px; display: inline-flex; align-items: center; justify-content: center; color: var(--ink-2); }
+.cv-tlh .cv-ic svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.cv-tlt { display: flex; gap: 20px; margin: 0 0 14px; border-bottom: 1px solid var(--line); overflow-x: auto; scrollbar-width: none; }
+.cv-tlt::-webkit-scrollbar { display: none; }
+.cv .cv-tlt button { flex: none; position: relative; padding: 11px 2px 10px; font-weight: 600; color: var(--ink-2); font-size: .95em; }
+.cv .cv-tlt button.on { color: var(--ink); }
+.cv .cv-tlt button.on::after { content: ''; position: absolute; left: -2px; right: -2px; bottom: -1px; height: 2.5px; border-radius: 2px; background: var(--tl); }
+.cv-tlr { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: -6px 0 10px; font-size: .85em; color: var(--ink-2); }
+.cv-tlr span { font-weight: 600; color: var(--ink); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cv .cv-tlr button { flex: none; color: var(--tl); font-size: .95em; }
+.cv-tlc { background: var(--fill); border: 1px solid var(--line); border-radius: 18px; padding: 18px 16px 6px; }
+.cv-tlc ol { list-style: none; margin: 0; padding: 0; }
+.cv-tlc li { position: relative; padding: 0 0 18px 24px; }
+.cv-tlc li::before { content: ''; position: absolute; left: 5px; top: 19px; bottom: 3px; width: 1px; background: var(--line); }
+.cv-tlc li:last-child::before { display: none; }
+.cv .cv-tli { display: block; width: 100%; text-align: left; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.cv-tld { position: absolute; left: 0; top: 5px; width: 11px; height: 11px; border-radius: 50%; border: 1.6px solid var(--tl); background: var(--cw-color-content, #fff); box-sizing: border-box; }
+.cv-tld.on { background: var(--tl); }
+.cv-tli small { display: block; font-size: .78em; font-weight: 600; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.cv-tli small em { font-style: normal; margin: 0 6px; opacity: .7; }
+.cv-tli b { display: block; margin: 3px 0 7px; font-weight: 700; line-height: 1.45; }
+.cv-tli b u { text-decoration: none; font-size: .72em; font-weight: 600; color: var(--tl); vertical-align: 1px; margin-left: 4px; }
+.cv-tli span { display: block; padding: 1px 0 1px 11px; border-left: 2px solid var(--line); border-left-color: color-mix(in srgb, var(--tl) 30%, transparent); font-size: .86em; color: var(--ink-2); line-height: 1.55; }
+.cv .cv-tlm { display: block; width: 100%; padding: 4px 0 12px; font-size: .85em; color: var(--ink-2); }

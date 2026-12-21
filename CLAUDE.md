@@ -21,6 +21,8 @@ GitHub Pages 정적 사이트 (lovebullets.github.io/bang). 빌드·테스트 �
   - **데이터 저장소 = 공통 엔진 `store.js` (화면) · `store.py` (봇) · 워크플로 `store-rotate.yml` `store-clean.yml` (workflow_call)** (bang · white 같이 · 아직 아무 데서도 안 씀 — 설계: Claude Doc '토끼굴·뱅 데이터 저장소 분리 설계안'): 기록을 목적별 데이터 저장소(`<사이트>-<목적>-<번호>`, 예 white-hasion-1 · bang-ooc-1)에 둠 · 목록 = 코드 저장소 `data/stores.json`(잠김) · 파일 이름에 YYYY-MM 있으면 그 달 저장소, 없으면 지금 저장소 · 닫힌 저장소 기록 삭제 = 지금 저장소 `tombs.json` 표시만 (읽을 때 뺌 · store-clean 이 반영하고 기록 접음) · 로테이션 650MB 알림 → 750MB 다음 저장소 만듦 → 780~880MB 사이 14일 예상으로 넘어감 (900MB 천장 · 토큰 공지 해결 전이면 880 까지 기다림) · 화면에서 `(await import('https://xn--oi3b.love/store.js?v=1')).open()` · 봇은 워크플로에서 bang 의 store.py 를 받아 씀 (복사본 금지)
   - 사이트 기본 설정(제목 · 소개 · 메뉴)은 `bunny/index.html` 의 `SITE` · 카테고리별 목록 모양은 `#cats` 에서 (posts.json boards[].style · 양식 목록은 `kinds.js` · 글 ↔ 갤러리 언제든 바꿈, 글·사진은 그대로)
   - 카테고리 이름은 겹치면 저장 안 됨 (하위 포함)
+- **글 고유번호 (공통 엔진 · bang · white 같이)**: posts.json `posts[].n` + 맨 위 `seq`(지금까지 준 가장 큰 번호 · 지운 번호 다시 안 씀) · 글 주소 `#카테고리/번호` (script.js slugs · postRoute) → 카테고리 · 날짜 · 순서를 바꿔도 같은 글 · 카테고리 옮긴 뒤 예전 `#옛카테고리/번호` 도 그 글로 · 예전 `#카테고리/날짜-번호` · `#p=id` 도 열려서 새 주소로 바꿔 적음 · 번호 없는 글은 토큰 있는 기기에서 열 때 한 번 매김(`numberPosts` · 오래된 순) · 새 글은 write.js 저장 때(`C.number`)
+- **공개글 공유 (bang 만 · `share.js`)**: 글 화면 보기 설정 옆 공유 버튼 (비공개 · 예약 · 케덕 화 · html 글은 없음) → 평문 공개 사본 `pub/<번호>.json` (제목 · AU · 등장인물 · 보기 설정 · 본문) + 사진 사본 `pub/img/<해시>` (풀어서 메타데이터 없이 새로 그림) · 목록 `pub/index.json` · 링크 `https://뱅.love/#카테고리/번호` = 루트 `index.html` 이 pub 사본만 읽어 그림 (보기 설정 · 제목 · 설정(AU) · 본문만 · 보는 사람 보기 설정은 그 기기에만) · 저장할 때마다 · bunny 열 때 맞춤(sync): 비공개 · 예약 · 지운 글은 사본 지움, 고친 글은 사본 새로 · 토스트 '공유 끄기'
 - `gallery.js` `gallery.css` — 사진 갤러리 카테고리 (style `ph-cap` 캡처 달력 · `ph-grid` 격자 · `ph-wall` 벽돌) · 목록 `data/gallery/` (형식은 data/README.md) · 사진 파일은 **따로 둔 공개 저장소 `lovebullets/bang-img-1`**(900MB 차면 -2, -3 … 사용자가 README 넣어 만들어야 함)
   - 올리기: 흰 올리기 화면 · 끌어다 놓기/붙여넣기 · 20장씩 묶어 커밋 · 썸네일은 묶음 파일 하나로 · 진행 수 표시 · **똑같은 사진(내용 해시)은 무조건 빼고** 거의 같은 사진(지문)은 표시 · `중복 정리` 버튼
   - 하트(두 번 톡) · 태그 · 휴지통은 화면 먼저, 1.2초 모아서 한 번에 저장 · 휴지통 30일 뒤(또는 비우기) 진짜 지움 → 사진 저장소 기록을 부모 없는 커밋 하나로 접어서 용량 돌려받음 (사진 저장소만 · bang 은 강제 push 금지 그대로)
@@ -75,7 +77,7 @@ GitHub Pages 정적 사이트 (lovebullets.github.io/bang). 빌드·테스트 �
 3. 외부 이미지 링크도 그대로 두지 말 것: `vault.yml` 이 받아서 메타데이터 버리고 `data/images/` 로 옮겨 잠금.
 4. 커밋 메시지 · Actions 기록에 글 내용 · 주소 · 파일 이름을 남기지 말 것 (공개).
 5. 복구 키 · 비밀번호 · 토큰은 코드 · 커밋 · 대화에 쓰지 말 것.
-6. 공개 홈(`index.html`)에는 잠긴 data/ 를 읽는 코드나 비밀번호 · 토큰 칸을 넣지 말 것. 공개할 글 · 사진은 나중에 따로 평문 폴더로 (사진은 메타데이터 지운 사본).
+6. 공개 홈(`index.html`)에는 잠긴 data/ 를 읽는 코드나 비밀번호 · 토큰 칸을 넣지 말 것. 공개할 글 · 사진은 평문 폴더 `pub/` 로 (share.js · 공개글만 · 사진은 메타데이터 지운 사본).
 
 ## 토큰 규칙
 1. 큰 파일 통째로 Read 금지 (`style.css` 120KB · `vendor/`). `Grep`(-n)으로 위치 찾고 offset/limit 으로.

@@ -2,25 +2,128 @@
 <html lang="ko">
 <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
     <meta name="referrer" content="no-referrer" />
     <title>BANG</title>
     <!-- 뱅.love 첫 화면 = 누구나 보는 공개 전시 (비밀번호 · 토큰 없음) · 디자인은 나중에
-         관리 화면은 뱅.love/bunny (비밀번호) · 예전 주소(뱅.love/#…)로 들어오면 그리로 넘김 -->
+         #카테고리/고유번호 = 공유한 공개글 하나 (share.js 가 올린 평문 사본 pub/<번호>.json 만 읽음 · 잠긴 data/ 는 안 읽음)
+           보이는 것: 보기 설정(이 기기에만 기억) · 제목 · 설정(AU) · 본문 — 메뉴 · 카테고리 없음
+         관리 화면은 뱅.love/bunny (비밀번호) · 예전 주소(뱅.love/#카테고리/날짜-번호 · #p= …)로 들어오면 그리로 넘김 -->
     <script>
         (function () {
-            var h = location.hash;
-            if (h && h !== '#') location.replace('bunny/' + h);
+            var h = location.hash, r = '';
+            try { r = decodeURIComponent(h.slice(1)); } catch (e) { r = h.slice(1); }
+            if (!r) return;
+            var m = /^[^\/=&]+\/(\d+)$/.exec(r);
+            if (!m) { location.replace('bunny/' + h); return; }
+            window.__pubN = m[1];
+            try { var t = localStorage.getItem('bang_theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'); document.documentElement.setAttribute('data-theme', t); } catch (e) {}
+            document.documentElement.classList.add('pub');
         })();
     </script>
     <style>
         html, body { margin: 0; height: 100%; background: #fff; color: #222; }
-        body { display: flex; align-items: center; justify-content: center; font: 500 12px/1.6 'Inter', 'Pretendard Variable', sans-serif; letter-spacing: .3em; }
+        html:not(.pub) body { display: flex; align-items: center; justify-content: center; font: 500 12px/1.6 'Inter', 'Pretendard Variable', sans-serif; letter-spacing: .3em; }
         .soon { opacity: .18; }
-        @media (prefers-color-scheme: dark) { html, body { background: #111; color: #eee; } }
+        @media (prefers-color-scheme: dark) { html:not(.pub), html:not(.pub) body { background: #111; color: #eee; } }
+        /* 공유 글 한 장 */
+        html.pub, html.pub body { height: auto; min-height: 100%; }
+        html.pub body { font-family: 'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont, 'Noto Sans KR', sans-serif; -webkit-text-size-adjust: 100%; }
+        html.pub[data-theme="dark"], html.pub[data-theme="dark"] body { background: #141416; color: #e8e8ea; }
+        .sh { max-width: 720px; margin: 0 auto; padding: 14px 20px 80px; box-sizing: border-box; }
+        .sh-top { display: flex; justify-content: flex-end; height: 36px; }
+        .sh-view { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 10px; background: transparent; color: inherit; opacity: .7; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+        .sh-view:active { transform: scale(.93); }
+        .sh-view svg { width: 20px; height: 20px; }
+        .sh-title { margin: 6px 0 4px; font-size: 22px; font-weight: 700; line-height: 1.4; letter-spacing: -.02em; word-break: keep-all; }
+        .sh-au { margin: 0 0 4px; font-size: 13px; opacity: .55; }
+        .sh-body { margin-top: 22px; }
+        .sh-msg { padding: 30vh 0; text-align: center; font-size: 13px; opacity: .45; letter-spacing: .02em; }
+        .sh-body img { max-width: 100%; }
+        .sh-body .tx-html iframe { width: 100%; border: 0; display: block; }
+        /* 보기 설정 카드: 서버 저장 · 프사 올리기는 관리 화면에서만 */
+        html.pub h4:has(+ .cv-vsets), html.pub .cv-vsets { display: none !important; }
+        html.pub .cv-vav { pointer-events: none; }
+        .sh-body .tx-copy { float: right; font-size: 11px; border: 0; background: rgba(120,120,128,.14); color: inherit; border-radius: 999px; padding: 3px 9px; cursor: pointer; }
     </style>
 </head>
 <body>
     <main id="home"><span class="soon">BANG</span></main>
+    <script type="module">
+        const N = window.__pubN;
+        if (N) show(N).catch(e => { console.error('[pub]', e); msg('글을 불러오지 못했어요'); });
+
+        function msg(t) { document.getElementById('home').outerHTML = '<main class="sh" id="home"><div class="sh-msg">' + esc(t) + '</div></main>'; }
+        function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]); }
+        // 사이트(배포 1~2분 걸림) → 저장소 원본(방금 공유한 것도)
+        async function getSnap(n) {
+            for (const u of ['pub/' + n + '.json?t=' + Date.now(), 'https://raw.githubusercontent.com/lovebullets/bang/main/pub/' + n + '.json?t=' + Date.now()]) {
+                try { const r = await fetch(u, { cache: 'no-store' }); if (r.ok) return await r.json(); } catch (e) {}
+            }
+            return null;
+        }
+        function css(href) { return new Promise(ok => { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = href; l.onload = l.onerror = ok; document.head.appendChild(l); }); }
+        const VK = n => 'bang_pub_view:' + n;
+        async function show(n) {
+            const snap = await getSnap(n);
+            if (!snap || String(snap.n) !== String(n)) return msg('볼 수 없는 글이에요');
+            if (snap.b) { const want = snap.b + '/' + n; try { if (decodeURIComponent(location.hash.slice(1)) !== want) history.replaceState(null, '', location.pathname + location.search + '#' + want); } catch (e) {} }
+            document.title = snap.title || 'BANG';
+            await Promise.all([
+                css('https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css'),
+                css('caveduck/base.css?v=' + ((snap.css || {}).base || 1)),
+                css('caveduck/caveduck.css?v=' + ((snap.css || {}).cv || 1))
+            ]);
+            // 케덕 엔진(글 그리기 · 보기 설정 카드)은 저장소를 안 씀: 빈 자리만 (잠긴 data/ 는 안 읽음)
+            window.ghdb = { repo: () => ({ readJSON: async (p, f) => f }), makeRepo: () => ({}), hasToken: () => false };
+            const m = await import('./caveduck/caveduck.js?v=' + (snap.cv || 1));
+            document.getElementById('home').outerHTML =
+                '<main class="sh" id="home"><div class="sh-top"><button type="button" class="sh-view" title="보기 설정" aria-label="보기 설정">' +
+                '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg></button></div>' +
+                '<h1 class="sh-title">' + esc(snap.title || '(제목 없음)') + '</h1>' +
+                (snap.au ? '<p class="sh-au">' + esc(snap.au) + '</p>' : '') +
+                '<article class="sh-body post-body"></article></main>';
+            let mine = null; try { mine = JSON.parse(localStorage.getItem(VK(n)) || 'null'); } catch (e) {}
+            const post = { id: 'pub-' + n, title: snap.title || '', date: '', chars: snap.chars || {}, view: mine || snap.view || {} };
+            const body = document.querySelector('.sh-body');
+            const paint = async () => { const r = await m.postRender(body, snap.text || '', post, { me: snap.me || [] }); after(body, (r && r.blocks) || []); };
+            await paint();
+            document.querySelector('.sh-view').addEventListener('click', () => m.postViewSheet(post, async diff => {
+                try { localStorage.setItem(VK(n), JSON.stringify(diff)); } catch (e) {}
+                post.view = diff; const y = scrollY; await paint(); scrollTo(0, y);
+            }));
+        }
+        // 그린 뒤: 사진(https 만) · 접기 복사 · html 블록(막힌 iframe)
+        const SHIM = '<meta name="referrer" content="no-referrer"><base target="_blank">' +
+            '<script>try{localStorage.getItem("x")}catch(e){(function(){var m={};try{Object.defineProperty(window,"localStorage",{value:{getItem:function(k){return k in m?m[k]:null},setItem:function(k,v){m[k]=String(v)},removeItem:function(k){delete m[k]},clear:function(){m={}}}})}catch(_){}})()}' +
+            '(function(){var n=0,s=function(){if(++n>60)return;parent.postMessage({bangH:Math.max(document.documentElement.scrollHeight,document.body?document.body.scrollHeight:0)},"*")};' +
+            'addEventListener("load",s);setTimeout(s,60);setInterval(function(){n=0},3000);try{new ResizeObserver(s).observe(document.documentElement)}catch(e){}})()<\/script>';
+        function after(box, blocks) {
+            box.querySelectorAll('img[data-src]').forEach(im => { const u = im.getAttribute('data-src'); if (/^https:\/\//.test(u)) { im.referrerPolicy = 'no-referrer'; im.loading = 'lazy'; im.src = u; } });
+            box.querySelectorAll('.tx-fold-in').forEach(f => {
+                if (f.querySelector(':scope > .tx-copy')) return;
+                const b = document.createElement('button'); b.type = 'button'; b.className = 'tx-copy'; b.textContent = '복사';
+                b.addEventListener('click', () => {
+                    const t = Array.prototype.filter.call(f.children, c => c !== b).map(c => c.innerText).join('\n');
+                    navigator.clipboard.writeText(t).then(() => { b.textContent = '복사됨'; setTimeout(() => { b.textContent = '복사'; }, 1500); });
+                });
+                f.insertBefore(b, f.firstChild);
+            });
+            box.querySelectorAll('.tx-html').forEach(el => {
+                if (el.firstChild) return;
+                const html = blocks[+el.dataset.b] || '', f = document.createElement('iframe');
+                f.setAttribute('sandbox', 'allow-scripts allow-popups allow-popups-to-escape-sandbox'); f.setAttribute('title', 'html');
+                if (/<(html|body)[\s>]/i.test(html)) f.style.minHeight = 'min(80vh, 820px)';
+                f.srcdoc = /<head[^>]*>/i.test(html) ? html.replace(/<head[^>]*>/i, h => h + SHIM)
+                    : SHIM + '<style>body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Noto Sans KR",sans-serif;font-size:15px;line-height:1.7}</style>' + html;
+                el.appendChild(f);
+            });
+        }
+        addEventListener('message', e => {
+            if (!e.data || typeof e.data.bangH !== 'number') return;
+            document.querySelectorAll('.tx-html iframe').forEach(f => { if (f.contentWindow === e.source) f.style.height = Math.min(e.data.bangH, 20000) + 'px'; });
+        });
+        addEventListener('hashchange', () => location.reload());
+    </script>
 </body>
 </html>

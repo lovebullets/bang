@@ -283,6 +283,7 @@
                     if (next.img !== (old && old.img)) delete next.img_pos;
                     if (!next.img) delete next.img_pos;
                     if (i > -1) db.posts[i] = next; else db.posts.unshift(next);
+                    if (C.number) C.number(db);   // 고유번호 (새 글 · 아직 번호 없는 글)
                     return db;
                 } } }, function (s) { state('GitHub 대기 ' + s + '초…', 'busy'); }, text);
                 C.saved(res['data/posts.json'], file, text[file]);

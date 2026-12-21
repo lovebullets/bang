@@ -2,7 +2,7 @@
    script.js — bang 메인 화면 (임시 스킨: GRAVITY 32 를 정적 사이트로)
    - 글 목록: data/posts.json  { boards:[{id,name,cats}], posts:[{id,board,category,tags,title,summary,date,img,img_pos,file}] }
    - 본문:   data/post/<게시판>/<id>.txt  글 기호(text.js 가 그림 · 형식은 data/README.md) · 예전 .html 은 iframe
-   - 주소(#):  (빈칸)=전체 · #memory · #memory/au · #tag=OOC · #q=검색어 · #memory/260117-1 (카테고리/(시리즈/)날짜-그날 시간 순 번호 · 예전 #p=<id> 도 열림) · #write · #edit=<id> · 뒤에 &page=2
+   - 주소(#):  (빈칸)=전체 · #memory · #memory/au · #tag=OOC · #q=검색어 · #memory/37 (카테고리/글 고유번호 n · 카테고리 · 날짜를 바꿔도 그 글) · 예전 #memory/260117-1 (카테고리/(시리즈/)날짜-번호) · #p=<id> 도 열림 · #write · #edit=<id> · 뒤에 &page=2
    - 글쓰기 · 수정 · 삭제: ghdb(토큰) 로 posts.json 과 본문을 한 커밋에
    - 화면은 window.vault.ready 가 끝난 뒤에 그림 (white 와 같은 규칙)
    ========================================================================== */
@@ -23,6 +23,7 @@
         sun: '<circle cx="12" cy="12" r="3.6"/><path d="M12 3.5v1.6M12 18.9v1.6M3.5 12h1.6M18.9 12h1.6M6 6l1.1 1.1M16.9 16.9 18 18M6 18l1.1-1.1M16.9 7.1 18 6"/>',
         moon: '<path d="M19.5 14.6A7.6 7.6 0 0 1 9.4 4.5a7.6 7.6 0 1 0 10.1 10.1z"/>',
         home: '<path d="M4 10.5 12 4l8 6.5V19a1 1 0 0 1-1 1h-4.5v-5h-5v5H5a1 1 0 0 1-1-1z"/>',
+        share: '<path d="M12 15V3.5M8 7.5l4-4 4 4"/><path d="M6 11H5v9.5h14V11h-1"/>',
         sliders: '<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>',
         inbox: '<path d="M4 13h4l1.5 2.5h5L16 13h4"/><path d="M5.5 5.5h13L20 13v5a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 18v-5z"/>',
         star: '<path d="M12 3.8l2.5 5.1 5.6.8-4 3.9.9 5.6L12 16.6l-5 2.6.9-5.6-4-3.9 5.6-.8z"/>',
@@ -107,10 +108,50 @@
             g[k].slice().sort(function (a, b) { var x = (a.at || a.date || ''), y = (b.at || b.date || ''); return x < y ? -1 : x > y ? 1 : (a.id < b.id ? -1 : 1); })
                 .forEach(function (p, i) { var s = k + '-' + (i + 1); SLUG.of[p.id] = s; SLUG.by[s] = p; });
         });
+        // 고유번호 n 이 있는 글 = #카테고리/번호 (카테고리 · 날짜 · 순서를 바꿔도 번호는 그대로 → 예전 주소도 그 글로) · 날짜 주소도 그대로 열림
+        DB.posts.forEach(function (p) { if (p.n) { var s = p.board + '/' + p.n; SLUG.of[p.id] = s; SLUG.by[s] = p; } });
         return SLUG;
     }
+    // 글 고유번호 (공통 엔진 · bang · white 같이): posts.json posts[].n · 맨 위 seq = 지금까지 준 가장 큰 번호 (지운 글 번호는 다시 안 씀)
+    // 번호 없는 글은 글쓰기가 켜진 기기에서 열 때 한 번 매김 (오래된 글부터 1, 2, 3 …) · 새 글은 write.js 가 seq + 1
+    function numberAll(db) {
+        var max = Math.max(db.seq || 0, db.posts.reduce(function (m, p) { return Math.max(m, +p.n || 0); }, 0));
+        db.posts.filter(function (p) { return !p.n; })
+            .sort(function (a, b) { var x = (a.at || a.date || ''), y = (b.at || b.date || ''); return x < y ? -1 : x > y ? 1 : (a.id < b.id ? -1 : 1); })
+            .forEach(function (p) { p.n = ++max; });
+        db.seq = max;
+        return db;
+    }
+    async function numberPosts() {
+        if (!(window.ghdb && window.ghdb.hasToken()) || !DB.posts.some(function (p) { return !p.n; })) return;
+        if (window.vault && window.vault.enabled() && !window.vault.unlocked()) return;
+        try {
+            var res = await window.ghdb.repo().commit('글: 번호 저장', {}, { 'data/posts.json': { fallback: { boards: [], posts: [] }, mutate: numberAll } }, null, {});
+            var d = res['data/posts.json']; if (!d) return;
+            var was = parseHash().route, wp = postRoute(was);
+            DB = d; DB.boards = DB.boards || []; DB.posts = DB.posts || [];
+            renderSide();
+            if (wp) { var np = DB.posts.find(function (x) { return x.id === wp.id; }); if (np && slugOf(np) !== was) { try { history.replaceState(null, '', location.pathname + location.search + '#' + slugOf(np)); } catch (e) {} route(); } }
+        } catch (e) { console.warn('[번호]', e); }
+    }
+    // 주소가 글이면 그 글 (#p=id · #카테고리/(시리즈/)날짜-번호 · #카테고리/고유번호)
+    function postRoute(r) {
+        if (/^p=/.test(r)) return postBy(r.slice(2)) || null;
+        if (/(^|\/)(\d{6}|nodate)-\d+$/.test(r)) return postBy(r) || null;
+        var m = /^([^\/=&]+)\/(\d+)$/.exec(r || '');
+        if (!m) return null;
+        var bd = DB.boards.find(function (x) { return x.id === m[1]; });
+        if (bd && (isPhoto(bd) || (bd.cats && bd.cats[m[2]] != null))) return null;   // 사진 갤러리 · 하위 카테고리 주소는 그대로
+        var p = postBy(r) || DB.posts.find(function (x) { return +x.n === +m[2]; });
+        return p && (p.board === m[1] || !DB.posts.some(function (x) { return x.board === m[1] && +x.n === +m[2]; })) ? p : null;
+    }
     function slugOf(p) { return slugs().of[p.id] || p.id; }
-    function postBy(s) { return slugs().by[s] || DB.posts.find(function (x) { return x.id === s; }); }
+    function postBy(s) {
+        var p = slugs().by[s] || DB.posts.find(function (x) { return x.id === s; });
+        if (p) return p;
+        var m = /^[^\/=&]+\/(\d+)$/.exec(s || '');   // 카테고리를 옮긴 글: 번호만 맞으면
+        return m ? DB.posts.find(function (x) { return +x.n === +m[1]; }) : undefined;
+    }
     function fmtDate(d) { return d ? d.replace(/-/g, '. ') : ''; }
     function visible() {
         var me = !!(window.ghdb && window.ghdb.hasToken()), now = new Date().toISOString().slice(0, 16);
@@ -328,7 +369,8 @@
         $('#page').innerHTML =
             '<section class="section-article">' +
             '<div class="article-top"><a class="article-back" href="' + esc(list) + '">' + icon('left') + '<span>목록</span></a>' +
-                '<div class="article-admin-actions"><a href="#" class="act-view" title="이 글 보기 설정" aria-label="이 글 보기 설정">' + icon('sliders') + '</a><a href="#edit=' + esc(p.id) + '" class="act-edit" title="수정" aria-label="수정">' + icon('edit') + '</a>' +
+                '<div class="article-admin-actions"><a href="#" class="act-view" title="이 글 보기 설정" aria-label="이 글 보기 설정">' + icon('sliders') + '</a>' +
+                (!tr && canShare(p) ? '<a href="#" class="act-share" title="공유 (공개글 링크)" aria-label="공유">' + icon('share') + '</a>' : '') + '<a href="#edit=' + esc(p.id) + '" class="act-edit" title="수정" aria-label="수정">' + icon('edit') + '</a>' +
                 '<a href="#" class="act-del" title="삭제" aria-label="삭제">' + icon('trash') + '</a></div></div>' +
             '<article class="article article-wrap">' +
                 '<header class="article-header"><div class="article-title-section">' +
@@ -348,6 +390,7 @@
         window.scrollTo(0, 0);
         $('.act-del').addEventListener('click', function (e) { e.preventDefault(); delPost(p); });
         $('.act-view').addEventListener('click', function (e) { e.preventDefault(); postView(p); });
+        if ($('.act-share')) $('.act-share').addEventListener('click', function (e) { e.preventDefault(); var b = e.currentTarget; shareMod().then(function (S) { return S.press(p, b); }).catch(function (er) { alert('공유를 못 불러왔어요: ' + (er.message || er)); }); });
         if (tr) {   // 휴지통 글: 되살리기 · 완전히 지우기만
             var acts = $('.article-admin-actions'); [].forEach.call(acts.children, function (x) { x.style.display = 'none'; });
             acts.insertAdjacentHTML('beforeend', '<span class="tr-note">휴지통</span><a href="#" class="tr-act" data-t="restore" title="되살리기" aria-label="되살리기">' + icon('back') + '</a><a href="#" class="tr-act del" data-t="purge" title="완전히 지우기" aria-label="완전히 지우기">' + icon('trash') + '</a>');
@@ -547,6 +590,7 @@
             local: function (path, url) { LOCAL[path] = url; },
             loadText: loadText,
             mount: function (box, text, p) { return mountText(box, text, p); },
+            number: numberAll,
             saved: function (db, file, text) { DB = db; FRESH[file] = text; renderSide(); },
             back: function (h) { if (location.hash === h || (h === '#' && !location.hash)) route(); else location.hash = h; }
         });
@@ -938,6 +982,16 @@
         window.ghdb.repo().readJSON('data/caveduck/index.json', { rooms: {} }).then(function (x) { CIDX = x || { rooms: {} }; renderSide(); markSide(parseHash().route); }).catch(function () {});
     }
     function cave() { return import(ENG + 'caveduck/caveduck.js?v=' + CAVE_V); }
+    // 공개글 공유 (bang 만 · share.js): 글 화면 보기 설정 옆 버튼 → 뱅.love/#카테고리/고유번호
+    var SHARE_V = 1, SHARE = null;
+    function shareMod() {
+        return SHARE || (SHARE = import(ENG + 'share.js?v=' + SHARE_V).then(function (S) {
+            var BV = window.BANG_V || {};
+            S.boot({ db: function () { return DB; }, slugOf: slugOf, charsOf: charsOf, loadText: loadText, needRepo: needRepo, caveV: CAVE_V, cssV: { base: BV.cvbase || 1, cv: BV.cv || 1 } });
+            return S;
+        }).catch(function (e) { SHARE = null; throw e; }));
+    }
+    function canShare(p) { return !SP && !!(p && p.n && p.file && /\.txt$/.test(p.file) && !p.cave && !p.hidden && !(p.at && p.at > new Date().toISOString().slice(0, 16))); }
     async function renderCave(only, opt) {
         var seq = ++viewSeq;
         $('.section-container').id = 'cave';
@@ -978,6 +1032,7 @@
         if (ib) return renderCave('', { inbox: true, room: ib[1] || null, db: DB, mark: 'inbox' });
         if (/^p=/.test(o.route)) return renderPost(o.route.slice(2));   // 예전 주소 · 글 id
         if (/(^|\/)(\d{6}|nodate)-\d+$/.test(o.route)) return renderPost(o.route);   // #카테고리/(시리즈/)날짜-번호
+        if (/^[^\/=&]+\/\d+$/.test(o.route) && postRoute(o.route)) return renderPost(o.route);   // #카테고리/고유번호
         if (o.route === 'write') return renderEditor(null);
         if (/^edit=/.test(o.route)) return renderEditor(o.route.slice(5));
         if (o.route === 'upload') {   // 글쓰기 → 갤러리 탭: 마지막에 본 사진 갤러리에서 올리기 화면
@@ -1040,7 +1095,7 @@
     var TB = { b: null, w: null, f: '', row: null, sheet: null, hl: [], m: null };
     function tbBoard() {
         var r = parseHash().route; if (!r || r === 'cats') return null;
-        var p = /^p=/.test(r) ? postBy(r.slice(2)) : /(^|\/)(\d{6}|nodate)-\d+$/.test(r) ? postBy(r) : null;
+        var p = postRoute(r);
         var b = DB.boards.find(function (x) { return x.id === (p ? p.board : r.split('/')[0]); });
         return b && !isPhoto(b) ? b : null;
     }
@@ -1140,6 +1195,8 @@
         tbSync();
         loadCidx();
         loadGidx();
+        numberPosts();
+        if (!SP) shareMod().catch(function (e) { console.warn('[share]', e); });   // 공유 사본 맞춤 (bang 만)
     }
     window.addEventListener('bang-main-months', function () { renderSide(); markSide(parseHash().route); });   // MAIN 달 목록 바뀜
     window.addEventListener('bang-db', function (e) { if (e.detail) DB = e.detail; renderSide(); markSide(parseHash().route); });   // 화 묶음 · 고침

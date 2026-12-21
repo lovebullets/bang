@@ -199,6 +199,23 @@ html[data-theme="dark"] .cv .cv-mb.on { background: #f4f4f5; color: #111; }
 .cv-load i { display: block; }
 html[data-theme="dark"] .cv-load { background: #f4f4f5; color: #111; }
 html[data-theme="dark"] .cv-load i { border-color: rgba(0,0,0,.2); border-top-color: #111; }
+/* 북마클릿에서 받는 중: 진행 카드 (사진 올리기 현황 막대처럼 · 받은 턴 수 · 지금 하는 일 · 막대 · 걸린 시간) · 톡 = 닫기 */
+.cv-recv { position: fixed; top: calc(12px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); z-index: 10011; width: min(340px, calc(100vw - 24px)); box-sizing: border-box;
+    padding: 12px 14px 11px; border-radius: 14px; background: #fff; color: #111; font-size: 12.5px; line-height: 1.45; box-shadow: 0 0 0 1px rgba(0,0,0,.06), 0 8px 24px rgba(0,0,0,.14); animation: cvIn .2s cubic-bezier(.23,1,.32,1); cursor: pointer; }
+.cv-rv-h { display: flex; align-items: center; gap: 7px; }
+.cv-rv-h i { flex: none; width: 13px; height: 13px; border-radius: 50%; border: 2px solid rgba(0,0,0,.15); border-top-color: #111; animation: cvSpin .7s linear infinite; }
+.cv-rv-h b { flex: 1; min-width: 0; font-size: 13px; font-weight: 700; }
+.cv-rv-h em { flex: none; font-style: normal; font-size: 11px; color: #8a8a8e; font-variant-numeric: tabular-nums; }
+.cv-rv-m { margin: 5px 0 0; word-break: keep-all; overflow-wrap: anywhere; }
+.cv-rv-bar { height: 4px; margin-top: 8px; border-radius: 4px; background: rgba(127,127,127,.2); overflow: hidden; }
+.cv-rv-bar i { display: block; width: 3%; height: 100%; border-radius: 4px; background: #111; transition: width .3s ease; }
+.cv-rv-s { display: block; margin-top: 5px; font-size: 11px; color: #8a8a8e; }
+.cv-recv.ok .cv-rv-h i, .cv-recv.err .cv-rv-h i { display: none; }
+.cv-recv.ok .cv-rv-bar i { background: #2EA66B; }
+.cv-recv.err { color: #C93B40; } .cv-recv.err .cv-rv-bar i { width: 100% !important; background: #E5484D; }
+html[data-theme="dark"] .cv-recv { background: #1c1c1e; color: #f4f4f5; box-shadow: 0 0 0 1px rgba(255,255,255,.08), 0 8px 24px rgba(0,0,0,.4); }
+html[data-theme="dark"] .cv-rv-h i { border-color: rgba(255,255,255,.2); border-top-color: #f4f4f5; }
+html[data-theme="dark"] .cv-rv-bar i { background: #f4f4f5; }
 @keyframes cvSpin { to { transform: rotate(360deg); } }
 @keyframes cvIn { from { opacity: 0; transform: translate(-50%, -6px); } }
 .cv-busy [data-act], .cv-busy .cv-fab, .cv-busy .cv-fabx, .cv-busy [data-room] { pointer-events: none; }

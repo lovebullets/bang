@@ -216,7 +216,7 @@ async function mainSigs(onProg) {
     let turns = Array.isArray(room.turns) ? room.turns : [];
     const ms = Object.keys(room.months || {});
     for (let i = 0; i < ms.length; i++) {
-        if (onProg) onProg(`메인 턴 확인 중 ${i + 1}/${ms.length}`);
+        if (onProg) onProg(`메인 턴 확인 중 ${i + 1}/${ms.length}`, (i + 1) / ms.length);
         const d = await r.readJSON(b + top[0] + '/' + ms[i] + '.json', { turns: [] });
         turns = turns.concat((d && d.turns) || []);
     }
@@ -236,7 +236,7 @@ async function knownOf(uuid, onProg) {
     let turns = Array.isArray(room.turns) ? room.turns : [];
     const ms = Object.keys(room.months || {});
     for (let i = 0; i < ms.length; i++) {
-        if (onProg) onProg(`이미 있는 턴 기억시키는 중 ${i + 1}/${ms.length}`);
+        if (onProg) onProg(`이미 있는 턴 기억시키는 중 ${i + 1}/${ms.length}`, (i + 1) / ms.length);
         const d = await repo.readJSON(monthPath(uuid, ms[i]), { turns: [] }).catch(() => null);
         turns = turns.concat((d && d.turns) || []);
     }
@@ -254,6 +254,8 @@ async function extSigs(uuid, onProg) {
     Object.entries((sg && sg.rooms) || {}).forEach(([u, hs]) => { if (u !== uuid) (hs || []).forEach(x => o.add(x)); });
     return o;
 }
+// 진행 0~1 을 큰 단계 안 a~b 로 (받는 화면 막대 · 북마클릿 막대)
+const subProg = (f, a, b) => f && ((m, x) => f(m, x == null ? null : a + (b - a) * x));
 async function saveIn(pk, onProg) {
     if (!pk || pk.type !== 'cvd-data' || !UUID.test(pk.uuid || '') || !Array.isArray(pk.turns)) throw new Error('케덕 백업 내용이 아니에요');
     if (!canW()) throw new Error(noTok());
@@ -273,7 +275,7 @@ async function saveIn(pk, onProg) {
     // 메인 · 다른 드림홈 방에 이미 있는 글 → 안 넣음
     let extN = 0;
     if (!SRC && !HOST) {
-        const ext = await extSigs(uuid, onProg);
+        const ext = await extSigs(uuid, subProg(onProg, .04, .15));
         const keep = inc.filter(t => { const h = hOf(t); if (h && ext.has(h)) { extN++; return false; } return true; });
         inc.length = 0; inc.push(...keep);
         if (!inc.length && !old) return { added: 0, changed: 0, same: 0, dup: dupN, ext: extN };
@@ -307,10 +309,10 @@ async function saveIn(pk, onProg) {
             sums[m] = sumOf(cur.turns);
             return cur;
         } };
-      if (batches.length > 1 && onProg) onProg(`저장 중 ${bi + 1}/${batches.length} · ${batches[bi][0]}${batches[bi].length > 1 ? ' ~ ' + batches[bi][batches[bi].length - 1] : ''}`);
+      if (onProg) onProg(batches.length > 1 ? `저장 중 ${bi + 1}/${batches.length} · ${batches[bi][0]}${batches[bi].length > 1 ? ' ~ ' + batches[bi][batches[bi].length - 1] : ''}` : `턴 저장 중… ${inc.length}턴`, .16 + .68 * bi / batches.length);
       await repo.commit('케덕 백업 ' + (pk.charName || uuid.slice(0, 8)) + (batches.length > 1 ? ` (${bi + 1}/${batches.length})` : ''), {}, j);
     }
-    if (onProg) onProg('방 정보 · 메모리 저장 중…');
+    if (onProg) onProg('방 정보 · 메모리 저장 중…', .86);
     const j = {};
     let total = {};
     j[roomPath(uuid)] = { fallback: null, mutate(cur) {
@@ -347,6 +349,7 @@ async function saveIn(pk, onProg) {
     res.dup = dupN + Object.values(mDup).reduce((a, n) => a + n, 0);
     res.ext = extN;
     // OOC 서랍: 새로 들어온 턴의 내 인풋 중 OOC: 지시 (ooc.js · 실패해도 백업은 그대로)
+    if (!HOST && onProg) onProg('OOC 서랍 정리 중…', .92);
     if (!HOST) try { const o = await import(new URL('../ooc.js?v=' + ((window.BANG_V || {}).ooc || 1), import.meta.url).href); res.ooc = await o.addTurns(SRC ? 'w' : 'b', uuid, pk.memo || pk.charName || '', inc.filter(t => { const k = keptM[monthOf(t)]; return !k || k.has(String(t.id)); })); } catch (er) { console.warn('[ooc]', er); }
     window.dispatchEvent(new Event('bang-cave'));   // 사이드바 미분류 수
     return res;
@@ -373,6 +376,24 @@ async function branchOf(pk) {
 }
 
 /* ---------------- 북마클릿에서 받기 ---------------- */
+const JOBS = window.__cvdJobs || (window.__cvdJobs = {});
+/* 받는 화면 진행 카드 (사진 올리기 현황 막대처럼): 위 가운데 · 받은 턴 수 · 지금 하는 일 · 막대 · 걸린 시간 → 끝나면 ✓ 결과 (톡 = 닫기 · 10초 뒤 저절로) */
+function recvCard(sub) {
+    let c = document.getElementById('cv-recv');
+    if (!c) { c = document.createElement('div'); c.id = 'cv-recv'; c.className = 'cv-recv'; document.body.appendChild(c); c.addEventListener('click', () => c.remove()); }
+    c.innerHTML = '<div class="cv-rv-h"><i></i><b>케덕 백업 받는 중</b><em>0초</em></div><p class="cv-rv-m"></p><div class="cv-rv-bar"><i></i></div><small class="cv-rv-s"></small>';
+    c.className = 'cv-recv'; clearTimeout(c._t); clearInterval(c._iv);
+    const t0 = Date.now(), q = k => c.querySelector(k);
+    const sec = () => { const n = Math.round((Date.now() - t0) / 1000); q('em').textContent = n < 60 ? n + '초' : Math.floor(n / 60) + '분 ' + (n % 60) + '초'; };
+    c._iv = setInterval(sec, 1000);
+    q('.cv-rv-s').textContent = sub || '';
+    const end = (cls, title, msg) => { clearInterval(c._iv); sec(); c.classList.add(cls); q('b').textContent = title; q('.cv-rv-m').textContent = msg; if (cls === 'ok') { q('.cv-rv-bar i').style.width = '100%'; c._t = setTimeout(() => c.remove(), 10000); } };
+    return {
+        set(msg, p) { if (!c.isConnected) document.body.appendChild(c); q('.cv-rv-m').textContent = msg; if (p != null) q('.cv-rv-bar i').style.width = Math.round(p * 100) + '%'; },
+        done: (title, msg) => end('ok', '✓ 케덕 백업 ' + title, msg),
+        fail: msg => end('err', '저장 실패', msg)
+    };
+}
 function listen() {
     if (window.__cvdListen) return;
     window.__cvdListen = true;
@@ -382,23 +403,34 @@ function listen() {
         const reply = relay ? m => { try { window.parent.postMessage({ __cv: 1, m }, location.origin); } catch (er) {} } : m => { try { e.source.postMessage(m, e.origin); } catch (er) {} };
         if (relay) e = { data: e.data.m || {} };
         if (!e.data || typeof e.data !== 'object') return;
-        if (e.data.type === 'cvd-hello') return reply({ type: 'cvd-ready' });
-        if (e.data.type !== 'cvd-data' || window.__cvdBusy) return;
+        // 보내기 번호(rid)별 상태: 같은 걸 다시 보내도 한 번만 저장 · 물어보면 진행/결과 다시 알려 줌 (중간에 사라진 건 ready → 북마클릿이 다시 보냄)
+        const rid = e.data.rid, J = JOBS[rid];
+        const tell = j => reply(j.res ? Object.assign({ type: 'cvd-saved', rid }, j.res) : j.err ? { type: 'cvd-error', rid, msg: j.err } : { type: 'cvd-progress', rid, msg: j.msg, p: j.p });
+        if (e.data.type === 'cvd-hello') return J ? tell(J) : reply({ type: 'cvd-ready' });
+        if (e.data.type !== 'cvd-data' || !Array.isArray(e.data.turns)) return;
+        if (J) return tell(J);
+        const job = { msg: '받는 중…', p: .03 };
+        if (rid) JOBS[rid] = job;
+        const card = recvCard(e.data.turns.length + '턴 받았어요');
+        const prog = (msg, p) => { job.msg = msg; if (p != null) job.p = Math.max(job.p, p); reply({ type: 'cvd-progress', rid, msg, p: job.p }); card.set(msg, job.p); note(msg); };
+        if (window.__cvdBusy) { prog('앞에 받은 것 저장 끝나면 이어서 저장해요…'); while (window.__cvdBusy) await new Promise(r => setTimeout(r, 400)); }   // 줄 서서 (안 버림)
         window.__cvdBusy = true;
-        note('케덕에서 ' + e.data.turns.length + '턴 받는 중…');
-        const ld = root.querySelector('#cv-load'); ld.querySelector('span').textContent = '케덕 백업 저장 중…'; ld.hidden = false;
+        prog('케덕에서 ' + e.data.turns.length + '턴 받았어요 · 저장 준비 중…', .03);
         try {
             const pk = await branchOf(e.data);
-            const r = await save(pk, msg => { reply({ type: 'cvd-progress', msg }); note(msg); ld.querySelector('span').textContent = msg; });
-            if (e.data.want || e.data.mode === 'new') try { r.known = await knownOf(pk.uuid, msg => { reply({ type: 'cvd-progress', msg }); note(msg); }); } catch (er) {}   // 북마클릿 3: 이 방 이미 있는 턴 지문
-            reply(Object.assign({ type: 'cvd-saved' }, r));
-            note(`저장했어요 · 새로 ${r.added}턴${r.changed ? ` · 바뀐 ${r.changed}턴` : ''} · 중복 ${r.same}턴${r.dup ? ` · 글이 같은 ${r.dup}턴은 하나로` : ''}${r.ext ? ` · 메인 · 다른 방과 겹쳐서 뺀 ${r.ext}턴` : ''}${r.ooc ? ` · OOC 서랍에 ${r.ooc}개` : ''}`);
+            const r = await save(pk, prog);
+            if (e.data.want || e.data.mode === 'new') try { r.known = await knownOf(pk.uuid, subProg(prog, .93, .99)); } catch (er) {}   // 북마클릿 3: 이 방 이미 있는 턴 지문
+            job.res = r; job.p = 1;
+            tell(job);
+            const sum = `새로 ${r.added}턴${r.changed ? ` · 바뀐 ${r.changed}턴` : ''} · 중복 ${r.same}턴${r.dup ? ` · 글이 같은 ${r.dup}턴은 하나로` : ''}${r.ext ? ` · 메인 · 다른 방과 겹쳐서 뺀 ${r.ext}턴` : ''}${r.ooc ? ` · OOC 서랍에 ${r.ooc}개` : ''}`;
+            note('저장했어요 · ' + sum); card.done('저장했어요', sum);
             if (!SRC && !FIX && !HOST) location.hash = 'inbox/' + pk.uuid;   // 받은 방 → 미분류함에서 바로 묶기
             else { st.room = pk.uuid; st.data = null; render(); }
         } catch (er) {
-            reply({ type: 'cvd-error', msg: er.message || String(er) });
-            note('저장 실패: ' + (er.message || er));
-        } finally { window.__cvdBusy = false; ld.hidden = true; }
+            job.err = er.message || String(er);
+            tell(job);
+            note('저장 실패: ' + job.err); card.fail(job.err);
+        } finally { window.__cvdBusy = false; }
     });
     // 북마클릿이 연 창이면 먼저 '준비됐어요'
     try { if (window.opener) window.opener.postMessage({ type: 'cvd-ready' }, 'https://caveduck.io'); } catch (e) {}
@@ -426,8 +458,10 @@ async function work(btn, label, fn) {
 /* ---------------- 북마클릿 코드 ---------------- */
 function grabUrl() { if (HOST && HOST.grab) return HOST.grab; return new URL('./grab.js', import.meta.url).href.split('?')[0]; }   // bunny/ 는 기준 주소가 위(../)
 // mode 'all' = 북마크 2 (대화 전부) · 없으면 북마크 1 (최근 턴)
+// white(HOST.site) = 같은 북마클릿 엔진에 사이트만 알려 줌 (grab.js 맨 위 WH)
+const siteJs = () => HOST && HOST.site ? "window.__cvdSite='" + HOST.site + "';" : '';
 function loaderCode(mode) {
-    return "javascript:(function(){" + (mode === 'all' || mode === 'new' ? "window.__cvdMode='" + mode + "';" : '') + "var s=document.createElement('script');s.src='" + grabUrl() + "?'+Date.now();s.onerror=function(){alert('케덕이 바깥 코드를 막았어요. 드림홈 케덕 백업에서 [전체 코드]로 북마크를 다시 만들어 주세요.')};document.body.appendChild(s)})()";
+    return "javascript:(function(){" + siteJs() + (mode === 'all' || mode === 'new' ? "window.__cvdMode='" + mode + "';" : '') + "var s=document.createElement('script');s.src='" + grabUrl() + "?'+Date.now();s.onerror=function(){alert('케덕이 바깥 코드를 막았어요. " + (HOST ? '갠홈' : '드림홈') + " 케덕 백업에서 [전체 코드]로 북마크를 다시 만들어 주세요.')};document.body.appendChild(s)})()";
 }
 let FULL = '';   // 전체 코드는 미리 받아 둠 (아이폰은 버튼 누른 뒤 기다렸다 복사하면 막힘)
 async function fullCode(u) {
@@ -435,7 +469,7 @@ async function fullCode(u) {
     const slim = src.replace(/^\/\*[\s\S]*?\*\/\s*/, '').split('\n').map(l => l.trim()).filter(l => l && !l.startsWith('//')).join('\n');
     return slim;
 }
-const fullOf = mode => 'javascript:' + encodeURIComponent((mode === 'all' || mode === 'new' ? "window.__cvdMode='" + mode + "';" : '') + FULL);
+const fullOf = mode => 'javascript:' + encodeURIComponent(siteJs() + (mode === 'all' || mode === 'new' ? "window.__cvdMode='" + mode + "';" : '') + FULL);
 // 복사 버튼: 눌린 표시 (✓ 복사됨 · 안 됨) → 잠깐 뒤 원래대로 · ok=null 이면 코드 받는 중 표시
 function flashBtn(b, ok) {
     if (!b) return;

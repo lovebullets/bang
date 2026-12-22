@@ -2803,7 +2803,7 @@ const CHDEF = { m: { name: '하시온', nc: '#237768', bt: '#1d6f60', bb: '#eef8
 const PRES = [['base', '기본'], ['daily', '일상']];
 const VNC = ['#6b6b70', '#8a7a6a', '#5b6b82', '#6f7f6a', '#8a6a7c'];
 let VIEW = (() => { try { return JSON.parse(localStorage.getItem('cvd_view') || '{}'); } catch (e) { return {}; } })();
-const vOf = k => { const v = VIEW[k] != null ? VIEW[k] : VDEF[k]; return k === 'ds' && v === 'bubble' ? 'b1' : v; };
+const vOf = k => { if (k === 'gm' && VIEW.gm == null) return vOf('g2'); const v = VIEW[k] != null ? VIEW[k] : VDEF[k]; return k === 'ds' && v === 'bubble' ? 'b1' : v; };
 const chOf = w => Object.assign({}, CHDEF[w], (VIEW.ch || {})[w] || {});
 const avOf = (w, pre) => (((VIEW.av || {})[pre || vOf('pre')] || {})[w]) || IBB[w];
 const LOCALIMG = {};   // 방금 올린 사진 (사이트에 올라가기 전까지 이 기기 blob 으로)
@@ -2894,7 +2894,7 @@ function applyView(el) {
     if (el === root && !POST && vIdx() && vIdx().view && !applyView.mine) VIEW = vIdx().view;
     const set = (v, x) => x == null ? el.style.removeProperty(v) : el.style.setProperty(v, x);
     set('--cv-fs', VIEW.fs != null ? VIEW.fs + 'px' : null); set('--cv-lh', VIEW.lh != null ? String(VIEW.lh) : null);
-    set('--cv-ls', VIEW.ls ? VIEW.ls + 'em' : null); ['g1', 'gn', 'gd', 'gp', 'g2'].forEach(k => set('--cv-' + k, VIEW[k] != null ? VIEW[k] + 'em' : null)); el.classList.toggle('cv-vgp', VIEW.gp != null);
+    set('--cv-ls', VIEW.ls ? VIEW.ls + 'em' : null); ['g1', 'gn', 'gd', 'gp', 'g2', 'gm'].forEach(k => set('--cv-' + k, VIEW[k] != null ? VIEW[k] + 'em' : null)); el.classList.toggle('cv-vgp', VIEW.gp != null);
     set('--cv-bw', VIEW.bw != null ? VIEW.bw + '%' : null); ['sg', 'ig', 'mg'].forEach(k => set('--cv-' + k, VIEW[k] != null ? VIEW[k] + 'px' : null));   // 말풍선 너비 · 상태창/마크다운 위아래 여백
     set('--cv-nc', VIEW.nc || null); set('--cv-imc', VIEW.imc || null); set('--cv-imt', VIEW.imc ? inkOn(VIEW.imc) : null);
     ['m', 'p'].forEach(w => { const c = chOf(w); set(`--cv-${w}-nc`, c.nc); set(`--cv-${w}-bt`, c.bt); set(`--cv-${w}-bb`, c.bb); });
@@ -2902,8 +2902,8 @@ function applyView(el) {
     el.classList.toggle('cv-mb-off', vOf('mb') === 'off'); el.classList.toggle('cv-ti-tap', vOf('ti') === 'tap');   // 내 입력 회색 배경 · 턴 정보(이름 · 시간 · 턴수 · 버튼)는 눌러야
     el.classList.toggle('cv-vn-i', !!VIEW.ni); const ff = FONTS[vOf('ff')] ? vOf('ff') : 'sans'; if (ff !== 'sans') fontLoad(ff); set('--cv-ff', FONTS[ff][1] || null); el.classList.toggle('cv-vff', ff !== 'sans'); el.classList.toggle('cv-vt-j', vOf('ta') === 'justify');
 }
-const VSAMPLE_Q = '[김민정: 거의 다 왔어!\n5분만]\n*문을 열고 들어오며 숨을 고른다.*\n"늦어서 미안. 길이 막혀서."';
-const VSAMPLE = '*시온이 커피잔을 내려놓고 창밖을 본다. 햇살이 테이블 위로 길게 늘어진다.*\n*잠깐 말이 없다가, 민정 쪽으로 고개를 돌린다.*\n\n"오늘은 좀 늦었네."\n"기다렸어. 많이."\n*그가 웃으며 의자를 빼 준다.*\n[하시온: 천천히 와. 안 가]';
+const VSAMPLE_Q = '[김민정: 내 메시지1\n내 메시지2]\n\n*나레이션*\n\n"내 대사"';   // 예시글: 실제 글 순서 (내 인풋 → 하시온) · 줄 종류 이름 그대로
+const VSAMPLE = '*나레이션*\n[하시온: 메시지]\n*나레이션*\n*나레이션*\n"대사1"\n"대사2"\n*나레이션*';
 const vprevIn = () => { const pm = PM; PM = null; try { return `<div class="cv-t me" style="--hm:'21:04'"><div class="cv-x">${fmt(VSAMPLE_Q)}</div></div><div class="cv-t" style="--hm:'21:05'"><div class="cv-x">${fmt(VSAMPLE)}</div></div>`; } finally { PM = pm; } };   // 글 화면 중이어도 미리보기는 기본 규칙 (말풍선 보이게)
 // 저장한 보기 설정: 색인 viewSets [{id, name, v, at}] · v = 그때 VIEW (올린 사진 목록 · 고른 세트 표시는 빼고)
 const vSets = () => (vIdx() && vIdx().viewSets) || [];
@@ -2927,7 +2927,9 @@ async function setAct(act, id, redraw) {
 }
 function isDark() { return document.documentElement.getAttribute('data-theme') === 'dark'; }
 const FONT_OPTS = Object.entries(FONTS).map(([k, x]) => [k, x[0]]);
-const vsRows = seg => seg('mb', '내 입력 배경', [['on', '회색'], ['off', '없음']]) + seg('ti', '턴 정보', [['tap', '두 번 누르면'], ['on', '늘 보기']]);   // 보기 설정: 이 사이트만 있는 줄
+const vsRows = seg => seg('ti', '턴 정보', [['tap', '두 번 누르면'], ['on', '늘 보기']]);   // 보기 설정: 이 사이트만 있는 줄
+// 내 인풋: 회색 배경 켜기 · 끄기 (끄면 위아래 간격은 줄 종류 간격 그대로 자동 · caveduck.css '내 인풋 회색 배경 끔')
+const inRows = (seg, rng) => seg('mb', '회색 배경', [['on', '켜기'], ['off', '끄기']]) + (vOf('mb') === 'off' ? '<p class="cv-hint" style="margin:2px 2px 0;font-size:10.5px">끄면 내 첫 줄 · 마지막 줄과 앞뒤 본문 사이도 아래 간격(나레↔대사 …) 그대로</p>' : rng('ig', '위아래 여백', 0, 48, 1));
 function viewSheet(o = {}) {
     document.querySelectorAll('.cv-vw').forEach(x => x.remove());
     let before = JSON.stringify(VIEW);
@@ -2950,6 +2952,8 @@ function viewSheet(o = {}) {
                 ${rng('bw', '말풍선 너비', 60, 100, 1)}
                 ${vsRows(seg)}
                 ${sw('imc', '내 메시지', ['#007aff', '#34c759', '#ffd3df', '#ffe1cc', '#fff1b8', '#d3f1e3', '#d6e8ff', '#e5dcff'])}
+                <h4>내 인풋</h4>
+                ${inRows(seg, rng)}
                 <h4>캐릭터 <small>답은 민트 · 내 말은 핑크 (민트:/핑크: 줄은 그대로)</small></h4>
                 ${seg('pre', '프사', PRES)}
                 ${chRow('m', '민트')}${chRow('p', '핑크')}
@@ -2966,9 +2970,9 @@ function viewSheet(o = {}) {
                 ${rng('gn', '나레↔나레', 0, 2.5, 0.05)}
                 ${rng('gd', '대사↔대사', 0, 2.5, 0.05)}
                 ${rng('g2', '나레↔대사', 0, 2.5, 0.05)}
+                ${rng('gm', '메시지↔나레', 0, 2.5, 0.05)}
                 ${rng('gp', '문단 사이', 0, 3, 0.05)}
                 ${rng('sg', '상태창 위아래', 0, 48, 1)}
-                ${rng('ig', '내 인풋 위아래', 0, 48, 1)}
                 ${rng('mg', '마크다운 위아래', 0, 48, 1)}
                 <p class="cv-hint" style="margin:2px 2px 0;font-size:10.5px">행간 = 한 줄 안에서 넘어간 줄 사이 · 문단 사이 = 원문에 빈 줄이 있던 곳</p>
                 <h4>저장한 설정 <small>서버에 저장 · 어느 기기에서나 같이</small></h4>

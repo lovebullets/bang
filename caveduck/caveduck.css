@@ -43,6 +43,7 @@
 .cv .cv-x > .t-n + .t-n { margin-top: var(--cv-gn, var(--cv-g1, .8em)); }
 .cv .cv-x > :is(.t-d, .t-m, .t-p, .t-o, .cv-bb, .cv-im) + :is(.t-d, .t-m, .t-p, .t-o, .cv-bb, .cv-im) { margin-top: var(--cv-gd, var(--cv-g1, .8em)); }
 .cv .cv-x > .t-n + :not(.t-n), .cv .cv-x > :not(.t-n) + .t-n { margin-top: var(--cv-g2, 1.15em); }   /* 나레이션 ↔ 대사 */
+.cv .cv-x > .t-n + .cv-im, .cv .cv-x > .cv-im + .t-n { margin-top: var(--cv-gm, var(--cv-g2, 1.15em)); }   /* 메시지 ↔ 나레이션 (안 정하면 나레↔대사 그대로) */
 .cv-x .t-m { color: #1d6f60; font-weight: var(--cw-w-bold, 700); }
 .cv-x .t-p { color: #9b3e61; font-weight: var(--cw-w-bold, 700); }
 .cv-x .t-o { color: #555; font-weight: var(--cw-w-bold, 700); }
@@ -713,6 +714,23 @@ html[data-theme="dark"] .cv-vd-color .cv-x .t-p { color: #f3a5c3; }
 .cv .cv-t.me:not(:has(+ .cv-st)) { margin-bottom: var(--cv-ig, 18px); }
 .cv .cv-t.me + .cv-t:not(.me) { margin-top: 0; }
 .cv .cv-t:not(.me):has(+ .cv-t.me) { margin-bottom: 0; }
+/* 보기 설정 '내 인풋 회색 배경 끔': 내 입력과 앞뒤 본문 사이 = 줄 종류 간격 그대로 (내 마지막 줄 ↔ 다음 첫 줄 · 앞 마지막 줄 ↔ 내 첫 줄)
+   턴 여백은 0 · 앞쪽 턴 글(.cv-x) 아래 여백으로 (em 이 글자 크기 기준이게) · 말풍선 모양 · 상태창 옆은 예전 그대로 */
+.cv.cv-mb-off:not(.cv-vd-b1):not(.cv-vd-b2) .cv-t.me:not(#cv-0):has(+ .cv-t:not(.me)) { margin-bottom: 0; }
+.cv.cv-mb-off:not(.cv-vd-b1):not(.cv-vd-b2) .cv-t:not(.me) + .cv-t.me:not(#cv-0) { margin-top: 0; }
+.cv.cv-mb-off:not(.cv-vd-b1):not(.cv-vd-b2) .cv-t.me:not(#cv-0):has(+ .cv-t:not(.me)) > .cv-x, .cv.cv-mb-off:not(.cv-vd-b1):not(.cv-vd-b2) .cv-t:not(.me):not(#cv-0):has(+ .cv-t.me) > .cv-x { margin-bottom: var(--cv-g1, .8em); }
+.cv.cv-mb-off:not(.cv-vd-b1):not(.cv-vd-b2) .cv-t.me:not(#cv-0):has(> .cv-x > :is(.t-d, .t-m, .t-p, .t-o, .cv-bb, .cv-im):last-child):has(+ .cv-t:not(.me) > .cv-x > :is(.t-d, .t-m, .t-p, .t-o, .cv-bb, .cv-im):first-child) > .cv-x,
+.cv.cv-mb-off:not(.cv-vd-b1):not(.cv-vd-b2) .cv-t:not(.me):not(#cv-0):has(> .cv-x > :is(.t-d, .t-m, .t-p, .t-o, .cv-bb, .cv-im):last-child):has(+ .cv-t.me > .cv-x > :is(.t-d, .t-m, .t-p, .t-o, .cv-bb, .cv-im):first-child) > .cv-x { margin-bottom: var(--cv-gd, var(--cv-g1, .8em)); }
+.cv.cv-mb-off:not(.cv-vd-b1):not(.cv-vd-b2) .cv-t.me:not(#cv-0):has(> .cv-x > .t-n:last-child):has(+ .cv-t:not(.me) > .cv-x > :not(.t-n):first-child) > .cv-x,
+.cv.cv-mb-off:not(.cv-vd-b1):not(.cv-vd-b2) .cv-t:not(.me):not(#cv-0):has(> .cv-x > .t-n:last-child):has(+ .cv-t.me > .cv-x > :not(.t-n):first-child) > .cv-x,
+.cv.cv-mb-off:not(.cv-vd-b1):not(.cv-vd-b2) .cv-t.me:not(#cv-0):has(> .cv-x > :not(.t-n):last-child):has(+ .cv-t:not(.me) > .cv-x > .t-n:first-child) > .cv-x,
+.cv.cv-mb-off:not(.cv-vd-b1):not(.cv-vd-b2) .cv-t:not(.me):not(#cv-0):has(> .cv-x > :not(.t-n):last-child):has(+ .cv-t.me > .cv-x > .t-n:first-child) > .cv-x { margin-bottom: var(--cv-g2, 1.15em); }
+.cv.cv-mb-off:not(.cv-vd-b1):not(.cv-vd-b2) .cv-t.me:not(#cv-0):has(> .cv-x > .t-n:last-child):has(+ .cv-t:not(.me) > .cv-x > .t-n:first-child) > .cv-x,
+.cv.cv-mb-off:not(.cv-vd-b1):not(.cv-vd-b2) .cv-t:not(.me):not(#cv-0):has(> .cv-x > .t-n:last-child):has(+ .cv-t.me > .cv-x > .t-n:first-child) > .cv-x { margin-bottom: var(--cv-gn, var(--cv-g1, .8em)); }
+.cv.cv-mb-off:not(.cv-vd-b1):not(.cv-vd-b2) .cv-t.me:not(#cv-0):has(> .cv-x > .t-n:last-child):has(+ .cv-t:not(.me) > .cv-x > .cv-im:first-child) > .cv-x,
+.cv.cv-mb-off:not(.cv-vd-b1):not(.cv-vd-b2) .cv-t:not(.me):not(#cv-0):has(> .cv-x > .t-n:last-child):has(+ .cv-t.me > .cv-x > .cv-im:first-child) > .cv-x,
+.cv.cv-mb-off:not(.cv-vd-b1):not(.cv-vd-b2) .cv-t.me:not(#cv-0):has(> .cv-x > .cv-im:last-child):has(+ .cv-t:not(.me) > .cv-x > .t-n:first-child) > .cv-x,
+.cv.cv-mb-off:not(.cv-vd-b1):not(.cv-vd-b2) .cv-t:not(.me):not(#cv-0):has(> .cv-x > .cv-im:last-child):has(+ .cv-t.me > .cv-x > .t-n:first-child) > .cv-x { margin-bottom: var(--cv-gm, var(--cv-g2, 1.15em)); }
 
 /* ---------- white 케덕 백업에서만 (시온 기억 · 모은 글 상자 · 턴 골라 넣기 · 첫 화면 보기 설정 버튼) ---------- */
 .cv-mems > summary .cv-hint { font-size: .75em; }

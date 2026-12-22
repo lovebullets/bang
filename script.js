@@ -982,16 +982,19 @@
         window.ghdb.repo().readJSON('data/caveduck/index.json', { rooms: {} }).then(function (x) { CIDX = x || { rooms: {} }; renderSide(); markSide(parseHash().route); }).catch(function () {});
     }
     function cave() { return import(ENG + 'caveduck/caveduck.js?v=' + CAVE_V); }
-    // 공개글 공유 (bang 만 · share.js): 글 화면 보기 설정 옆 버튼 → 뱅.love/#카테고리/고유번호
-    var SHARE_V = 1, SHARE = null;
+    // 공개글 공유 (공통 엔진 share.js · 공개 화면 share-view.js): 글 화면 보기 설정 옆 버튼
+    //   bang → 뱅.love/#카테고리/고유번호 · 다른 사이트(white) → 그 사이트 s/#카테고리/고유번호 (BANG_SITE.share.path 로 바꿈)
+    var SHARE_V = 2, SHARE = null;
     function shareMod() {
         return SHARE || (SHARE = import(ENG + 'share.js?v=' + SHARE_V).then(function (S) {
             var BV = window.BANG_V || {};
-            S.boot({ db: function () { return DB; }, slugOf: slugOf, charsOf: charsOf, loadText: loadText, needRepo: needRepo, caveV: CAVE_V, cssV: { base: BV.cvbase || 1, cv: BV.cv || 1 } });
+            var cl = SP && (SP.cave || SP.cvLocal);
+            S.boot({ db: function () { return DB; }, slugOf: slugOf, charsOf: charsOf, catName: catName, loadText: loadText, needRepo: needRepo, caveV: CAVE_V, cssV: { base: BV.cvbase || 1, cv: BV.cv || 1 },
+                pubPath: SP ? ((SP.share && SP.share.path) || 's/') : '', viewIdx: cl ? cl.base + 'index.json' : 'data/caveduck/index.json', vdef: (cl && cl.vdef) || null });
             return S;
         }).catch(function (e) { SHARE = null; throw e; }));
     }
-    function canShare(p) { return !SP && !!(p && p.n && p.file && /\.txt$/.test(p.file) && !p.cave && !p.hidden && !(p.at && p.at > new Date().toISOString().slice(0, 16))); }
+    function canShare(p) { return !!(p && p.n && p.file && /\.txt$/.test(p.file) && !p.cave && !p.hidden && !(p.at && p.at > new Date().toISOString().slice(0, 16))); }
     async function renderCave(only, opt) {
         var seq = ++viewSeq;
         $('.section-container').id = 'cave';
@@ -1196,7 +1199,7 @@
         loadCidx();
         loadGidx();
         numberPosts();
-        if (!SP) shareMod().catch(function (e) { console.warn('[share]', e); });   // 공유 사본 맞춤 (bang 만)
+        shareMod().catch(function (e) { console.warn('[share]', e); });   // 공유 사본 맞춤 (bang · white)
     }
     window.addEventListener('bang-main-months', function () { renderSide(); markSide(parseHash().route); });   // MAIN 달 목록 바뀜
     window.addEventListener('bang-db', function (e) { if (e.detail) DB = e.detail; renderSide(); markSide(parseHash().route); });   // 화 묶음 · 고침

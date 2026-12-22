@@ -1,23 +1,26 @@
 /* ==========================================================================
-   share.js — 뱅.love 공개글 공유 (bang 만 · white 는 안 부름)
+   share.js — 공개글 공유 (공통 엔진 · bang · white 같이)
    - 글 화면 보기 설정 옆 공유 버튼 (공개글만: 비공개 · 예약 · 케덕 화 · html 글 빼고)
    - 누르면: 공개 사본을 평문으로 pub/<번호>.json (제목 · AU 설정 · 등장인물 · 보기 설정 · 본문)
              사진은 풀어서 메타데이터 없이 새로 그린 사본 pub/img/<내용 해시>.<jpg|png>
              목록 pub/index.json { v:1, p: { "<번호>": { b: 카테고리, g: 지문, i: [사진 경로] } } }
-     → 링크 https://뱅.love/#<카테고리>/<고유번호> (index.html 이 pub/<번호>.json 만 읽어 그림 · 잠긴 data/ 는 안 읽음)
+     → 링크 bang https://뱅.love/#<카테고리>/<고유번호> · white https://hasion.love/s/#<카테고리>/<고유번호>
+       (그 사이트의 공개 화면이 공통 엔진 share-view.js 로 pub/<번호>.json 만 읽어 그림 · 잠긴 data/ 는 안 읽음)
+     사진 메타데이터: 새로 그린 뒤에도 JPEG APP1~15 · 주석 / PNG 글자 · 시각 · eXIf 덩어리를 바이트에서 한 번 더 뺌 (stripMeta)
    - 맞춤(sync): 저장할 때마다 · bunny 열 때 → 비공개 · 예약으로 바꾸거나 지운 글은 사본 · 사진 지움
                  글 · 보기 설정 · AU · 등장인물을 고쳤으면(지문이 다르면) 사본도 새로
    ========================================================================== */
 const IDX = 'pub/index.json';
 const BLANK = () => ({ v: 1, p: {} });
-let C = null;          // script.js 가 넘김: { db, slugOf, charsOf, loadText, needRepo, caveV, cssV }
+let C = null;          // script.js 가 넘김: { db, slugOf, charsOf, catName, loadText, needRepo, caveV, cssV, pubPath, viewIdx, vdef }
+const SV = 2;          // 사본 모양 번호 · 올리면 공유된 글이 다음 맞춤 때 다 새로 올라감
 let busy = null, again = false, timer = 0;
 
 const repo = () => window.ghdb.repo();
 const canWrite = () => !!(window.ghdb && window.ghdb.hasToken()) && !(window.vault && window.vault.enabled() && !window.vault.unlocked());
 const now16 = () => new Date().toISOString().slice(0, 16);
 export const shareable = p => !!(p && p.n && p.file && /\.txt$/.test(p.file) && !p.cave && !p.hidden && !(p.at && p.at > now16()));
-const IMG = /(?<![\w\/.:-])data\/[A-Za-z0-9_\-\/.]+?\.(?:jpe?g|png|webp|gif|avif)/gi;
+const IMG = /(?<![\w\/.:-])(?:data|minjung|diary|myhome|capture)\/[A-Za-z0-9_\-\/.]+?\.(?:jpe?g|png|webp|gif|avif)/gi;
 
 async function sha(text) {
     const b = typeof text === 'string' ? new TextEncoder().encode(text) : text;
@@ -27,8 +30,8 @@ const readIdx = async () => { const v = await repo().readJSON(IDX, BLANK()).catc
 
 // 그 글이 bunny 에서 보이는 보기 설정 그대로 (메뉴 보기 설정 ← 등장인물 이름 · 프사 ← 이 글 보기 설정) · caveduck.js postBase · viewMerge 와 같게
 async function viewOf(p) {
-    const idx = await repo().readJSON('data/caveduck/index.json', {}).catch(() => ({}));
-    const v = JSON.parse(JSON.stringify((idx && idx.view) || {})); delete v.imgs;
+    const idx = await repo().readJSON(C.viewIdx || 'data/caveduck/index.json', {}).catch(() => ({}));
+    const v = Object.assign({}, C.vdef || {}, JSON.parse(JSON.stringify((idx && idx.view) || {}))); delete v.imgs;   // white 기본(vdef)도
     const c = C.charsOf(p);
     [['민트', 'm'], ['핑크', 'p']].forEach(([lab, w]) => {
         const x = c[lab]; if (!x) return;
@@ -42,17 +45,43 @@ async function viewOf(p) {
 // 공개 사본 (사진 경로는 아직 data/ 그대로) + 지문
 async function draft(p) {
     const text = await C.loadText(p.file);
-    const snap = { v: 1, n: p.n, b: p.board, title: p.title || '', au: p.au || '', chars: C.charsOf(p), view: await viewOf(p), me: (window.SITE && window.SITE.me) || [], text };
+    const snap = { v: SV, n: p.n, b: p.board, c: C.catName ? C.catName(p) : '', d: p.date || '', title: p.title || '', au: p.au || '', chars: C.charsOf(p), view: await viewOf(p), me: (window.SITE && window.SITE.me) || [], text };
     return { snap, g: (await sha(JSON.stringify(snap))).slice(0, 16) };
 }
 // 잠긴 사진 → 풀어서 → 메타데이터 없이 새로 그림 → pub/img/<해시>
 async function plainImage(path) {
     let blob;
-    if (window.vault && window.vault.enabled()) blob = await (await fetch(await window.vault.pageUrl(path))).blob();
+    if (window.vault && window.vault.enabled() && (!window.vault.isPrivatePath || window.vault.isPrivatePath(path))) blob = await (await fetch(await window.vault.pageUrl(path))).blob();
     else { const r = await fetch(new URL(path, document.baseURI)); if (!r.ok) throw new Error(r.status); blob = await r.blob(); }
-    const c = await window.ghdb.cleanImage(blob);
-    return { path: 'pub/img/' + (await sha(c.bytes)).slice(0, 20) + '.' + c.ext, bytes: c.bytes };
+    const c = await window.ghdb.cleanImage(blob), bytes = stripMeta(c.bytes, c.ext);
+    return { path: 'pub/img/' + (await sha(bytes)).slice(0, 20) + '.' + c.ext, bytes };
 }
+// 새로 그린 사진도 브라우저가 붙이는 덩어리가 있음 (사파리 JPEG Exif · Photoshop) → 그림에 필요한 것만 남김
+export function stripMeta(b, ext) {
+    if (ext === 'jpg' && b[0] === 0xFF && b[1] === 0xD8) {
+        const out = [b.subarray(0, 2)]; let i = 2;
+        while (i + 4 <= b.length && b[i] === 0xFF) {
+            const m = b[i + 1];
+            if (m === 0xDA) { out.push(b.subarray(i)); break; }   // 그림 자료부터는 그대로
+            const len = (b[i + 2] << 8) | b[i + 3], seg = b.subarray(i, i + 2 + len);
+            const drop = (m >= 0xE1 && m <= 0xEF) || m === 0xFE;   // APP1~15 (Exif · XMP · ICC · Photoshop …) · 주석 · APP0(JFIF)은 남김
+            if (!drop) out.push(seg);
+            i += 2 + len;
+        }
+        return join(out);
+    }
+    if (ext === 'png' && b[0] === 0x89 && b[1] === 0x50) {
+        const KEEP = ['IHDR', 'PLTE', 'tRNS', 'IDAT', 'IEND', 'sRGB', 'gAMA'], out = [b.subarray(0, 8)]; let i = 8;
+        while (i + 12 <= b.length) {
+            const len = ((b[i] << 24) | (b[i + 1] << 16) | (b[i + 2] << 8) | b[i + 3]) >>> 0, type = String.fromCharCode(b[i + 4], b[i + 5], b[i + 6], b[i + 7]);
+            if (KEEP.indexOf(type) > -1) out.push(b.subarray(i, i + 12 + len));
+            i += 12 + len; if (type === 'IEND') break;
+        }
+        return join(out);
+    }
+    return b;
+}
+function join(parts) { const n = parts.reduce((a, x) => a + x.length, 0), o = new Uint8Array(n); let k = 0; parts.forEach(x => { o.set(x, k); k += x.length; }); return o; }
 function swapPaths(snap, map) {
     const abs = p => new URL(map[p], document.baseURI).href;   // 공개 화면의 그림 칸은 https 주소만 사진으로 그림
     const fix = s => typeof s === 'string' ? s.replace(IMG, m => map[m] ? abs(m) : m) : s;
@@ -131,7 +160,7 @@ function later() { clearTimeout(timer); timer = setTimeout(sync, 2500); }
 
 export function link(p) {
     const root = new URL('./', document.baseURI).href.replace('://xn--oi3b.love/', '://뱅.love/');
-    return root + '#' + C.slugOf(p);
+    return root + (C.pubPath || '') + '#' + C.slugOf(p);
 }
 async function toast(t, o) { try { (await import(window.BANG_ENGINE + 'glass-toast.js?v=1')).toast(t, o); } catch (e) { alert(t); } }
 

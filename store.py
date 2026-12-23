@@ -556,7 +556,7 @@ def cmd_push(message):
 # ---------------- 봇: 옛 경로 ↔ 받아 둔 데이터 저장소 (white · bang vault.py 가 같이 씀) ----------------
 class Router:
     """data/stores.json 길이 있는 옛 경로(minjung/letters.json · data/caveduck/ooc.json …)를 _data/<저장소>/ 에서 읽고 씀.
-    v = 부른 쪽 vault 모듈 (_stores · open_bytes · seal_text · seal_bin · should_seal · _key · rel · VaultError 를 씀) · root = 코드 저장소.
+    v = 부른 쪽 vault 모듈 (_stores · is_sealed · open_bytes · seal_text · seal_bin · should_seal · _key · rel · VaultError 를 씀) · root = 코드 저장소.
     저장소는 처음 만질 때 그 저장소만 받음 (cmd_pull only)."""
 
     def __init__(self, v, root):
@@ -650,13 +650,23 @@ class Router:
             os.makedirs(os.path.dirname(q), exist_ok=True)
             if text.strip().startswith(('{', '[')):
                 data = stringify(json.loads(text)).encode('utf-8')
-            if v.should_seal(p) or v._key():
-                data = v.seal_text(data)
+            seal = v.should_seal(p) or v._key()
             p = q
-        elif v.should_seal(p):
-            data = v.seal_text(data)
+        else:
+            seal = v.should_seal(p)
+        if seal and self.same(p, data):
+            return   # 내용이 그대로면 다시 잠가 쓰지 않음 (잠글 때마다 모양이 달라져서 빈 커밋 · 파일 한 벌이 쌓임)
         with open(p, 'wb') as f:
-            f.write(data)
+            f.write(v.seal_text(data) if seal else data)
+
+    def same(self, f, plain):
+        """잠긴 파일 f 를 풀면 plain 과 같은지 (못 풀면 False)"""
+        try:
+            with open(f, 'rb') as fh:
+                b = fh.read()
+            return self.v.is_sealed(b[:8]) and self.v.open_bytes(b) == plain
+        except Exception:
+            return False
 
     def write_bytes(self, p, raw):
         """파일(사진) 쓰기: 잠금 대상이면 잠가서 · 옮긴 폴더면 데이터 저장소 쪽 (올리는 건 data-push)"""

@@ -3132,21 +3132,11 @@ function cropSquare(file, done) {
     img.src = url;
 }
 // 꾹 누르기 (0.45초) → 색 고르기 · 그때는 눌림(click) 안 함
-// 스크롤 내리면 떠 있는 ✎ 가 스르르 숨고 올리면 다시 (고치는 중 · 드래그 바 떠 있을 땐 그대로) — 케덕 백업 · MAIN · 글 본문 같이
-let fabY = null;
+// 스크롤 내리면 떠 있는 ✎ 가 스르르 숨고 올리면 다시 (고치는 중 · 드래그 바 떠 있을 땐 그대로) — 케덕 백업 · MAIN · 글 본문 같이 · 언제 숨을지는 공통 엔진 scroll-hide.js
+let fabOn = false;
 function fabScroll() {
-    if (fabY != null) return;   // 한 번만 (화면을 다시 그려도 root 만 바뀜)
-    fabY = window.scrollY;
-    let touched = 0;   // 내가 직접 스크롤할 때만 (턴으로 가기 같은 자동 스크롤엔 안 숨김)
-    ['touchmove', 'wheel', 'keydown'].forEach(ev => window.addEventListener(ev, () => { touched = Date.now(); }, { passive: true }));
-    window.addEventListener('scroll', () => {
-        const y = window.scrollY;
-        if (!root || !root.isConnected) { fabY = y; return; }
-        const keep = st.styling || st.editing || root.classList.contains('cv-popon');
-        if (keep || y < 60 || y < fabY - 6) root.classList.remove('cv-sdown');
-        else if (y > fabY + 6 && Date.now() - touched < 1500) root.classList.add('cv-sdown');
-        if (Math.abs(y - fabY) > 6 || y < 60) fabY = y;
-    }, { passive: true });
+    if (fabOn) return; fabOn = true;   // 한 번만 (화면을 다시 그려도 root 만 바뀜)
+    document.addEventListener('sc-hide', e => { if (root && root.isConnected) root.classList.toggle('cv-sdown', e.detail.off && !(st.styling || st.editing || root.classList.contains('cv-popon'))); });
 }
 function roomPress() {
     let tm = null, x0 = 0, y0 = 0, fired = false;

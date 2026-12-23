@@ -14,7 +14,7 @@ const LOCAL = LOC ? LOC.base : 'data/caveduck/', LIDX = LOCAL + 'index.json';   
 let CB = LOCAL, IDX = LIDX;   // MAIN 이면 white 의 minjung/caveduck/ (setSrc)
 const roomPath = uuid => `${CB}${uuid}.json`;
 import { white } from './white.js?v=3';
-import { ask, B as KB, ICB, rowHtml as kRow, rowTap, IC_UNDO, IC_REDO, KSVG, makeHist, undoBar, hlBox, later, FONTS, fontLoad } from './kit.js?v=4';   // 공통 조각 (white Log 도 같이 씀)
+import { ask, B as KB, ICB, rowHtml as kRow, rowTap, IC_UNDO, IC_REDO, KSVG, makeHist, undoBar, hlBox, later, FONTS, fontLoad } from './kit.js?v=5';   // 공통 조각 (white Log 도 같이 씀)
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 let root, main, st = { room: null, data: null, idx: null };
 

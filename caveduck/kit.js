@@ -118,13 +118,14 @@ export function fontLoad(k) {
     const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = u; l.dataset.cvf = k; document.head.appendChild(l);
 }
 /* 보기 설정 카드 (케덕 보기 설정과 같은 모양 · 줄만 넘겨서 씀 — 영어 공부 툴바 등)
-   o = { title, sub, v: 지금 값, def: 기본값, rows: [['h', 제목] · ['rng', 키, 이름, 최소, 최대, 간격, 단위] · ['seg', 키, 이름, [[값, 글자]…]] · ['hint', 글]], prev: 미리보기 HTML, prevCls, apply(미리보기 칸, 값), save(값) } — 저장 눌러야 반영 */
+   o = { title, sub, v: 지금 값, def: 기본값, rows: [['h', 제목] · ['rng', 키, 이름, 최소, 최대, 간격, 단위] · ['seg', 키, 이름, [[값, 글자]…]] · ['sw', 키, 이름, [색…]] (첫 칸 = 기본) · ['hint', 글]], prev: 미리보기 HTML, prevCls, apply(미리보기 칸, 값), save(값) } — 저장 눌러야 반영 */
 export function viewCard(o) {
     document.querySelectorAll('.cv-vw').forEach(x => x.remove());
     let v = Object.assign({}, o.v || {});
     const w = document.createElement('div'); w.className = 'cv-vw' + (isDark() ? ' dark' : '');
     const val = k => v[k] != null ? v[k] : o.def[k], num = (x, n) => (+n).toFixed(x[5] < .1 ? 2 : x[5] < 1 ? 1 : 0) + (x[6] || '');
     const row = x => x[0] === 'h' ? `<h4>${esc(x[1])}</h4>` : x[0] === 'hint' ? `<p class="cv-hint" style="margin:2px 2px 0;font-size:10.5px">${esc(x[1])}</p>`
+        : x[0] === 'sw' ? `<div class="cv-vr"><span>${esc(x[2])}</span><div class="cv-vsw"><button type="button" class="cv-csw none${val(x[1]) ? '' : ' on'}" data-k="${x[1]}" data-v="" aria-label="기본"></button>${x[3].map(c => `<button type="button" class="cv-csw${String(val(x[1]) || '').toLowerCase() === c.toLowerCase() ? ' on' : ''}" data-k="${x[1]}" data-v="${c}" aria-label="${c}" style="background:${c}"></button>`).join('')}<label class="cv-csw add${val(x[1]) && !x[3].some(c => c.toLowerCase() === String(val(x[1])).toLowerCase()) ? ' on' : ''}"><input type="color" data-k="${x[1]}" value="${/^#[0-9a-f]{6}$/i.test(val(x[1]) || '') ? val(x[1]) : '#6b6b70'}"></label></div></div>`
         : x[0] === 'rng' ? `<label class="cv-vr"><span>${esc(x[2])}</span><input type="range" data-k="${x[1]}" min="${x[3]}" max="${x[4]}" step="${x[5]}" value="${val(x[1])}"><em data-o="${x[1]}">${num(x, val(x[1]))}</em></label>`
         : `<div class="cv-vr"><span>${esc(x[2])}</span><div class="cv-vseg">${x[3].map(([a, t]) => `<button type="button" data-k="${x[1]}" data-v="${esc(a)}"${String(val(x[1])) === String(a) ? ' class="on"' : ''}>${esc(t)}</button>`).join('')}</div></div>`;
     const prev = () => o.apply(w.querySelector('.cv-vprev'), v);
@@ -140,10 +141,10 @@ export function viewCard(o) {
         const b = e.target.closest('button'); if (!b) return;
         if (b.dataset.k) { v[b.dataset.k] = b.dataset.v; return draw(); }
         if (b.matches('.reset')) { v = {}; return draw(); }
-        if (b.matches('.ok')) { Object.keys(v).forEach(k => { if (String(v[k]) === String(o.def[k])) delete v[k]; }); shut(); return o.save(v); }
+        if (b.matches('.ok')) { Object.keys(v).forEach(k => { if (v[k] === '' || v[k] == null || String(v[k]) === String(o.def[k])) delete v[k]; }); shut(); return o.save(v); }
         if (b.matches('.cancel')) shut();
     });
-    w.addEventListener('input', e => { const k = e.target.dataset.k; if (!k) return; v[k] = +e.target.value; prev(); w.querySelector(`[data-o="${k}"]`).textContent = num(o.rows.find(x => x[1] === k && x[0] === 'rng'), v[k]); });
+    w.addEventListener('input', e => { const k = e.target.dataset.k; if (!k) return; if (e.target.type === 'color') { v[k] = e.target.value; return prev(); } v[k] = +e.target.value; prev(); w.querySelector(`[data-o="${k}"]`).textContent = num(o.rows.find(x => x[1] === k && x[0] === 'rng'), v[k]); });
     draw(); document.body.appendChild(w);
     setTimeout(() => document.addEventListener('pointerdown', away, true), 0);
 }

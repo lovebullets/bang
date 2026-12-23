@@ -50,9 +50,22 @@ jobs:
       - name: 키 확인
         if: steps.on.outputs.on == '1'
         run: python .github/scripts/vault.py check
+      # 데이터 저장소를 지난번에 훑은 기록 (머리 커밋) — 그대로면 localize-data 가 받지도 풀지도 않고 건너뜀 · 손으로 돌릴 땐 늘 전부
+      - name: 지난번 기록 꺼내기
+        if: steps.on.outputs.on == '1' && github.event_name != 'workflow_dispatch'
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ runner.temp }}/localize
+          key: localize-${{ github.run_id }}
+          restore-keys: localize-
       - name: 옮기고 · 잠그고 · 올리기
+        id: main
         if: steps.on.outputs.on == '1'
+        env:
+          LOCALIZE_SEEN: ${{ github.event_name != 'workflow_dispatch' && format('{0}/localize/seen.json', runner.temp) || '' }}
+          LOCALIZE_NEXT: ${{ format('{0}/localize/next.json', runner.temp) }}
         run: |
+          mkdir -p "$RUNNER_TEMP/localize"
           git config user.name 'vault-bot'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           for i in 1 2 3 4 5; do
@@ -70,6 +83,15 @@ jobs:
             rc=0; python .github/scripts/vault.py data-push '보안: 이미지 옮김' || rc=$?
             [ $rc -eq 1 ] && { sleep $((i * 3)); continue; }
             [ $rc -eq 0 ] || [ $rc -eq 10 ] || exit 1
+            if [ -s "$LOCALIZE_NEXT" ] && ! cmp -s "$LOCALIZE_NEXT" "$RUNNER_TEMP/localize/seen.json"; then
+              mv "$LOCALIZE_NEXT" "$RUNNER_TEMP/localize/seen.json"; echo saved=1 >> "$GITHUB_OUTPUT"
+            fi
             echo '모두 잠겨 있어요'; exit 0
           done
           exit 1
+      - name: 이번 기록 넣어 두기
+        if: steps.main.outputs.saved == '1'
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ runner.temp }}/localize
+          key: localize-${{ github.run_id }}

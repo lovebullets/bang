@@ -1,6 +1,6 @@
 /* 잠긴 파일 풀기 일꾼 — 저장소의 data/ 는 모두 암호화돼 있어서, 이 기기에 기억한 키로 풀어서 화면에 넘겨 줌
    (키가 없으면 못 품 → 비밀번호를 넣기 전에는 아무것도 안 보임) · 화면 캐시는 하지 않음 */
-importScripts('vault-core.js?v=1');
+importScripts('vault-core.js?v=2');
 
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));

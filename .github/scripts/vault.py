@@ -25,6 +25,7 @@ import re
 import secrets
 import subprocess
 import sys
+import time
 import urllib.request
 
 MAGIC = b'WENC\x01'
@@ -379,7 +380,8 @@ def cmd_localize_data():
                 seen = json.load(f)
         except (OSError, ValueError):
             seen = {}
-        if seen.get('heads') == heads and not seen.get('fail'):
+        # 못 받은 이미지(죽은 링크 등)가 있으면 6시간에 한 번만 다시 해 봄
+        if seen.get('heads') == heads and (not seen.get('fail') or time.time() - (seen.get('at') or 0) < 6 * 3600):
             if next_f:
                 with open(next_f, 'w', encoding='utf-8') as f:
                     json.dump(seen, f)
@@ -421,7 +423,7 @@ def cmd_localize_data():
     print(f'데이터 저장소: 옮긴 이미지 {len(done)}개 · 고친 파일 {files}개 · 못 받은 이미지 {len(fail)}개')
     if next_f and heads and all(heads.values()):
         with open(next_f, 'w', encoding='utf-8') as f:
-            json.dump({'heads': heads, 'fail': len(fail) + files}, f)   # 고친 게 있으면 올린 뒤 머리가 바뀌니 다음에 한 번 더 훑음
+            json.dump({'heads': heads, 'fail': len(fail), 'at': 0 if files else int(time.time())}, f)   # 고친 게 있으면 올린 뒤 머리가 바뀌니 다음에 한 번 더 훑음
 
 
 def _data_heads(eng):

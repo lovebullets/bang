@@ -450,6 +450,7 @@
         await m.postMount(box, frag, text, Object.assign({}, p, { chars: charsOf(p) }), { me: SITE.me || [] }, {
             after: afterPaint,
             view: function () { postView(p); },
+            fresh: function (val) { FRESH[p.file] = val; },   // 저장 전에도 다시 열면 고친 글로
             save: async function (val) {
                 var repo = needRepo(); if (!repo) throw new Error('글쓰기를 켜 주세요');
                 var t = {}; t[p.file] = val;
@@ -976,15 +977,31 @@
 
     /* ---------------- 길 찾기 ---------------- */
     /* ---------------- 케덕 백업 (white category/caveduck 복사본 · caveduck/) ---------------- */
-    var CAVE_V = 47, caveFrag = null, CIDX = null;
+    var CAVE_V = 48, caveFrag = null, CIDX = null;
     function loadCidx() {
         if (!window.ghdb) return;
         window.ghdb.repo().readJSON('data/caveduck/index.json', { rooms: {} }).then(function (x) { CIDX = x || { rooms: {} }; renderSide(); markSide(parseHash().route); }).catch(function () {});
     }
+    // 되돌리기 · 다시 (undo.js): 새로고침 없이 그 자리에서 바뀐 것만 다시 읽어 그림 (저장이 끝나기 전엔 ghdb.hold 값이 읽힘)
+    window.addEventListener('ghdb-undo', function (e) {
+        var d = e.detail || {}, R0 = window.ghdb && window.ghdb.repo(), r = parseHash().route;
+        if (!R0 || /^(write$|edit=)/.test(r)) return;
+        var fs = d.paths || [], db = 'data/posts.json';
+        var hit = fs.filter(function (f) { return f === db || /^data\/post\//.test(f) || /(^|\/)caveduck\/(index\.json|[0-9a-f]{8}-.*\.json)$/.test(f); });   // 케덕 방 턴 파일도
+        if (hit.length !== fs.length || !fs.length) return;   // 갤러리 · OOC 등은 저장 뒤 새로고침
+        e.preventDefault();
+        var y = window.scrollY;
+        Promise.all(fs.filter(function (f) { return /^data\/post\//.test(f); }).map(function (f) {   // 글 본문: 저장소 최신본으로 (사이트 배포본은 늦음)
+            return Promise.resolve(R0.routedText ? R0.routedText(f) : undefined).then(function (t) { return t === undefined ? R0.readText(f) : t; }).then(function (t) { if (t == null) delete FRESH[f]; else FRESH[f] = t; });
+        })).then(function () { return fs.indexOf(db) < 0 ? null : R0.readJSON(db, null); }).then(function (x) {
+            if (x) { DB = x; DB.boards = DB.boards || []; DB.posts = DB.posts || []; renderSide(); markSide(parseHash().route); }
+            return cave();
+        }).then(function (m) { if (m.forget) m.forget(); route(); setTimeout(function () { window.scrollTo(0, y); }, 60); tbSync(); }).catch(function (er) { console.warn('[undo]', er); });
+    });
     function cave() { return import(ENG + 'caveduck/caveduck.js?v=' + CAVE_V); }
     // 공개글 공유 (공통 엔진 share.js · 공개 화면 share-view.js): 글 화면 보기 설정 옆 버튼
     //   bang → 뱅.love/#카테고리/고유번호 · 다른 사이트(white) → 그 사이트 s/#카테고리/고유번호 (BANG_SITE.share.path 로 바꿈)
-    var SHARE_V = 2, SHARE = null;
+    var SHARE_V = 3, SHARE = null;
     function shareMod() {
         return SHARE || (SHARE = import(ENG + 'share.js?v=' + SHARE_V).then(function (S) {
             var BV = window.BANG_V || {};
@@ -1126,7 +1143,7 @@
     function tbClose() { if (TB.sheet) { TB.sheet.remove(); TB.sheet = null; } }
     function tbDraw() {
         if (!TB.sheet) return;
-        import(ENG + 'caveduck/kit.js?v=2').then(function (K) {
+        import(ENG + 'caveduck/kit.js?v=4').then(function (K) {
             if (!TB.sheet) return;
             TB.sheet.querySelector('.emb-shc').innerHTML = K.hlBox({ all: TB.hl, f: TB.f, open: true, rowOpen: TB.row, go: '그 글로', hint: (TB.b ? TB.b.name + ' · ' : '') + '글에서 드래그해서 칠한 부분', empty: '글에서 드래그 → 민트/핑크 형광',
                 sub: function (h) { var p = postBy(String(h.room).slice(2)); return esc((p && p.title) || h.char || '') + (p && p.date ? ' · ' + esc(fmtDate(p.date)) : ''); } });
@@ -1139,7 +1156,7 @@
         document.body.appendChild(sh);
         sh.addEventListener('click', async function (e) {
             if (e.target === sh || e.target.closest('.emb-shx')) return tbClose();
-            var K = await import(ENG + 'caveduck/kit.js?v=2');
+            var K = await import(ENG + 'caveduck/kit.js?v=4');
             var r = K.rowTap(sh, e); if (r) { TB.row = r.on ? r.id : null; return; }
             var b = e.target.closest('[data-act]'); if (!b) return;
             e.preventDefault();
@@ -1185,7 +1202,8 @@
         wire();
         if (window.vault) await window.vault.ready;
         var got = null;
-        try { got = SP && window.ghdb && window.ghdb.hasToken() ? await window.ghdb.repo().readJSON('data/posts.json', { boards: [], posts: [] }) : JSON.parse(await loadText('data/posts.json')); }   // 다른 사이트 안: 화면을 새로 열 때마다라 저장소에서 바로 (사이트 반영 기다림 없이)
+        if (!SP && window.ghdb && window.ghdb.hasToken()) try { got = await window.ghdb.repo().readJSON('data/posts.json', null); } catch (e) { console.warn('[posts]', e); }   // 토큰 있는 기기: 방금 저장한 것도 바로 (사이트 배포본은 1~2분 늦음)
+        if (!got) try { got = SP && window.ghdb && window.ghdb.hasToken() ? await window.ghdb.repo().readJSON('data/posts.json', { boards: [], posts: [] }) : JSON.parse(await loadText('data/posts.json')); }   // 다른 사이트 안: 화면을 새로 열 때마다라 저장소에서 바로 (사이트 반영 기다림 없이)
         catch (e) {
             if (/ 404$/.test(e.message || '')) got = { boards: [], posts: [] };   // 처음 (white 처럼 아직 글이 없는 사이트)
             else console.error('[posts]', e);

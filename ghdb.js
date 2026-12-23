@@ -282,7 +282,17 @@
         var t = await rt.s.repo(rt.kind, rt.s.where(rt.kind, rt.file)).readText(rt.file);
         return t == null ? this.readText(path) : t;
     };
+    // 저장이 끝나기 전에 먼저 보여 줄 값 (되돌리기 undo.js · 케덕 엔진): 맨 위 창에 모아 둠 → 같은 사이트 iframe 도 같이 봄 · 커밋할 때 읽는 건(atRef) 진짜 파일
+    function holdBox() { var w = window; try { if (window.top.location.origin === location.origin) w = window.top; } catch (e) {} return w.__ghHold || (w.__ghHold = {}); }
+    function held(base, path) { var h = holdBox()[base + '|' + path]; return h ? { v: h.v == null ? null : JSON.parse(JSON.stringify(h.v)) } : null; }
+    // hold(저장소 base, 경로, 값) → 놓기 함수 (저장 끝나면 부름)
+    function hold(base, path, v) {
+        var b = holdBox(), k = base + '|' + path, h = b[k] || (b[k] = { n: 0 }), done = false;
+        h.v = v; h.n++;
+        return function () { if (done) return; done = true; if (--h.n <= 0 && b[k] === h) delete b[k]; };
+    }
     R.readJSON = async function (path, fallback, atRef) {
+        if (!atRef) { var hv = held(this.base, path); if (hv) return hv.v == null ? fallback : hv.v; }
         if (!atRef) { var rt = await this.routed(path); if (rt) return this.readRouted(rt, path, fallback); }
         return this.readJSON0(path, fallback, atRef);
     };
@@ -410,6 +420,9 @@
         repo: function (name) { name = name || REPO; return REPOS[name] || (REPOS[name] = new Repo(name)); },   // 같은 저장소는 한 개 (커밋 줄 세우기 공유)
         makeRepo: function (c) { return new Repo(c.name, c); },   // 다른 계정 저장소 (MAIN = 갠홈 white)
         owner: OWNER, repoName: REPO, root: SELF,
+        hold: hold,
+        // 데이터 저장소 이름 + 안쪽 파일 → 옛 경로 (되돌리기 알림용) · 이 저장소면 그대로
+        oldPath: async function (name, file) { if (name === REPO) return file; var s = await window.ghdb.repo().store().catch(function () { return null; }); var d = s && s.liveRepos().find(function (x) { return x.name === name; }); return (d && s.unroute(d.kind, file)) || file; },
         hasToken: function () { return !!getToken(); },
         setToken: function (t) { setToken(t); updateKeyIcon(); },
         cleanImage: cleanImage,

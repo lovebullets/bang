@@ -5,15 +5,18 @@
    - 사이트마다 따로: 기록은 그 사이트 맨 위 창에만 (같은 사이트 iframe 은 같이) → white 에서 되돌려도 bang 건 안 건드림
    - 되돌리기 = 그 커밋에서 바뀐 곳만 거꾸로 (그 뒤 다른 곳이 바뀐 건 그대로 · 목록은 id 로 맞춤)
      같이 바뀐 파일(글 본문 · 사진 등)은 그 전 커밋의 파일로 · 그 행동으로 새로 생긴 JSON 파일은 지움
+   - 화면이 먼저 바뀌고 저장은 뒤에서 (ghdb.hold) · 화면은 'ghdb-undo' 이벤트 { base, name, paths } 를 받아 스스로 다시 그리고 preventDefault
+     (안 받으면 mount 의 refresh · 그것도 없으면 저장 뒤 새로고침)
    - 알림: 위에 유리 배너 (glass-toast.js) '되돌렸어요 · 무엇' + 다시 버튼
    - 쓰는 법
        mount({ after, cls, refresh }) : 사이드바 메뉴 ↔ 카테고리 사이 작은 되돌리기 · 다시 (화면에 띄우지 않음)
        undo() · redo() · can() → { undo, redo, label } · on(fn) 바뀔 때
+       attach(기록) : ghdb 로 저장 안 하는 화면 (예: 영어 공부 = 드라이브) 의 makeHist 기록을 같은 버튼에 붙임
        skip(/메시지/) : 이 커밋 메시지는 기록 안 함 (자동 저장 같은 것) · 기본: 되돌리기 · 다시 · '자동'
        알림에 나오는 이름 = 커밋 메시지 (공개 커밋엔 safeMsg 로 줄어도 알림엔 원래 글)
    - 기록은 기기 메모리에만 (새로고침하면 비움 · 내용이 기기에 남지 않게)
    ========================================================================== */
-import { toast } from './glass-toast.js?v=1';
+import { toast, update } from './glass-toast.js?v=2';
 const MAX = 30, JOIN = [/^휴지통$/];   // 휴지통 맡기기는 바로 앞 행동(지우기)과 한 묶음
 const W = (() => { try { if (window.top !== window && window.top.location.origin === location.origin) return window.top; } catch (e) {} return window; })();
 const H = W.__bangUndo || (W.__bangUndo = { u: [], r: [], fns: [], skip: [/^(되돌리기|다시 하기)/, /자동/], busy: 0, refresh: null });
@@ -77,14 +80,27 @@ export function apply(cur, to, from) {
     return cl(to);
 }
 
+const LAST = H.last || (H.last = {}), key = (base, p) => base + '|' + p;   // 마지막으로 저장된 모양 (되돌릴 때 화면을 먼저 바꾸려고)
+H.hists = H.hists || []; H.wins = H.wins || [];
+if (!H.wins.includes(window)) H.wins.push(window);   // 이 엔진을 부른 창들 (되돌리면 다 같이 새로 그림)
+
+// 맨 최근 것: 저장 기록(ghdb) 또는 붙여 둔 기록(attach) 중 늦은 쪽
+function top(back) {
+    let e = (back ? H.u : H.r).slice(-1)[0] || null, t = e ? (back ? e.t : e.ut || 0) : -1;
+    H.hists.forEach(h => { const x = (back ? h.back : h.fwd).slice(-1)[0]; if (x && ((back ? x.t : x.ut) || 0) > t) { t = (back ? x.t : x.ut) || 0; e = { hist: h, label: x.label }; } });
+    return e;
+}
 const emit = () => { H.fns = H.fns.filter(f => { try { f(can()); return true; } catch (e) { return false; } }); };
 export function on(fn) { H.fns.push(fn); fn(can()); return () => { H.fns = H.fns.filter(f => f !== fn); }; }
-export function can() { const u = H.u[H.u.length - 1], r = H.r[H.r.length - 1]; return { undo: !!u && !H.busy, redo: !!r && !H.busy, label: u ? u.label : '', rlabel: r ? r.label : '' }; }
+export function can() { const u = top(1), r = top(0); return { undo: !!u && !H.busy, redo: !!r && !H.busy, label: u ? u.label : '', rlabel: r ? r.label : '' }; }
 export function skip(re) { H.skip.push(re); }
+// ghdb 로 저장하지 않는 화면 (드라이브 · 기기에만): caveduck/kit.js makeHist 로 만든 기록을 붙이면 사이드바 되돌리기도 같이 됨
+export function attach(h) { if (h && !H.hists.includes(h)) { H.hists.push(h); (h.on = h.on || []).push(emit); emit(); } }
 
 // ghdb 가 커밋을 마칠 때마다
 function record(d) {
     const msg = String(d.message || '');
+    Object.keys(d.after || {}).forEach(p => { const k = key(d.base, p); if (!(H.held || {})[k]) LAST[k] = d.after[p]; });
     if (H.skip.some(re => re.test(msg))) return;
     const part = { from: d.head, to: d.sha, raw: (d.raw || []).slice(), json: {} };
     Object.keys(d.after || {}).forEach(p => {
@@ -112,26 +128,69 @@ async function shaAt(repo, path, ref) {
     const m = await repo.api('/contents/' + path.split('/').map(encodeURIComponent).join('/') + '?ref=' + ref, { allow404: true });
     return m && !Array.isArray(m) && m.sha ? m.sha : null;
 }
+// 열려 있는 화면들에 '이 파일들 바뀌었어요' → 스스로 다시 그린 화면이 있으면 true ('ghdb-undo' 이벤트에 preventDefault)
+function show(e, paths) {
+    let ok = false;
+    H.wins = H.wins.filter(w => { try { return !w.closed && !!w.document; } catch (er) { return false; } });
+    H.wins.forEach(w => { try { if (!w.dispatchEvent(new w.CustomEvent('ghdb-undo', { detail: { base: e.base, name: e.name, paths }, cancelable: true }))) ok = true; } catch (er) {} });
+    return ok;
+}
+// 데이터 저장소 안 파일 이름 → 화면이 아는 옛 경로
+async function olds(e, paths) { const g = [W.ghdb, window.ghdb].find(x => x && x.oldPath); return g ? Promise.all(paths.map(p => g.oldPath(e.name, p).catch(() => p))) : paths; }
+const again = back => ({ label: back ? '다시' : '되돌리기', onClick: () => run(!back) });
+/* 되돌리기 · 다시: 화면 먼저 → 알림 '저장 중…' → 저장되면 '되돌렸어요'
+   - 마지막 저장된 모양(LAST)에 거꾸로 적용한 값을 ghdb.hold 로 잡아 두고 화면을 다시 그림 → 화면은 그 값을 읽음 · 저장이 끝나면 놓음
+   - 글 본문 · 사진 같은 파일이 같이 바뀐 것은 예전 파일을 찾아야 해서 저장 뒤에 그림 */
 async function run(back) {
-    const from = back ? H.u : H.r, to = back ? H.r : H.u, e = from[from.length - 1];
+    const e = top(back);
     if (!e || H.busy) return;
-    H.busy = 1; emit();
+    if (e.hist) {
+        try { await e.hist.step(!back, true); toast(back ? '되돌렸어요' : '다시 했어요', { description: e.label, action: again(back) }); }
+        catch (er) { toast(back ? '되돌리지 못했어요' : '다시 하지 못했어요', { description: (er && er.message) || String(er) }); }
+        return emit();
+    }
+    const from = back ? H.u : H.r, to = back ? H.r : H.u, done = back ? '되돌렸어요' : '다시 했어요';
+    const parts = back ? e.parts.slice().reverse() : e.parts, by = {}, raw = parts.some(p => p.raw.length), was = {}, now = {}, rel = [];
+    parts.forEach(p => Object.entries(p.json).forEach(([path, d]) => (by[path] = by[path] || []).push(d)));
+    const step = (ds, cur) => ds.reduce((c, d) => back ? apply(c, d.b, d.a) : apply(c, d.a, d.b), cur);
+    const paths = Object.keys(by), g = W.ghdb && W.ghdb.hold ? W.ghdb : window.ghdb;
+    const soft = !raw && !!(g && g.hold) && paths.every(p => key(e.base, p) in LAST);
+    H.busy = 1; const seen = await olds(e, paths.concat(...parts.map(p => p.raw))).catch(() => paths), sj = seen.slice(0, paths.length); H.busy = 0;   // 화면이 아는 경로
+    from.pop(); to.push(e); e.ut = Date.now(); if (!back) e.t = Date.now();
+    let shown = false;
+    const free = () => { rel.splice(0).forEach(f => f()); paths.forEach(p => { const k = key(e.base, p); if (H.held && --H.held[k] <= 0) delete H.held[k]; }); };
+    if (soft) {
+        H.held = H.held || {};
+        paths.forEach(p => {
+            const k = key(e.base, p); was[p] = LAST[k];
+            now[p] = back && by[p][0].nb ? null : step(by[p], cl(was[p]));
+            LAST[k] = now[p]; H.held[k] = (H.held[k] || 0) + 1; rel.push(g.hold(e.base, p, now[p]));
+        });
+        shown = show(e, sj);
+        if (!shown && H.refresh && !H.refresh.hard) try { H.refresh(); shown = true; } catch (er) {}
+    } else H.busy = 1;
+    emit();
+    const id = toast(shown ? done : back ? '되돌리는 중…' : '다시 하는 중…', { description: e.label + (shown ? ' · 저장 중…' : ''), action: soft ? again(back) : null, ms: 0 });
     try {
-        const repo = pick(e), parts = back ? e.parts.slice().reverse() : e.parts, files = {}, json = {}, by = {};
+        const repo = pick(e), files = {}, json = {};
         for (const p of parts) for (const f of p.raw) files[f] = await shaAt(repo, f, back ? p.from : p.to);
-        parts.forEach(p => Object.entries(p.json).forEach(([path, d]) => (by[path] = by[path] || []).push(d)));
         for (const [path, ds] of Object.entries(by)) {
             if (back && ds[0].nb) { files[path] = null; continue; }   // 그 행동으로 생긴 파일 → 지움
-            json[path] = { fallback: null, mutate: cur => ds.reduce((c, d) => back ? apply(c, d.b, d.a) : apply(c, d.a, d.b), cur) };
+            json[path] = { fallback: null, mutate: cur => step(ds, cur) };
         }
-        await repo.commit(back ? '되돌리기' : '다시 하기', files, json);
-        from.pop(); to.push(e);
-        H.busy = 0; emit();
-        toast(back ? '되돌렸어요' : '다시 했어요', { description: e.label, action: { label: back ? '다시' : '되돌리기', onClick: () => run(!back) } });
-        if (H.refresh) try { H.refresh(); } catch (er) {}
-    } catch (er) {
-        H.busy = 0; emit();
-        toast(back ? '되돌리지 못했어요' : '다시 하지 못했어요', { description: (er && er.message) || String(er) });
+        const out = await repo.commit(back ? '되돌리기' : '다시 하기', files, json) || {};
+        const same = soft && paths.every(p => !(p in out) || eq(out[p], now[p]));
+        if (soft) free(); H.busy = 0;
+        paths.forEach(p => { const k = key(e.base, p); if (p in out && !(H.held || {})[k]) LAST[k] = out[p]; });
+        emit(); update(id, done, { description: e.label, action: again(back), quiet: soft });
+        if (shown && same) return;
+        if (!show(e, seen) && !shown && H.refresh) try { H.refresh(); } catch (er) {}
+    } catch (er) {   // 못 했으면 화면도 원래대로
+        if (soft) { free(); paths.forEach(p => { LAST[key(e.base, p)] = was[p]; }); }
+        H.busy = 0;
+        const i = to.lastIndexOf(e); if (i >= 0) to.splice(i, 1); from.push(e); emit();
+        update(id, back ? '되돌리지 못했어요' : '다시 하지 못했어요', { description: (er && er.message) || String(er) });
+        if (shown && !show(e, sj) && H.refresh) try { H.refresh(); } catch (er2) {}
     }
 }
 export const undo = () => run(true), redo = () => run(false);
@@ -146,7 +205,7 @@ const BCSS = `.bu-row{display:flex;align-items:center;gap:6px}
 .bu-row svg{width:14px;height:14px}`;
 export function mount(o) {
     o = o || {}; if (W !== window) return;   // iframe 안은 기록만 (버튼 · 알림은 맨 위 창)
-    H.refresh = o.refresh || (() => location.reload());
+    H.refresh = o.refresh || Object.assign(() => location.reload(), { hard: 1 });   // hard: 저장이 끝난 뒤에만 (새로고침하면 저장이 끊기니까)
     const put = () => {
         if (document.querySelector('.bu-side')) return true;
         const at = document.querySelector(o.after); if (!at) return false;

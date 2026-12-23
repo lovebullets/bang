@@ -193,13 +193,20 @@ html[data-theme="dark"] .cv .cv-fab, html[data-theme="dark"] .cv .cv-fabx { back
 html[data-theme="dark"] .cv .cv-mb.on { background: #f4f4f5; color: #111; }
 
 /* 처리 중: 위에 떠 있는 알약 + 누른 버튼 동그라미 · 그동안 다른 버튼 막음 */
-.cv-load { position: fixed; top: calc(14px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); z-index: 10010; display: flex; align-items: center; gap: 8px;
-    padding: 9px 16px 9px 12px; border-radius: 999px; background: #111; color: #fff; font-size: 13px; box-shadow: 0 6px 20px rgba(0,0,0,.18); animation: cvIn .2s cubic-bezier(.23,1,.32,1); }
+/* 알약 알림은 유리 (저장 중 · 되돌리기 · glass-toast.js 와 같은 모양) */
+.cv-load, #cv-undo { background: rgba(255,255,255,.58); color: #1d1d1f; -webkit-backdrop-filter: blur(20px) saturate(180%); backdrop-filter: blur(20px) saturate(180%); border: 1px solid rgba(255,255,255,.7);
+    box-shadow: 0 12px 32px -10px rgba(0,0,0,.22), 0 2px 6px rgba(0,0,0,.06), inset 0 1px 0 rgba(255,255,255,.85), inset 0 -1px 0 rgba(255,255,255,.25); font-size: 12px; line-height: 1.45; }
+html[data-theme="dark"] .cv-load, html[data-theme="dark"] #cv-undo, .cv-load.dark, #cv-undo.dark { background: rgba(40,40,46,.55); color: #f2f2f5; border-color: rgba(255,255,255,.14); box-shadow: 0 12px 32px -10px rgba(0,0,0,.6), inset 0 1px 0 rgba(255,255,255,.12); }
+.cv-load { position: fixed; top: calc(14px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); z-index: 10010; display: flex; align-items: center; gap: 8px; box-sizing: border-box; max-width: calc(100vw - 24px);
+    padding: 8px 15px 8px 11px; border-radius: 999px; animation: cvIn .2s cubic-bezier(.23,1,.32,1); }
 .cv-load[hidden] { display: none; }
-.cv-load i, .cv button.busy::after { width: 14px; height: 14px; border-radius: 50%; border: 2px solid rgba(255,255,255,.35); border-top-color: #fff; animation: cvSpin .7s linear infinite; }
-.cv-load i { display: block; }
-html[data-theme="dark"] .cv-load { background: #f4f4f5; color: #111; }
-html[data-theme="dark"] .cv-load i { border-color: rgba(0,0,0,.2); border-top-color: #111; }
+.cv-load i, .cv button.busy::after { width: 13px; height: 13px; border-radius: 50%; border: 2px solid rgba(255,255,255,.35); border-top-color: #fff; animation: cvSpin .7s linear infinite; }
+.cv-load i { display: block; flex: none; border-color: rgba(127,127,127,.3); border-top-color: currentColor; }
+.cv-soft { pointer-events: none; transition: opacity .25s ease; }
+.cv-soft.out { opacity: 0; }
+.cv-soft.bad { pointer-events: auto; padding: 5px 5px 5px 14px; }
+.cv-soft svg { flex: none; width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.cv-soft button { flex: none; height: 26px; padding: 0 12px; border: 0; border-radius: 13px; font: inherit; font-weight: 600; background: rgba(127,127,127,.18); color: inherit; cursor: pointer; }
 /* 북마클릿에서 받는 중: 진행 카드 (사진 올리기 현황 막대처럼 · 받은 턴 수 · 지금 하는 일 · 막대 · 걸린 시간) · 톡 = 닫기 */
 .cv-recv { position: fixed; top: calc(12px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); z-index: 10011; width: min(340px, calc(100vw - 24px)); box-sizing: border-box;
     padding: 12px 14px 11px; border-radius: 14px; background: #fff; color: #111; font-size: 12.5px; line-height: 1.45; box-shadow: 0 0 0 1px rgba(0,0,0,.06), 0 8px 24px rgba(0,0,0,.14); animation: cvIn .2s cubic-bezier(.23,1,.32,1); cursor: pointer; }
@@ -376,6 +383,8 @@ html[data-theme="dark"] .cv-x .r.hp, html[data-theme="dark"] .cv-hlx.hp { backgr
 .cv-askc label span { display: block; font-size: 11px; color: #6b6b70; margin: 0 2px 4px; }
 .cv-askc input { width: calc(100% / .8125); box-sizing: border-box; padding: 9px 12px; border: 0; border-radius: 13px; background: rgba(120,120,128,.12); color: inherit; font: inherit; font-size: 16px; outline: none; transform: scale(.8125); transform-origin: 0 0; margin-bottom: -7px; }   /* 16px 아래면 아이폰이 확대해서 · 보이는 크기만 13px */
 .cv-askc input:focus { box-shadow: 0 0 0 2px rgba(120,120,128,.35); }
+.cv-askc textarea { display: block; width: 100%; box-sizing: border-box; padding: 9px 12px; border: 0; border-radius: 13px; background: rgba(120,120,128,.12); color: inherit; font: inherit; font-size: 13px; line-height: 1.55; outline: none; resize: none; -webkit-appearance: none; }
+.cv-askc textarea:focus { box-shadow: 0 0 0 2px rgba(120,120,128,.35); }
 .cv-askc small { display: block; font-size: 10.5px; color: #8e8e93; margin: 4px 2px 0; line-height: 1.4; }
 .cv-askb { display: flex; gap: 6px; margin-top: 4px; }
 .cv-askb button { flex: 1; padding: 8px 0; border: 0; border-radius: 11px; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; background: rgba(120,120,128,.14); color: #111; }
@@ -691,19 +700,14 @@ html[data-theme="dark"] .cv-vd-color .cv-x .t-p { color: #f3a5c3; }
 /* 고르기 창 · 되돌리기 알림 */
 .cv-askch { display: flex; flex-direction: column; gap: 6px; margin: 4px 0 8px; }
 .cv-askch button { padding: 10px 12px; border: 0; border-radius: 10px; font: inherit; font-size: 13.5px; text-align: left; background: rgba(120,120,128,.12); color: inherit; cursor: pointer; }
-#cv-undo { position: fixed; left: 50%; bottom: calc(84px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 69; display: flex; align-items: center; gap: 4px; width: max-content; max-width: calc(100vw - 24px); padding: 5px 5px 5px 12px; border-radius: 14px; background: #111; color: #fff; box-shadow: 0 8px 24px rgba(0,0,0,.25); font-size: 12.5px; }
+#cv-undo { position: fixed; left: 50%; bottom: calc(84px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 69; display: flex; align-items: center; gap: 4px; width: max-content; max-width: calc(100vw - 24px); box-sizing: border-box; padding: 5px 5px 5px 15px; border-radius: 999px; }
 #cv-undo[hidden] { display: none; }
 #cv-undo span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-right: 4px; }
-#cv-undo button { display: inline-flex; align-items: center; gap: 3px; flex: 0 0 auto; padding: 6px 9px; border: 0; border-radius: 10px; font: inherit; background: rgba(255,255,255,.14); color: inherit; cursor: pointer; }
+#cv-undo button { display: inline-flex; align-items: center; gap: 3px; flex: 0 0 auto; height: 28px; padding: 0 10px; border: 0; border-radius: 14px; font: inherit; font-weight: 600; background: rgba(127,127,127,.16); color: inherit; cursor: pointer; }
 #cv-undo button:disabled { opacity: .35; cursor: default; }
 #cv-undo button svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2; }
-#cv-undo .x { background: transparent; padding: 6px 8px; }
+#cv-undo .x { background: transparent; padding: 0 8px; }
 #cv-undo em { font-style: normal; }
-/* 8초 지나면 왼쪽 아래 작은 ↶ ↷ 만 (계속 남아서 언제든 되돌리기) */
-#cv-undo.mini { left: 12px; bottom: calc(16px + env(safe-area-inset-bottom)); transform: none; padding: 4px; gap: 2px; border-radius: 999px; background: rgba(17,17,17,.78); }
-#cv-undo.mini span, #cv-undo.mini em, #cv-undo.mini .x { display: none; }
-#cv-undo.mini button { padding: 7px; border-radius: 999px; background: transparent; }
-#cv-undo.mini button:disabled { display: none; }
 
 /* 보기 설정: 상태창(HTML 칸) · 마크다운(``` 칸) 여백 = 위아래 똑같이 (다음 줄 여백은 0 → 칸 아래 여백만) */
 .cv .cv-x.cv-x > :is(.cv-fence.html, .tx-html) { margin-top: var(--cv-sg, 16px); margin-bottom: var(--cv-sg, 16px); }

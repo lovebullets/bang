@@ -1,6 +1,7 @@
 /* ==========================================================================
    유리 알림 (공통 엔진 · bang · white 같이) — 화면 위에 뜨는 배너
-   - toast(제목, { description, action: { label, onClick }, ms }) → id · dismiss(id 없으면 전부)
+   - toast(제목, { description, action: { label, onClick }, ms }) → id · dismiss(id 없으면 전부) · ms 0 = 안 사라짐
+   - update(id, 제목, { … }) : 떠 있는 알림 글만 바꿈 (저장 중… → 저장했어요 · 5초 뒤 사라짐) · 이미 닫혔으면 새로 (quiet 면 그만)
    - 여러 개면 최신 뒤로 겹쳐 쌓임 → 누르면 펼쳐서 목록 (머리: 알림 · 접기 · × → 한 번 더 = 모두 지우기)
    - 위/아래로 밀기 · 모서리 × = 닫기 · 5초 뒤 저절로 (펼쳐 있거나 손/마우스 올려 있으면 멈춤)
    - 글자 12px · 울렁거림(물결) 없음 · 색은 화면 바탕 밝기 따라 (밝음/어두움)
@@ -86,17 +87,23 @@ function tick() {
         t.st = now; t.tm = setTimeout(() => close(t.id), Math.max(600, t.left));
     });
 }
+function fill(el, id, title, o) {
+    el.innerHTML = `<div class="gt-tx"><b>${esc(title)}</b>${o.description ? `<p>${esc(o.description)}</p>` : ''}</div>` +
+        (o.action ? `<button type="button" class="gt-ac">${esc(o.action.label)}</button>` : '') + `<button type="button" class="gt-x" aria-label="닫기">${X}</button>`;
+    if (o.action) el.querySelector('.gt-ac').onclick = e => { e.stopPropagation(); try { o.action.onClick && o.action.onClick(); } finally { close(id); } };
+    el.querySelector('.gt-x').onclick = e => { e.stopPropagation(); close(id); };
+}
+export function update(id, title, o) {
+    o = o || {}; const t = list.find(x => x.id === id); if (!t) return o.quiet ? null : toast(title, o);
+    fill(t.el, id, title, o); t.ms = t.left = o.ms == null ? 5000 : o.ms; t.st = 0; layout(); tick(); return id;
+}
 export function toast(title, o) {
     o = o || {}; init();
     const id = ++seq, el = document.createElement('div');
-    el.className = 'gt-t';
-    el.innerHTML = `<div class="gt-tx"><b>${esc(title)}</b>${o.description ? `<p>${esc(o.description)}</p>` : ''}</div>` +
-        (o.action ? `<button type="button" class="gt-ac">${esc(o.action.label)}</button>` : '') + `<button type="button" class="gt-x" aria-label="닫기">${X}</button>`;
+    el.className = 'gt-t'; fill(el, id, title, o);
     const t = { id, el, ms: o.ms == null ? 5000 : o.ms, left: o.ms == null ? 5000 : o.ms, st: 0 };
     el.style.transform = 'translateY(-130%) scale(.92)'; el.style.opacity = '0';
     box.appendChild(el); list.unshift(t);
-    if (o.action) el.querySelector('.gt-ac').onclick = e => { e.stopPropagation(); try { o.action.onClick && o.action.onClick(); } finally { close(id); } };
-    el.querySelector('.gt-x').onclick = e => { e.stopPropagation(); close(id); };
     swipe(t);
     el.getBoundingClientRect(); requestAnimationFrame(layout);
     tick(); return id;

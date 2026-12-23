@@ -620,7 +620,7 @@
                 if (pg.board) { var g = grp[pg.hash]; if (!g) return; g[0].name = pg.name || g[0].name; if (pg.active === false) g[0].x.hide = true; else delete g[0].x.hide; if (app) g[0].x.app = app; else delete g[0].x.app; ord = ord.concat(g); delete grp[pg.hash]; return; }
                 ord.push({ t: 'b', id: pg.hash, name: pg.name || pg.hash, fold: false, x: Object.assign({ page: pg.path }, pg.active === false ? { hide: true } : {}, app ? { app: app } : {}) });
             });
-            Object.keys(grp).forEach(function (k) { ord = ord.concat(grp[k]); });
+            Object.keys(grp).forEach(function (k) { if (SP.other && SP.other(k)) return; ord = ord.concat(grp[k]); });   // SP.other(id) = 그 사이트의 다른 모드(white 듀얼) 카테고리 → 이 편집엔 안 보이고 저장해도 그대로
             R = ord;
         }
         var START = SP && SP.pages ? SP.start || 'home' : null;   // 부른 사이트(white): 처음 열 화면도 여기서 (설정 창은 디자인만)
@@ -783,7 +783,7 @@
                             });
                         });
                         var used = {}; db.posts.forEach(function (p) { used[p.board] = 1; });
-                        var keep = (db.boards || []).filter(function (b) { return used[b.id] && !B.some(function (x) { return x.id === b.id; }); });   // 다른 기기에서 그사이 글이 생긴 카테고리는 남김
+                        var keep = (db.boards || []).filter(function (b) { return (used[b.id] || (SP && SP.other && SP.other(b.id))) && !B.some(function (x) { return x.id === b.id; }); });   // 다른 기기에서 그사이 글이 생긴 카테고리는 남김
                         db.boards = B.filter(Boolean).concat(keep);
                         return db;
                     } } }, null, {});

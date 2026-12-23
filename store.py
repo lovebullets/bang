@@ -10,7 +10,7 @@
 
   python store.py where <kind> <file>      # 그 파일이 있는 저장소 이름
   python store.py rotate                   # 크기 재기 · 알림 · 새 저장소 준비 · 넘어가기 (STORE_ADMIN)
-  python store.py pull                     # 길 바꾼 목적들의 지금 저장소를 _data/<이름>/ 에 최신으로 받음 (DATA_TOKEN)
+  python store.py pull [이름…]             # 길 바꾼 목적들의 지금 저장소(이름 주면 그것만)를 _data/<이름>/ 에 최신으로 받음 (DATA_TOKEN)
   python store.py push "<메시지>"          # _data/ 에서 바뀐 저장소를 커밋 · 올림 · 끝 코드 0 바뀐 것 없음 · 10 올림 · 1 밀림(최신으로 되돌림 → 다시 적용)
   python store.py clean [--apply] [--fold-current]
                                            # 삭제 표시 반영 + 닫힌 저장소 기록 접기 (기본은 미리보기만)
@@ -504,12 +504,15 @@ def routed_repos(st):
     return [st.name(k) for k in ks]
 
 
-def cmd_pull():
+def cmd_pull(only=None):
+    """only = 받을 저장소 이름들 (없으면 길 있는 저장소 전부)"""
     st = Stores()
     if not st.enabled:
         return
     owner = st.owner()
     for name in routed_repos(st):
+        if only and name not in only:
+            continue
         d = os.path.join(DATA, name)
         if os.path.isdir(os.path.join(d, '.git')):
             git('fetch', '-q', '--depth=1', 'origin', 'main', cwd=d)
@@ -548,6 +551,140 @@ def cmd_push(message):
         else:
             pushed = True
     return 1 if bad else (10 if pushed else 0)
+
+
+# ---------------- 봇: 옛 경로 ↔ 받아 둔 데이터 저장소 (white · bang vault.py 가 같이 씀) ----------------
+class Router:
+    """data/stores.json 길이 있는 옛 경로(minjung/letters.json · data/caveduck/ooc.json …)를 _data/<저장소>/ 에서 읽고 씀.
+    v = 부른 쪽 vault 모듈 (_stores · open_bytes · seal_text · seal_bin · should_seal · _key · rel · VaultError 를 씀) · root = 코드 저장소.
+    저장소는 처음 만질 때 그 저장소만 받음 (cmd_pull only)."""
+
+    def __init__(self, v, root):
+        self.v, self.root = v, root
+        self.data_dir = os.path.join(root, '_data')
+
+    def stores(self):
+        """목록은 vault.py _stores() 가 읽고 기억함 (_S[0] = {} 로 길 바꾸기 끄기 · None 이면 다시 읽기)"""
+        return self.v._stores()
+
+    def routed(self, p):
+        """옛 경로 → 받아 둔 데이터 저장소 안 경로 (길 바꿀 것 없으면 None)"""
+        S = self.stores()
+        r = self.v.rel(p) if S else None
+        if not r:
+            return None
+        rt = route_in(S, r)
+        if not rt:
+            return None
+        name = S['kinds'][rt[0]]['prefix'] + str(where_in(S, rt[0], rt[1]))
+        d = os.path.join(self.data_dir, name)
+        if not os.path.isdir(d):
+            cmd_pull([name])   # 처음 쓸 때 그 저장소만 받음 (DATA_TOKEN)
+        if not os.path.isdir(d):
+            raise self.v.VaultError(f'{r} 은(는) {name} 로 옮겨졌는데 받지 못했어요')
+        return os.path.join(d, rt[1])
+
+    def spec(self, p):
+        """나눠 저장하는 파일이면 split 규칙 (store.js splitDoc · 바탕 + 칸별 · 달별 조각)"""
+        S = self.stores()
+        r = self.v.rel(p) if S else None
+        for x in all_paths(S) if S and r else []:
+            if x.get('on') is False:
+                continue
+            if x['from'].endswith('/'):
+                if r.startswith(x['from']):
+                    return split_for(x, r[len(x['from']):])
+            elif x['from'] == r:
+                return split_for(x, '')
+        return None
+
+    def read_file_json(self, f):
+        with open(f, 'rb') as fh:
+            return json.loads(self.v.open_bytes(fh.read()).decode('utf-8'))
+
+    def read_split(self, q, sp):
+        base = self.read_file_json(q)
+        parts = {}
+        for k, names in ((base.get('_split') or {}) if isinstance(base, dict) else {}).items():
+            for n in names:
+                f = part_file(q, k, n)
+                if os.path.exists(f):
+                    parts[k + '/' + n] = self.read_file_json(f)
+        return join_doc(base, parts, sp)   # 조각이 없으면 오류 (반쪽으로 저장하지 않게)
+
+    def write_if_changed(self, f, text):
+        if os.path.exists(f):
+            try:
+                if stringify(self.read_file_json(f)) == text:
+                    return
+            except (ValueError, self.v.VaultError):
+                pass
+        os.makedirs(os.path.dirname(f), exist_ok=True)
+        data = text.encode('utf-8')
+        with open(f, 'wb') as fh:
+            fh.write(self.v.seal_text(data) if self.v._key() else data)
+
+    def read_bytes(self, p):
+        q = self.routed(p)
+        if q and os.path.exists(q):   # 데이터 저장소에 아직 없으면 옛 자리 (처음 저장할 때 거기 생김)
+            sp = self.spec(p)
+            if sp:
+                return json.dumps(self.read_split(q, sp), ensure_ascii=False).encode('utf-8')
+            p = q
+        with open(p, 'rb') as f:
+            return self.v.open_bytes(f.read())
+
+    def write_text(self, p, text):
+        v = self.v
+        data = text.encode('utf-8')
+        q = self.routed(p)
+        sp = self.spec(p) if q else None
+        if sp and text.strip().startswith('{'):   # 나눠 저장: 바뀐 조각 + 바탕만 다시 씀
+            base, parts = split_doc(json.loads(text), sp)
+            for name, val in parts.items():
+                k, n = name.split('/', 1)
+                self.write_if_changed(part_file(q, k, n), stringify(val))
+            self.write_if_changed(q, stringify(base))
+            return
+        if q:   # 데이터 저장소는 늘 잠금 · 읽기 쉬운 모양 (stringify)
+            os.makedirs(os.path.dirname(q), exist_ok=True)
+            if text.strip().startswith(('{', '[')):
+                data = stringify(json.loads(text)).encode('utf-8')
+            if v.should_seal(p) or v._key():
+                data = v.seal_text(data)
+            p = q
+        elif v.should_seal(p):
+            data = v.seal_text(data)
+        with open(p, 'wb') as f:
+            f.write(data)
+
+    def write_bytes(self, p, raw):
+        """파일(사진) 쓰기: 잠금 대상이면 잠가서 · 옮긴 폴더면 데이터 저장소 쪽 (올리는 건 data-push)"""
+        v = self.v
+        q = self.routed(p)
+        data = v.seal_bin(raw) if (v.should_seal(p) or (q and v._key())) else raw
+        t = q or p
+        os.makedirs(os.path.dirname(t), exist_ok=True)
+        with open(t, 'wb') as f:
+            f.write(data)
+
+    def exists(self, p):
+        """옮긴 경로면 데이터 저장소 쪽 · 아직 거기 없으면 옛 자리"""
+        q = self.routed(p)
+        return bool(q and os.path.exists(q)) or os.path.exists(p)
+
+    def remove(self, p):
+        """파일 지우기 (옮긴 경로면 데이터 저장소 쪽) — 올리는 건 data-push · git add -A"""
+        q = self.routed(p)
+        for x in ([q] if q else [p]):
+            if os.path.exists(x):
+                os.remove(x)
+
+    def data_push(self, message):
+        """데이터 저장소에 바뀐 게 있으면 커밋 · 올림. 밀리면 최신으로 되돌리고 1 (부른 쪽이 다시 적용)"""
+        if not os.path.isdir(self.data_dir):
+            return 0
+        return cmd_push(message)
 
 
 # ---------------- 정리 (삭제 표시 반영 · 기록 접기) ----------------
@@ -619,7 +756,7 @@ if __name__ == '__main__':
     elif a[0] == 'rotate':
         cmd_rotate()
     elif a[0] == 'pull':
-        cmd_pull()
+        cmd_pull(a[1:] or None)
     elif a[0] == 'push' and len(a) == 2:
         sys.exit(cmd_push(a[1]))
     elif a[0] == 'clean':

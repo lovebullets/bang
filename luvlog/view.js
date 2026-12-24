@@ -116,9 +116,9 @@
     let fit = () => { };
     if (p.h) {
       const f = document.createElement('iframe'); f.title = p.t; f.setAttribute('sandbox', 'allow-same-origin allow-popups allow-popups-to-escape-sandbox'); f.scrolling = 'no';
-      f.srcdoc = `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><base target="_blank"><style>body{margin:0;color:#d6d6d6;font:300 14px/1.9 Pretendard,"Noto Sans KR",sans-serif;word-break:keep-all;overflow-wrap:anywhere}img{max-width:100%;height:auto}</style>${b}`;
-      fit = () => { const w = f.contentDocument; if (w && w.body) f.style.height = Math.max(120, Math.ceil(w.body.getBoundingClientRect().height + (parseFloat(getComputedStyle(w.body).marginTop) || 0) * 2)) + 'px'; };
-      f.onload = () => { const w = f.contentDocument; new ResizeObserver(fit).observe(w.body); size(+ls.get('lv_fz') || 0); fit(); w.addEventListener('click', e => pics(e, w)); }; box0.append(f);
+      f.srcdoc = `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><base target="_blank"><style>body{margin:0;color:#d6d6d6;font:300 14px/1.9 Pretendard,"Noto Sans KR",sans-serif;word-break:keep-all;overflow-wrap:anywhere}img{max-width:100%;height:auto}</style>${b}<style>html,body{height:auto!important;min-height:0!important}body{display:flow-root!important}</style>`;
+      fit = () => { const w = f.contentDocument; if (!w || !w.body) return; const B = w.body, m = getComputedStyle(B), h = Math.ceil(Math.max(B.getBoundingClientRect().height, B.scrollHeight) + (parseFloat(m.marginTop) || 0) + (parseFloat(m.marginBottom) || 0)); if (Math.abs(h - f.offsetHeight) > 1) f.style.height = Math.max(120, h) + 'px'; };
+      f.onload = () => { const w = f.contentDocument; new ResizeObserver(fit).observe(w.body); w.addEventListener('load', fit, true); w.fonts && w.fonts.ready.then(fit); size(+ls.get('lv_fz') || 0); fit(); w.addEventListener('click', e => pics(e, w)); }; box0.append(f); const wait = setInterval(fit, 120); timers.push(wait); f.addEventListener('load', () => clearInterval(wait));
     } else { box0.innerHTML = b; box0.addEventListener('click', e => pics(e, box0)); box0.querySelectorAll('a[href]').forEach(a => { a.target = '_blank'; a.rel = 'noopener'; }); }
     const step = () => { const v = (+ls.get('lv_fz') || 0) + 1; size(v > 4 ? -1 : v); }; const aa = $('.post .aa'); if (aa) aa.onclick = step; $('#dock [data-k=aa]').onclick = step; $('#dock [data-k=up]').onclick = () => scrollTo({ top: 0, behavior: 'smooth' });
   }

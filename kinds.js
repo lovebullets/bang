@@ -18,6 +18,7 @@
         { id: 'gallery', name: '포스터 (갤러리형)', group: '글 목록', desc: '2열 카드 · 사진 위 제목' },
         { id: 'gallery-2', name: '포스터 2 (갤러리형 2)', group: '글 목록', desc: '세로로 긴 포스터 카드' },
         { id: 'gallery-3', name: '포스터 3 (갤러리형 3)', group: '글 목록', desc: '사진만 촘촘한 격자 · 누르면 글' },
+        { id: 'lab', name: '클린룸 노트', group: '글 목록', desc: '웨이퍼별 공정 · 노트(글) · 장비 (lab.js)' },
         // 사진 갤러리 (gallery.js · 사진은 사진 저장소 bang-img-* / white-img-* 에 암호화)
         { id: 'ph-cap', name: '데일리 캡처', group: '사진 갤러리', desc: '달력 · 달 → 날짜 → 한 줄씩 (캡처 시간 순)' },
         { id: 'ph-grid', name: '사진 격자', group: '사진 갤러리', desc: '정사각형 격자 · 사진첩 · 낱장' },

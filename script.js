@@ -957,6 +957,27 @@
         }
     }
 
+    /* ---------------- 클린룸 노트 (lab.js · 목록 모양 'lab' · 필요할 때만 불러옴) ---------------- */
+    async function renderLab(b) {
+        var seq = ++viewSeq;
+        $('.section-container').id = 'lab';
+        $('#pagination').parentNode.parentNode.style.display = 'none';
+        markSide(b.id);
+        window.scrollTo(0, 0);
+        $('#page').innerHTML = '<div class="gl-loading">불러오는 중…</div>';
+        try {
+            var m = await import(ENG + 'lab.js?v=' + ((window.BANG_V || {}).lab || 1));
+            if (seq !== viewSeq) return;
+            await m.mount($('#page'), { board: b, slug: slugOf, number: numberAll, db: function () { return DB; },
+                posts: function () { return visible().filter(function (p) { return p.board === b.id; }); },
+                setDb: function (d, text) { DB = d; Object.keys(text || {}).forEach(function (f) { FRESH[f] = text[f]; }); renderSide(); },
+                write: function () { TB.w = b.id; location.hash = 'write'; }, alive: function () { return seq === viewSeq; } });
+        } catch (e) {
+            console.error('[lab]', e);
+            if (seq === viewSeq) $('#page').innerHTML = '<div class="not-found element"><div class="not-found-text">클린룸 노트를 못 열었어요 · ' + esc(e.message || e) + '</div></div>';
+        }
+    }
+
     /* ---------------- OOC 서랍 (ooc.js · 필요할 때만 불러옴) ---------------- */
     async function renderOoc() {
         var seq = ++viewSeq;
@@ -1063,6 +1084,7 @@
         }
         var gb = DB.boards.find(function (b) { return b.id === o.route.split('/')[0]; }), rest = o.route.split('/').slice(1).join('/');
         if (gb && (rest === '@photos' || (isPhoto(gb) && rest !== '@posts'))) return renderGallery(gb, rest);
+        if (gb && gb.style === 'lab' && !rest) return renderLab(gb);   // 클린룸 노트 (웨이퍼 · 노트 · 장비)
         renderList(o);
         if (o.page > 1 || o.route) window.scrollTo(0, 0);
     }
@@ -1117,6 +1139,7 @@
         var r = parseHash().route; if (!r || r === 'cats') return null;
         var p = postRoute(r);
         var b = DB.boards.find(function (x) { return x.id === (p ? p.board : r.split('/')[0]); });
+        if (b && b.style === 'lab' && !p) return null;   // 클린룸 노트 첫 화면: 자기 버튼이 있음 (툴바가 저장 버튼을 가림)
         return b && !isPhoto(b) ? b : null;
     }
     function tbMod() { return cave().then(function (m) { TB.m = m; return m; }); }

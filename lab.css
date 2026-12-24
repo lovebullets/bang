@@ -38,9 +38,10 @@
 .lb-st.s-on { color: var(--color-primary); font-weight: 600; }
 .lb-st.s-bad { color: var(--color-like); }
 .lb-bd { padding: 2px 13px 13px; }
+.lb .lb-old { margin: -3px 0 5px; font-size: 10.5px; color: var(--color-font-sub); opacity: .7; }
 .lb-tl { margin: 0; padding: 0; list-style: none; }
 .lb-tl li { position: relative; display: flex; gap: 26px; padding: 5px 0; }
-.lb-tl time { flex: none; width: 38px; text-align: right; color: var(--color-font-sub); font-variant-numeric: tabular-nums; }
+.lb-tl time { flex: none; width: 38px; text-align: right; color: var(--color-font-sub); font-size: 10.5px; line-height: 20px; font-variant-numeric: tabular-nums; }
 .lb-tl li::before { content: ''; position: absolute; left: 48px; top: 12px; width: 7px; height: 7px; border-radius: 50%; background: var(--lb-c); }
 .lb-tl li:not(:last-child)::after { content: ''; position: absolute; left: 51px; top: 21px; bottom: -10px; width: 1px; background: var(--color-border); }
 .lb-tl span { flex: 1; min-width: 0; overflow-wrap: anywhere; }

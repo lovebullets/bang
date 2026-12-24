@@ -15,7 +15,9 @@ const I = d => `<svg class="lb-i" viewBox="0 0 24 24" fill="none" stroke="curren
 const TUNE = I('<path d="M4 8h9M17 8h3M4 16h3M11 16h9"/><circle cx="15" cy="8" r="2"/><circle cx="9" cy="16" r="2"/>'), PLUS = I('<path d="M12 5v14M5 12h14"/>'), CAM = I('<rect x="3.5" y="5" width="17" height="14" rx="3"/><circle cx="9" cy="10" r="1.6"/><path d="M4 17l4.8-4 3.4 2.7 3-2.6 5 4.2"/>'), PEN = I('<path d="M12 20h8"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>'), BIN = I('<path d="M4 7h16M9.5 7V4.5h5V7M6 7l1 13h10l1-13"/>'), IN = I('<path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 20h14"/>'), DOWN = I('<path d="m6 9 6 6 6-6"/>');
 
 let C = null, root = null, D = null, tab = 'wafer', q = '', kind = 'all', grp = '', open = {}, edit = null, wired = false;
-const norm = d => { d = d && typeof d === 'object' ? d : {}; d.v = 1; d.memo = d.memo || ''; d.wafers = d.wafers || []; d.tools = d.tools || []; return d; };
+const norm = d => { d = d && typeof d === 'object' ? d : {}; d.v = 1; d.memo = d.memo || ''; d.wafers = d.wafers || []; d.tools = d.tools || []; d.wafers.forEach(splitNo); return d; };
+// 번호 칸에 '1 (이전 #20)' 처럼 적힌 것 → 번호 1 · 이전 번호 #20 (정렬은 번호로만)
+function splitNo(w) { const m = /^\s*#?\s*(.+?)\s*\(\s*이전\s*(.+?)\s*\)\s*$/.exec(String(w.no)); if (m) { w.no = m[1]; w.old = w.old || m[2]; } }
 const can = () => window.ghdb.hasToken();
 
 /* ---------- 공정 글 ↔ 단계 ---------- */
@@ -27,7 +29,7 @@ export function parseSteps(text) {
 }
 const stepText = st => (st || []).map(s => (s.d ? s.d + ' ' : '') + s.t).join('\n');
 const today = () => { const d = new Date(); return (d.getMonth() + 1) + '/' + d.getDate(); };
-const noOf = w => parseInt(String(w.no).replace(/\D/g, ''), 10) || 0;
+const noOf = w => parseInt((/\d+/.exec(String(w.no)) || [0])[0], 10) || 0;
 
 /* ---------- 저장: 화면 먼저 · 못 저장하면 원래대로 ---------- */
 async function save(msg, fn, extra, files) {
@@ -95,9 +97,9 @@ function wCard(w) {
     if (edit === w.id) return wForm(w);
     const st = w.steps || [], last = st[st.length - 1], on = !!open[w.id];
     return `<section class="lb-card${on ? ' open' : ''}"><button type="button" class="lb-hd" data-a="open" data-v="${esc(w.id)}" aria-expanded="${on}">` +
-        `<span class="lb-no">#${esc(w.no)}</span><span class="lb-ht"><b>${esc(last ? last.t : '기록 없음')}</b><small>${[w.old ? '이전 ' + w.old : '', w.kind ? KIND[w.kind] : '', st.length + '단계', last && last.d, (w.img || []).length ? '사진 ' + w.img.length : ''].filter(Boolean).map(esc).join(' · ')}</small></span>` +
+        `<span class="lb-no">#${esc(w.no)}</span><span class="lb-ht"><b>${esc(last ? last.t : '기록 없음')}</b><small>${[w.kind ? KIND[w.kind] : '', st.length + '단계', last && last.d, (w.img || []).length ? '사진 ' + w.img.length : ''].filter(Boolean).map(esc).join(' · ')}</small></span>` +
         `<span class="lb-st s-${w.st || 'x'}">${STAT[w.st || '']}</span>${DOWN}</button>` +
-        (on ? `<div class="lb-bd"><ol class="lb-tl">${st.map(s => `<li><time>${esc(s.d)}</time><span>${esc(s.t)}</span></li>`).join('')}</ol>` +
+        (on ? `<div class="lb-bd">${w.old ? `<p class="lb-old">이전 ${esc(w.old)}</p>` : ''}<ol class="lb-tl">${st.map(s => `<li><time>${esc(s.d)}</time><span>${esc(s.t)}</span></li>`).join('')}</ol>` +
             (w.memo ? `<p class="lb-memo">${esc(w.memo)}</p>` : '') + pics(w) +
             `<form class="lb-add" data-form="step" data-id="${esc(w.id)}"><input name="t" placeholder="${today()} 다음 공정" autocomplete="off" aria-label="다음 공정"><button type="submit" class="lb-b" aria-label="공정 추가">${PLUS}</button><label class="lb-b" title="사진 추가" aria-label="사진 추가">${CAM}<input type="file" accept="image/*" multiple hidden data-pic="${esc(w.id)}"></label></form>` +
             `<div class="lb-acts">${btn('edit', w.id, PEN, '수정', 'sm')}${btn('delw', w.id, BIN, '삭제', 'sm')}</div></div>` : '') + '</section>';

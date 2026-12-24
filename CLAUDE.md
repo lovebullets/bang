@@ -6,6 +6,7 @@ GitHub Pages 정적 사이트 (lovebullets.github.io/bang). 빌드·테스트 �
 - **두 화면**: `index.html` = 뱅.love 첫 화면 (누구나 보는 공개 전시 · 비밀번호/토큰 없음 · 아직 빈 자리, 디자인은 나중) · `bunny/index.html` = 뱅.love/bunny 관리 화면 (비밀번호 → 전부 보기 · 토큰 있으면 쓰기)
   - bunny 는 `<base href="../">` 로 루트 파일(`script.js` 등)을 그대로 씀 · `href="#…"` 은 bunny 안 해시로 바꿔 주는 코드가 bunny/index.html 머리에 · 예전 주소 뱅.love/#… 는 bunny/#… 로 넘김
   - `prompt/index.html` = 뱅.love/prompt 캐릭터 프롬프트 페이지 (공개 · 파일 하나로 다 됨 · 엔진 안 씀 · 사진 `prompt/img/` = 메타데이터 없는 webp · 고치는 법은 파일 안 주석)
+  - `javier/index.html` = 뱅.love/javier 하비에르 대문 (공개 · luvlinks 백업 뷰어 · 엔진 안 씀 · 내용 = `javier/viewer/data.js` · 사진 `javier/files/` = 메타데이터 없는 jpg · 주소는 `https://xn--oi3b.love/javier/files/…` 로 적어야 뜸)
 - **공통 엔진 (bang · white 같이 씀 — 여기 하나 고치면 white 글 · 갤러리 카테고리도 같이 바뀜)**
   - **규칙: 두 사이트에 같은 기능을 넣거나 고칠 땐 묻지 말고 공통 엔진(bang 파일 하나)으로 만들고 양쪽에서 불러 씀** (복사본 금지 · 예: 휴지통 trash.js · 케덕 kit.js)
   - `shell.js` = 관리 화면 뼈대 HTML · CSS 목록 · 스크립트 순서 · **버전(?v=)은 shell.js 의 `V` 에서만 올림** (bunny/index.html · white frame.html 은 shell.js 를 늘 새로 부름)

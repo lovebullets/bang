@@ -1,0 +1,341 @@
+/* =======================================
+   🔥 AU 전용 스페셜 카드 (기존 디자인 완벽 이식)
+   ======================================= */
+
+/* 카드 리스트 그리드 세팅 */
+.pf-list.au-card {
+    display: grid !important;
+    grid-template-columns: 1fr !important;
+    gap: 14px !important;
+    width: 100% !important;
+}
+
+/* 1. 카드 전체 틀 (기존 .au-card + .card) */
+.pf-list.au-card .pf-it {
+    width: 100% !important;
+    height: 240px !important; /* AU 모바일 높이 */
+    background: #242424 !important;
+    border-radius: 16px !important;
+    display: block !important; /* 배경 전체 덮기 위해 block 사용 */
+    position: relative !important;
+    overflow: hidden !important;
+    text-decoration: none !important;
+    border: 1px solid rgba(255,255,255,0.04) !important;
+    box-shadow: 0 6px 20px rgba(0,0,0,0.25) !important;
+    flex-shrink: 0 !important;
+    transition: transform 0.5s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.3s ease, box-shadow 0.3s ease !important;
+}
+
+/* 카드 호버 액션 */
+.pf-list.au-card .pf-it:hover {
+    transform: translateY(-4px) scale(1.015) !important;
+    border-color: rgba(249, 249, 248, 0.25) !important;
+    box-shadow: 0 12px 30px rgba(0,0,0,0.4), 0 0 15px rgba(249,249,248,0.05) !important;
+}
+.pf-list.au-card .pf-it:active {
+    transform: scale(0.98) !important;
+    transition: transform 0.1s !important;
+}
+
+/* 2. 배경 이미지 영역 (기존 .card-illustration-frame) */
+.pf-list.au-card .pf-th {
+    position: absolute !important;
+    top: 0 !important; left: 0 !important;
+    width: 100% !important; height: 100% !important;
+    z-index: 1 !important;
+}
+.pf-list.au-card .pf-th img,
+.pf-list.au-card .pf-th iframe {
+    width: 100% !important; height: 100% !important;
+    object-fit: cover !important;
+    border: none !important;
+}
+
+/* 3. AU 다크 그라데이션 오버레이 (기존 .card-scenery-overlay) */
+.pf-list.au-card .pf-th::after {
+    content: '' !important;
+    position: absolute !important;
+    top: 0 !important; left: 0 !important;
+    width: 100% !important; height: 100% !important;
+    /* AU 전용 아래에서 위로 올라오는 다크 그라데이션 */
+    background: linear-gradient(to top, rgba(15, 15, 15, 0.95) 0%, rgba(15, 15, 15, 0.8) 25%, rgba(15, 15, 15, 0.4) 50%, rgba(15, 15, 15, 0) 100%) !important;
+    z-index: 2 !important;
+    pointer-events: none !important;
+}
+
+/* 4. 글자 영역 컨테이너 (기존 .card-inner-info + .card-bottom-left-group) */
+.pf-list.au-card .pf-mt {
+    position: absolute !important;
+    top: 0 !important; left: 0 !important;
+    width: 100% !important; height: 100% !important;
+    padding: 16px 18px !important;
+    z-index: 10 !important;
+    display: flex !important;
+    flex-direction: column !important;
+    justify-content: flex-end !important; /* 텍스트를 바닥으로 밀어냄 */
+    pointer-events: none !important; /* 드래그 방해 금지 */
+}
+
+/* 텍스트 너비 제한 (AU는 90%) */
+.pf-list.au-card .pf-mt b,
+.pf-list.au-card .pf-mt .pf-ln,
+.pf-list.au-card .pf-mt .pf-tg {
+    width: 90% !important;
+}
+
+/* 제목 (b) */
+.pf-list.au-card .pf-mt b {
+    font-size: 17px !important;
+    font-weight: 700 !important;
+    color: #F9F9F8 !important;
+    white-space: nowrap !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+    letter-spacing: -0.3px !important;
+    margin-bottom: 4px !important;
+}
+
+/* 설명/부제목 (.pf-ln) */
+.pf-list.au-card .pf-mt .pf-ln {
+    font-size: 11px !important;
+    color: #D1D1D1 !important;
+    line-height: 1.4 !important;
+    font-weight: 400 !important;
+    display: -webkit-box !important;
+    -webkit-line-clamp: 2 !important;
+    -webkit-box-orient: vertical !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+    margin-bottom: 6px !important;
+}
+
+/* 태그 (.pf-tg) */
+.pf-list.au-card .pf-mt .pf-tg {
+    display: flex !important;
+    flex-wrap: wrap !important;
+    gap: 4px !important;
+}
+.pf-list.au-card .pf-mt .pf-tg em {
+    background: rgba(255, 255, 255, 0.08) !important; 
+    border: 1px solid rgba(160, 176, 192, 0.25) !important;
+    padding: 2px 7px !important;
+    border-radius: 12px !important;
+    font-size: 9px !important;
+    font-weight: 700 !important;
+    color: #A0B0C0 !important; /* 기존 AU 설정 텍스트 컬러 */
+    font-style: normal !important;
+    white-space: nowrap !important;
+}
+
+/* 날짜 (i.pf-dt - 기존 .card-top-right-group 위치) */
+.pf-list.au-card i.pf-dt {
+    position: absolute !important;
+    top: 16px !important; right: 18px !important;
+    width: auto !important; /* 90% 제한 해제 */
+    font-size: 10px !important;
+    color: #F9F9F8 !important;
+    font-weight: 700 !important;
+    letter-spacing: 0.3px !important;
+    background: rgba(0,0,0,0.4) !important;
+    padding: 3px 8px !important;
+    border-radius: 4px !important;
+    backdrop-filter: blur(2px) !important;
+    box-shadow: 0 2px 5px rgba(0,0,0,0.2) !important;
+    font-style: normal !important;
+}
+
+/* === PC 버전 === */
+@media (min-width: 768px) {
+    .pf-list.au-card {
+        /* PC에서 340px 기준으로 다단 배치 */
+        grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)) !important; 
+        gap: 16px 12px !important;
+    }
+    
+    .pf-list.au-card .pf-it {
+        height: 280px !important;
+    }
+    
+    .pf-list.au-card .pf-mt {
+        padding: 20px 22px !important;
+    }
+    
+    .pf-list.au-card .pf-mt b,
+    .pf-list.au-card .pf-mt .pf-ln,
+    .pf-list.au-card .pf-mt .pf-tg {
+        width: 85% !important; /* PC AU텍스트 너비 */
+    }
+    
+    .pf-list.au-card .pf-mt b {
+        font-size: 19px !important;
+        margin-bottom: 6px !important;
+    }
+    
+    .pf-list.au-card .pf-mt .pf-ln {
+        font-size: 12px !important;
+        -webkit-line-clamp: 3 !important; /* PC는 3줄까지 */
+        margin-bottom: 8px !important;
+    }
+    
+    .pf-list.au-card i.pf-dt {
+        top: 20px !important; right: 22px !important;
+    }
+}
+
+
+
+
+
+/* html 카테고리 카드목록 디자인 */
+
+/* ==========================================================
+   🎛 조절판 (여기 숫자만 바꾸면 돼요)
+   ========================================================== */
+.pf-list.pf-card{
+  /* 목록 바깥 여백 (위 오른쪽 아래 왼쪽) */
+  --pf-pad: 14px 20px;          /* 모바일 */
+  --pf-pad-pc: 20px 0 0 0;      /* PC: 위 20px, 나머지(오른쪽·아래·왼쪽) 0 */
+
+  /* 카드 사이 간격 (세로 가로) */
+  --pf-gap: 14px;               /* 모바일 */
+  --pf-gap-pc: 16px 12px;       /* PC */
+
+  /* PC 칸 수 */
+  --pf-cols: 3;
+
+  /* 카드 높이 */
+  --pf-h: 155px;                /* 모바일 */
+  --pf-h-pc: 175px;             /* PC */
+
+  /* 카드 모양 */
+  --pf-radius: 16px;
+  --pf-shadow: 0 2px 8px rgba(0,0,0,0.12);
+  --pf-shadow-hover: 0 5px 14px rgba(0,0,0,0.18);
+
+  /* 카드가 올라오는 시간 차 (작을수록 빠르게 연달아) */
+  --pf-stagger: .08s;
+}
+
+/* === 그리드 (모바일: 세로 한 줄) === */
+.pf-list.pf-card{
+  display:flex !important; flex-direction:column !important;
+  gap:var(--pf-gap) !important;
+  padding:var(--pf-pad) !important;     /* ← 목록 여백 */
+  margin:0 !important;
+  grid-template-columns:none !important;
+}
+
+/* === 카드 하나 (테두리 없음, 약한 그림자) === */
+.pf-list.pf-card .pf-it{
+  position:relative !important; display:block !important;
+  width:100% !important; height:var(--pf-h) !important; flex-shrink:0 !important;
+  background:#242424 !important; color:#1B1B1B !important;
+  border:0 !important; outline:0 !important;
+  border-radius:var(--pf-radius) !important; overflow:hidden !important;
+  box-shadow:var(--pf-shadow) !important;
+  text-decoration:none !important;
+  font-family:'Noto Serif KR',serif !important;
+  animation:pfCardIn .6s cubic-bezier(.22,1,.36,1) backwards;
+  transition:transform .5s cubic-bezier(.22,1,.36,1), box-shadow .3s !important;
+}
+.pf-list.pf-card .pf-it:hover{
+  transform:translateY(-3px) scale(1.01) !important;
+  box-shadow:var(--pf-shadow-hover) !important;
+}
+.pf-list.pf-card .pf-it:active{ transform:scale(.98) !important; transition:transform .1s !important; }
+@keyframes pfCardIn{ from{opacity:0; transform:translateY(30px)} to{opacity:1; transform:none} }
+
+/* 카드별 순차 등장 (슈루룩) */
+.pf-list.pf-card .pf-it:nth-child(1){ animation-delay:calc(var(--pf-stagger) * 0); }
+.pf-list.pf-card .pf-it:nth-child(2){ animation-delay:calc(var(--pf-stagger) * 1); }
+.pf-list.pf-card .pf-it:nth-child(3){ animation-delay:calc(var(--pf-stagger) * 2); }
+.pf-list.pf-card .pf-it:nth-child(4){ animation-delay:calc(var(--pf-stagger) * 3); }
+.pf-list.pf-card .pf-it:nth-child(5){ animation-delay:calc(var(--pf-stagger) * 4); }
+.pf-list.pf-card .pf-it:nth-child(6){ animation-delay:calc(var(--pf-stagger) * 5); }
+.pf-list.pf-card .pf-it:nth-child(7){ animation-delay:calc(var(--pf-stagger) * 6); }
+.pf-list.pf-card .pf-it:nth-child(8){ animation-delay:calc(var(--pf-stagger) * 7); }
+.pf-list.pf-card .pf-it:nth-child(9){ animation-delay:calc(var(--pf-stagger) * 8); }
+.pf-list.pf-card .pf-it:nth-child(n+10){ animation-delay:calc(var(--pf-stagger) * 9); }
+
+/* === 표지 칸: 카드 전체 배경 === */
+.pf-list.pf-card .pf-th{
+  position:absolute !important; inset:0 !important; z-index:1 !important;
+  display:block !important; width:100% !important; height:100% !important;
+  aspect-ratio:auto !important; margin:0 !important; border:0 !important; border-radius:0 !important;
+}
+.pf-list.pf-card .pf-th .pf-img{
+  width:100% !important; height:100% !important; object-fit:cover !important; display:block !important;
+}
+.pf-list.pf-card .pf-th iframe{ pointer-events:none !important; }
+
+/* 크림색 그라데이션 오버레이 (왼쪽 진하게 → 오른쪽 투명) */
+.pf-list.pf-card .pf-th::after{
+  content:'' !important; position:absolute !important; inset:0 !important; z-index:5 !important;
+  pointer-events:none !important;
+  background:linear-gradient(to right,
+    rgba(249,249,248,1) 0%, rgba(249,249,248,.98) 15%,
+    rgba(249,249,248,.9) 30%, rgba(249,249,248,.75) 45%,
+    rgba(249,249,248,.5) 65%, rgba(249,249,248,.15) 85%,
+    rgba(249,249,248,0) 100%) !important;
+}
+
+/* === 글자 칸: 왼쪽 아래 === */
+.pf-list.pf-card .pf-mt{
+  position:absolute !important; left:18px !important; bottom:16px !important;  /* ← 글자 위치 */
+  width:55% !important; z-index:10 !important;                                  /* ← 글자 영역 너비 */
+  display:flex !important; flex-direction:column !important; gap:4px !important;
+  padding:0 !important; margin:0 !important; background:none !important; border:0 !important;
+}
+
+/* 제목 (글 타이틀) */
+.pf-list.pf-card .pf-mt b{
+  display:block !important; font-size:15px !important; font-weight:700 !important;  /* ← 제목 크기 */
+  color:#1B1B1B !important; letter-spacing:-.3px !important;
+  white-space:nowrap !important; overflow:hidden !important; text-overflow:ellipsis !important;
+}
+
+/* 부제목 */
+.pf-list.pf-card .pf-ln{
+  display:-webkit-box !important; -webkit-box-orient:vertical !important;
+  -webkit-line-clamp:2 !important;                                              /* ← 부제목 최대 줄 수 */
+  overflow:hidden !important; text-overflow:ellipsis !important;
+  font-size:11px !important; line-height:1.4 !important; font-weight:400 !important; color:#484848 !important;
+}
+
+/* === 태그 칩 === */
+.pf-list.pf-card .pf-tg{
+  display:flex !important; flex-wrap:nowrap !important; gap:4px !important;     /* ← wrap 으로 바꾸면 줄바꿈 */
+  overflow:hidden !important; margin-top:2px !important;
+}
+.pf-list.pf-card .pf-tg em{
+  font-style:normal !important; font-size:9px !important; font-weight:700 !important;
+  padding:2px 8px !important; border-radius:20px !important; white-space:nowrap !important;
+  color:#1B1B1B !important; background:rgba(27,27,27,.08) !important;
+  border:1px solid rgba(27,27,27,.12) !important;
+}
+
+/* === 날짜: 오른쪽 위 알약 (.day) === */
+.pf-list.pf-card .pf-it .day{
+  position:absolute !important; top:16px !important; right:18px !important; z-index:10 !important;  /* ← 날짜 위치 */
+  font-size:10px !important; font-weight:700 !important; letter-spacing:.3px !important;
+  color:#F9F9F8 !important; background:rgba(0,0,0,.4) !important;
+  padding:3px 8px !important; border-radius:4px !important;
+  backdrop-filter:blur(2px) !important; box-shadow:0 2px 5px rgba(0,0,0,.2) !important;
+}
+
+/* ==========================================================
+   🖥 PC (768px 이상) — 위 조절판의 PC 값이 자동 적용돼요
+   ========================================================== */
+@media (min-width:768px){
+  .pf-list.pf-card{
+    display:grid !important;
+    grid-template-columns:repeat(var(--pf-cols),1fr) !important;   /* ← 칸 수 */
+    gap:var(--pf-gap-pc) !important;
+    padding:var(--pf-pad-pc) !important;                           /* ← PC 목록 여백 (현재 0) */
+  }
+  .pf-list.pf-card .pf-it{ height:var(--pf-h-pc) !important; }
+  .pf-list.pf-card .pf-mt{ left:22px !important; bottom:20px !important; }
+  .pf-list.pf-card .pf-mt b{ font-size:17px !important; }
+  .pf-list.pf-card .pf-ln{ font-size:12px !important; -webkit-line-clamp:3 !important; }
+  .pf-list.pf-card .pf-it .day{ top:20px !important; right:22px !important; }
+}

@@ -2,6 +2,7 @@
    부르는 쪽: window.LUV = { key:'javier', base:'./', home:'/javier/' } 다음에 이 파일
    base 안: blog.json(설정 · 글 목록 · 갤러리) · p/<id>.json(본문) · search.json(찾기 글) · img/<해시>.webp · .t.webp(작은 것) · user.css(꾸미기 CSS)
    주소: # 첫 화면 · #c=<카테고리> · #<글 id> · #search
+   밝은 테마(modes.*.light) = 큰 사진(heroImgs) · 스티커(stk) · 카테고리 그림(catImgs) · 달력 · 들어오는 화면(gate) · 색은 modes.*.v (원래 화면을 재서 넣은 값)
    글 줄의 k:1 = 비공개 → 작은 잠금 아이콘 (비공개 글은 이 폴더에 두지 않음) */
 (async () => {
   const L = window.LUV, $ = s => document.querySelector(s), H = document.documentElement;
@@ -10,28 +11,48 @@
   const ls = { get: k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) { } } };
   const js = async p => { const r = await fetch(at(p), { cache: 'no-cache' }); if (!r.ok) throw Error(r.status); return r.json(); };
   const D = await js('blog.json'), MK = 'lv_mode_' + L.key, PH = matchMedia('(max-width:820px)');
-  let mode = D.modes[ls.get(MK)] ? ls.get(MK) : 'a', M, sea, lastList = '', tag = '';
+  let mode = D.modes[ls.get(MK)] ? ls.get(MK) : D.start || 'a', M, sea, lastList = '', tag = '';
   const LOCK = '<svg class="lk" viewBox="0 0 24 24" aria-label="비공개"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>', lock = p => p.k ? LOCK : '';
   const IC = { home: '<path d="M4 11l8-6.5 8 6.5"/><path d="M6.5 9.5V19h11V9.5"/>', gal: '<rect x="4" y="5" width="16" height="14" rx="2.5"/><path d="M4 16l4.5-4.5 4 4 2.5-2.5L20 18"/><circle cx="15.5" cy="9.5" r="1.4"/>', list: '<rect x="5" y="5" width="14" height="14" rx="2.5"/><path d="M9 10h6M9 14h4"/>', find: '<circle cx="11" cy="11" r="6"/><path d="M15.5 15.5L20 20"/>' };
   const svg = k => `<svg viewBox="0 0 24 24">${IC[k]}</svg>`;
 
-  document.body.innerHTML = `<div id="bgphoto"></div><div id="seal"><a href="${esc(L.home)}">LUVLOG</a><a href="#search">SEARCH</a></div><nav id="catbar"></nav><div id="view"></div><footer><a href="${esc(L.home)}">LUVLOG</a></footer>
-<button id="mdr" aria-label="메뉴">${'<svg viewBox="0 0 24 24"><path d="M5 7h14M5 12h14M5 17h14"/></svg>'}</button><div id="back"></div><aside id="drawer"></aside><div id="dock"></div><button id="sw" aria-label="테마 전환"></button><div id="fade"></div>`;
+  document.body.innerHTML = `<div id="bgphoto"></div><div id="seal"><a href="${esc(L.home)}">LUVLOG</a><a href="#search">SEARCH</a></div><div id="hero"></div><nav id="catbar"></nav><div id="view"></div><footer><a href="${esc(L.home)}">LUVLOG</a></footer>
+<button id="mdr" aria-label="메뉴">${'<svg viewBox="0 0 24 24"><path d="M5 7h14M5 12h14M5 17h14"/></svg>'}</button><div id="back"></div><aside id="drawer"></aside><div id="dock"></div><button id="sw" aria-label="테마 전환"></button><div id="fade"></div><div id="stk"></div>`;
+  const LT = () => !!M.light, LS = () => !M.light && M.catShape === 'list';   // 밝은 테마 · 옆 메뉴형
   const cats = () => D.cats.filter(c => !(M.catHide || []).includes(c.n)), cat = n => D.cats.find(c => c.n === n);
   const count = c => c.k === 'gal' ? D.gal.filter(g => g.c === c.n).length : D.posts.filter(p => p.c === c.n).length;
   const menu = () => `<p class="label">MENU</p><a data-c="" href="#">${svg('home')}<span class="t">${esc(M.homeName || 'HOME')}</span></a>` + cats().map(c => `<a data-c="${esc(c.n)}" href="#c=${encodeURIComponent(c.n)}">${svg(c.k === 'gal' ? 'gal' : 'list')}<span class="t">${esc(c.n)}</span><span class="n">${count(c)}</span></a>`).join('');
 
   function skin() {
-    M = D.modes[mode]; const OT = D.modes[mode === 'a' ? 'b' : 'a'] || {}; H.classList.toggle('vhs', M.theme === 'vhs'); H.classList.toggle('mb', M.catShape === 'list');
+    M = D.modes[mode]; const OT = D.modes[mode === 'a' ? 'b' : 'a'] || {}; H.classList.toggle('vhs', M.theme === 'vhs'); H.classList.toggle('mb', LS()); H.classList.toggle('lt', LT()); H.classList.toggle('nolab', M.cardSkin === 'nolab'); H.classList.toggle('noth', M.rowThumb === false);
     const S = H.style, set = (k, v) => v ? S.setProperty(k, v) : S.removeProperty(k);
     set('--pri', M.priColor); set('--tc', M.pvTitleC); set('--bc', M.pvBodyC); set('--lcc', M.listCc); set('--ldc', M.listDc); set('--lda', M.listDc && '50%'); set('--gc', M.galCols); set('--mc', M.memoCols);
-    set('--veil', M.bgImg ? `rgba(24,22,22,${(M.bgDim || 0) / 100})` : ''); $('#bgphoto').style.backgroundImage = M.bgImg ? `url("${img(M.bgImg)}")` : '';
-    $('#catbar').classList.toggle('hidden', M.catShape === 'list');
-    $('#catbar').innerHTML = `<a data-c="" href="#">${esc(M.homeName || 'HOME')}</a>` + cats().map(c => `<a data-c="${esc(c.n)}" href="#c=${encodeURIComponent(c.n)}">${esc(c.n)}</a>`).join('');
+    set('--veil', M.bgImg ? `rgba(${LT() ? '245,245,245' : '24,22,22'},${(M.bgDim || 0) / 100})` : ''); set('--btn', M.pvBtnC); set('--pfs', LT() && (M.postFs || 13) + 'px'); set('--sww', D.swW && D.swW + 'px');
+    ['ink', 'hi', 'dim', 'dimm', 'line', 'rl', 'bg', 'card', 'card2', 'ft', 'g1', 'lf', 'font', 'gap', 'gapm', 'cy', 'cp'].forEach(k => set('--' + k, (M.v || {})[k]));
+    set('cursor', M.curImg && `url("${img(M.curImg)}") 2 2, auto`); extra(); $('#bgphoto').style.backgroundImage = M.bgImg ? `url("${img(M.bgImg)}")` : '';
+    $('#catbar').classList.toggle('hidden', LS());
+    const ci = M.catImgs || {}, cn = (k, n) => ci[k] ? `<img src="${img(ci[k])}" alt="${esc(n)}">` : esc(n);
+    $('#catbar').innerHTML = `<a data-c="" href="#">${cn('home', M.homeName || 'HOME')}</a>` + cats().map(c => `<a data-c="${esc(c.n)}" href="#c=${encodeURIComponent(c.n)}">${cn(c.n, c.n)}</a>`).join('') + (D.all ? `<a data-c="*" class="all" href="#c=*">${esc(D.all)}</a>` : '');
     $('#drawer').innerHTML = `<button class="x">✕</button>` + menu();
     $('#sw').innerHTML = OT.sw ? `<img src="${img(OT.sw)}" alt="">` : ''; $('#sw').classList.toggle('hidden', !D.modes.b);
-    const u = $('#user-css'); if (u) u.disabled = mode !== 'a' && !D.cssAll;
+    const u = $('#user-css'); if (u) u.disabled = mode !== (D.cssMode || 'a') && !D.cssAll;
   }
+  /* 밝은 테마에 있는 것: 큰 사진 + D-day · 스티커 · 걸어 다니는 그림 · 마우스 하트 */
+  let petT = [];
+  function extra() {
+    const h = M.headMode === 'wide' && (M.heroImgs || [])[0], dd = (M.ddays || [])[0], E = $('#hero');
+    E.className = h ? 'on' : ''; E.style.cssText = h ? `--hh:${+M.headH || 350}px;background-image:url("${img(h.img)}");background-position:${h.x ?? 50}% ${h.y ?? 50}%` : '';
+    E.innerHTML = h && dd ? `<div class="dd" style="color:${esc(M.hdDdC || '')}"><b>D+${Math.floor((new Date().setHours(0, 0, 0, 0) - new Date(dd.date + 'T00:00')) / 864e5) + 1}</b><span>${esc(dd.title)}</span></div>` : '';
+    $('#stk').innerHTML = (M.stk || []).map(s => { const p = PH.matches; return `<img src="${img(s.img)}" alt="" style="left:calc(var(--sp) + (100% - 2*var(--sp))*${(p ? s.mx ?? s.x : s.x) / 100});top:${p ? s.my ?? s.y : s.y}px;width:${+s.size}px;rotate:${+s.rot || 0}deg">`; }).join('');
+    petT.forEach(clearTimeout); petT = []; document.querySelectorAll('.pet').forEach(e => e.remove());
+    (M.petImgs || []).forEach(u => {
+      const e = document.createElement('div'), sp = Math.max(.3, +M.petSpd || 1); let x = 8 + Math.random() * 76; e.className = 'pet'; e.innerHTML = `<img src="${img(u)}" alt="">`; e.style.cssText = `left:${x}vw;--z:${+M.petSz || 1}`; document.body.append(e);
+      const go = () => { const n = 6 + Math.random() * 84, d = Math.min(13.5 / sp, Math.max(2.5 / sp, Math.abs(n - x) / (9 * sp))); e.style.transition = `left ${d}s linear`; e.style.transform = `scaleX(${n > x ? -1 : 1})`; e.classList.add('walk'); e.style.left = n + 'vw'; x = n; petT.push(setTimeout(() => { e.classList.remove('walk'); petT.push(setTimeout(go, (1500 + Math.random() * 4500) / sp)); }, d * 1e3)); };
+      e.onclick = v => { e.classList.remove('hop'); void e.offsetWidth; e.classList.add('hop'); heart(v.clientX, v.clientY - 14); }; if (!matchMedia('(prefers-reduced-motion:reduce)').matches) petT.push(setTimeout(go, 600 + Math.random() * 1800));
+    });
+  }
+  function heart(x, y) { const s = document.createElement('i'); s.className = 'ht'; s.textContent = '♥'; s.style.cssText = `left:${x + Math.random() * 14 - 7}px;top:${y - 4}px;font-size:${9 + Math.random() * 7}px;--dx:${Math.random() * 26 - 13}px;--dy:${-34 - Math.random() * 26}px`; document.body.append(s); setTimeout(() => s.remove(), 940); }
+  let ht = 0; addEventListener('mousemove', e => { if (M.fx !== 'heart' || e.timeStamp - ht < 48) return; ht = e.timeStamp; heart(e.clientX, e.clientY); });
   const setMode = m => { mode = m; ls.set(MK, m); skin(); };
   $('#sw').onclick = () => { const f = $('#fade'); f.classList.add('on'); setTimeout(() => { setMode(mode === 'a' ? 'b' : 'a'); const c = here(); if (c && !cats().some(x => x.n === c)) history.replaceState(null, '', location.pathname); draw(true); f.classList.remove('on'); }, 290); };
   $('#mdr').onclick = () => H.classList.add('dr'); $('#back').onclick = () => H.classList.remove('dr'); $('#drawer').onclick = () => H.classList.remove('dr');
@@ -42,10 +63,23 @@
   const W = {
     ticker: w => `<div class="tk" style="--s:${+w.spd || 52}s"><div>${`<span>${esc(w.text)} ✦ </span>`.repeat(2)}</div></div>`,
     img: w => { const a = (w.imgs && w.imgs.length ? w.imgs : [w.img]).filter(Boolean); return a.length < 2 ? `<img src="${img(a[0])}" alt="">` : `<span class="sl">${a.map((h, i) => `<img src="${img(h)}" alt="" class="${i ? '' : 'on'}">`).join('')}<button class="pv" aria-label="이전">‹</button><button class="nx" aria-label="다음">›</button><span class="dots">${a.map((h, i) => `<i class="${i ? '' : 'on'}"></i>`).join('')}</span></span>`; },
-    text: w => `<p class="tx" data-ty="${w.anim ? 1 : ''}">${esc(w.text)}</p>`,
+    text: w => `<p class="tx" style="${w.tsz ? `--ts:${+w.tsz}px` : ''}" data-ty="${w.anim ? 1 : ''}">${esc(w.text)}</p>`,
     bgm: w => { const t = [{ title: w.title, url: w.url }, ...(w.tracks || [])].filter(x => yid(x.url)); return `<div class="bgm"><span class="cov"><img src="https://i.ytimg.com/vi/${yid(t[0].url)}/mqdefault.jpg" alt="" onerror="this.remove()"></span><span class="m"><b>${esc(t[0].title)}</b><span class="eq"><i></i><i></i><i></i><i></i><i></i></span></span><button class="pb" aria-label="재생">▶</button></div><div class="trk">${t.map((x, i) => `<button data-y="${yid(x.url)}" class="${i ? '' : 'sel'}"><span class="n">${i + 1}</span><span class="t">${esc(x.title)}</span></button>`).join('')}</div>`; },
-    menu: () => menu()
+    menu: () => menu(),
+    cnt: w => `<div class="cg" style="--ac:${esc(w.ac || 'var(--pri)')}"><div>${String(D.posts.length).padStart(6, '0').split('').map(n => `<span>${n}</span>`).join('')}</div><p>POSTS &nbsp;·&nbsp; PHOTOS <b>${D.gal.length}</b></p></div>`,
+    search: () => `<form class="cap">⌕ <input name="q" autocomplete="off" placeholder="search" aria-label="찾기"><button aria-label="찾기">→</button></form>`,
+    cal: () => `<div class="cal"></div>`
   };
+  function calendar(e) {
+    const p2 = n => String(n).padStart(2, '0'), n0 = new Date(), td = `${n0.getFullYear()}.${p2(n0.getMonth() + 1)}.${p2(n0.getDate())}`; let y = n0.getFullYear(), m = n0.getMonth();
+    const go = pick => {
+      const f = new Date(y, m, 1).getDay(), l = new Date(y, m + 1, 0).getDate(), on = d => D.posts.filter(p => p.d === d); let g = '<span></span>'.repeat(f);
+      for (let i = 1; i <= l; i++) { const d = `${y}.${p2(m + 1)}.${p2(i)}`; g += `<span data-d="${d}" class="${d === td ? 'td' : ''}${on(d).length ? ' has' : ''}"><i>${i}</i></span>`; }
+      e.innerHTML = `<div class="ch"><button data-n="-1" aria-label="이전 달">◀</button><b>${y}. ${p2(m + 1)}</b><button data-n="1" aria-label="다음 달">▶</button></div><div class="cw">${[...'SMTWTFS'].map(x => `<span>${x}</span>`).join('')}</div><div class="cd">${g}</div><div class="ct">${pick ? on(pick).map(p => `<a href="#${p.id}"><b>${pick.slice(5)}</b>${esc(p.t)}</a>`).join('') : '<p>— 표시일 없음 —</p>'}</div>`;
+      e.querySelectorAll('[data-n]').forEach(b => b.onclick = () => { m += +b.dataset.n; if (m < 0) { m = 11; y--; } if (m > 11) { m = 0; y++; } go(); }); e.querySelectorAll('.has').forEach(b => b.onclick = () => go(b.dataset.d));
+    }; go();
+  }
+  const live = () => { document.querySelectorAll('.cal').forEach(calendar); document.querySelectorAll('form.cap').forEach(f => f.onsubmit = e => { e.preventDefault(); find.q = f.q.value.trim(); location.hash = 'search'; }); };
   const LB = { bgm: 'NOW PLAYING', text: 1 };
   function widget(w) {
     if (!W[w.t]) return '';
@@ -55,9 +89,9 @@
   }
   let timers = [];
   function home() {
-    const s = M.side || [], ph = PH.matches, list = M.catShape === 'list', col = { l: '', c: '', r: '' }; let fl = '';
+    const ph = PH.matches, list = LS(), s = LT() && ph ? [...(M.side || [])].sort((a, b) => (a.mo || 0) - (b.mo || 0)) : M.side || [], col = { l: '', c: '', r: '' }; let fl = '';
     s.forEach(w => { if (w.t === 'menu') { if (!ph) col.r += widget(w); } else if (ph) col.c += widget(w); else if (w.float) fl += `<div class="wfl" style="left:${+w.fx}%;top:${48 + +w.fy}px">${widget(w)}</div>`; else col[list ? 'c' : w.col || 'c'] += widget(w); });
-    $('#view').innerHTML = `<div id="home"><div class="hcol" id="hcol-l">${col.l}</div><div class="hcol" id="hcol-c">${col.c}</div><div class="hcol" id="hcol-r">${col.r}</div></div>${fl}`;
+    $('#view').innerHTML = `<div id="home" class="${col.l ? '' : 'nl'} ${col.r ? '' : 'nr'}"><div class="hcol" id="hcol-l">${col.l}</div><div class="hcol" id="hcol-c">${col.c}</div><div class="hcol" id="hcol-r">${col.r}</div></div>${fl}`; live();
     document.querySelectorAll('.sl').forEach(e => { let i = 0; const g = n => { const a = e.querySelectorAll('img'), d = e.querySelectorAll('i'); i = (n + a.length) % a.length; a.forEach((x, k) => x.classList.toggle('on', k === i)); d.forEach((x, k) => x.classList.toggle('on', k === i)); }; e.querySelector('.pv').onclick = () => g(i - 1); e.querySelector('.nx').onclick = () => g(i + 1); let x0; e.addEventListener('touchstart', t => x0 = t.touches[0].clientX, { passive: true }); e.addEventListener('touchend', t => { const d = t.changedTouches[0].clientX - x0; if (Math.abs(d) > 40) g(i + (d < 0 ? 1 : -1)); }); });
     if (!matchMedia('(prefers-reduced-motion:reduce)').matches) document.querySelectorAll('[data-ty="1"]').forEach(e => { const t = e.textContent; let n = 0; e.style.minHeight = e.offsetHeight + 'px'; e.classList.add('ty'); e.textContent = ''; const k = setInterval(() => { e.textContent = t.slice(0, ++n); if (n >= t.length) { clearInterval(k); setTimeout(() => e.classList.remove('ty'), 1600); } }, 62); timers.push(k); });
     document.querySelectorAll('.w-bgm').forEach(bgm);
@@ -75,21 +109,26 @@
 
   /* 목록 */
   const md = d => d.slice(5), tags = p => (p.g || []).slice(0, 2).map(t => `<em>#${esc(t)}</em>`).join(' ');
-  const row = (p, hit) => `<li class="row" data-id="${p.id}"><span class="d">${md(p.d)}</span><span class="t">${esc(p.t)}${lock(p)}</span><span class="c">${(p.g || []).slice(0, 1).map(t => `<span class="g">${esc(t)}</span>`).join('')}${esc(p.c)}</span>${p.th ? `<img class="th" src="${th(p.th)}" alt="" loading="lazy">` : ''}${hit || ''}</li>`;
+  const byTag = (a, b) => { const o = M.tagOrder || [], i = o.indexOf(a), k = o.indexOf(b); return (i < 0 ? 999 : i) - (k < 0 ? 999 : k) || a.localeCompare(b, 'ko'); };
+  const row = (p, hit) => `<li class="row" data-id="${p.id}"><span class="d">${md(p.d)}</span><span class="t">${esc(p.t)}${lock(p)}</span><span class="c">${(p.g || []).slice(0, 1).map(t => `<span class="g">${esc(t)}</span>`).join('')}${M.rowCat === false ? '' : esc(p.c)}</span>${p.th && M.rowThumb !== false ? `<img class="th" src="${th(p.th)}" alt="" loading="lazy">` : ''}${hit || ''}</li>`;
   const prof = p => `<a class="pf-it" data-id="${p.id}"><span class="pf-th">${p.th ? `<img class="pf-img" src="${th(p.th)}" alt="" loading="lazy">` : ''}</span><span class="pf-mt"><b>${esc(p.t)}${lock(p)}</b>${p.s ? `<span class="pf-ln">${esc(p.s)}</span>` : ''}<span class="pf-tg">${tags(p)}</span></span></a>`;
   const memo = p => `<a class="memo-card" data-id="${p.id}"><b class="mt">${esc(p.t)}${lock(p)}</b><span class="mk"></span><p class="mx">${esc(p.x)}</p><span class="mf"><i>${esc(p.d.slice(2))}</i><span>전체 보기 →</span></span></a>`;
-  const shell = (t, body) => `<div id="board"><div id="main"><div class="sh"><h2>${esc(t)}</h2><a href="#">‹ ${esc(M.homeName || 'HOME')}</a></div>${body}</div>${M.catShape === 'list' ? `<div class="side-w">${(M.side || []).filter(w => !w.home && !w.mhide).map(widget).join('')}</div>` : ''}</div>`;
+  const sideOf = c => (M.side || []).filter(w => !w.home && !w.hid && w.t !== 'menu' && (!c || (w.col || 'c') === c)).map(widget).join('');
+  const shell = (t, body) => `<div id="board" class="${LT() ? `${sideOf('l') ? 'bl' : ''} ${sideOf('r') ? 'br' : ''}` : ''}">${LT() && sideOf('l') ? `<div class="side-w">${sideOf('l')}</div>` : ''}<div id="main"><div class="sh"><h2>${esc(t)}</h2><a href="#">‹ ${esc(M.homeName || 'HOME')}</a></div>${body}</div>${LT() && sideOf('r') ? `<div class="side-w">${sideOf('r')}</div>` : ''}${LS() ? `<div class="side-w">${(M.side || []).filter(w => !w.home && !w.mhide).map(widget).join('')}</div>` : ''}</div>`;
   const wire = () => document.querySelectorAll('[data-id]').forEach(e => e.onclick = () => { location.hash = e.dataset.id; });
-  function board(n) {
-    const c = cat(n); lastList = '#c=' + encodeURIComponent(n);
-    if (c.k === 'gal') { const g = D.gal.filter(x => x.c === n); $('#view').innerHTML = shell(n, `<div class="gal">${g.map((x, i) => `<a data-i="${i}"><img src="${th(x.i)}" alt="${esc(x.t)}" loading="lazy"></a>`).join('')}</div>`); document.querySelectorAll('.gal a').forEach(a => a.onclick = () => box(g.map(x => x.i), +a.dataset.i)); return; }
-    const all = D.posts.filter(p => p.c === n);
+  let pg = 0;
+  function board(n, P) {
+    pg = P || 0; const pager = k => k > 1 ? `<nav class="pg">${Array.from({ length: k }, (_, i) => `<button class="${i === pg ? 'on' : ''}">${i + 1}</button>`).join('')}</nav>` : '', turn = () => document.querySelectorAll('.pg button').forEach((e, i) => e.onclick = () => board(n, i));
+    const c = n === '*' ? { n: D.all, k: 'list' } : cat(n), end = () => { live(); if (P != null) scrollTo(0, $('#main').offsetTop - 20); }; lastList = '#c=' + encodeURIComponent(n);
+    if (c.k === 'gal') { const g = D.gal.filter(x => x.c === n), gp = +M.galRows ? M.galRows * (M.galCols || 3) : 1e9, gn = Math.ceil(g.length / gp); $('#view').innerHTML = shell(c.n, `<div class="gal">${g.slice(pg * gp, pg * gp + gp).map((x, i) => `<a data-i="${pg * gp + i}"><img src="${th(x.i)}" alt="${esc(x.t)}" loading="lazy"></a>`).join('')}</div>${pager(gn)}`); turn(); document.querySelectorAll('.gal a').forEach(a => a.onclick = () => box(g.map(x => x.i), +a.dataset.i)); end(); return; }
+    const all = n === '*' ? D.posts : D.posts.filter(p => p.c === n);
     if (c.k === 'prof' && all.length === 1) { lastList = '#'; return post(all[0]); }
-    const tg = [...new Set(all.flatMap(p => p.g || []))].sort((a, b) => a.localeCompare(b, 'ko')); if (!tg.includes(tag)) tag = '';
-    const a = tag ? all.filter(p => p.g.includes(tag)) : all;
+    const tg = [...new Set(all.flatMap(p => p.g || []))]; if (LT()) tg.sort(byTag); else tg.sort((a, b) => a.localeCompare(b, 'ko')); if (!tg.includes(tag)) tag = '';
+    const fa = tag ? all.filter(p => (p.g || []).includes(tag)) : all, per = D.per || 1e9, np = Math.ceil(fa.length / per), a = fa.slice(pg * per, pg * per + per);
     const b = !a.length ? '<p class="none">아직 글이 없습니다.</p>' : c.k === 'prof' ? `<div class="pf-list pf-card" data-cat="${esc(n)}">${a.map(prof).join('')}</div>` : c.k === 'memo' ? `<div class="memo-grid">${a.map(memo).join('')}</div>` : `<ul id="rows">${a.map(p => row(p)).join('')}</ul>`;
-    $('#view').innerHTML = shell(n, (tg.length ? `<div id="tags">${['', ...tg].map(t => `<span data-t="${esc(t)}" class="${t === tag ? 'on' : ''}">${esc(t || '전체')}</span>`).join('')}</div>` : '') + b);
-    document.querySelectorAll('#tags span').forEach(e => e.onclick = () => { tag = e.dataset.t; board(n); }); wire();
+    $('#view').innerHTML = shell(c.n, (tg.length ? `<div id="tags">${['', ...tg].map(t => `<span data-t="${esc(t)}" class="${t === tag ? 'on' : ''}">${esc(t || '전체')}</span>`).join('')}</div>` : '') + b + pager(np));
+    turn();
+    document.querySelectorAll('#tags span').forEach(e => e.onclick = () => { tag = e.dataset.t; board(n); }); wire(); end();
   }
 
   /* 찾기 — 이 블로그 글만 */
@@ -107,8 +146,8 @@
 
   /* 글 */
   async function post(p) {
-    const key = location.hash, sib = D.posts.filter(x => x.c === p.c), i = sib.indexOf(p), N = sib[i - 1], O = sib[i + 1];
-    $('#view').innerHTML = `<div id="board" class="${p.h ? 'full' : ''}" style="display:block;${p.h ? 'max-width:none' : 'max-width:1000px'}"><a class="bk" href="${lastList || '#c=' + encodeURIComponent(p.c)}">‹ BACK</a><article class="${p.h ? 'wide' : 'post'}">${p.h ? '' : `<button class="aa" title="글자 크기">Aa</button><p id="pv-meta">${esc(p.c)} · ${esc(p.d)}</p>`}<h1 id="pv-title">${esc(p.t)}${lock(p)}</h1>${p.s && !p.h ? `<p id="pv-subt">${esc(p.s)}</p>` : ''}<div id="pv-body"></div></article><div class="nav">${N ? `<a href="#${N.id}">‹ ${esc(N.t)}</a>` : '<i></i>'}${O ? `<a href="#${O.id}">${esc(O.t)} ›</a>` : ''}</div></div>`;
+    const key = location.hash, wd = p.h && !LT(), sl = LT() ? sideOf('l') : '', sr = LT() ? sideOf('r') : '', sd = sl || sr, sib = D.posts.filter(x => x.c === p.c), i = sib.indexOf(p), N = sib[i - 1], O = sib[i + 1];
+    $('#view').innerHTML = `${sd ? `<div id="board" class="${sl && 'bl'} ${sr && 'br'}">${sl && `<div class="side-w">${sl}</div>`}<div id="main">` : `<div id="board" class="${wd ? 'full' : ''}" style="display:block;${wd ? 'max-width:none' : 'max-width:1000px'}">`}<a class="bk" href="${lastList || '#c=' + encodeURIComponent(p.c)}">‹ BACK</a><article class="${wd ? 'wide' : 'post'}">${wd ? '' : `<button class="aa" title="글자 크기">Aa</button><p id="pv-meta">${esc(p.c)} · ${esc(p.d)}</p>`}<h1 id="pv-title">${esc(p.t)}${lock(p)}</h1>${p.s && !wd ? `<p id="pv-subt">${esc(p.s)}</p>` : ''}<div id="pv-body"></div></article><div class="nav">${N ? `<a href="#${N.id}">‹ ${esc(N.t)}</a>` : '<i></i>'}${O ? `<a href="#${O.id}">${esc(O.t)} ›</a>` : ''}</div>${sd ? `</div>${sr && `<div class="side-w">${sr}</div>`}` : ''}</div>`; live();
     $('#dock').innerHTML = `<a href="#"><b>⌂</b>홈</a><a href="${lastList || '#c=' + encodeURIComponent(p.c)}"><b>☰</b>목록</a><a data-k="aa"><b>Aa</b>읽기</a><a data-k="up"><b>↑</b>맨 위</a>${O ? `<a href="#${O.id}"><b>→</b>다음 글</a>` : ''}`; $('#dock').classList.add('on');
     let b; try { b = p.b ?? (await js(`p/${p.id}.json`)).b; } catch (e) { b = '<p>글을 불러오지 못했어요.</p>'; } if (location.hash !== key) return;
     b = b.replace(/IMG\/(\w+)\.webp/g, (m, h) => img(h)); const box0 = $('#pv-body');
@@ -116,7 +155,7 @@
     let fit = () => { };
     if (p.h) {
       const f = document.createElement('iframe'); f.title = p.t; f.setAttribute('sandbox', 'allow-same-origin allow-popups allow-popups-to-escape-sandbox'); f.scrolling = 'no';
-      f.srcdoc = `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><base target="_blank"><style>body{margin:0;color:#d6d6d6;font:300 14px/1.9 Pretendard,"Noto Sans KR",sans-serif;word-break:keep-all;overflow-wrap:anywhere}img{max-width:100%;height:auto}</style>${b}<style>html,body{height:auto!important;min-height:0!important}body{display:flow-root!important}</style>`;
+      f.srcdoc = `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><base target="_blank"><style>body{margin:0;color:${LT() ? M.pvBodyC || '#48484a' : '#d6d6d6'};font:300 ${LT() ? (PH.matches ? '15px/2.05' : '13px/2.05') : '14px/1.9'} ${M.font === 'serif' ? '"Noto Serif KR",' : ''}Pretendard,"Noto Sans KR",sans-serif;word-break:keep-all;overflow-wrap:anywhere}img{max-width:100%;height:auto${LT() ? ';border-radius:10px;margin:8px 0' : ''}}</style>${b}<style>html,body{height:auto!important;min-height:0!important}body{display:flow-root!important}</style>`;
       fit = () => { const w = f.contentDocument; if (!w || !w.body) return; const B = w.body, m = getComputedStyle(B), h = Math.ceil(Math.max(B.getBoundingClientRect().height, B.scrollHeight) + (parseFloat(m.marginTop) || 0) + (parseFloat(m.marginBottom) || 0)); if (Math.abs(h - f.offsetHeight) > 1) f.style.height = Math.max(120, h) + 'px'; };
       f.onload = () => { const w = f.contentDocument; new ResizeObserver(fit).observe(w.body); w.addEventListener('load', fit, true); w.fonts && w.fonts.ready.then(fit); size(+ls.get('lv_fz') || 0); fit(); w.addEventListener('click', e => pics(e, w)); }; box0.append(f); const wait = setInterval(fit, 120); timers.push(wait); f.addEventListener('load', () => clearInterval(wait));
     } else { box0.innerHTML = b; box0.addEventListener('click', e => pics(e, box0)); box0.querySelectorAll('a[href]').forEach(a => { a.target = '_blank'; a.rel = 'noopener'; }); }
@@ -135,12 +174,19 @@
   const here = () => { const h = hash(); return h.startsWith('c=') ? h.slice(2) : D.posts.find(p => p.id === h)?.c || ''; };
   function draw(keep) {
     timers.forEach(clearInterval); timers = []; document.querySelector('#lb') && box.off && box.off(); $('#dock').classList.remove('on'); H.classList.remove('dr');
-    const h = hash(), c = here(); if (h.startsWith('c=') && cat(c) && !cats().some(x => x.n === c)) { const o = mode === 'a' ? 'b' : 'a'; if (D.modes[o]) setMode(o); }
-    const p = D.posts.find(x => x.id === h); H.classList.toggle('in-home', !p && !cat(c) && h !== 'search');
-    if (p) post(p); else if (h.startsWith('c=') && cat(c)) board(c); else if (h === 'search') find(); else { lastList = ''; home(); }
+    const h = hash(), c = here(); if (h.startsWith('c=') && cat(c) && !cats().some(x => x.n === c)) { const o = mode === 'a' ? 'b' : 'a'; if (D.modes[o] && !(D.modes[o].catHide || []).includes(c)) setMode(o); }
+    const p = D.posts.find(x => x.id === h), all = D.all && h === 'c=*'; H.classList.toggle('in-home', !p && !cat(c) && !all && h !== 'search');
+    if (p) post(p); else if (h.startsWith('c=') && (cat(c) || all)) board(c); else if (h === 'search') find(); else { lastList = ''; home(); }
     document.querySelectorAll('[data-c]').forEach(a => a.classList.toggle('on', a.dataset.c === (h === 'search' ? '\u0000' : c)));
     document.title = p ? `${p.t} · ${D.name}` : D.name; if (!keep) scrollTo(0, 0);
   }
   if (D.css) { const s = document.createElement('style'); s.id = 'user-css'; s.textContent = await (await fetch(at('user.css'))).text(); document.head.append(s); }
-  skin(); addEventListener('hashchange', () => draw()); PH.addEventListener('change', () => draw(true)); draw();
+  /* 들어오는 화면 (글 주소로 바로 오면 건너뜀 · 이 창에서 한 번만) */
+  const GK = 'lv_in_' + L.key; let seen; try { seen = sessionStorage.getItem(GK); } catch (e) { }
+  if (D.gate && !seen && !hash()) {
+    M = D.modes[mode]; const g = document.createElement('div'); g.id = 'gate';
+    g.innerHTML = `<div class="gc" style="background-image:url('${img(M.enterImg)}')"></div><div class="gb"><p class="go">[SYS] ${esc(D.gate.over)} — ACCESS CONTROL</p><h1>${esc(D.name)}</h1><p class="gt">${esc(M.enterText)}</p><button>[ ${esc(D.gate.go)} ]</button></div>`;
+    document.body.append(g); H.classList.add('gated'); g.querySelector('button').onclick = () => { try { sessionStorage.setItem(GK, 1); } catch (e) { } g.classList.add('off'); H.classList.remove('gated'); setTimeout(() => g.remove(), 420); if (!hash()) { timers.forEach(clearInterval); timers = []; home(); } };
+  }
+  skin(); addEventListener('hashchange', () => draw()); PH.addEventListener('change', () => { extra(); draw(true); }); draw();
 })();

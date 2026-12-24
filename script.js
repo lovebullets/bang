@@ -1000,7 +1000,7 @@
             await m.mount($('#page'), { board: b, slug: slugOf, number: numberAll, db: function () { return DB; },
                 posts: function () { return visible().filter(function (p) { return p.board === b.id; }); },
                 setDb: function (d, text) { DB = d; Object.keys(text || {}).forEach(function (f) { FRESH[f] = text[f]; }); renderSide(); },
-                view: function () { return labView(b); }, imgUrl: imgUrl, local: function (p, u) { LOCAL[p] = u; },
+                view: function () { return labView(b); }, imgUrl: imgUrl, text: loadText, local: function (p, u) { LOCAL[p] = u; },
                 write: function () { TB.w = b.id; location.hash = 'write'; }, alive: function () { return seq === viewSeq; } });
         } catch (e) {
             console.error('[lab]', e);
@@ -1028,7 +1028,7 @@
 
     /* ---------------- 길 찾기 ---------------- */
     /* ---------------- 케덕 백업 (white category/caveduck 복사본 · caveduck/) ---------------- */
-    var CAVE_V = 53, caveFrag = null, CIDX = null;
+    var CAVE_V = 54, caveFrag = null, CIDX = null;
     function loadCidx() {
         if (!window.ghdb) return;
         window.ghdb.repo().readJSON('data/caveduck/index.json', { rooms: {} }).then(function (x) { CIDX = x || { rooms: {} }; renderSide(); markSide(parseHash().route); }).catch(function () {});
@@ -1188,6 +1188,7 @@
     function tbSync() {
         var el = $('#emb-tb'); if (!el) return;
         TB.b = tbBoard(); el.hidden = !TB.b;
+        TB.p = TB.b && postRoute(parseHash().route); var wb = el.querySelector('[data-t=write]'); wb.title = TB.p ? '고치기 · 꾸미기' : '글쓰기'; wb.setAttribute('aria-label', wb.title);   // 글 화면에선 연필 = 케덕 ✎ 메뉴 (버튼 하나로)
         if (!TB.b) { tbClose(); return; }
         tbBtns();
         var bid = TB.b.id;
@@ -1245,7 +1246,8 @@
         el.addEventListener('click', function (e) {
             var b = e.target.closest('[data-t]'); if (!b || b.disabled) return;
             var t = b.dataset.t;
-            if (t === 'write') { TB.w = TB.b ? TB.b.id : null; location.hash = 'write'; }
+            if (t === 'write' && TB.p && $('#cv.cv-pm #cv-fab:not([hidden])')) $('#cv-fab').click();
+            else if (t === 'write') { TB.w = TB.b ? TB.b.id : null; location.hash = 'write'; }
             else if (t === 'hl') tbSheet();
             else if (t === 'undo' || t === 'redo') tbMod().then(function (m) { return m.tbStep(t === 'redo'); }).catch(function (er) { alert(er.message || er); }).then(tbSync);
             else if (t === 'top') window.scrollTo({ top: 0, behavior: 'smooth' });

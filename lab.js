@@ -63,7 +63,41 @@ function wForm(w) {
         field('steps', '공정 (한 줄에 하나 · 앞에 날짜)', stepText(w.steps), Math.max(4, (w.steps || []).length + 1)) + field('old', '이전 번호 (바꿨을 때 · 예: #19 → #4)', w.old || '') + field('memo', '메모', w.memo || '', 3) + formEnd + '</form>';
 }
 // 사진: wafers[].img = [{ u: 'data/images/…', d: '12/24' }] · 톡 = 크게 (옆으로 넘기기)
-const pics = w => (w.img || []).length ? `<div class="lb-pics">${w.img.map((x, i) => `<button type="button" data-a="pic" data-v="${esc(w.id)}" data-i="${i}" aria-label="사진 크게"><img data-u="${esc(x.u)}" alt="">${x.d ? `<small>${esc(x.d)}</small>` : ''}</button>`).join('')}</div>` : '';
+//   + 노트 본문 사진 (설명이나 바로 위 제목이 '12번 …') 도 저절로 모음 → 카드 맨 위 = 가장 최신 사진 (노트에 새 사진을 넣으면 따로 할 일 없이 바뀜)
+const RENUM = '2026-12-24';   // 번호를 새로 매긴 날: 그날까지의 노트에 '(이전 …)' 없이 적힌 번호 = 이전 번호
+let NP = [], npSeq = 0;
+const isoOf = d => { const m = /^(\d{1,2})\/(\d{1,2})$/.exec(d || ''); if (!m) return ''; const n = new Date(Date.now() + 864e5), y = n.getFullYear(), t = new Date(y, m[1] - 1, +m[2]); return `${t > n ? y - 1 : y}-${m[1].padStart(2, '0')}-${m[2].padStart(2, '0')}`; };
+export function notePics(text, date) {
+    const out = [], num = s => { const m = /^\s*(?:#\s*(\d+)\s*번?|(\d+)\s*번)(?!\d)\s*(?:\(\s*이전\s*#?\s*(\d+)[^)]*\))?\s*[·:-]?\s*(.*)$/.exec(s); return m && { no: m[1] || m[2], was: m[3] || '', rest: m[4] }; };
+    let cur = null, lv = 0, d = date || '';
+    String(text || '').split('\n').forEach(l => {
+        const h = /^(#{1,3})\s+(.*)$/.exec(l), at = /^@@.*?(\d\d)\.(\d\d)\.(\d\d)/.exec(l);
+        if (h) { const n = num(h[2]); if (n || h[1].length <= lv) { cur = n; lv = n ? h[1].length : 0; d = date || ''; } }
+        else if (/^---+\s*$/.test(l)) { cur = null; lv = 0; d = date || ''; }
+        else if (at) d = `20${at[1]}-${at[2]}-${at[3]}`;
+        for (const m of l.matchAll(/!\[([^\]]*)\]\((data\/images\/[^)\s]+)/g)) { const c = num(m[1]), n = c || cur; if (n) out.push({ no: n.no, was: n.was, u: m[2], iso: d, t: c ? c.rest : m[1], post: date || '' }); }
+    });
+    return out;
+}
+const digits = s => (/\d+/.exec(String(s || '')) || [''])[0], oldOf = w => (/^\D*(\d+)/.exec(w.old || '') || ['', ''])[1];
+const mine = (w, p) => !p.was && p.post <= RENUM ? !!w.old && oldOf(w) === p.no : digits(w.no) === p.no;
+// 이 웨이퍼 사진 전부 (최신이 앞 · 같은 날이면 노트에서 뒤에 적힌 것 · 카드에 직접 넣은 것이 더 최신)
+function shots(w) {
+    const own = (w.img || []).map(x => ({ u: x.u, iso: isoOf(x.d), d: x.d, t: '', own: true })), has = new Set(own.map(x => x.u));
+    return NP.filter(p => mine(w, p) && !has.has(p.u)).map(p => ({ u: p.u, iso: p.iso, d: p.iso ? +p.iso.slice(5, 7) + '/' + +p.iso.slice(8) : '', t: p.t })).concat(own).map((x, i) => [x, i]).sort((a, b) => b[0].iso.localeCompare(a[0].iso) || b[1] - a[1]).map(x => x[0]);
+}
+const pics = w => { const s = shots(w), one = (x, i) => `<button type="button" data-a="pic" data-v="${esc(w.id)}" data-i="${i}" aria-label="사진 크게"><img data-u="${esc(x.u)}" alt="">${x.d || x.t ? `<small>${esc([x.d, x.t].filter(Boolean).join(' · '))}</small>` : ''}</button>`; return s.length ? `<div class="lb-now">${one(s[0], 0)}</div>` + (s.length > 1 ? `<div class="lb-pics">${s.slice(1).map((x, i) => one(x, i + 1)).join('')}</div>` : '') : ''; };
+const meta = w => { const st = w.steps || [], last = st[st.length - 1], n = shots(w).length; return [w.kind ? KIND[w.kind] : '', st.length + '단계', last && last.d, n ? '사진 ' + n : ''].filter(Boolean).map(esc).join(' · '); };
+// 최근 노트 40개 본문에서 사진 모으기 (화면 먼저 · 다 읽으면 사진 칸만 바꿔 끼움 → 적던 칸 그대로)
+async function readNotes() {
+    if (!C.text) return;
+    const me = ++npSeq, o = C, ps = C.posts().filter(p => p.file && /\.txt$/.test(p.file)).sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b.n || 0) - (a.n || 0)).slice(0, 40).reverse(), got = [];
+    let at = 0; const run = async () => { while (at < ps.length) { const i = at++; got[i] = await o.text(ps[i].file).then(t => notePics(t, ps[i].date), () => []); } };
+    await Promise.all([run(), run(), run(), run()]);
+    if (me !== npSeq || !o.alive() || !root) return;
+    NP = [].concat(...got);
+    D.wafers.forEach(w => { const c = root.querySelector(`.lb-card[data-w="${CSS.escape(w.id)}"]`); if (!c) return; c.querySelector('.lb-ht small').innerHTML = meta(w); const s = c.querySelector('.lb-sh'); if (s) { s.innerHTML = pics(w); paint(s); } });
+}
 function paint(el) { el.querySelectorAll('img[data-u]').forEach(im => { const u = im.dataset.u; im.removeAttribute('data-u'); C.imgUrl(u).then(s => { if (s) im.src = s; }); }); }
 async function addPics(id, files) {
     if (!can()) return window.ghdb.askToken && window.ghdb.askToken();
@@ -81,14 +115,15 @@ async function addPics(id, files) {
 }
 function big(id, at) {
     const w = D.wafers.find(x => x.id === id); if (!w) return;
-    const el = document.createElement('div'); el.className = 'lb-big'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', '#' + w.no + ' 사진');
-    el.innerHTML = `<div class="lb-bigs">${w.img.map(x => `<figure><img data-u="${esc(x.u)}" alt=""></figure>`).join('')}</div>${can() ? `<button type="button" class="lb-bin" aria-label="이 사진 빼기">${BIN}</button>` : ''}`;
+    const L = shots(w), el = document.createElement('div'); el.className = 'lb-big'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', '#' + w.no + ' 사진');
+    el.innerHTML = `<div class="lb-bigs">${L.map(x => `<figure><img data-u="${esc(x.u)}" alt=""></figure>`).join('')}</div>${can() ? `<button type="button" class="lb-bin" aria-label="이 사진 빼기">${BIN}</button>` : ''}`;
     const s = el.firstChild, key = e => { if (e.key === 'Escape') shut(); }, shut = () => { el.remove(); document.removeEventListener('keydown', key); window.removeEventListener('hashchange', shut); };
-    document.body.appendChild(el); paint(el); s.scrollLeft = at * s.clientWidth;
+    const bin = el.querySelector('.lb-bin'), see = () => { const x = L[Math.round(s.scrollLeft / s.clientWidth)]; if (bin) bin.hidden = !(x && x.own); };   // 노트 사진은 노트에서 뺌
+    document.body.appendChild(el); paint(el); s.scrollLeft = at * s.clientWidth; see(); s.addEventListener('scroll', see, { passive: true });
     document.addEventListener('keydown', key); window.addEventListener('hashchange', shut);
     el.addEventListener('click', e => {
         if (!e.target.closest('.lb-bin')) return shut();
-        const x = w.img[Math.round(s.scrollLeft / s.clientWidth)]; if (!x || !confirm('이 사진을 뺄까요?')) return;
+        const x = L[Math.round(s.scrollLeft / s.clientWidth)]; if (!x || !confirm('이 사진을 뺄까요?')) return;
         shut();
         save(`클린룸: #${w.no} 사진 빼기`, d => { const y = d.wafers.find(z => z.id === id); if (y) { y.img = (y.img || []).filter(z => z.u !== x.u); if (!y.img.length) delete y.img; } }, null, { [x.u]: null });
     });
@@ -96,11 +131,11 @@ function big(id, at) {
 function wCard(w) {
     if (edit === w.id) return wForm(w);
     const st = w.steps || [], last = st[st.length - 1], on = !!open[w.id];
-    return `<section class="lb-card${on ? ' open' : ''}"><button type="button" class="lb-hd" data-a="open" data-v="${esc(w.id)}" aria-expanded="${on}">` +
-        `<span class="lb-no">#${esc(w.no)}</span><span class="lb-ht"><b>${esc(last ? last.t : '기록 없음')}</b><small>${[w.kind ? KIND[w.kind] : '', st.length + '단계', last && last.d, (w.img || []).length ? '사진 ' + w.img.length : ''].filter(Boolean).map(esc).join(' · ')}</small></span>` +
+    return `<section class="lb-card${on ? ' open' : ''}" data-w="${esc(w.id)}"><button type="button" class="lb-hd" data-a="open" data-v="${esc(w.id)}" aria-expanded="${on}">` +
+        `<span class="lb-no">#${esc(w.no)}</span><span class="lb-ht"><b>${esc(last ? last.t : '기록 없음')}</b><small>${meta(w)}</small></span>` +
         `<span class="lb-st s-${w.st || 'x'}">${STAT[w.st || '']}</span>${DOWN}</button>` +
-        (on ? `<div class="lb-bd">${w.old ? `<p class="lb-old">이전 ${esc(w.old)}</p>` : ''}<ol class="lb-tl">${st.map(s => `<li><time>${esc(s.d)}</time><span>${esc(s.t)}</span></li>`).join('')}</ol>` +
-            (w.memo ? `<p class="lb-memo">${esc(w.memo)}</p>` : '') + pics(w) +
+        (on ? `<div class="lb-bd">${w.old ? `<p class="lb-old">이전 ${esc(w.old)}</p>` : ''}<div class="lb-sh">${pics(w)}</div><ol class="lb-tl">${st.map(s => `<li><time>${esc(s.d)}</time><span>${esc(s.t)}</span></li>`).join('')}</ol>` +
+            (w.memo ? `<p class="lb-memo">${esc(w.memo)}</p>` : '') +
             `<form class="lb-add" data-form="step" data-id="${esc(w.id)}"><input name="t" placeholder="${today()} 다음 공정" autocomplete="off" aria-label="다음 공정"><button type="submit" class="lb-b" aria-label="공정 추가">${PLUS}</button><label class="lb-b" title="사진 추가" aria-label="사진 추가">${CAM}<input type="file" accept="image/*" multiple hidden data-pic="${esc(w.id)}"></label></form>` +
             `<div class="lb-acts">${btn('edit', w.id, PEN, '수정', 'sm')}${btn('delw', w.id, BIN, '삭제', 'sm')}</div></div>` : '') + '</section>';
 }
@@ -232,5 +267,5 @@ export async function mount(page, o) {
     root.addEventListener('click', onClick); root.addEventListener('submit', onSubmit);
     root.addEventListener('input', e => { if (e.target.classList.contains('lb-q')) { q = e.target.value.trim(); list(); } });
     root.addEventListener('change', e => { if (e.target.dataset.pic) { const f = [...e.target.files]; e.target.value = ''; return addPics(e.target.dataset.pic, f); } if (e.target.type === 'file' && e.target.files[0]) { bring(e.target.files[0]); e.target.value = ''; } });
-    wire(); draw();
+    wire(); draw(); readNotes();
 }

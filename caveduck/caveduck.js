@@ -3407,7 +3407,7 @@ function sbInit() {
         if (m === 'msel') { root.querySelector('.cv-mems') && (root.querySelector('.cv-mems').open = true); if (st.pick) { st.pick = null; markPick(); } st.msel = new Set(); markSel(); redrawMem(); return note('넣을 턴을 하나씩 눌러요 (여러 개 가능 · 날짜 펼쳐서)'); }
         if (m === 'ep') { if (st.msel) { st.msel = null; markSel(); } st.pane = 'ep'; st.pick = {}; markPick(); redrawTools(); return note('에피소드 시작 턴을 눌러요'); }
     });
-    document.addEventListener('click', e => { if (!menu.hidden && !e.target.closest('#cv-menu, #cv-fab')) menu.hidden = true; }, true);
+    document.addEventListener('click', e => { if (!menu.hidden && !e.target.closest('#cv-menu, #cv-fab, #emb-tb [data-t=write]')) menu.hidden = true; }, true);
 }
 
 let ONLY = '', SENDEP = '';

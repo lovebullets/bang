@@ -64,7 +64,8 @@ export function geoName(j) {
     const a = (j && j.address) || {}, cc = a.country_code || '';
     const r = short(a.city || a.province || a.state || a.region || a.county, cc);
     const p = a.suburb || a.quarter || a.village || a.town || a.borough || a.city_district || a.neighbourhood || a.municipality || a.county || a.island || '';
-    return { c: a.country || '', cc, r: r || a.country || '', p: p || r || '' };
+    const one = t => String(t).split(';')[0].trim();   // 이름이 여러 개면 첫 번째
+    return { c: one(a.country || ''), cc, r: one(r || a.country || ''), p: one(p || r || '') };
 }
 
 /* ---------------- 장소 ---------------- */
@@ -297,7 +298,7 @@ export function placeSheet(ids) {
         e.preventDefault(); const q = $('#tv-q', bg).value.trim(), box = $('.tv-found', bg); if (!q) return;
         box.innerHTML = '<p>찾는 중…</p>';
         try {
-            found = (await nomi('search?limit=5&q=' + encodeURIComponent(q))).map(j => ({ name: j.name || String(j.display_name).split(',')[0], full: j.display_name, ll: [+j.lat, +j.lon] }));
+            found = (await nomi('search?limit=5&q=' + encodeURIComponent(q))).map(j => ({ name: String(j.name || j.display_name).split(/[,;]/)[0].trim(), full: j.display_name, ll: [+j.lat, +j.lon] }));
             box.innerHTML = found.length ? found.map((h, i) => '<button type="button" class="gl-sh-row" data-x="hit" data-i="' + i + '">' + G.esc(h.name) + '<i>' + G.esc(h.full) + '</i></button>').join('') : '<p>못 찾았어요 · 지도에서 직접 톡 해 주세요</p>';
         } catch (er) { box.innerHTML = '<p>찾기가 안 돼요 · 지도에서 직접 톡 해 주세요</p>'; }
     };
@@ -354,6 +355,7 @@ async function style() {
     const r = await fetch(TILES + (dark() ? 'dark' : 'positron')); if (!r.ok) throw new Error('지도 서버 ' + r.status);
     const s = await r.json();
     (s.layers || []).forEach(l => { const t = l.layout && l.layout['text-field']; if (t && /name/.test(JSON.stringify(t))) l.layout['text-field'] = ['coalesce', ['get', 'name:ko'], ['get', 'name']]; });
+    if (!dark()) (s.layers || []).forEach(l => { if (l.type === 'fill' && l['source-layer'] === 'water') l.paint = Object.assign({}, l.paint, { 'fill-color': '#cfe3ee' }); if (l.type === 'background') l.paint = { 'background-color': '#f7f6f3' }; });   // 바다는 옅은 하늘색
     return s;
 }
 function mountMap(slot) {
@@ -368,11 +370,12 @@ async function makeMap(b) {
     try {
         const [L, st] = await Promise.all([lib(), style()]); if (b !== box) return;
         styleOf = dark() ? 'd' : 'l';
-        M = new L.Map({ container: $('.tv-gl', b), style: st, center: [127.9, 36.3], zoom: 5, maxZoom: 18, dragRotate: false, pitchWithRotate: false, attributionControl: { compact: true }, localIdeographFontFamily: FONT, cooperativeGestures: true,
+        M = new L.Map({ container: $('.tv-gl', b), style: st, center: [127.9, 36.3], zoom: 5, maxZoom: 18, dragRotate: false, pitchWithRotate: false, attributionControl: false, localIdeographFontFamily: FONT, cooperativeGestures: true,
             locale: { 'CooperativeGesturesHandler.MobileHelpText': '두 손가락으로 지도를 움직여요', 'CooperativeGesturesHandler.WindowsHelpText': 'Ctrl 누른 채 굴리면 확대돼요', 'CooperativeGesturesHandler.MacHelpText': '⌘ 누른 채 굴리면 확대돼요' } });
         M.touchZoomRotate.disableRotation();
         M.on('style.load', () => { say(''); drawLine(); }); M.on('moveend', pins); M.on('click', () => card(null));
-        const at0 = $('.maplibregl-ctrl-attrib', b); if (at0) { at0.classList.remove('maplibregl-compact-show'); at0.removeAttribute('open'); }
+        M.addControl(new L.AttributionControl({ compact: true }), 'top-left');   // 지도 출처 (꼭 있어야 함): 처음엔 펼쳐 보이고 4초 뒤 ⓘ 로 접힘
+        setTimeout(() => { const a = $('.maplibregl-ctrl-attrib', b); if (a) { a.classList.remove('maplibregl-compact-show'); a.removeAttribute('open'); } }, 4000);
         pins(); fit(base, true);
     } catch (e) { console.warn('[trip] 지도', e); if (b === box) say('지도를 못 불러왔어요 · 사진은 아래에서 그대로 볼 수 있어요'); }
 }

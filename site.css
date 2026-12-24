@@ -148,6 +148,7 @@ button:active:not(:disabled), .write-btn:active, .article-admin-actions a:active
 .cats-list { display: flex; flex-direction: column; border-top: var(--border-solid); }
 .cats-row { display: flex; align-items: center; gap: 2px; padding: 6px 0; border-bottom: var(--border-solid); }
 .cats-sub { padding-left: 26px; }
+.cats-dp { padding-left: calc(var(--dp) * 18px); }   /* 고정 페이지의 아래 페이지 (메뉴 들여쓰기와 같게) */
 .cats-sp { flex: none; width: 26px; }
 .cats-inw { flex: 1; min-width: 0; height: 30px; overflow: hidden; border-radius: 8px; background: var(--color-bg-sub, rgba(120,120,128,.08)); }
 .cats-in { display: block; width: calc(100% / .8125); height: calc(30px / .8125); padding: 0 12px; border: 0; background: transparent; color: var(--color-font); font-family: inherit; font-size: 16px; outline: none; transform: scale(.8125); transform-origin: 0 0; }   /* 16px = 아이폰 확대 막기 · 보이는 건 13px */

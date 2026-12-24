@@ -627,10 +627,11 @@
                 if (pg.hidden) return;
                 var app = pg.icon || pg.app ? { icon: pg.icon || '', name: pg.app || '' } : null;   // 웹앱 사진 · 이름은 그 사이트 메뉴 설정에
                 if (pg.board) { var g = grp[pg.hash]; if (!g) return; g[0].name = pg.name || g[0].name; if (pg.active === false) g[0].x.hide = true; else delete g[0].x.hide; if (app) g[0].x.app = app; else delete g[0].x.app; ord = ord.concat(g); delete grp[pg.hash]; return; }
-                ord.push({ t: 'b', id: pg.hash, name: pg.name || pg.hash, fold: false, x: Object.assign({ page: pg.path }, pg.active === false ? { hide: true } : {}, app ? { app: app } : {}) });
+                ord.push({ t: 'b', id: pg.hash, name: pg.name || pg.hash, fold: false, up: pg.parent || '', x: Object.assign({ page: pg.path }, pg.active === false ? { hide: true } : {}, app ? { app: app } : {}) });
             });
             Object.keys(grp).forEach(function (k) { if (SP.other && SP.other(k)) return; ord = ord.concat(grp[k]); });   // SP.other(id) = 그 사이트의 다른 모드(white 듀얼) 카테고리 → 이 편집엔 안 보이고 저장해도 그대로
-            R = ord;
+            R = []; var into = function (r) { if (R.indexOf(r) >= 0) return; R.push(r); ord.forEach(function (y) { if (y.up === r.id) into(y); }); };   // 고정 페이지의 아래 페이지(up = 위 페이지 id)는 늘 위 페이지 바로 밑에
+            ord.forEach(function (r) { if (!r.up || !ord.some(function (y) { return y.id === r.up; })) into(r); }); ord.forEach(into);
         }
         var START = SP && SP.pages ? SP.start || 'home' : null;   // 부른 사이트(white): 처음 열 화면도 여기서 (설정 창은 디자인만)
         var P = DB.posts.map(function (p) { return { b: p.board, c: p.category || '' }; });   // 옮긴 뒤 글 수 세기용
@@ -650,7 +651,9 @@
             var w = $('.cats-dupw'); if (w) w.hidden = !any;
         };
         var subs = function (id) { return R.filter(function (r) { return r.t === 'c' && r.of === id; }); };
-        var block = function (i) { var j = i + 1; while (j < R.length && R[j].t === 'c') j++; return j - i; };   // 카테고리 + 그 하위 줄 수
+        var lv = function (r) { var n = 0, y = r; while (y && y.up && n < 4) { y = R.filter(function (z) { return z.t === 'b' && z.id === y.up; })[0]; if (y) n++; } return n; };   // 고정 페이지 깊이 (0 = 맨 위 · 1 = 아래 · 2 = 그 아래)
+        var block = function (i) { var j = i + 1, d = lv(R[i]); while (j < R.length && (R[j].t === 'c' || lv(R[j]) > d)) j++; return j - i; };   // 카테고리 + 그 하위(아래 페이지) 줄 수
+        var sibB = function (i) { for (var j = i - 1, d = lv(R[i]); j >= 0; j--) if (R[j].t === 'b' && lv(R[j]) <= d) return lv(R[j]) === d ? j : -1; return -1; };   // 같은 묶음 안 바로 위 줄
         var prevB = function (i) { for (var j = i - 1; j >= 0; j--) if (R[j].t === 'b') return j; return -1; };
         var IC2 = {
             up: '<path d="M7 14l5-5 5 5"/>', down: '<path d="M7 10l5 5 5-5"/>',
@@ -662,7 +665,6 @@
         var ib = function (a, ic, label, off, on) { return '<button type="button" class="cats-ib' + (on ? ' on' : '') + '" data-a="' + a + '" aria-label="' + label + '" title="' + label + '"' + (off ? ' disabled' : '') + '><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' + IC2[ic] + '</svg></button>'; };
         function draw() { draw0(); if ($('.cats-dupw')) markDup(); }
         function draw0() {
-            var lastB = -1; R.forEach(function (r, i) { if (r.t === 'b') lastB = i; });
             $('#page').innerHTML = '<section class="section-article cats">' +
                 '<div class="article-top"><a class="article-back" href="#" aria-label="뒤로">' + icon('left') + '<span>뒤로</span></a></div>' +
                 '<h2 class="cats-h">카테고리 편집</h2>' +
@@ -673,11 +675,11 @@
                 '<p class="cats-dupw" hidden>빨간 줄 이름이 다른 것과 겹쳐요 · 바꿔야 저장돼요</p>' +
                 '<div class="cats-list">' + R.map(function (r, i) {
                     var n = cnt(r), sub = r.t === 'c';
-                    var first = sub ? !(R[i - 1] && R[i - 1].t === 'c') : prevB(i) < 0;
-                    var last = sub ? !(R[i + 1] && R[i + 1].t === 'c') : i === lastB;
+                    var first = sub ? !(R[i - 1] && R[i - 1].t === 'c') : sibB(i) < 0;
+                    var last = sub ? !(R[i + 1] && R[i + 1].t === 'c') : !R[i + block(i)] || lv(R[i + block(i)]) < lv(r);
                     var hasSub = !sub && subs(r.id).length, ph = photo(r), pb0 = prevB(i);
                     var posts = sub ? 0 : P.filter(function (q) { return q.b === r.id; }).length, pics = sub ? 0 : galN(r.id);
-                    var pg = pageR(r), hid = !sub && !!r.x.hide;
+                    var pg = pageR(r), dp = pg ? lv(r) : 0, hid = !sub && !!r.x.hide;
                     var ap = (r.x && r.x.app) || {}, apSrc = ap.file ? ap.file.url : ap.icon ? appIconUrl(ap.icon) : (SP && SP.defIcon) || 'bunny/icon.png';
                     var appH = sub ? '' : '<div class="cats-app"><button type="button" class="cats-appic' + (ap.icon || ap.file ? ' on' : '') + '" data-a="appic" aria-label="홈 화면 사진 바꾸기" title="홈 화면 사진 (누르면 바꾸기)"><img src="' + esc(apSrc) + '" alt="" onerror="this.style.visibility=\'hidden\'"></button>' +
                         '<input class="cats-appn" data-s="app" value="' + esc(ap.name || '') + '" placeholder="홈 화면 이름 · ' + esc(r.name || '') + '">' +
@@ -689,12 +691,12 @@
                     }, { g: '', h: '' }).h + '</optgroup></select></label>' + (KINDS.of && KINDS.of(styleOf(r)) ? '<span class="cats-kd">' + esc(KINDS.of(styleOf(r)).desc || '') + '</span>' : '') +
                         (posts && pics ? '<span class="cats-both">글 ' + posts + ' · 사진 ' + pics + '</span>' : '') +
                         (ph ? '<label class="cats-chk"><input type="checkbox" data-s="orig"' + (r.x.orig !== false && (r.x.orig || styleOf(r) !== 'ph-cap') ? ' checked' : '') + '><span>원본 그대로 보관 (메타데이터 · AI 정보 유지)</span></label>' : '') + appH + '</div>';
-                    return '<div class="cats-row' + (sub ? ' cats-sub' : '') + (ph ? ' cats-ph' : '') + (pg ? ' cats-page' : '') + (hid ? ' cats-hid' : '') + '" data-i="' + i + '">' +
+                    return '<div class="cats-row' + (sub ? ' cats-sub' : '') + (ph ? ' cats-ph' : '') + (pg ? ' cats-page' : '') + (hid ? ' cats-hid' : '') + (dp ? ' cats-dp' : '') + '"' + (dp ? ' style="--dp:' + dp + '"' : '') + ' data-i="' + i + '">' +
                         (sub ? '' : hasSub ? ib('fold', r.fold ? 'shut' : 'open', r.fold ? '하위 접어 둠 (누르면 펼쳐 둠)' : '하위 펼쳐 둠 (누르면 접어 둠)') : '<i class="cats-sp"></i>') +
                         '<span class="cats-inw"><input class="cats-in" value="' + esc(r.name) + '" placeholder="' + (sub ? '하위 이름' : '카테고리 이름') + '"></span>' +
                         '<span class="cats-n">' + n + '</span>' +
                         ib('up', 'up', '위로', first) + ib('down', 'down', '아래로', last) +
-                        (sub ? ib('out', 'out', '카테고리로 꺼내기') : ib('in', 'inn', pics ? '사진이 있으면 하위로 못 넣어요' : '위 카테고리의 하위로', pg || pb0 < 0 || hasSub || pics > 0 || photo(R[pb0]) || pageR(R[pb0]))) +
+                        (sub ? ib('out', 'out', '카테고리로 꺼내기') : dp ? '<i class="cats-sp"></i>' : ib('in', 'inn', pics ? '사진이 있으면 하위로 못 넣어요' : '위 카테고리의 하위로', pg || pb0 < 0 || hasSub || pics > 0 || photo(R[pb0]) || pageR(R[pb0]))) +
                         (sub ? '' : pg ? '<i class="cats-sp"></i>' : ib('sub', 'plus', '하위 추가')) +
                         (sub ? '' : ib('hide', hid ? 'eyeoff' : 'eye', hid ? '숨김 (누르면 메뉴에 보임)' : '메뉴에 보임 (누르면 숨김)', false, hid)) +
                         (pg ? '<i class="cats-sp"></i>' : ib('del', 'x', n > 0 ? '글 · 사진이 있으면 못 지워요' : '지우기', n > 0 || hasSub)) + opt + '</div>';
@@ -731,8 +733,8 @@
             if (a === 'sub') { k = i + block(i); R.splice(k, 0, { t: 'c', id: uid('c'), name: '', of: r.id }); draw(); return focusRow(k); }
             if (a === 'up' || a === 'down') {
                 if (r.t === 'c') { k = a === 'up' ? i - 1 : i + 1; R[i] = R[k]; R[k] = r; return draw(); }
-                blk = R.splice(i, block(i));
-                if (a === 'up') { pb = prevB(i); R.splice.apply(R, [pb, 0].concat(blk)); }
+                pb = sibB(i); blk = R.splice(i, block(i));   // 아래 페이지까지 묶음째
+                if (a === 'up') { R.splice.apply(R, [pb, 0].concat(blk)); }
                 else { nb = i + block(i); R.splice.apply(R, [nb, 0].concat(blk)); }
                 return draw();
             }

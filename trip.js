@@ -20,7 +20,7 @@ const FULLI = '<path d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5"/>', FITI = '<cir
 
 let G = null, D = null, DP = '';           // gallery.js 가 넘긴 것 · trip.json · 그 경로
 let base = [], trips = [], places = [], plOf = {}, seq = 0;
-const O = { open: null, place: new Set(), pin: null, gap: 30, card: null };
+const O = { open: null, place: new Set(), pin: null, gap: 30, card: null, trip: null, main: null };   // card 핀으로 고른 사진들 · trip 펼친 여행 · main 카드에 크게 나온 사진 id
 const $ = (s, el) => (el || document).querySelector(s), $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
 const ms = it => +new Date(it.at);
 
@@ -105,7 +105,12 @@ function build(list) {
     list.forEach(x => { const p = plOf[x.id], k = p ? p.k : ''; let q = by[k]; if (!q) { q = by[k] = { k, id: 'p' + places.length, name: p ? p.name || '장소 이름 찾는 중' : '장소를 모르는 사진', r: p ? p.r : '', c: p ? p.c : '', none: !p, xs: [] }; places.push(q); } q.xs.push(x); });
     places.forEach(p => p.xs.sort((a, b) => ms(a) - ms(b)));
 }
-const cover = xs => xs.find(x => x.fav) || xs[Math.floor(xs.length / 3)];
+const cover = xs => xs.find(x => x.fav) || xs[Math.floor(xs.length / 3)];   // 메인 = 하트한 사진
+// 표지에 넣을 사진들: 하트가 여러 장이면 모자이크 (골고루 n장) · 하나면 그 한 장
+export function tiles(xs, n) {
+    const h = xs.filter(x => x.fav); if (h.length < 2) return [cover(xs)];
+    return h.length <= n ? h : Array.from({ length: n }, (_, i) => h[Math.floor(i * h.length / n)]);
+}
 const dd = (k, y) => (y ? k.slice(0, 4) + '. ' : '') + (+k.slice(5, 7)) + '. ' + (+k.slice(8, 10)) + '.';
 const range = (a, b) => dd(a, 1) + (a === b ? '' : ' – ' + dd(b, a.slice(0, 4) !== b.slice(0, 4)));
 const hm = x => x.at.slice(11, 16);
@@ -113,7 +118,7 @@ const hm = x => x.at.slice(11, 16);
 /* ---------------- 열기 · 저장 ---------------- */
 export async function open(env) {
     G = env; DP = 'data/gallery/' + G.board.id + '/trip.json'; const me = ++seq;
-    O.open = null; O.place.clear(); O.pin = null; O.card = null; O.gap = +G.ls('gl-gap', '30') || 30;
+    O.open = null; O.place.clear(); O.pin = O.card = O.trip = O.main = null; O.gap = +G.ls('gl-gap', '30') || 30;
     dropMap(); css();
     const d = await G.repo().readJSON(DP, null).catch(() => null);
     if (me === seq) D = norm(d);
@@ -181,7 +186,7 @@ export function take(list) {
     const ord = G.S.order === 'asc' ? 1 : -1;
     trips.sort((a, b) => (a.d0 < b.d0 ? -1 : 1) * ord);
     places.sort((a, b) => (a.none ? 1 : 0) - (b.none ? 1 : 0) || b.xs.length - a.xs.length);
-    setTimeout(() => { pins(); geoKick(); }, 0);
+    setTimeout(() => { if (!G) return; if (O.card) { const ids = new Set(base.map(x => x.id)), k = O.card.filter(x => ids.has(x.id)); O.card = k.length ? k : null; } card(O.card, true); pins(); geoKick(); }, 0);
     if (G.S.view === 'trip') return [].concat(...trips.map(t => t.xs));
     if (G.S.view === 'place') return [].concat(...places.map(t => t.xs));
     return list;
@@ -201,7 +206,15 @@ export function feed(f) {
 }
 function watch() { $$('.gl-c:not([data-o]), .tv-cv:not([data-o])', G.root).forEach(el => { el.dataset.o = 1; G.feed.io.observe(el); }); }
 const cells = xs => '<div class="gl-grid">' + xs.map(x => G.cell(x, G.feed.idx[x.id])).join('') + '</div>';
-const cvHtml = (xs, act, key, cap) => '<div class="tv-card" data-a="' + act + '" data-k="' + G.esc(key) + '" role="button" tabindex="0"><span class="tv-cv" data-id="' + cover(xs).id + '"><img alt="" draggable="false"></span>' + cap + '</div>';
+const cvHtml = (xs, act, key, cap) => '<div class="tv-card" data-a="' + act + '" data-k="' + G.esc(key) + '" role="button" tabindex="0">' + mosaic(xs, act) + cap + '</div>';
+const mosaic = (xs, act) => { const big = act === 'tv-open', t = tiles(xs, big ? 5 : 3); return '<div class="tv-mo m' + t.length + '">' + t.map((x, i) => '<span class="tv-cv" data-id="' + x.id + '"' + (big && !i ? ' data-big="1"' : '') + '><img alt="" draggable="false"></span>').join('') + '</div>'; };
+// 하트를 누르거나 빼면: 표지 · 핀 · 아래 카드 메인 사진도 바로
+export function faved() {
+    if (!G) return;
+    $$('.tv-t', G.root).forEach(el => { const id = el.id.slice(3), t = trips.find(x => x.id === id) || places.find(x => x.id === id), mo = $('.tv-mo', el); if (t && mo) mo.outerHTML = mosaic(t.xs, trips.includes(t) ? 'tv-open' : 'tv-popen'); });
+    const m = G.byId()[O.main]; if (m && !m.fav) O.main = null;   // 하트를 뺐으면 다음 하트가 메인
+    watch(); pins(); card(O.card, true);
+}
 function tripHtml(t) {
     const op = O.open.has(t.id);
     return '<section class="tv-t' + (op ? ' open' : '') + '" id="tv-' + t.id + '">' +
@@ -236,23 +249,25 @@ const gsheet = (h, f) => { const bg = G.sheet(h, f); bg.classList.add('tv-gs'); 
 function swap(id, html) { const el = document.getElementById('tv-' + id); if (el) { el.outerHTML = html; watch(); const n = document.getElementById('tv-' + id); if (n && n.classList.contains('open')) { const y = n.getBoundingClientRect().top; if (y < 0) window.scrollTo(0, y + window.scrollY - 60); } } }
 export function act(a, el) {
     const k = el.dataset.k;
-    if (a === 'open') { const t = trips.find(x => x.id === k), on = !O.open.has(k); if (on) O.open.add(k); else O.open.delete(k); swap(k, tripHtml(t)); card(null); route(on ? t : null); return fit(on ? t.xs : base); }
+    if (a === 'open') { const t = trips.find(x => x.id === k), on = !O.open.has(k); if (on) O.open.add(k); else O.open.delete(k); swap(k, tripHtml(t)); O.trip = on ? t.id : null; card(null); route(on ? t : null); return fit(on ? t.xs : base); }
     if (a === 'popen') { const p = places.find(x => x.id === k), on = !O.place.has(p.k); if (on) O.place.add(p.k); else O.place.delete(p.k); swap(k, placeHtml(p)); return fit(on ? p.xs : base); }
-    if (a === 'unpin') { O.pin = null; O.open = null; O.place.clear(); G.reset(); return fit(base); }
+    if (a === 'unpin') { O.pin = null; O.open = null; O.place.clear(); O.trip = null; route(null); card(null); G.reset(); return fit(base); }
     if (a === 'gap') { O.gap = +el.dataset.g; G.lsSet('gl-gap', O.gap); return G.draw(); }
     if (a === 'msel') { const ids = momOf(k).xs.map(x => x.id), S = G.S, all = ids.every(i => S.sel.has(i)); ids.forEach(i => all ? S.sel.delete(i) : S.sel.add(i)); return G.refreshSel(); }
     if (a === 'menu') return tripMenu(trips.find(x => x.id === k));
     if (a === 'pl') { const m = momOf(k); return m.places.length ? placeMenu(m) : placeSheet(m.xs.map(x => x.id)); }
     if (a === 'scan') return scan();
     if (a === 'scanx') { scanStop = true; return; }
-    if (a === 'fit') { card(null); route(null); return fit(base); }
+    if (a === 'fit') { O.trip = null; card(null); route(null); return fit(base); }
     if (a === 'full') return full_(!document.documentElement.classList.contains('tv-fullon'));
     if (a === 'cardx') return card(null);
-    if (a === 'cardv') { const xs = O.card, i = xs.findIndex(x => x.id === el.dataset.id); return G.showView(xs, i, el); }
+    if (a === 'cardv') return G.showView(CL.slice(), Math.max(0, CL.findIndex(x => x.id === O.main)), $('.tv-art', box));   // 메인 사진 톡 = 크게
+    if (a === 'cards') return setMain(el.dataset.id);
+    if (a === 'cardp' || a === 'cardn') { const i = CL.findIndex(x => x.id === O.main), n = CL.length; return setMain(CL[(i + (a === 'cardn' ? 1 : n - 1)) % n].id, a === 'cardn' ? 1 : -1); }
     if (a === 'cardall') {
         const xs = O.card, p = topPlaces(xs), ids = new Set(xs.map(x => x.id));
         trips.forEach(t => t.days.forEach(d => d.ms.forEach(m => { if (m.xs.some(x => ids.has(x.id))) m.xs.forEach(x => { if (!x.ll && !x.pl) ids.add(x.id); }); })));   // 같은 묶음의 위치 없는 사진도 같이
-        O.pin = { ids, name: (full(p[0]) || '고른 자리') + (p.length > 1 ? ' 외 ' + (p.length - 1) + '곳' : '') }; O.open = null; O.place.clear(); card(null); full_(false); G.reset(); const f = $('.tv-pin', G.root); if (f) window.scrollTo({ top: f.getBoundingClientRect().top + window.scrollY - 60, behavior: 'smooth' }); }
+        O.pin = { ids, name: (full(p[0]) || '고른 자리') + (p.length > 1 ? ' 외 ' + (p.length - 1) + '곳' : '') }; O.open = null; O.place.clear(); full_(false); G.reset(); const f = $('.tv-pin', G.root); if (f) window.scrollTo({ top: f.getBoundingClientRect().top + window.scrollY - 60, behavior: 'smooth' }); }
 }
 function tripMenu(t) {
     const older = trips.filter(x => x.d0 < t.d0).sort((a, b) => a.d0 < b.d0 ? 1 : -1)[0], esc = G.esc;
@@ -373,10 +388,10 @@ async function makeMap(b) {
         M = new L.Map({ container: $('.tv-gl', b), style: st, center: [127.9, 36.3], zoom: 5, maxZoom: 18, dragRotate: false, pitchWithRotate: false, attributionControl: false, localIdeographFontFamily: FONT, cooperativeGestures: true,
             locale: { 'CooperativeGesturesHandler.MobileHelpText': '두 손가락으로 지도를 움직여요', 'CooperativeGesturesHandler.WindowsHelpText': 'Ctrl 누른 채 굴리면 확대돼요', 'CooperativeGesturesHandler.MacHelpText': '⌘ 누른 채 굴리면 확대돼요' } });
         M.touchZoomRotate.disableRotation();
-        M.on('style.load', () => { say(''); drawLine(); }); M.on('moveend', pins); M.on('click', () => card(null));
+        M.on('style.load', () => { say(''); drawLine(); }); M.on('moveend', pins); M.on('click', () => { if (O.card) card(null); });
         M.addControl(new L.AttributionControl({ compact: true }), 'top-left');   // 지도 출처 (꼭 있어야 함): 처음엔 펼쳐 보이고 4초 뒤 ⓘ 로 접힘
         setTimeout(() => { const a = $('.maplibregl-ctrl-attrib', b); if (a) { a.classList.remove('maplibregl-compact-show'); a.removeAttribute('open'); } }, 4000);
-        pins(); fit(base, true);
+        pins(); fit(base, true); card(O.card, true);
     } catch (e) { console.warn('[trip] 지도', e); if (b === box) say('지도를 못 불러왔어요 · 사진은 아래에서 그대로 볼 수 있어요'); }
 }
 function dropMap() { Object.values(marks).forEach(m => m.remove()); marks = {}; if (M) { try { M.remove(); } catch (e) {} } M = null; if (box) box.remove(); box = null; fitted = false; line = null; }
@@ -390,7 +405,7 @@ function fit(xs, first) {
     if (!M) return; const p = xs.filter(x => x.ll); if (!p.length) return;
     let a = 90, b = -90, c = 180, d = -180; p.forEach(x => { a = Math.min(a, x.ll[0]); b = Math.max(b, x.ll[0]); c = Math.min(c, x.ll[1]); d = Math.max(d, x.ll[1]); });
     fitted = true;
-    try { M.fitBounds([[c, a], [d, b]], { padding: { top: 70, left: 44, right: 78, bottom: O.card ? 165 : 30 }, maxZoom: 14, duration: first ? 0 : 900 }); } catch (e) {}
+    try { M.fitBounds([[c, a], [d, b]], { padding: { top: 70, left: 44, right: 78, bottom: 212 }, maxZoom: 14, duration: first ? 0 : 900 }); } catch (e) {}
 }
 // 화면에서 가까운 사진끼리 한 핀으로
 export function cluster(xs, zoom, px) {
@@ -416,15 +431,38 @@ function pins() {
     });
     Object.values(marks).forEach(m => m.remove()); marks = next;
 }
-// 핀 톡 → 지도 아래 유리 카드: 장소 · 날짜 · 사진 줄
-function card(xs) {
-    O.card = xs; const el = box && $('.tv-pop', box); if (!el) return;
-    if (!xs) { el.innerHTML = ''; return; }
-    const p = topPlaces(xs), a = xs[0].at.slice(0, 10), b = xs[xs.length - 1].at.slice(0, 10);
-    el.innerHTML = '<div class="tv-sheet tv-glass"><div class="tv-sh"><div><b>' + G.esc(full(p[0]) || '장소') + (p.length > 1 ? '<em>외 ' + (p.length - 1) + '곳</em>' : '') + '</b><span>' + range(a, b) + (a === b ? ' ' + hm(xs[0]) : '') + ' · ' + G.num(xs.length) + '장</span></div>' +
-        '<button type="button" class="tv-go" data-a="tv-cardall">모아 보기</button><button type="button" class="tv-x" data-a="tv-cardx" aria-label="닫기">' + G.ic('x') + '</button></div>' +
-        '<div class="tv-st">' + xs.slice(0, 40).map(x => '<button type="button" data-a="tv-cardv" data-id="' + x.id + '"><img alt="" draggable="false"></button>').join('') + (xs.length > 40 ? '<button type="button" class="tv-more" data-a="tv-cardall">+' + G.num(xs.length - 40) + '</button>' : '') + '</div></div>';
-    const by = G.byId(); $$('.tv-st [data-id]', el).forEach(c => G.thumbOf(by[c.dataset.id]).then(u => { $('img', c).src = u; }).catch(() => {}));
+// 지도 아래 유리 카드 (브금 큰 카드처럼): 왼쪽 메인 사진 = 하트한 것 · 여러 장이면 뒤로 겹쳐 쌓임 · ‹ › 로 넘기기 · 밑 줄 = 하트 먼저, 그다음 시간 순
+//   핀 톡 = 그 자리 사진들 · 안 골랐으면 펼친 여행 (없으면 전부)
+let CL = [];
+function card(xs, keep) {
+    O.card = xs; const el = box && G && $('.tv-pop', box); if (!el) return;
+    const t = !xs && (trips.find(x => x.id === O.trip) || (trips.length === 1 && trips[0])), all = (xs || (t ? t.xs : base)).slice().sort((a, b) => ms(a) - ms(b));
+    if (!all.length) { el.innerHTML = ''; CL = []; return; }
+    const p = topPlaces(all), a = all[0].at.slice(0, 10), b = all[all.length - 1].at.slice(0, 10), fav = all.filter(x => x.fav);
+    CL = fav.concat(all.filter(x => !x.fav));
+    if (!keep || !CL.some(x => x.id === O.main)) O.main = cover(all).id;
+    const nm = xs ? G.esc(full(p[0]) || '고른 자리') + (p.length > 1 ? '<em>외 ' + (p.length - 1) + '곳</em>' : '') : G.esc(t ? t.name : '여행 ' + trips.length + '번');
+    const st = $('.tv-st', el), sx = keep && st ? st.scrollLeft : 0, anim = !keep || !st;
+    const show = CL.slice(0, 60);
+    el.innerHTML = '<div class="tv-sheet tv-glass' + (anim ? ' in' : '') + '"><div class="tv-top"><div class="tv-arts"></div><div class="tv-info"><b>' + nm + '</b><span>' + range(a, b) + (a === b ? ' ' + hm(all[0]) : '') + '</span><span>' + G.num(all.length) + '장' + (!xs && p.length > 1 ? ' · ' + p.length + '곳' : '') + (fav.length ? ' · ' + G.ic('heart') + G.num(fav.length) : '') + '</span>' +
+        '<div class="tv-ctl2"><button type="button" data-a="tv-cardp" aria-label="앞 사진">' + G.ic('left') + '</button><button type="button" class="pp" data-a="tv-cardv" aria-label="크게 보기">' + svg(FULLI) + '</button><button type="button" data-a="tv-cardn" aria-label="다음 사진">' + G.ic('right') + '</button>' + (xs ? '<button type="button" class="tv-go" data-a="tv-cardall">모아 보기</button>' : '') + '</div></div>' +
+        (xs ? '<button type="button" class="tv-x" data-a="tv-cardx" aria-label="닫기">' + G.ic('x') + '</button>' : '') + '</div>' +
+        '<div class="tv-st">' + show.map(x => '<button type="button" data-a="tv-cards" data-id="' + x.id + '"' + (x.id === O.main ? ' class="on"' : '') + '><img alt="" draggable="false">' + (x.fav ? '<i>' + G.ic('heart') + '</i>' : '') + '</button>').join('') + (CL.length > 60 ? '<button type="button" class="tv-more" data-a="tv-cardv">+' + G.num(CL.length - 60) + '</button>' : '') + '</div></div>';
+    const by = G.byId(), row = $('.tv-st', el); row.scrollLeft = sx;
+    const io = new IntersectionObserver(es => es.forEach(e => { if (!e.isIntersecting) return; io.unobserve(e.target); G.thumbOf(by[e.target.dataset.id]).then(u => { $('img', e.target).src = u; }).catch(() => {}); }), { root: row, rootMargin: '0px 200px' });
+    $$('[data-id]', row).forEach(c => io.observe(c));
+    drawArt(0);
+}
+function drawArt(dir) {
+    const el = box && $('.tv-arts', box); if (!el) return; const by = G.byId(), it = by[O.main]; if (!it) return;
+    const fav = CL.filter(x => x.fav), k = fav.findIndex(x => x.id === O.main), back = fav.length > 1 ? (k < 0 ? fav : fav.slice(k + 1).concat(fav.slice(0, k))).slice(0, 2) : [];   // 하트가 여러 장이면 뒤에 두 장까지 비침
+    el.innerHTML = back.map((x, i) => '<i class="b' + (i + 1) + '" data-id="' + x.id + '"><img alt="" draggable="false"></i>').reverse().join('') + '<button type="button" class="tv-art" data-a="tv-cardv" data-id="' + it.id + '" aria-label="크게 보기"><img alt="" draggable="false">' + (it.fav ? '<i>' + G.ic('heart') + '</i>' : '') + '</button>';
+    $$('[data-id]', el).forEach(c => G.thumbOf(by[c.dataset.id]).then(u => { $('img', c).src = u; }).catch(() => {}));
+    if (dir) $('.tv-art', el).animate([{ transform: 'translateX(' + dir * 26 + 'px) scale(.92)', opacity: .2 }, { transform: 'none', opacity: 1 }], { duration: 380, easing: 'cubic-bezier(.22,1,.36,1)' });
+}
+function setMain(id, dir) {
+    const a = CL.findIndex(x => x.id === O.main), b = CL.findIndex(x => x.id === id); O.main = id; drawArt(dir || (b > a ? 1 : -1));
+    $$('.tv-st [data-id]', box).forEach(c => { const on = c.dataset.id === id; c.classList.toggle('on', on); if (on) { const r = c.parentNode; r.scrollTo({ left: c.offsetLeft - (r.clientWidth - c.offsetWidth) / 2, behavior: 'smooth' }); } });
 }
 // 여행을 펼치면 묶음 순서대로 잇는 선
 function route(t) {
@@ -442,5 +480,6 @@ function drawLine() {
 export async function loadCover(el) {
     const it = G.byId()[el.dataset.id], im = $('img', el); if (!it) return;
     try { im.src = await G.thumbOf(it); el.classList.add('ld'); } catch (e) {}
+    if (!el.dataset.big) return;   // 모자이크 작은 칸 · 장소 카드는 작은 그림으로 충분
     try { const u = await G.fullUrl(it), t = new Image(); t.src = u; await t.decode(); im.src = u; el.classList.add('ld'); } catch (e) {}
 }

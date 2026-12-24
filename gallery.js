@@ -942,6 +942,7 @@ function setFav(ids, on) {
         const days = new Set(ids.map(id => BYID[id] && BYID[id].at.slice(0, 10)).filter(Boolean));
         days.forEach(d => { if (!S.openD.has(d)) feed.swapD(d); const m = d.slice(0, 7), M = feed.mons[m], h = $('#gl-m-' + m + ' > .gl-fh', ROOT); if (M && h) { const n = [].concat(...Object.values(M.days)).filter(x => x.fav).length; let s = h.querySelector('.gl-fhv'); if (!n) { if (s) s.remove(); } else { if (!s) { h.insertAdjacentHTML('beforeend', '<span class="gl-fhv"></span>'); s = h.querySelector('.gl-fhv'); } s.innerHTML = ic('heart') + num(n); } } });
     }
+    if (tripOn()) TR.faved();   // 여행: 하트한 사진 = 메인 (표지 · 핀 · 지도 카드)
     if (VIEW) viewBar();
 }
 // 북마크 = 두 번째로 좋은 것 (목록엔 안 보이고 · 크게 보기 · 정보 줄 · 고르기에서)

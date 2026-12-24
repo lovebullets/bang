@@ -9,7 +9,7 @@
        폴더 = 카테고리마다 무작위 이름 (posts.json boards[].gdir) · 카테고리 이름은 공개 저장소에 안 드러남
    - 지우기: 휴지통 → 30일 뒤 또는 '비우기' 때 진짜로 지우고 사진 저장소 기록을 한 장으로 접음(용량 돌려받음)
    - 사진 하나: { id(내용 해시 12), at(찍은 시각), ds(시각 출처), r(저장소), f(파일), ft(종류), o(1=원본), tp·to·tl·tt(썸네일 묶음·위치·길이·종류),
-                 w, h, sz, name, ai(1=AI 정보 있음), fav, tags, memo, del(휴지통에 넣은 시각), add }
+                 w, h, sz, name, ai(1=AI 정보 있음), ll([위도,경도] 찍은 곳), pl(직접 쓴 장소), gx(1=원본에 위치 없음), fav, tags, memo, del(휴지통에 넣은 시각), add }
    ========================================================================== */
 const SP = window.BANG_SITE || {};   // white 처럼 다른 사이트가 불러 쓰면 그 사이트 계정 · 사진 저장소 (usagiarchiving/white-img-1 …)
 const OWNER = SP.owner || 'lovebullets', IMG_PRE = SP.imgPre || 'bang-img-', REPO_MAX = 900 * 1024 * 1024;
@@ -50,6 +50,7 @@ const ICON = {
     restore: '<path d="M5 12a7 7 0 1 0 2.1-5"/><path d="M5 4.5V8h3.5"/>',
     move: '<path d="M4 7.5h11M11.5 4L15 7.5 11.5 11"/><path d="M20 16.5H9M12.5 13L9 16.5l3.5 3.5"/>',
     dup: '<rect x="3.5" y="7.5" width="11" height="13" rx="2"/><path d="M8.5 4.5h10a2 2 0 0 1 2 2v10"/><path d="M6.5 14h5"/>',
+    pin: '<path d="M12 21s-6.5-5.8-6.5-11a6.5 6.5 0 0 1 13 0c0 5.2-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/>',
     doc: '<path d="M7 3.5h7l4 4V19a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 6 19V5a1.5 1.5 0 0 1 1-1.5z"/><path d="M9 12h6M9 15.5h6"/>'
 };
 const ic = (k, cls) => '<svg class="gl-i' + (cls ? ' ' + cls : '') + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">' + ICON[k] + '</svg>';
@@ -83,7 +84,7 @@ function limiter(n) {
 const netLim = limiter(6);
 
 // 잠긴 파일 바이트: 기기 보관함(잠긴 그대로) → 원본 주소 → (토큰 있으면) API · 방금 올린 건 몇 번 기다렸다 다시
-async function fetchSealed(repo, path) {
+async function fetchSealed(repo, path, noKeep) {
     const url = 'https://raw.githubusercontent.com/' + OWNER + '/' + repo + '/main/' + path;
     let box = null;
     try { box = await caches.open(CACHE); const hit = await box.match(url); if (hit) return new Uint8Array(await hit.arrayBuffer()); } catch (e) {}
@@ -93,7 +94,7 @@ async function fetchSealed(repo, path) {
         try { const r = await fetch(url, { cache: w ? 'no-store' : 'default' }); if (r.ok) b = new Uint8Array(await r.arrayBuffer()); } catch (e) {}
         if (!b && tok()) { try { b = await imgRepo(repo).fetchRaw(path); } catch (e) {} }
         if (b && window.vault.isSealed(b)) {
-            if (box) box.put(url, new Response(b)).catch(() => {});   // 잠긴 그대로만 기기에 둠
+            if (box && !noKeep) box.put(url, new Response(b)).catch(() => {});   // 잠긴 그대로만 기기에 둠
             return b;
         }
     }
@@ -157,14 +158,22 @@ const albN = it => (it.al && ALB[it.al] ? ALB[it.al].length : 1);
 const hay = i => ((i.title || '') + ' ' + (i.memo || '') + ' ' + (i.tags || []).map(t => '#' + t).join(' ') + ' ' + i.at.slice(0, 10) + ' ' + i.at.slice(0, 10).replace(/-/g, '.') + ' ' + (i.name || '')).toLowerCase();
 const LOCALT = {}, LOCALF = {};   // 방금 올린 것: 이 기기 파일로 바로 보임
 const THUMB = {}, PACK = {}, FULL = {};
-const KIND = () => (B.style === 'ph-cap' ? 'cap' : B.style === 'ph-wall' ? 'wall' : 'grid');
+const KIND = () => (B.style === 'ph-cap' ? 'cap' : B.style === 'ph-wall' ? 'wall' : B.style === 'ph-trip' ? 'trip' : 'grid');
+// 여행 지도 양식 (trip.js · 그 카테고리 열 때만 불러옴): 지도 · 날짜별 · 장소별
+let TR = null;
+const tripOn = () => !!(TR && KIND() === 'trip' && !S.trash);
+const viewsOf = () => (KIND() === 'trip' ? Object.assign({}, TR.VIEWS, { day: VIEWS.day, month: VIEWS.month, malb: VIEWS.malb }) : VIEWS);
+const styleTag = x => (x.style === 'ph-cap' ? '캡처' : x.style === 'ph-wall' ? '벽돌' : x.style === 'ph-trip' ? '여행' : '격자');
 const keepOrig = b => b.orig !== false && (b.orig || b.style !== 'ph-cap');
 const live = () => ITEMS.filter(i => S.trash ? i.del : !i.del);
 
 export async function mount(root, ctx) {
+    if (DIRTY.size && B) { clearTimeout(flushT); flush(); }   // 다른 카테고리로 넘어가기 전에 아직 안 올린 고침부터
+    if (TR) TR.close();
     ROOT = root; CTX = ctx; B = ctx.board;
+    if (KIND() === 'trip') { TR = await import(new URL('./trip.js?v=1', import.meta.url).href); if (!ctx.alive()) return; }
     S.trash = false; S.fav = false; S.tag = null; S.sel.clear(); S.selecting = false; S.q = ''; S.mon = null; S.search = false;
-    S.view = lsGet('gl-v-' + B.id, B.style === 'ph-cap' ? 'fold' : 'all'); if (!VIEWS[S.view]) S.view = 'all';
+    S.view = lsGet('gl-v-' + B.id, B.style === 'ph-cap' ? 'fold' : KIND() === 'trip' ? 'trip' : 'all'); if (!viewsOf()[S.view]) S.view = KIND() === 'trip' ? 'trip' : 'all';
     S.openM = null; S.openD = new Set(); S.calSel = null;
     S.order = lsGet('gl-order-' + B.id, 'desc');
     S.cal = lsGet('gl-cal', '1') === '1';
@@ -181,6 +190,12 @@ export async function mount(root, ctx) {
     const last = cur[cur.length - 1];
     S.calY = new Date().getFullYear(); S.calM = new Date().getMonth() + 1;   // 처음엔 오늘 달 (last: 안 씀)
     void last; S.info = new Set(); S.bm = false;
+    if (KIND() === 'trip') {
+        await TR.open({ root, board: B, S, feed, ic, esc, num, WEEK, cell, sheet, closeSheet, toast, showView, thumbOf, fullUrl, patch, flush, draw, refreshSel, gpsOf, tok, ls: lsGet, lsSet,
+            alive: ctx.alive, repo: bang, items: () => ITEMS, byId: () => BYID, reset: () => { if (ctx.alive() && $('#gl-feed', ROOT)) { const y = window.scrollY; feed.reset(); headMeta(); window.scrollTo(0, y); } }, done: redraw,
+            bytes: it => (LOCALF[it.id] ? fullBytes(it) : fetchSealed(it.r, it.f, true).then(unseal)) });   // 위치만 읽을 땐 기기에 안 쌓음
+        if (!ctx.alive()) return;
+    }
     draw();
     lsSet('gl-last', B.id);
     autoPurge();
@@ -198,8 +213,9 @@ function filtered() {
     if (S.q) { const q2 = S.q.replace(/\s+/g, ''); a = a.filter(i => hay(i).includes(S.q) || (q2 && (OCR.txt[i.id] || '').includes(q2))); }   // 사진 속 글자도
     if (S.view === 'malb' && S.mon) a = a.filter(i => i.at.slice(0, 7) === S.mon);
     a.sort((x, y) => (x.at < y.at ? -1 : x.at > y.at ? 1 : 0) * (S.order === 'asc' ? 1 : -1));
-    // 사진첩: 한 칸 (대표 사진) · 누르면 그 안 사진들
+    // 사진첩: 한 칸 (대표 사진) · 누르면 그 안 사진들 (여행 날짜별 · 장소별은 낱장 그대로 시간 · 장소로 묶음)
     ALB = {};
+    if (tripOn() && TR.isGroup()) return a;
     a.forEach(i => { if (i.al) (ALB[i.al] = ALB[i.al] || []).push(i); });
     Object.keys(ALB).forEach(k => ALB[k].sort((x, y) => (y.ac ? 1 : 0) - (x.ac ? 1 : 0) || (x.at < y.at ? -1 : x.at > y.at ? 1 : 0)));
     return a.filter(i => !i.al || ALB[i.al][0] === i);
@@ -211,21 +227,22 @@ function draw() {
     ROOT.innerHTML =
         '<section class="gl gl--' + kind + '">' +
           '<header class="gl-head">' +
-            '<div class="gl-kicker">' + (kind === 'cap' ? 'DAILY CAPTURE' : 'GALLERY') + '</div>' +
+            '<div class="gl-kicker">' + (kind === 'cap' ? 'DAILY CAPTURE' : kind === 'trip' ? 'TRAVEL' : 'GALLERY') + '</div>' +
             '<h2 class="gl-title">' + esc(B.name) + '</h2>' +
             '<div class="gl-meta"><b class="gl-count">' + num(c.n) + '</b>장' + (range ? '<span class="gl-dot">·</span><span>' + range + '</span>' : '') +
-              (keepOrig(B) ? '<span class="gl-dot">·</span><span class="gl-badge">원본 보관</span>' : '') + '</div>' +
+              (keepOrig(B) ? '<span class="gl-dot">·</span><span class="gl-badge">원본 보관</span>' : '') + (kind === 'trip' ? '<span class="gl-dot">·</span><span id="tv-meta"></span>' : '') + '</div>' +
           '</header>' +
           '<div class="gl-up" id="gl-up" hidden></div>' +
           (postsN() ? '<a class="gl-swap" href="#' + esc(B.id) + '/@posts">' + ic('doc') + '이 카테고리의 글 ' + num(postsN()) + '개 보기</a>' : '') +
+          (tripOn() ? TR.head() : '') +
           '<nav class="gl-bar">' +
             (kind === 'cap' ? tb('cal', 'cal', '달력', S.cal) : '') +
-            tb('view', 'view', '보기 방식 · ' + VIEWS[S.view], false) + tb('search', 'search', '찾기', S.search || S.q) +
+            tb('view', 'view', '보기 방식 · ' + viewsOf()[S.view], false) + tb('search', 'search', '찾기', S.search || S.q) +
             tb('heart', 'fav', '하트만', S.fav) + tb('bm', 'bmf', '북마크만', S.bm) + tb('tag', 'tags', '태그', S.tags || S.tag) + tb('sort', 'order', S.order === 'asc' ? '오래된 순 (달)' : '최신 순 (달)', S.order === 'asc') +
             '<span class="gl-sp"></span>' +
             tb('dup', 'dups', '중복 정리', false) + tb('check', 'select', '여러 장 고르기', S.selecting) + tb('trash', 'trash', '휴지통', S.trash, c.t ? '<i class="gl-tbn">' + num(c.t) + '</i>' : '') +
             '<button type="button" class="gl-upbtn" data-a="upload" title="올리기" aria-label="올리기">' + ic('up') + '</button>' +
-            '<div class="gl-vmenu" hidden>' + Object.keys(VIEWS).map(k => '<button type="button" data-a="vset" data-v="' + k + '"' + (k === S.view ? ' class="on"' : '') + '>' + VIEWS[k] + '</button>').join('') + '</div>' +
+            '<div class="gl-vmenu" hidden>' + Object.keys(viewsOf()).map(k => '<button type="button" data-a="vset" data-v="' + k + '"' + (k === S.view ? ' class="on"' : '') + '>' + viewsOf()[k] + '</button>').join('') + (tripOn() ? TR.gapMenu() : '') + '</div>' +
           '</nav>' +
           '<div class="gl-search"' + (S.search || S.q ? '' : ' hidden') + '>' + ic('search') + '<input id="gl-q" type="search" placeholder="제목 · 글 · #태그 · 날짜 (2025.03) · 사진 속 글자" autocomplete="off" value="' + esc(S.q) + '"><span class="gl-qn"></span><span class="gl-ocr" hidden></span></div>' +
           (kind === 'cap' && S.cal && !S.trash ? '<div class="gl-cal" id="gl-cal"></div>' : '') +
@@ -242,10 +259,13 @@ function draw() {
     if ($('#gl-cal', ROOT)) drawCal();
     drawTags();
     feed.reset();
+    if (tripOn()) { TR.attach(); headMeta(); }
     drawSelBar();
     drawUp();
     ocrNote(); if (S.search || S.q) ocrKick();
 }
+
+function headMeta() { const el = $('#tv-meta', ROOT); if (el && TR) { el.textContent = TR.headText(); el.previousElementSibling.hidden = !el.textContent; } }
 
 /* 달력: 동그라미 · 찍은 날은 옅은 민트 (많을수록 진하게) · 누르면 그 날로 */
 const MON_EN = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -294,6 +314,7 @@ const feed = {
     list: [], at: 0, io: null, more: null,
     reset() {
         this.list = filtered(); this.at = 0; this.lastDay = '';
+        if (tripOn()) this.list = TR.take(this.list);
         const f = $('#gl-feed', ROOT); f.innerHTML = '';
         const total = this.list.reduce((s, x) => s + albN(x), 0);
         const qn = $('.gl-qn', ROOT); if (qn) qn.textContent = S.q ? num(total) + '장' : '';
@@ -303,14 +324,15 @@ const feed = {
         if (!this.list.length) {
             f.innerHTML = '<div class="gl-empty">' + (S.trash ? '휴지통이 비어 있어요' : S.q && OCR.run ? '아직 맞는 사진이 없어요 · 사진 속 글자 읽는 중이라 더 나올 수 있어요' : S.fav || S.bm || S.tag || S.q ? '맞는 사진이 없어요' :
                 '아직 사진이 없어요<br><button type="button" class="gl-upbtn" data-a="upload">' + ic('up') + '<span>사진 올리기</span></button><small>' +
-                (KIND() === 'cap' ? '찍은(캡처한) 날짜 · 시간 순서로 저절로 정리돼요 · 몇 천 장도 한 번에 골라도 돼요' : '원본 그대로(메타데이터 · AI 정보 포함) 암호화해서 보관해요') + '</small>') + '</div>';
+                (KIND() === 'cap' ? '찍은(캡처한) 날짜 · 시간 순서로 저절로 정리돼요 · 몇 천 장도 한 번에 골라도 돼요' : KIND() === 'trip' ? '사진 속 시각 · 위치로 날짜별 · 장소별 · 지도에 저절로 정리돼요 · 원본 그대로 암호화해서 보관해요' : '원본 그대로(메타데이터 · AI 정보 포함) 암호화해서 보관해요') + '</small>') + '</div>';
             return;
         }
         if (this.io) this.io.disconnect();
-        this.io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { this.io.unobserve(e.target); loadThumb(e.target); } }), { rootMargin: '600px 0px' });
+        this.io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { this.io.unobserve(e.target); if (e.target.classList.contains('tv-cv')) TR.loadCover(e.target); else loadThumb(e.target); } }), { rootMargin: '600px 0px' });
         if (this.more) this.more.disconnect();
         this.more = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) this.step(); }, { rootMargin: '1200px 0px' });
         this.more.observe($('#gl-more', ROOT));
+        if (tripOn() && TR.isGroup()) { this.at = this.list.length; return TR.feed(f); }
         if (S.view === 'malb' && !S.mon) return this.albums();
         if (S.view === 'fold') return this.fold();
         this.step();
@@ -631,6 +653,7 @@ document.addEventListener('contextmenu', e => { if (e.target.closest && e.target
 
 function heartBurst(c) { const h = document.createElement('i'); h.className = 'gl-burst'; h.innerHTML = ic('heart'); c.appendChild(h); setTimeout(() => h.remove(), 700); }
 function act(a, el, e) {
+    if (a.indexOf('tv-') === 0) return TR && TR.act(a.slice(3), el, e);
     if (a === 'upload') return startPick();
     if (a === 'view') return vmenu($('.gl-vmenu', ROOT).hidden);
     if (a === 'vset') { S.view = el.dataset.v; S.mon = null; lsSet('gl-v-' + B.id, S.view); return draw(); }
@@ -688,7 +711,7 @@ function drawSelBar() {
     bar.innerHTML = '<div class="gl-sb-top"><b>' + num(n) + '장</b> 골랐어요<button type="button" data-a="s-all">전부</button><button type="button" data-a="s-none">해제</button><span class="gl-sp"></span><button type="button" data-a="s-done">' + ic('x') + '</button></div>' +
         '<div class="gl-sb-acts">' + (S.trash
             ? b('restore', 'restore', '되살리기', !n) + b('trash', 'kill', '바로 지우기', !n)
-            : b('heart', 'fav', '하트', !n) + b('bm', 'bm', '북마크', !n) + b('tag', 'tag', '태그', !n) + b('pen', 'edit', '수정', !n) +
+            : b('heart', 'fav', '하트', !n) + b('bm', 'bm', '북마크', !n) + b('tag', 'tag', '태그', !n) + b('pen', 'edit', '수정', !n) + (tripOn() ? b('pin', 'place', '장소', !n) : '') +
               (n > 1 || !hasAlb ? b('stack', 'group', '묶기', n < 2) : '') + (hasAlb ? b('restore', 'ungroup', '풀기', false) : '') + (others.length ? b('move', 'move', '옮기기', !n) : '') + b('trash', 'del', '휴지통', !n)) + '</div>';
 }
 // 사진첩 대표를 고르면 그 사진첩 사진 전부
@@ -720,6 +743,7 @@ function selAct(a) {
     ids = ex(ids);
     if (a === 'tag') return tagSheet(ids);
     if (a === 'edit') return editSheet(ids);
+    if (a === 'place') return TR.placeSheet(ids);
     if (a === 'date') return dateSheet(ids);
     if (a === 'move') return moveSheet(ids);
     if (a === 'del') { patch(ids, it => { it.del = localISO(new Date()); }); S.sel.clear(); toast(ids.length + '장 휴지통으로 · 휴지통에서 되살릴 수 있어요'); return redraw(); }
@@ -904,7 +928,7 @@ function startDrag(ph, x, y) {
 
 /* ---------------- 하트 · 태그 · 휴지통: 화면 먼저 바꾸고 잠깐 모아서 한 번에 저장 ---------------- */
 const DIRTY = new Set(); let flushT = null;
-const FIELDS = ['fav', 'bm', 'tags', 'memo', 'del', 'title', 'pos', 'ph', 'al', 'ac', 'lay', 'ai'];
+const FIELDS = ['fav', 'bm', 'tags', 'memo', 'del', 'title', 'pos', 'ph', 'al', 'ac', 'lay', 'ai', 'll', 'pl', 'gx'];
 function patch(ids, fn) {
     ids.forEach(id => { const it = BYID[id]; if (!it) return; fn(it); DIRTY.add(id); });
     clearTimeout(flushT); flushT = setTimeout(flush, 1200);
@@ -1268,7 +1292,7 @@ function closeView(fromPop) {
 async function viewShow() {
     const v = document.getElementById('gl-view'), it = VIEW.list[VIEW.i], img = v.querySelector('.gv-img');
     const dt = new Date(it.at);
-    v.querySelector('.gv-when').textContent = it.at.slice(0, 10).replace(/-/g, '. ') + ' (' + WEEK[dt.getDay()] + ') ' + it.at.slice(11, 16);
+    v.querySelector('.gv-when').textContent = it.at.slice(0, 10).replace(/-/g, '. ') + ' (' + WEEK[dt.getDay()] + ') ' + it.at.slice(11, 16) + (tripOn() && TR.placeText(it) ? ' · ' + TR.placeText(it) : '');
     v.querySelector('.gv-pos').textContent = (VIEW.alb ? '사진첩 ' : '') + num(VIEW.i + 1) + ' / ' + num(VIEW.list.length);
     v.querySelector('.gv-ins').hidden = true;
     const info = v.querySelector('.gv-info'); info.hidden = !(it.o && it.ai);   // AI 정보 있는 원본만
@@ -1316,11 +1340,12 @@ async function viewAct(a, b) {
     if (a === 'copy') return copyImg(it);
     if (a === 'more') {
         return sheet('<h3>' + esc(it.at.replace('T', ' ')) + '</h3><p class="gl-sh-sub">' + [it.name, it.w && it.h ? it.w + ' × ' + it.h : '', it.sz ? (it.sz / 1048576).toFixed(2) + 'MB' : '', it.o ? '원본' : '보기용'].filter(Boolean).map(esc).join(' · ') + '</p>' +
-            '<button type="button" class="gl-sh-row" data-x="date">날짜 바꾸기</button>' +
+            '<button type="button" class="gl-sh-row" data-x="date">날짜 바꾸기</button>' + (tripOn() ? '<button type="button" class="gl-sh-row" data-x="place">장소 바꾸기</button>' : '') +
             (it.al && VIEW.alb ? (VIEW.i ? '<button type="button" class="gl-sh-row" data-x="cover">사진첩 대표로</button>' : '') + '<button type="button" class="gl-sh-row" data-x="out">사진첩에서 빼기 (낱장으로)</button>' : '') + (it.del ? '<button type="button" class="gl-sh-row" data-x="restore">되살리기</button>' : '<button type="button" class="gl-sh-row warn" data-x="del">휴지통으로</button>') +
             '<button type="button" class="gl-sh-done" data-x="no">닫기</button>', x => {
             closeSheet();
             if (x === 'date') return dateSheet([it.id]);
+            if (x === 'place') return TR.placeSheet([it.id]);
             if (x === 'cover') { patch(ITEMS.filter(y => y.al === it.al).map(y => y.id), y => { delete y.ac; }); patch([it.id], y => { y.ac = 1; }); VIEW.list.splice(VIEW.i, 1); VIEW.list.unshift(it); VIEW.i = 0; toast('대표 사진으로 바꿨어요'); viewShow(); return redraw(); }
             if (x === 'out') {
                 const rest = VIEW.list.filter(y => y !== it);
@@ -1508,7 +1533,7 @@ function openUploader() {
             '<span class="gu-ico">' + ic('up') + '</span><b>사진을 끌어다 놓거나 눌러서 고르기</b>' +
             '<small>여러 장 한 번에 (몇 천 장도) · 붙여넣기(⌘V)도 돼요 · 전부 암호화해서 올라가요<br>똑같은 사진은 저절로 빠지고, 거의 같은 사진도 알려 드려요</small></label>' +
           '<div class="gu-scan" id="gu-scan" hidden></div>' +
-          '<div class="gu-f"><span class="gu-l">어디</span><select id="gu-where">' + photoBoards().map(x => '<option value="' + esc(x.id) + '"' + (x.id === B.id ? ' selected' : '') + '>' + esc(x.name) + ' · ' + (x.style === 'ph-cap' ? '캡처' : x.style === 'ph-wall' ? '벽돌' : '격자') + (keepOrig(x) ? ' · 원본' : '') + '</option>').join('') + '</select>' +
+          '<div class="gu-f"><span class="gu-l">어디</span><select id="gu-where">' + photoBoards().map(x => '<option value="' + esc(x.id) + '"' + (x.id === B.id ? ' selected' : '') + '>' + esc(x.name) + ' · ' + styleTag(x) + (keepOrig(x) ? ' · 원본' : '') + '</option>').join('') + '</select>' +
             '<label class="gu-pill"><input type="checkbox" id="gu-fav"><span>♡ 전부 하트</span></label></div>' +
           '<div class="gu-f"><span class="gu-l">제목</span><input id="gu-title" placeholder="이미지 제목 (선택) — 여러 장이면 모두 같은 제목" autocomplete="off"></div>' +
           '<div class="gu-f"><span class="gu-l">태그</span><input id="gu-tags" placeholder="태그 (선택) — 쉼표나 띄어쓰기로, 예: 하시온, 카톡" autocomplete="off"></div>' +
@@ -1551,14 +1576,15 @@ async function scanFiles(files) {
     box.innerHTML = '<div class="gl-prog"><i style="width:0"></i></div><p>' + num(files.length) + '장 살펴보는 중… (찍은 시각 · 중복)</p>';
     const have = await itemsOf(st.bid);
     const known = new Set(have.map(i => i.id));
-    const phs = have.filter(i => i.ph && !i.del).map(i => ({ id: i.id, ph: i.ph, w: i.w, h: i.h }));
+    const phs = have.filter(i => i.ph && !i.del).map(i => ({ id: i.id, ph: i.ph, w: i.w, h: i.h, at: i.at }));
+    const noLL = new Set(st.bid === B.id ? have.filter(i => !i.del && !i.ll).map(i => i.id) : []); st.fill = {};   // 이미 있는데 위치만 없는 사진 → 다시 고르면 위치만 채움
     const rows = [], lim = limiter(4); let k = 0;
     await Promise.all(files.map(f => lim(async () => {
         if (st.stop || UPS !== st) return;
         const bytes = new Uint8Array(await f.arrayBuffer());
         const id = (await sha256(bytes)).slice(0, 12);
         const det = detectTime(f, bytes), dim = imageSize(bytes);
-        const row = { file: f, id, at: det.at, ds: det.src, w: dim && dim.w, h: dim && dim.h, size: bytes.length, png: isPng(bytes), ai: isPng(bytes) && (hasNai(bytes) || (orig && bytes[25] === 6 && !!(await stealth(bytes, 'image/png')))) };
+        const row = { file: f, id, at: det.at, ds: det.src, w: dim && dim.w, h: dim && dim.h, size: bytes.length, ll: gpsOf(bytes), png: isPng(bytes), ai: isPng(bytes) && (hasNai(bytes) || (orig && bytes[25] === 6 && !!(await stealth(bytes, 'image/png')))) };
         if (!known.has(id)) row.ph = await phash(f);
         rows.push(row); k++;
         if (k % 8 === 0 || k === files.length) { const p = $('.gl-prog i', box), t = $('p', box); if (p) p.style.width = (k / files.length * 100) + '%'; if (t) t.textContent = num(k) + ' / ' + num(files.length) + ' 살펴보는 중…'; }
@@ -1568,8 +1594,9 @@ async function scanFiles(files) {
     // 하나씩 차례로: 똑같은 사진(내용 해시)은 무조건 빼기 · 거의 같은 사진은 표시
     const seen = new Set(known), keep = [];
     rows.forEach(r => {
-        if (seen.has(r.id)) { r.dup = 1; return; }
+        if (seen.has(r.id)) { r.dup = 1; if (r.ll && noLL.has(r.id)) st.fill[r.id] = r.ll; return; }
         seen.add(r.id);
+        if (r.ll && r.ph) { const o = phs.find(x => x.at === r.at && noLL.has(x.id) && same(x, r)); if (o) { st.fill[o.id] = r.ll; r.dup = 1; return; } }   // 같은 때 찍은 같은 사진 (아이폰이 다시 만든 파일)
         if (r.ph && (phs.some(x => same(x, r)) || keep.some(x => same(x, r)))) r.sim = 1;
         keep.push(r);
     });
@@ -1589,7 +1616,7 @@ function upSummary() {
     const rows = st.rows, dup = rows.filter(r => r.dup).length, sim = rows.filter(r => r.sim).length;
     const fresh = rows.filter(r => !r.dup && !(r.sim && st.skipSim));
     const src = { exif: 0, xmp: 0, name: 0, file: 0 }; fresh.forEach(r => { src[r.ds] = (src[r.ds] || 0) + 1; });
-    const aiN = fresh.filter(r => r.ai).length;
+    const aiN = fresh.filter(r => r.ai).length, llN = fresh.filter(r => r.ll).length, fillN = Object.keys(st.fill || {}).length;
     const cover = st.album && fresh.length > 1 ? (fresh.some(r => r.id === st.cover) ? st.cover : fresh[0].id) : null;
     const size = fresh.reduce((a, r) => a + r.size, 0);
     const range = fresh.length ? fresh[0].at.slice(0, 10).replace(/-/g, '. ') + ' – ' + fresh[fresh.length - 1].at.slice(0, 10).replace(/-/g, '. ') : '';
@@ -1600,14 +1627,19 @@ function upSummary() {
           (sim ? '<li class="warn"><label><input type="checkbox" data-x="simtoggle"' + (st.skipSim ? ' checked' : '') + '> 거의 같은 사진 ' + num(sim) + '장도 빼기</label></li>' : '') +
           (src.exif + src.xmp ? '<li>사진 정보의 시각 ' + num(src.exif + src.xmp) + '장' + (src.name ? ' · 파일 이름 ' + num(src.name) + '장' : '') + '</li>' : src.name ? '<li>파일 이름의 시각 ' + num(src.name) + '장</li>' : '') +
           (src.file ? '<li class="warn">시각 정보 없음 ' + num(src.file) + '장 → 파일 시간으로 (나중에 날짜 바꾸기)</li>' : '') +
+          (fillN ? '<li>이미 있는 사진 <b>' + num(fillN) + '장</b>은 위치만 채워요</li>' : '') +
+          (llN ? '<li>사진 속 위치 ' + num(llN) + '장</li>' : '') +
+          (b.style === 'ph-trip' && fresh.length > llN ? '<li class="warn">위치 없는 사진 ' + num(fresh.length - llN) + '장 · 아이폰은 사진 고르는 창의 옵션에서 위치를 켜야 같이 와요</li>' : '') +
           (orig ? '<li>원본 그대로 · 약 ' + Math.max(1, Math.round(size / 1048576)) + 'MB' + (aiN ? ' · AI 정보 ' + num(aiN) + '장' : '') + '</li>' : '<li>보기 좋은 크기로 줄여서 보관 (훨씬 가벼움)</li>') +
           (fresh.length > 1 ? '<li><label><input type="checkbox" data-x="albtoggle"' + (st.album ? ' checked' : '') + '> 사진첩 하나로 묶기 · 한 칸에 ' + num(fresh.length) + '장' + (cover ? ' · 사진 톡 = 대표' : '') + '</label></li>' : '') +
         '</ul>';
-    const go = $('.gu-go'); if (go) { go.disabled = !fresh.length; go.textContent = fresh.length ? num(fresh.length) + '장 업로드' : '업로드'; }
+    const go = $('.gu-go'); if (go) { go.disabled = !fresh.length && !fillN; go.textContent = fresh.length ? num(fresh.length) + '장 업로드' : fillN ? num(fillN) + '장 위치만 채우기' : '업로드'; }
 }
 function goUpload(bg) {
     const st = UPS; if (!st || !st.rows) return;
-    const rows = st.rows.filter(r => !r.dup && !(r.sim && st.skipSim)); if (!rows.length) return;
+    const rows = st.rows.filter(r => !r.dup && !(r.sim && st.skipSim)), fill = Object.keys(st.fill || {});
+    if (fill.length) { patch(fill, it => { it.ll = st.fill[it.id]; delete it.gx; }); flush(); }
+    if (!rows.length) { if (!fill.length) return; st.rows.forEach(r => { if (r.url) URL.revokeObjectURL(r.url); }); UPS = null; closeSheet(); toast(num(fill.length) + '장 위치를 채웠어요'); return redraw(); }
     const board = photoBoards().find(x => x.id === st.bid) || B;
     const pr = $('#gu-prange', bg);
     const opt = { tags: parseTags($('#gu-tags', bg).value), fav: $('#gu-fav', bg).checked, title: $('#gu-title', bg).value.trim(), pos: pr && rows.length === 1 ? +pr.value : null,
@@ -1728,6 +1760,7 @@ async function runUpload(rows, opt, b) {
                         if (orig || m.main.bytes.length === m.r.size) it.o = 1;
                         if (pk && pk.off[k]) { it.tp = tp; it.to = pk.off[k][0]; it.tl = pk.off[k][1]; it.tt = m.th.type; }
                         if (m.r.ai) it.ai = 1;
+                        if (m.r.ll) it.ll = m.r.ll; else it.gx = 1;
                         if (m.r.ph) it.ph = m.r.ph;
                         if (opt.title) it.title = opt.title;
                         if (opt.pos != null) it.pos = opt.pos;
@@ -1881,8 +1914,32 @@ function readMetaTime(b) {
                 q += 8 + wl + (wl & 1);
             }
         }
+        if (isHeif(b)) { const t = tiffTime(b, exifAt(b)); if (t) return { at: t, src: 'exif' }; }
     } catch (e) {}
     return null;
+}
+const isHeif = b => ascii(b, 4, 4) === 'ftyp';
+// EXIF(TIFF) 가 시작하는 자리 (JPEG · PNG · WEBP · HEIC) · 없으면 -1
+function exifAt(b) {
+    const ok = o => o > 0 && ((b[o] === 0x49 && b[o + 1] === 0x49 && b[o + 2] === 42) || (b[o] === 0x4D && b[o + 1] === 0x4D && b[o + 3] === 42)) ? o : -1;
+    if (b[0] === 0xFF && b[1] === 0xD8) { for (let i = 2; i + 4 < b.length && b[i] === 0xFF && b[i + 1] !== 0xDA; i += 2 + (b[i + 2] << 8) + b[i + 3]) if (b[i + 1] === 0xE1 && ascii(b, i + 4, 4) === 'Exif') return ok(i + 10); return -1; }
+    if (isPng(b)) { for (let p = 8; p + 8 < b.length; p += 12 + u32(b, p)) { const t = ascii(b, p + 4, 4); if (t === 'eXIf') return ok(p + 8); if (t === 'IEND') break; } return -1; }
+    if (ascii(b, 0, 4) === 'RIFF' && ascii(b, 8, 4) === 'WEBP') { for (let q = 12; q + 8 < b.length;) { const n = (b[q + 4] + (b[q + 5] << 8) + (b[q + 6] << 16) + (b[q + 7] << 24)) >>> 0; if (ascii(b, q, 4) === 'EXIF') return ok(ascii(b, q + 8, 4) === 'Exif' ? q + 14 : q + 8); q += 8 + n + (n & 1); } return -1; }
+    if (isHeif(b)) for (let i = 0; i + 14 < b.length; i++) if (b[i] === 0x45 && b[i + 1] === 0x78 && b[i + 2] === 0x69 && b[i + 3] === 0x66 && !b[i + 4] && !b[i + 5] && ok(i + 6) > 0) return i + 6;
+    return -1;
+}
+// 찍은 곳 [위도, 경도] (소수 다섯째 자리 ≈ 1m) · 없으면 null
+function gpsOf(b) {
+    try {
+        const base = exifAt(b); if (base < 0) return null;
+        const le = b[base] === 0x49, r16 = o => le ? b[base + o] + (b[base + o + 1] << 8) : (b[base + o] << 8) + b[base + o + 1];
+        const r32 = o => le ? (b[base + o] + (b[base + o + 1] << 8) + (b[base + o + 2] << 16) + (b[base + o + 3] << 24)) >>> 0 : u32(b, base + o);
+        const find = (off, tag) => { const n = r16(off); if (n > 500) return 0; for (let k = 0; k < n; k++) if (r16(off + 2 + k * 12) === tag) return off + 2 + k * 12; return 0; };
+        const e = find(r32(4), 0x8825); if (!e) return null;
+        const g = r32(e + 8), deg = (tv, tr) => { const v = find(g, tv), f = find(g, tr); if (!v || r32(v + 4) !== 3) return NaN; const o = r32(v + 8), q = k => r32(o + k * 8) / (r32(o + k * 8 + 4) || 1), d = q(0) + q(1) / 60 + q(2) / 3600; return f && /[SW]/.test(ascii(b, base + f + 8, 1)) ? -d : d; };
+        const la = deg(2, 1), lo = deg(4, 3);
+        return isFinite(la) && isFinite(lo) && Math.abs(la) <= 90 && Math.abs(lo) <= 180 && (la || lo) ? [+la.toFixed(5), +lo.toFixed(5)] : null;
+    } catch (e) { return null; }
 }
 function xmpTime(s) { const m = /(?:DateTimeOriginal|DateCreated|CreateDate)[^0-9]{1,20}(20\d{2})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2}))?/.exec(s); return m ? validAt(m[1], m[2], m[3], m[4], m[5], m[6]) : ''; }
 function tiffTime(b, base) {
@@ -1925,4 +1982,4 @@ function toast(t, ms) {
 }
 
 // 테스트용 (화면 확인 스크립트)
-export const _t = { hiPrompt, pngText, timeFromName, readMetaTime };
+export const _t = { hiPrompt, pngText, timeFromName, readMetaTime, gpsOf };

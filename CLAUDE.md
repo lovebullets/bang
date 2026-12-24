@@ -8,7 +8,7 @@ GitHub Pages 정적 사이트 (lovebullets.github.io/bang). 빌드·테스트 �
 - **공통 엔진 (bang · white 같이 씀 — 여기 하나 고치면 white 글 · 갤러리 카테고리도 같이 바뀜)**
   - **규칙: 두 사이트에 같은 기능을 넣거나 고칠 땐 묻지 말고 공통 엔진(bang 파일 하나)으로 만들고 양쪽에서 불러 씀** (복사본 금지 · 예: 휴지통 trash.js · 케덕 kit.js)
   - `shell.js` = 관리 화면 뼈대 HTML · CSS 목록 · 스크립트 순서 · **버전(?v=)은 shell.js 의 `V` 에서만 올림** (bunny/index.html · white frame.html 은 shell.js 를 늘 새로 부름)
-  - `kinds.js` = **카테고리 양식 한 곳** (목록 모양: 웹진 · 리스트 · 포스터(갤러리형) … · 사진 갤러리: 데일리 캡처 · 격자 · 벽돌 / 글쓰기 형식) → 새 양식은 여기 한 줄 + 그리는 곳 (파일 맨 위 설명)
+  - `kinds.js` = **카테고리 양식 한 곳** (목록 모양: 웹진 · 리스트 · 포스터(갤러리형) … · 사진 갤러리: 데일리 캡처 · 격자 · 벽돌 · 여행 지도 / 글쓰기 형식) → 새 양식은 여기 한 줄 + 그리는 곳 (파일 맨 위 설명)
   - 다른 사이트가 부를 때 `window.BANG_SITE = { owner, repo, tokenKey, imgPre, pre, name, embed, pages, onCats }` (ghdb · gallery · script 가 이걸로 저장소 · 토큰 · 사진 저장소 바꿈). white: `category/board/frame.html` 이 뱅.love/shell.js 를 부름 · 데이터는 white 저장소 (`data/posts.json` · `data/post/` · `data/gallery/` · 사진 `usagiarchiving/white-img-N`)
   - embed: 사이드바 · 머리 숨김 + 글 카테고리(글 · 웹진 …, 목록 · 글 화면)에만 떠 있는 툴바 `#emb-tb` (white Log 툴바 모양: 글쓰기 · 형광펜 모음 · 되돌리기 · 다시 · 위로 · script.js tb* ↔ caveduck.js tbHls/tbHlAct/tbStep) · 카테고리 편집 맨 위 '처음 열 화면'(SP.start → onCats(rows, {start})) · `cvLocal` = 글 보기 설정 · 형광펜을 케덕 백업과 같은 곳에서 · 주소는 부모에 알림 (postMessage `bang:'hash'`) · 카테고리 편집에 부모 고정 페이지 줄(이름 · 순서 · 숨김만) · 저장 때 `onCats` 로 white data/site.json 메뉴도 같이 · `SP.other(id)` (white 듀얼 모드) = 다른 모드 카테고리 → 편집에 안 보이고 저장해도 posts.json boards 에 그대로
   - 엔진 안 경로: 엔진 파일 = `ENG`(script 주소) · 데이터 = 화면 기준 주소(`document.baseURI`) — 엔진 안에서 상대 주소로 fetch/import 하지 말 것
@@ -33,6 +33,12 @@ GitHub Pages 정적 사이트 (lovebullets.github.io/bang). 빌드·테스트 �
   - 낱장 · 사진첩 둘 다 (white '빛이 꺾이는 각도'처럼): 올릴 때 '사진첩 하나로 묶기' + 대표 고르기 · 고르기 → 묶기(먼저 고른 게 대표)/풀기 · 보기 방식 전체/일별/월별/월별 앨범 · 찾기(제목·글·#태그·날짜) · 수정(제목·글·태그·날짜, 여러 장은 한꺼번에)
   - **찾기 = 사진 속 글자도** (공통 엔진 `ocr.js`): 찾기 칸 열면 그 카테고리 사진을 최신 것부터 브라우저 Worker 에서 읽음 (한국어 PP-OCRv5 mobile det + korean rec · onnxruntime-web jsDelivr · 모델은 Hugging Face snowfluke/ppu-paddle-ocr-models → 안 되면 GitHub 미러 · 기기 Cache Storage) · **저장소엔 아무것도 안 올림** · 읽은 글자는 vault 로 잠가서 기기 IndexedDB `bang-ocr` (카테고리마다 한 덩어리 · `OCR_V` 올리면 다시 읽음) · 띄어쓰기 무시하고 맞춤 · ocr.js 고치면 gallery.js 안 `ocr.js?v=` 올림
   - 크게 보기 오른쪽 아래 ⓘ = NovelAI inspect 같은 정보 (PNG 글자 칸 · 없으면 투명도 숨은 정보) · AI 정보 있는 원본만 보임 (올릴 때 ai:1) · 원본 저장(공유 시트) · 복사
+- `trip.js` `trip.css` — **여행 지도 양식** (공통 엔진 · 카테고리 목록 모양 `ph-trip` · gallery.js 가 그 카테고리 열 때만 불러옴): 백업 · 올리기 · 휴지통 · 고르기는 gallery.js 그대로, 보는 방법만 다름
+  - 지도(MapLibre `vendor/maplibre/` 4.7.1 · 조각 = OpenFreeMap positron/dark · 키 없음 · 이름은 한국어 먼저): 사진 핀 톡 = 아래 유리 카드(장소 · 날짜 · 사진 줄 · 모아 보기) + 그 자리로 확대 · 크게(`html.tv-fullon`) · 여행 펼치면 그 여행으로 + 묶음 순서 점선
+  - 날짜별 = 여행(사진 없는 날 2일 넘으면 새 여행 · ⋯ = 이름 · 나누기 · 합치기) → N일차 → 시간 묶음(`moments` · 30분 넘게 쉬거나 자리 옮기면 새 묶음 · 잠깐 옮긴 건 안 나눔 · 보기 방식 메뉴에서 30분/1시간/2시간 기기 `gl-gap`) · 장소별 = 지역 → 장소 → 날짜 · 위치 없는 사진은 같은 묶음 장소로 · 이 두 보기에선 사진첩을 안 묶고 낱장으로
+  - 위치 = EXIF GPS (`gpsOf` · JPEG · PNG · WEBP · HEIC) → 올릴 때 모든 사진 갤러리가 ll 로 저장 (보기용으로 줄여도 남게) · 이미 올린 원본은 '위치 읽기' 버튼 · 원본이 없으면 같은 사진을 다시 고르면 위치만 채움(st.fill) · 직접 = 고르기 → 장소
+  - 장소 이름 = OSM Nominatim 에 **약 1km 로 뭉갠 좌표만** 1초에 하나 · 찾은 건 `trip.json` geo 에 두고 다시 안 물음 (정확한 좌표 · 사진 · 시각은 보내지 말 것)
+  - 카드 · 시트 = 유리 (`.tv-glass` · `#gl-sheet.tv-gs` · 위 알림 glass-toast 와 같은 재질) · 클래스는 `tv-` (`tr-` 은 휴지통 것) · trip.js 고치면 gallery.js 안 `trip.js?v=` · script.js GAL_V, trip.css 는 trip.js `CSS_V` 올림
 - `ooc.js` `ooc.css` — **OOC 서랍** (`#ooc` · 위 메뉴 형광펜 · 하트 아래 = bunny/index.html SITE.menu): 김민정 인풋 중 OOC: 지시 모음 · 데이터 `data/caveduck/ooc.json` (형식 data/README.md)
   - 모으기: 케덕 백업 저장 때 자동 (`caveduck.js saveIn → addTurns`) · 서랍 열면 바뀐 달만 훑기 (드림홈 방 + MAIN · MAIN 잠겨 있으면 건너뜀) · 새로고침 아이콘 = 전부 다시
   - 같은 글(대소문자 · 띄어쓰기 전부 무시 · key() · 예전 것도 열 때 sets() 로 묶음) 한 줄 · 몇 번 · 나온 턴 (`#cvt=b|w/<방>/<턴>` → 그 턴으로) · 고친 글 · 묶은 글은 원본이 또 나와도 그 글 +1 · 지운 건 묘비(gone)

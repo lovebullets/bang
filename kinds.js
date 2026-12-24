@@ -21,7 +21,8 @@
         // 사진 갤러리 (gallery.js · 사진은 사진 저장소 bang-img-* / white-img-* 에 암호화)
         { id: 'ph-cap', name: '데일리 캡처', group: '사진 갤러리', desc: '달력 · 달 → 날짜 → 한 줄씩 (캡처 시간 순)' },
         { id: 'ph-grid', name: '사진 격자', group: '사진 갤러리', desc: '정사각형 격자 · 사진첩 · 낱장' },
-        { id: 'ph-wall', name: '사진 벽돌', group: '사진 갤러리', desc: '원래 비율 그대로 벽돌 쌓기' }
+        { id: 'ph-wall', name: '사진 벽돌', group: '사진 갤러리', desc: '원래 비율 그대로 벽돌 쌓기' },
+        { id: 'ph-trip', name: '여행 지도', group: '사진 갤러리', desc: '지도 핀 · 여행 → 하루 → 30분 묶음 · 장소별 (사진 속 시각 · 위치)' }
     ];
     // 글쓰기 형식 (본문 그리기 = caveduck.js fmt 하나 · bang 과 white 똑같이)
     var WRITE = [

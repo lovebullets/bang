@@ -75,7 +75,8 @@
 ## gallery/ — 사진 갤러리 목록 (gallery.js)
 - `gallery/index.json` `{ "cats": { "<카테고리id>": { "n": 보이는 장수, "t": 휴지통 장수, "months": { "YYYY-MM": [보임, 휴지통] } } }, "repos": { "bang-img-1": 쓴 바이트 } }`
 - `gallery/<카테고리id>/<YYYY-MM>.json` `{ "items": [ 사진 ] }` · 찍은 달로 나눔 · id 는 내용 해시 앞 12자리 (같은 사진 두 번 없음)
-- 사진: `{ id, at:"YYYY-MM-DDTHH:MM:SS"(찍은 시각), ds(시각 출처 exif·xmp·name·file·manual), r:"bang-img-1", f:"<폴더>/<무작위>.bin", ft(종류), o(1=원본 그대로), tp·to·tl·tt(썸네일 묶음 파일·위치·길이·종류), w, h, sz, name(원래 이름), ai(1=AI 정보), ph(거의 같음 지문), title, memo(글), al(사진첩 id · 같은 값 = 한 칸), ac(1=사진첩 대표), lay(대표에만: 사진첩 배치 [[id],[id,id]…]), bm(북마크), pos(썸네일 세로 위치 %), fav, tags, del(휴지통 넣은 시각), add }`
+- 사진: `{ id, at:"YYYY-MM-DDTHH:MM:SS"(찍은 시각), ds(시각 출처 exif·xmp·name·file·manual), r:"bang-img-1", f:"<폴더>/<무작위>.bin", ft(종류), o(1=원본 그대로), tp·to·tl·tt(썸네일 묶음 파일·위치·길이·종류), w, h, sz, name(원래 이름), ai(1=AI 정보), ll([위도,경도] 찍은 곳), pl(직접 쓴 장소 이름), gx(1=원본에 위치 없음), ph(거의 같음 지문), title, memo(글), al(사진첩 id · 같은 값 = 한 칸), ac(1=사진첩 대표), lay(대표에만: 사진첩 배치 [[id],[id,id]…]), bm(북마크), pos(썸네일 세로 위치 %), fav, tags, del(휴지통 넣은 시각), add }`
+- `gallery/<카테고리id>/trip.json` (여행 지도 양식 trip.js) `{ names:{ 날짜: 여행 이름 }, cut:{ 날짜:1 여기서 나눔 }, join:{ 날짜:1 앞과 합침 }, geo:{ "위도,경도"(소수 둘째 자리): { c 나라, cc, r 지역, p 장소 } } }`
 - 사진 파일은 bang 이 아니라 공개 저장소 `lovebullets/bang-img-N` 의 `<폴더>/` (폴더 = posts.json boards[].gdir 무작위) · 전부 암호화
 
 ## images/ — 사진

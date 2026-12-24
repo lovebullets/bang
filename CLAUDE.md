@@ -41,6 +41,7 @@ GitHub Pages 정적 사이트 (lovebullets.github.io/bang). 빌드·테스트 �
   - 카드 · 시트 = 유리 (`.tv-glass` · `#gl-sheet.tv-gs` · 위 알림 glass-toast 와 같은 재질) · 클래스는 `tv-` (`tr-` 은 휴지통 것) · trip.js 고치면 gallery.js 안 `trip.js?v=` · script.js GAL_V, trip.css 는 trip.js `CSS_V` 올림
 - `lab.js` `lab.css` — **클린룸 노트 양식** (공통 엔진 · 목록 모양 `lab` · script.js `renderLab`): 웨이퍼(공정은 한 줄에 하나 '10/6 열처리' → 타임라인) · 노트(그 카테고리 글 그대로) · 장비 · 데이터 `data/lab.json` · 가져오기 = JSON 파일 (형식 data/README.md) · 지금은 white 카테고리 `lab` 이 씀 · 고치면 shell.js V.lab
   - 색 = 옅은 민트(lab.css 맨 위 · `html.lab-on`) · 노트 글 모양 = lab.css '노트 글 본문' (굵은 소제목 밑에 줄이 붙고 빈 줄마다 띄움)
+  - 웨이퍼 사진 = 카드 + 옆 사진 버튼 (`addPics` · `big` · wafers[].img `{u,d}` · 파일 `data/images/`) · 번호 바꾸면 이전 번호는 `old`
   - **보기 설정 = 노트 전부 한꺼번에** (첫 화면 · 글 화면의 조절 아이콘 → `caveduck.js noteView`) · A · B 따로 = 색인 index.json `viewM['lab-a'|'lab-b']` (기본값 `NDEF`) · 다른 글의 보기 설정도 A = `view` · B = `viewM.b` (사이트가 `BANG_SITE.mode` · `listMode` 로 알려 줌 · `vRead` `vWrite`)
   - **글 고치기 = 보이는 모양 그대로** `caveduck/note-edit.js` (post.note 일 때만 · 줄마다 원문을 기억해서 손댄 줄만 다시 씀 · 모양으로 못 바꾸는 줄은 원문 글자 `.raw` · 사진 = 손잡이로 끌기 · ↑ ↓ · 빼기 · 설명) · 머리 ✎ = 바로 고치기, 제목 · 날짜 · 태그 · 사진 넣기 = ✎ 메뉴 → `#edit=` · 고치면 caveduck.js 안 `note-edit.js?v=` · script.js CAVE_V 올림
 - `ooc.js` `ooc.css` — **OOC 서랍** (`#ooc` · 위 메뉴 형광펜 · 하트 아래 = bunny/index.html SITE.menu): 김민정 인풋 중 OOC: 지시 모음 · 데이터 `data/caveduck/ooc.json` (형식 data/README.md)

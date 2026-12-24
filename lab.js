@@ -12,7 +12,7 @@ const uid = p => p + Date.now().toString(36) + Math.random().toString(36).slice(
 const KIND = { cap: '커패시터', rs: 'R-sensor', '': '미정' };
 const STAT = { on: '진행 중', done: '완료', bad: '실패', '': '미정' };
 const I = d => `<svg class="lb-i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
-const TUNE = I('<path d="M4 8h9M17 8h3M4 16h3M11 16h9"/><circle cx="15" cy="8" r="2"/><circle cx="9" cy="16" r="2"/>'), PLUS = I('<path d="M12 5v14M5 12h14"/>'), PEN = I('<path d="M12 20h8"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>'), BIN = I('<path d="M4 7h16M9.5 7V4.5h5V7M6 7l1 13h10l1-13"/>'), IN = I('<path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 20h14"/>'), DOWN = I('<path d="m6 9 6 6 6-6"/>');
+const TUNE = I('<path d="M4 8h9M17 8h3M4 16h3M11 16h9"/><circle cx="15" cy="8" r="2"/><circle cx="9" cy="16" r="2"/>'), PLUS = I('<path d="M12 5v14M5 12h14"/>'), CAM = I('<rect x="3.5" y="5" width="17" height="14" rx="3"/><circle cx="9" cy="10" r="1.6"/><path d="M4 17l4.8-4 3.4 2.7 3-2.6 5 4.2"/>'), PEN = I('<path d="M12 20h8"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>'), BIN = I('<path d="M4 7h16M9.5 7V4.5h5V7M6 7l1 13h10l1-13"/>'), IN = I('<path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 20h14"/>'), DOWN = I('<path d="m6 9 6 6 6-6"/>');
 
 let C = null, root = null, D = null, tab = 'wafer', q = '', kind = 'all', grp = '', open = {}, edit = null, wired = false;
 const norm = d => { d = d && typeof d === 'object' ? d : {}; d.v = 1; d.memo = d.memo || ''; d.wafers = d.wafers || []; d.tools = d.tools || []; return d; };
@@ -30,12 +30,12 @@ const today = () => { const d = new Date(); return (d.getMonth() + 1) + '/' + d.
 const noOf = w => parseInt(String(w.no).replace(/\D/g, ''), 10) || 0;
 
 /* ---------- 저장: 화면 먼저 · 못 저장하면 원래대로 ---------- */
-async function save(msg, fn, extra) {
+async function save(msg, fn, extra, files) {
     if (!can()) { window.ghdb.askToken && window.ghdb.askToken(); return false; }
     const was = JSON.stringify(D), al = C.alive;
     fn(D); draw();
     try {
-        const r = await repo().commit(msg, {}, Object.assign({ [PATH]: { fallback: {}, mutate: cur => { cur = norm(cur); fn(cur); return cur; } } }, extra || {}));
+        const r = await repo().commit(msg, files || {}, Object.assign({ [PATH]: { fallback: {}, mutate: cur => { cur = norm(cur); fn(cur); return cur; } } }, extra || {}));
         D = norm(r[PATH]); if (al() && !edit) draw();
         return true;
     } catch (e) { console.error('[lab]', e); D = JSON.parse(was); if (al()) draw(); alert('저장하지 못했어요: ' + (e.message || e)); return false; }
@@ -44,7 +44,7 @@ const put = (key, o) => d => { const i = d[key].findIndex(x => x.id === o.id); i
 async function del(key, o, name) {
     if (!confirm(`「${name}」 휴지통으로 옮길까요?`)) return;
     let extra = {};
-    try { const T = await import(new URL('trash.js?v=1', import.meta.url).href); extra = T.part([{ kind: key === 'tools' ? '장비' : '웨이퍼', title: name, text: o.memo || '', path: PATH, key, item: o }]); }
+    try { const T = await import(new URL('trash.js?v=1', import.meta.url).href); extra = T.part([{ kind: key === 'tools' ? '장비' : '웨이퍼', title: name, text: o.memo || '', path: PATH, key, item: o, files: (o.img || []).map(x => x.u) }]); }
     catch (e) { alert('휴지통을 못 불러와서 지우지 않았어요. 잠시 뒤 다시 해 주세요.'); return; }
     save('클린룸: 휴지통', d => { d[key] = d[key].filter(x => x.id !== o.id); }, extra);
 }
@@ -58,18 +58,49 @@ const formEnd = '<div class="lb-fe"><button type="button" class="lb-b" data-a="c
 
 function wForm(w) {
     return `<form class="lb-card lb-form" data-form="wafers" data-id="${esc(w.id)}"><div class="lb-f3">${field('no', '번호', w.no)}${pick('kind', '종류', w.kind, KIND)}${pick('st', '상태', w.st, STAT)}</div>` +
-        field('steps', '공정 (한 줄에 하나 · 앞에 날짜)', stepText(w.steps), Math.max(4, (w.steps || []).length + 1)) + field('memo', '메모', w.memo || '', 3) + formEnd + '</form>';
+        field('steps', '공정 (한 줄에 하나 · 앞에 날짜)', stepText(w.steps), Math.max(4, (w.steps || []).length + 1)) + field('old', '이전 번호 (바꿨을 때 · 예: #19 → #4)', w.old || '') + field('memo', '메모', w.memo || '', 3) + formEnd + '</form>';
+}
+// 사진: wafers[].img = [{ u: 'data/images/…', d: '12/24' }] · 톡 = 크게 (옆으로 넘기기)
+const pics = w => (w.img || []).length ? `<div class="lb-pics">${w.img.map((x, i) => `<button type="button" data-a="pic" data-v="${esc(w.id)}" data-i="${i}" aria-label="사진 크게"><img data-u="${esc(x.u)}" alt="">${x.d ? `<small>${esc(x.d)}</small>` : ''}</button>`).join('')}</div>` : '';
+function paint(el) { el.querySelectorAll('img[data-u]').forEach(im => { const u = im.dataset.u; im.removeAttribute('data-u'); C.imgUrl(u).then(s => { if (s) im.src = s; }); }); }
+async function addPics(id, files) {
+    if (!can()) return window.ghdb.askToken && window.ghdb.askToken();
+    const w = D.wafers.find(x => x.id === id); if (!w || !files.length) return;
+    const T = await import(new URL('glass-toast.js?v=2', import.meta.url).href).catch(() => null), n = files.length, t = T && T.toast(`#${w.no} 사진 올리는 중… 0/${n}`, { ms: 0, spin: true });
+    try {
+        const up = {}, add = [], r = repo();
+        for (const f of files) {
+            const x = await r.putImage(f); up[x.path] = x.sha; C.local(x.path, URL.createObjectURL(f)); add.push({ u: x.path, d: today() });
+            if (T) T.update(t, `#${w.no} 사진 올리는 중… ${add.length}/${n}`);
+        }
+        const ok = await save(`클린룸: #${w.no} 사진`, d => { const x = d.wafers.find(y => y.id === id); if (x) x.img = (x.img || []).concat(add); }, null, up);
+        if (T) { T.dismiss(t); if (ok) T.toast(`#${w.no} 사진 ${n}장 넣었어요`); }
+    } catch (e) { console.error('[lab]', e); if (T) T.dismiss(t); alert('사진을 못 올렸어요: ' + (e.message || e)); }
+}
+function big(id, at) {
+    const w = D.wafers.find(x => x.id === id); if (!w) return;
+    const el = document.createElement('div'); el.className = 'lb-big'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', '#' + w.no + ' 사진');
+    el.innerHTML = `<div class="lb-bigs">${w.img.map(x => `<figure><img data-u="${esc(x.u)}" alt=""></figure>`).join('')}</div>${can() ? `<button type="button" class="lb-bin" aria-label="이 사진 빼기">${BIN}</button>` : ''}`;
+    const s = el.firstChild, key = e => { if (e.key === 'Escape') shut(); }, shut = () => { el.remove(); document.removeEventListener('keydown', key); window.removeEventListener('hashchange', shut); };
+    document.body.appendChild(el); paint(el); s.scrollLeft = at * s.clientWidth;
+    document.addEventListener('keydown', key); window.addEventListener('hashchange', shut);
+    el.addEventListener('click', e => {
+        if (!e.target.closest('.lb-bin')) return shut();
+        const x = w.img[Math.round(s.scrollLeft / s.clientWidth)]; if (!x || !confirm('이 사진을 뺄까요?')) return;
+        shut();
+        save(`클린룸: #${w.no} 사진 빼기`, d => { const y = d.wafers.find(z => z.id === id); if (y) { y.img = (y.img || []).filter(z => z.u !== x.u); if (!y.img.length) delete y.img; } }, null, { [x.u]: null });
+    });
 }
 function wCard(w) {
     if (edit === w.id) return wForm(w);
     const st = w.steps || [], last = st[st.length - 1], on = !!open[w.id];
     return `<section class="lb-card${on ? ' open' : ''}"><button type="button" class="lb-hd" data-a="open" data-v="${esc(w.id)}" aria-expanded="${on}">` +
-        `<span class="lb-no">#${esc(w.no)}</span><span class="lb-ht"><b>${esc(last ? last.t : '기록 없음')}</b><small>${[w.kind ? KIND[w.kind] : '', st.length + '단계', last && last.d].filter(Boolean).map(esc).join(' · ')}</small></span>` +
+        `<span class="lb-no">#${esc(w.no)}</span><span class="lb-ht"><b>${esc(last ? last.t : '기록 없음')}</b><small>${[w.old ? '이전 ' + w.old : '', w.kind ? KIND[w.kind] : '', st.length + '단계', last && last.d, (w.img || []).length ? '사진 ' + w.img.length : ''].filter(Boolean).map(esc).join(' · ')}</small></span>` +
         `<span class="lb-st s-${w.st || 'x'}">${STAT[w.st || '']}</span>${DOWN}</button>` +
         (on ? `<div class="lb-bd"><ol class="lb-tl">${st.map(s => `<li><time>${esc(s.d)}</time><span>${esc(s.t)}</span></li>`).join('')}</ol>` +
-            (w.memo ? `<p class="lb-memo">${esc(w.memo)}</p>` : '') +
-            `<form class="lb-add" data-form="step" data-id="${esc(w.id)}"><input name="t" placeholder="${today()} 다음 공정" autocomplete="off" aria-label="다음 공정"><button type="submit" class="lb-b" aria-label="공정 추가">${PLUS}</button></form>` +
-            `<div class="lb-acts">${btn('edit', w.id, PEN, '수정')}${btn('delw', w.id, BIN, '삭제')}</div></div>` : '') + '</section>';
+            (w.memo ? `<p class="lb-memo">${esc(w.memo)}</p>` : '') + pics(w) +
+            `<form class="lb-add" data-form="step" data-id="${esc(w.id)}"><input name="t" placeholder="${today()} 다음 공정" autocomplete="off" aria-label="다음 공정"><button type="submit" class="lb-b" aria-label="공정 추가">${PLUS}</button><label class="lb-b" title="사진 추가" aria-label="사진 추가">${CAM}<input type="file" accept="image/*" multiple hidden data-pic="${esc(w.id)}"></label></form>` +
+            `<div class="lb-acts">${btn('edit', w.id, PEN, '수정', 'sm')}${btn('delw', w.id, BIN, '삭제', 'sm')}</div></div>` : '') + '</section>';
 }
 function tForm(t) {
     return `<form class="lb-card lb-form" data-form="tools" data-id="${esc(t.id)}">${field('name', '장비 이름', t.name)}<div class="lb-f3">${field('group', '분류', t.group || '')}${field('model', '모델', t.model || '')}${field('maker', '제조사', t.maker || '')}</div>` +
@@ -80,7 +111,7 @@ function tCard(t) {
     const on = !!open[t.id], sec = (n, v) => v ? `<dt>${n}</dt><dd>${esc(v)}</dd>` : '';
     return `<section class="lb-card${on ? ' open' : ''}"><button type="button" class="lb-hd" data-a="open" data-v="${esc(t.id)}" aria-expanded="${on}"><span class="lb-ht"><b>${esc(t.name)}</b><small>${[t.group, t.model, t.loc].filter(Boolean).map(esc).join(' · ')}</small></span>${DOWN}</button>` +
         (on ? `<div class="lb-bd"><dl class="lb-dl">${sec('내 메모', t.memo)}${sec('용도', t.use)}${sec('사양', t.spec)}${sec('제조사', t.maker)}</dl>` +
-            `<div class="lb-acts">${/^https?:\/\//.test(t.url || '') ? `<a class="lb-b" href="${esc(t.url)}" target="_blank" rel="noopener noreferrer">장비 페이지</a>` : ''}${btn('edit', t.id, PEN, '수정')}${btn('delt', t.id, BIN, '삭제')}</div></div>` : '') + '</section>';
+            `<div class="lb-acts">${/^https?:\/\//.test(t.url || '') ? `<a class="lb-b" href="${esc(t.url)}" target="_blank" rel="noopener noreferrer">장비 페이지</a>` : ''}${btn('edit', t.id, PEN, '수정', 'sm')}${btn('delt', t.id, BIN, '삭제', 'sm')}</div></div>` : '') + '</section>';
 }
 const hit = (...a) => !q || a.join(' ').toLowerCase().includes(q.toLowerCase());
 const empty = s => `<p class="lb-empty">${s}</p>`;
@@ -88,7 +119,7 @@ const empty = s => `<p class="lb-empty">${s}</p>`;
 function body() {
     if (tab === 'wafer') {
         const all = D.wafers.slice().sort((a, b) => noOf(a) - noOf(b)), n = k => all.filter(w => (w.kind || '') === k).length;
-        const list = all.filter(w => (kind === 'all' || (w.kind || '') === kind) && hit('#' + w.no, stepText(w.steps), w.memo, KIND[w.kind || '']));
+        const list = all.filter(w => (kind === 'all' || (w.kind || '') === kind) && hit('#' + w.no, w.old, stepText(w.steps), w.memo, KIND[w.kind || '']));
         return (edit === 'memo' ? `<form class="lb-card lb-form" data-form="memo">${field('memo', '기준 조건', D.memo, 3)}${formEnd}</form>`
             : `<button type="button" class="lb-base" data-a="edit" data-v="memo"><span>기준</span>${D.memo ? esc(D.memo) : '자주 보는 조건 적어 두기 (예: 증착 두께)'}</button>`) +
             chips('kind', [['all', '전체', all.length], ['cap', '커패시터', n('cap')], ['rs', 'R-sensor', n('rs')], ['', '미정', n('')]], kind) +
@@ -105,7 +136,7 @@ function body() {
     const ps = C.posts().filter(p => hit(p.title, p.summary, (p.tags || []).join(' '))).sort((a, b) => (b.pin ? 1 : 0) - (a.pin ? 1 : 0) || (b.date || '').localeCompare(a.date || ''));
     return ps.length ? '<div class="lb-notes">' + ps.map(p => `<a href="#${esc(C.slug(p))}"><time>${esc((p.date || '').slice(2).replace(/-/g, '.'))}</time><span><b>${esc(p.title || '(제목 없음)')}</b>${p.summary ? `<small>${esc(p.summary)}</small>` : ''}</span></a>`).join('') + '</div>' : empty(q ? '맞는 노트가 없어요' : '+ 를 누르면 글쓰기로 가요');
 }
-function list() { const el = root && root.querySelector('.lb-body'); if (el) el.innerHTML = body(); }
+function list() { const el = root && root.querySelector('.lb-body'); if (el) { el.innerHTML = body(); paint(el); } }
 function draw() {
     if (!root || !C.alive()) return;
     const T = [['wafer', '웨이퍼', D.wafers.length], ['note', '노트', C.posts().length], ['tool', '장비', D.tools.length]];
@@ -148,6 +179,7 @@ function onClick(e) {
     const a = b.dataset.a, v = b.dataset.v;
     if (a === 'tab') { tab = v; q = ''; edit = null; try { localStorage.setItem(LS, tab); } catch (er) {} return draw(); }
     if (a === 'open') { open[v] = !open[v]; return list(); }
+    if (a === 'pic') return big(v, +b.dataset.i);
     if (a === 'kind') { kind = v; return list(); }
     if (a === 'grp') { grp = v; return list(); }
     if (a === 'cancel') { edit = null; return list(); }
@@ -169,7 +201,7 @@ function onSubmit(e) {
     if (k === 'wafers') {
         o.no = val('no').replace(/^#/, ''); if (!o.no) return f.elements.no.focus();
         if (D.wafers.some(x => x.id !== o.id && String(x.no) === o.no)) return alert('#' + o.no + ' 은 이미 있어요');
-        o.kind = val('kind'); o.st = val('st'); o.steps = parseSteps(val('steps')); o.memo = val('memo');
+        o.kind = val('kind'); o.st = val('st'); o.steps = parseSteps(val('steps')); o.memo = val('memo'); o.old = val('old'); if (!o.old) delete o.old;
     } else {
         ['name', 'group', 'model', 'maker', 'loc', 'use', 'spec', 'memo', 'url'].forEach(n => { o[n] = val(n); if (!o[n]) delete o[n]; });
         if (!o.name) return f.elements.name.focus();
@@ -197,6 +229,6 @@ export async function mount(page, o) {
     D = d; page.innerHTML = ''; root = document.createElement('div'); page.appendChild(root);
     root.addEventListener('click', onClick); root.addEventListener('submit', onSubmit);
     root.addEventListener('input', e => { if (e.target.classList.contains('lb-q')) { q = e.target.value.trim(); list(); } });
-    root.addEventListener('change', e => { if (e.target.type === 'file' && e.target.files[0]) { bring(e.target.files[0]); e.target.value = ''; } });
+    root.addEventListener('change', e => { if (e.target.dataset.pic) { const f = [...e.target.files]; e.target.value = ''; return addPics(e.target.dataset.pic, f); } if (e.target.type === 'file' && e.target.files[0]) { bring(e.target.files[0]); e.target.value = ''; } });
     wire(); draw();
 }

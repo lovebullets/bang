@@ -61,7 +61,7 @@
 ```
 
 ## lab.json — 클린룸 노트 (lab.js · 목록 모양 `lab`)
-- `{ v:1, memo(기준 조건), wafers:[{ id, no, kind:'cap'|'rs'|'', st:'on'|'done'|'bad'|''(미정), steps:[{ d:'10/6'|'', t }], memo }], tools:[{ id, name, group, model, maker, loc, use, spec, memo(내 메모), url }] }` · 노트 = posts.json 글 그대로
+- `{ v:1, memo(기준 조건), wafers:[{ id, no, kind:'cap'|'rs'|'', st:'on'|'done'|'bad'|''(미정), steps:[{ d:'10/6'|'', t }], memo, old:'#19 → #4'(이전 번호), img:[{ u:'data/images/…', d:'12/24' }](사진) }], tools:[{ id, name, group, model, maker, loc, use, spec, memo(내 메모), url }] }` · 노트 = posts.json 글 그대로
 - 가져오기 파일: `{ memo, wafers(steps 는 글도 됨), tools, posts:[{ date, title, body }] }` → 있는 웨이퍼 번호 · 글은 건너뜀, 장비는 빈 칸만 채움 · 글은 비공개로
 
 ## caveduck/index.json — log (작업 타임라인 · caveduck.js tlBox)

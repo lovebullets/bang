@@ -981,7 +981,7 @@
             await m.mount($('#page'), { board: b, slug: slugOf, number: numberAll, db: function () { return DB; },
                 posts: function () { return visible().filter(function (p) { return p.board === b.id; }); },
                 setDb: function (d, text) { DB = d; Object.keys(text || {}).forEach(function (f) { FRESH[f] = text[f]; }); renderSide(); },
-                view: function () { return labView(b); },
+                view: function () { return labView(b); }, imgUrl: imgUrl, local: function (p, u) { LOCAL[p] = u; },
                 write: function () { TB.w = b.id; location.hash = 'write'; }, alive: function () { return seq === viewSeq; } });
         } catch (e) {
             console.error('[lab]', e);

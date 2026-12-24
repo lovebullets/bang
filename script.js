@@ -355,6 +355,24 @@
         loadThumbs($('#page'));
         renderPaging(r, page, pages);
         markSide(r);
+        if (!SP && page === 1 && /^q=./.test(r)) luvFind(r.slice(2));
+    }
+    /* bunny 찾기에 러브로그 글도 (공개 사본 · 하비에르는 안 섞음) — 블로그를 더 만들면 LUVS 에 한 줄 */
+    var LUVS = [['luvlog', '러브로그']], luvMem = {};
+    function luvFind(q) {
+        var k = q.toLowerCase(), was = location.hash, j = function (u) { return fetch(new URL(u, document.baseURI)).then(function (r) { if (!r.ok) throw 0; return r.json(); }); };
+        LUVS.forEach(function (L) {
+            (luvMem[L[0]] = luvMem[L[0]] || Promise.all([j(L[0] + '/blog.json'), j(L[0] + '/search.json')])).then(function (d) {
+                if (location.hash !== was || !$('#page .searchlist')) return;
+                var hit = d[0].posts.map(function (p) {
+                    var b = d[1][p.id] || '', i = b.toLowerCase().indexOf(k);
+                    if (i < 0 && [p.t, p.s, (p.g || []).join(' '), p.c].join(' ').toLowerCase().indexOf(k) < 0) return '';
+                    return '<a class="luv-hit" href="/' + L[0] + '/#' + esc(p.id) + '"><b>' + esc(p.t) + '</b><small>' + esc(p.c) + ' · ' + esc(p.d) + '</small>' + (i < 0 ? '' : '<span>…' + esc(b.slice(Math.max(0, i - 30), i)) + '<mark>' + esc(b.slice(i, i + k.length)) + '</mark>' + esc(b.slice(i + k.length, i + k.length + 70)) + '…</span>') + '</a>';
+                }).filter(Boolean);
+                if (hit.length && $('#page .not-found')) $('#page .not-found').remove();
+                if (hit.length) $('#page').insertAdjacentHTML('beforeend', '<div class="searchlist luv-list"><h4 class="searchlist-title">' + esc(L[1]) + '</h4><span class="searchlist-count">' + hit.length + ' posts</span></div>' + hit.join(''));
+            }).catch(function () { delete luvMem[L[0]]; });
+        });
     }
     function renderPaging(route, page, pages) {
         var box = $('#pagination');

@@ -273,3 +273,5 @@ div.tr-main { cursor: pointer; }
 .tr-row.open .tr-tx { display: block; -webkit-line-clamp: unset; }
 .tr-row { align-items: flex-start; }
 .tr-row button { margin-top: 10px; }
+/* 찾기: 러브로그 글 */
+.luv-list{margin-top:28px}.luv-hit{display:block;line-height:1.55;padding:11px 4px;border-bottom:1px solid rgba(127,127,127,.18);color:inherit;text-decoration:none}.luv-hit b{font-weight:500}.luv-hit small{margin-left:8px;opacity:.55}.luv-hit span{display:block;margin-top:2px;font-size:.88em;opacity:.7}.luv-hit mark{background:none;color:inherit;font-weight:600;text-decoration:underline;text-underline-offset:3px}

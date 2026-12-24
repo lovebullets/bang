@@ -75,8 +75,25 @@
         if (FRESH[path] != null) return FRESH[path];
         // 데이터 저장소로 옮긴 파일 (data/stores.json 길 · 글 본문 · posts.json) 은 거기서
         var R0 = window.ghdb && window.ghdb.repo && window.ghdb.repo();
-        if (R0 && R0.routedText) { var t = await R0.routedText(path); if (t != null) return t; if (t === null) throw new Error(path + ' 404'); }
-        return new TextDecoder().decode(await loadBytes(path));
+        if (R0 && R0.routedText) { var t = await again(function () { return R0.routedText(path); }); if (t != null) return t; if (t === null) throw new Error(path + ' 404'); }
+        try { return new TextDecoder().decode(await again(function () { return loadBytes(path); })); }
+        catch (e) {   // 사이트에서 못 받으면 저장소에서 바로 (방금 올린 글이라 아직 사이트에 없을 때도)
+            var v = R0 && R0.readText ? await R0.readText(path).catch(function () { return null; }) : null;
+            if (v == null) throw e;
+            return v;
+        }
+    }
+    // 휴대폰에서 연결이 잠깐 끊겨도 바로 포기하지 않게: 0.6초 · 1.8초 뒤 한 번씩 더 (없는 파일 404 는 바로 끝)
+    async function again(fn) {
+        for (var i = 0; ; i++) {
+            try { return await fn(i); }
+            catch (e) { if (i >= 2 || / 404$/.test(e && e.message)) throw e; await new Promise(function (ok) { setTimeout(ok, 600 + 1200 * i); }); }
+        }
+    }
+    // 본문을 못 불러왔을 때: 까닭 한 줄 + 다시 불러오기
+    function failBody(body, e, p, tr) {
+        body.innerHTML = '<div class="post-loading">본문을 불러오지 못했어요.<br><small style="opacity:.6">' + esc(String(e && e.message || e).slice(0, 120)) + '</small><br><button type="button" style="margin-top:14px;padding:4px 14px;border:var(--border-solid);border-radius:var(--round-xl);background:none;color:inherit;font:inherit">다시 불러오기</button></div>';
+        body.querySelector('button').addEventListener('click', function () { renderPost(p.id, tr); });
     }
     // 사진 주소: 저장소 안(data/)이면 잠금 켜졌을 때 풀어서 blob 주소로 (원래 파일 이름·주소가 화면에 안 남음)
     function imgUrl(src) {
@@ -418,7 +435,7 @@
                 (await cave()).init({ ep: p, db: DB, src: p.cave.src || '' });
             } catch (e) {
                 console.error('[ep]', e);
-                if (seq === viewSeq) body.innerHTML = '<div class="post-loading">본문을 불러오지 못했어요.</div>';
+                if (seq === viewSeq) failBody(body, e, p, tr);
             }
             return;
         }
@@ -430,7 +447,7 @@
             else await mountDoc(body, html);
         } catch (e) {
             console.error('[post]', e);
-            if (seq === viewSeq) body.innerHTML = '<div class="post-loading">본문을 불러오지 못했어요.</div>';
+            if (seq === viewSeq) failBody(body, e, p, tr);
         }
     }
 
@@ -440,9 +457,11 @@
     // 글 화면 = 케덕 백업 틀 안에 본문 (떠 있는 ✎ · 꾸미기 · 고치기 · 드래그 형광펜 — caveduck.js 하나만 고치면 다 같이)
     async function caveFragment() {
         if (caveFrag == null) {
-            var r = await fetch(ENG + 'caveduck/index.html?v=' + CAVE_V);
-            if (!r.ok) throw new Error('caveduck/index.html ' + r.status);
-            caveFrag = await r.text();
+            caveFrag = await again(async function () {
+                var r = await fetch(ENG + 'caveduck/index.html?v=' + CAVE_V);
+                if (!r.ok) throw new Error('caveduck/index.html ' + r.status);
+                return r.text();
+            });
         }
         return caveFrag;
     }
@@ -1030,7 +1049,10 @@
             return cave();
         }).then(function (m) { if (m.forget) m.forget(); route(); setTimeout(function () { window.scrollTo(0, y); }, 60); tbSync(); }).catch(function (er) { console.warn('[undo]', er); });
     });
-    function cave() { return import(ENG + 'caveduck/caveduck.js?v=' + CAVE_V); }
+    var CAVEP = null;   // 한 번 받으면 그대로 · 못 받았으면 다시 (사파리는 실패한 주소를 기억해서 주소를 조금 바꿔 부름)
+    function cave() {
+        return CAVEP || (CAVEP = again(function (i) { return import(ENG + 'caveduck/caveduck.js?v=' + CAVE_V + (i ? '&r=' + Date.now() : '')); }).catch(function (e) { CAVEP = null; throw e; }));
+    }
     // 공개글 공유 (공통 엔진 share.js · 공개 화면 share-view.js): 글 화면 보기 설정 옆 버튼
     //   bang → 뱅.love/#카테고리/고유번호 · 다른 사이트(white) → 그 사이트 s/#카테고리/고유번호 (BANG_SITE.share.path 로 바꿈)
     var SHARE_V = 3, SHARE = null;

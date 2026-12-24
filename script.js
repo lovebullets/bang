@@ -1053,6 +1053,8 @@
     function route() {
         var o = parseHash();
         appIdentity(o.route);
+        var lp = postRoute(o.route), lb = DB.boards.find(function (b) { return b.id === (lp ? lp.board : o.route.split('/')[0]); });
+        document.documentElement.classList.toggle('lab-on', !!lb && lb.style === 'lab');   // 클린룸 노트 색 (lab.css)
         if (window.bangWrite && window.bangWrite.isOpen() && !/^(write$|edit=)/.test(o.route)) window.bangWrite.shut();
         document.body.classList.remove('sb-open');
         $('#sb--1').classList.remove('active');

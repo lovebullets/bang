@@ -440,11 +440,12 @@
             return;
         }
         if (!p.file) { body.innerHTML = '<div class="post-loading">본문 파일이 없어요.</div>'; return; }
+        NEWER = null;
         try {
+            if (/\.txt$/.test(p.file)) { await openText(body, p, seq); return; }
             var html = await loadText(p.file);
             if (seq !== viewSeq) return;
-            if (/\.txt$/.test(p.file)) await mountText(body, html, p);
-            else await mountDoc(body, html);
+            await mountDoc(body, html);
         } catch (e) {
             console.error('[post]', e);
             if (seq === viewSeq) failBody(body, e, p, tr);
@@ -470,15 +471,39 @@
     function isLab(p) { return boardOf(p.board).style === 'lab'; }
     function vkOf(p) { return isLab(p) ? 'lab-' + modeNow() : modeNow() === 'b' ? 'b' : ''; }
     async function labView(b) { var m = await cave(); return m.noteView('lab-' + modeNow(), b.name, SP && SP.mode ? modeNow().toUpperCase() : ''); }
+    function peek() { return import(ENG + 'peek.js?v=1'); }   // 한 번 본 글 · 색인을 이 기기에 잠가 둠 (빠른 첫 화면)
+    function peekGet(k) { return peek().then(function (m) { return m.get(k); }).catch(function () { return null; }); }
+    function peekPut(k, t) { return peek().then(function (m) { return m.put(k, t); }).catch(function () {}); }
+    var NEWER = null;   // 지난번 글을 먼저 보여 주고 최신을 확인하는 중 (그동안 고치기는 기다림)
+    async function openText(body, p, seq) {
+        cave().catch(function () {}); caveFragment().catch(function () {});   // 그리는 코드는 본문과 같이 받기
+        if (FRESH[p.file] != null) return mountText(body, FRESH[p.file], p);
+        var net = loadText(p.file), live = function () { return seq === viewSeq; }; net.catch(function () {});
+        var old = await Promise.race([net.then(function () { return null; }, function () { return null; }), peekGet('t:' + p.file)]);
+        if (!live()) return;
+        if (old == null) { old = await net; if (!live()) return; peekPut('t:' + p.file, old); return mountText(body, old, p); }
+        var first = mountText(body, old, p), mine = NEWER = net.then(async function (t) {
+            await first.catch(function () {});
+            peekPut('t:' + p.file, t);
+            if (!live() || t === old || FRESH[p.file] != null) return t;
+            var y = window.scrollY; await mountText(body, t, p); if (live()) window.scrollTo(0, y);
+            return t;
+        });
+        mine.catch(function (e) { console.warn('[post] 최신 확인', e); });
+        mine.then(function () { if (NEWER === mine) NEWER = null; }, function () {});   // 못 받았으면 그대로 둠 → 옛 글 위에 고치지 못하게
+        return first;
+    }
     async function mountText(box, text, p) {
         var m = await cave(), frag = await caveFragment();
         await m.postMount(box, frag, text, Object.assign({}, p, { chars: charsOf(p), note: isLab(p), vk: vkOf(p) }), { me: SITE.me || [] }, {
             after: afterPaint,
             view: function () { postView(p); },
             info: function () { location.hash = 'edit=' + p.id; },
-            fresh: function (val) { FRESH[p.file] = val; },   // 저장 전에도 다시 열면 고친 글로
+            wait: function () { return NEWER; },   // 고치기 전에: 최신 확인이 끝날 때까지
+            fresh: function (val) { FRESH[p.file] = val; peekPut('t:' + p.file, val); },   // 저장 전에도 다시 열면 고친 글로
             save: async function (val) {
                 var repo = needRepo(); if (!repo) throw new Error('글쓰기를 켜 주세요');
+                if (NEWER && await NEWER !== text) throw new Error('그 사이 글이 바뀌어 있어서 저장하지 않았어요 · 새 글에서 다시 해 주세요');   // 지난번 글 위에 덮어쓰지 않게
                 var t = {}; t[p.file] = val;
                 await repo.commit('글: 꾸미기', {}, {}, null, t);
                 FRESH[p.file] = val;
@@ -512,11 +537,22 @@
             if (Object.keys(diff).length) p.view = diff; else delete p.view;   // 다시 열 때 방금 저장한 설정으로
         });
     }
+    // 화면 가까이 온 것만 (위아래 1200px) · 사진 많은 글이 한꺼번에 다 받지 않게
+    var NEAR = null;
+    function near(el, fn) {
+        if (!window.IntersectionObserver) return fn();
+        if (!NEAR) {
+            var cb = function (es) { es.forEach(function (e) { if (!e.isIntersecting) return; NEAR.unobserve(e.target); var f = e.target._near; e.target._near = null; if (f) f(); }); };
+            try { NEAR = new IntersectionObserver(cb, { root: document, rootMargin: '1200px 0px' }); } catch (e) { NEAR = new IntersectionObserver(cb, { rootMargin: '1200px 0px' }); }
+        }
+        el._near = fn; NEAR.observe(el);
+    }
     function fillMedia(root) {
         $$('img[src^="data/images/"]', root).forEach(function (im) { imgUrl(im.getAttribute('src')).then(function (u) { if (u) im.src = u; }); });
         $$('img[data-src]', root).forEach(function (im) {
             im.referrerPolicy = 'no-referrer'; im.loading = 'lazy';
-            imgUrl(im.getAttribute('data-src')).then(function (u) { if (u) im.src = u; });
+            if (im.getAttribute('src')) return;
+            near(im, function () { imgUrl(im.getAttribute('data-src')).then(function (u) { if (u) im.src = u; }); });
         });
         $$('[data-bg]', root).forEach(function (el) {
             imgUrl(el.getAttribute('data-bg')).then(function (u) { if (u) el.style.backgroundImage = 'url("' + u + '")'; });
@@ -1000,7 +1036,7 @@
             await m.mount($('#page'), { board: b, slug: slugOf, number: numberAll, db: function () { return DB; },
                 posts: function () { return visible().filter(function (p) { return p.board === b.id; }); },
                 setDb: function (d, text) { DB = d; Object.keys(text || {}).forEach(function (f) { FRESH[f] = text[f]; }); renderSide(); },
-                view: function () { return labView(b); }, imgUrl: imgUrl, text: loadText, local: function (p, u) { LOCAL[p] = u; },
+                view: function () { return labView(b); }, imgUrl: imgUrl, text: function (f) { return loadText(f).then(function (t) { peekPut('t:' + f, t); return t; }); }, local: function (p, u) { LOCAL[p] = u; },
                 write: function () { TB.w = b.id; location.hash = 'write'; }, alive: function () { return seq === viewSeq; } });
         } catch (e) {
             console.error('[lab]', e);
@@ -1028,7 +1064,7 @@
 
     /* ---------------- 길 찾기 ---------------- */
     /* ---------------- 케덕 백업 (white category/caveduck 복사본 · caveduck/) ---------------- */
-    var CAVE_V = 54, caveFrag = null, CIDX = null;
+    var CAVE_V = 55, caveFrag = null, CIDX = null;
     function loadCidx() {
         if (!window.ghdb) return;
         window.ghdb.repo().readJSON('data/caveduck/index.json', { rooms: {} }).then(function (x) { CIDX = x || { rooms: {} }; renderSide(); markSide(parseHash().route); }).catch(function () {});
@@ -1257,9 +1293,7 @@
         window.addEventListener('bang-hist', function () { tbBtns(); setTimeout(tbSync, 50); });
     }
 
-    async function start() {
-        wire();
-        if (window.vault) await window.vault.ready;
+    async function readDb() {
         var got = null;
         if (!SP && window.ghdb && window.ghdb.hasToken()) try { got = await window.ghdb.repo().readJSON('data/posts.json', null); } catch (e) { console.warn('[posts]', e); }   // 토큰 있는 기기: 방금 저장한 것도 바로 (사이트 배포본은 1~2분 늦음)
         if (!got) try { got = SP && window.ghdb && window.ghdb.hasToken() ? await window.ghdb.repo().readJSON('data/posts.json', { boards: [], posts: [] }) : JSON.parse(await loadText('data/posts.json')); }   // 다른 사이트 안: 화면을 새로 열 때마다라 저장소에서 바로 (사이트 반영 기다림 없이)
@@ -1267,13 +1301,37 @@
             if (/ 404$/.test(e.message || '')) got = { boards: [], posts: [] };   // 처음 (white 처럼 아직 글이 없는 사이트)
             else console.error('[posts]', e);
         }
+        if (got) peekPut('db', JSON.stringify(got));
+        return got;
+    }
+    async function start() {
+        wire();
+        var direct = /\//.test(location.hash) || /^#p=/.test(location.hash);   // 글로 바로 들어옴
+        if (SP && SP.embed || direct) { cave().catch(function () {}); caveFragment().catch(function () {}); peek().catch(function () {}); }
+        if (window.vault) await window.vault.ready;
+        if (direct) cave().then(function (m) { m.warm(); }).catch(function () {});   // 보기 설정 · 형광펜 색인도 미리
+        var net = readDb(), early = null;
+        if (direct) {   // 글로 바로: 지난번 목록으로 먼저 열고 새 목록은 뒤에서
+            var od = await Promise.race([net.then(function () { return null; }, function () { return null; }), peekGet('db')]);
+            try { od = od && JSON.parse(od); } catch (e) { od = null; }
+            if (od && od.posts && od.boards) { DB = od; if (postRoute(parseHash().route)) { renderSide(); early = Promise.resolve(route()); tbSync(); } }
+        }
+        var got = await net;
+        if (!got && early) { console.warn('[posts] 새 목록을 못 받아서 지난번 것으로'); return; }
         if (!got) { $('#page').innerHTML = '<div class="not-found element"><div class="not-found-text">글 목록을 불러오지 못했어요.</div></div>'; return; }
+        if (early && DB !== od) got = DB;   // 그 사이 저장함 → 저장한 것이 최신
+        var was = DB, ep = early && postRoute(parseHash().route), wr = early && /^(write$|edit=)/.test(parseHash().route);
         DB = got; DB.boards = DB.boards || []; DB.posts = DB.posts || [];
         renderSide();
-        route();
-        loadTrash();
+        // 먼저 연 글: 그 카테고리 목록이 그대로면(또는 고치는 중이면) 다시 안 그림
+        var part = function (d) { return JSON.stringify([d.boards.filter(function (b) { return b.id === ep.board; }), d.posts.filter(function (q) { return q.board === ep.board; })]); };
+        var done = wr || ep && (part(was) === part(DB) || document.querySelector('.cv-editing, .cv-styling')) ? early : Promise.resolve(route());
         tbSync();
-        loadCidx();
+        // 안 급한 것 (휴지통 · 갤러리 장수 · 번호 · 공유 맞춤)은 글이 뜬 뒤에 · 늦어도 6초
+        var rt0 = parseHash().route; if (rt0 === 'trash' || /^trash=/.test(rt0) || rt0 === 'cats' || !postRoute(rt0)) done = null;
+        await Promise.race([done, new Promise(function (ok) { setTimeout(ok, 6000); })]).catch(function () {});
+        loadTrash();
+        if (!(SP && SP.embed)) loadCidx();   // 사이드바 것 (다른 사이트 안에선 사이드바가 없음)
         loadGidx();
         numberPosts();
         shareMod().catch(function (e) { console.warn('[share]', e); });   // 공유 사본 맞춤 (bang · white)

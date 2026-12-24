@@ -262,10 +262,10 @@
         }
         return this._sp;
     };
-    R.routed = async function (path) {
+    R.routed = async function (path, lazy) {   // lazy: 목록이 10분 안 것이면 새로 받는 건 뒤에서 (글 읽기 · 저장은 늘 새 목록으로)
         if (path === STORES || this.c.noStore) return null;
         var s = await this.store();
-        if (s) await s.fresh();
+        if (s) { if (lazy && s.S && Date.now() - s.at < 6e5) s.fresh(); else await s.fresh(); }
         var rt = s && s.enabled && s.route(path);
         return rt ? { s: s, kind: rt.kind, file: rt.file, split: rt.split || null } : null;
     };
@@ -277,7 +277,7 @@
     };
     // 글자 파일 (글 본문 등): 옮긴 경로면 데이터 저장소 것 · 거기 없으면 옛 자리 · 옮긴 경로가 아니면 undefined (부른 쪽이 원래대로)
     R.routedText = async function (path) {
-        var rt = await this.routed(path);
+        var rt = await this.routed(path, true);
         if (!rt) return undefined;
         var t = await rt.s.repo(rt.kind, rt.s.where(rt.kind, rt.file)).readText(rt.file);
         return t == null ? this.readText(path) : t;

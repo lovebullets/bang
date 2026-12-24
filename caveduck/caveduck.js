@@ -909,7 +909,7 @@ async function cleanDups() {
 async function renderPost() {
     root.querySelector('#cv-back').hidden = true; root.querySelector('.cv-top').hidden = true;
     root.querySelector('#cv-fab').hidden = false;
-    if (!st.idx) st.idx = await (await R()).readJSON(IDX, { rooms: {} }).catch(() => ({ rooms: {} }));
+    if (!st.idx) await postIdx();
     if (!POST || !st.data) return;   // 글에서 나가는 중 (goBack 이 st.data 를 비움)
     const t = st.data.turns[0];
     await postRender(main, POST.text, POST.post, POST.opt, marksFor(t, 'a', POST.text));
@@ -2508,6 +2508,14 @@ function rawOf(el) {
 }
 let NE = null;   // 노트 글 고치는 중 (note-edit.js)
 const noteRaw = t => /^(\+\+\+(\s|$)|♪|<!--|\{\{|\[[^:\]\n]{1,20}[:：])/.test(t) || ROLE.test(t) || isNarr(t) || !!imParse(t, null);
+// 지난번 글을 먼저 보여 준 상태면 최신 글을 받은 다음에 고치기 시작 (옛 글로 덮어쓰지 않게)
+function waitNew(go) {
+    const w = POST && POST.hooks.wait && POST.hooks.wait(); if (!w) return false;
+    note('최신 글을 확인하는 중…');
+    const id = POST.post.id;
+    w.then(() => { note(''); if (POST && POST.post.id === id && !st.editing && !st.styling) setTimeout(go, 0); }, () => note('최신 글을 못 받았어요 · 연결을 확인하고 새로고침해 주세요'));
+    return true;
+}
 export function editNow() { if (POST && root && root.isConnected && !st.editing && !st.styling) startEdit(); }   // 글 머리 ✎ (script.js)
 function editable(el) {
     const raw = rawOf(el);
@@ -2518,6 +2526,7 @@ function editable(el) {
     el.spellcheck = false;
 }
 function startEdit() {
+    if (waitNew(startEdit)) return;
     findClear();
     if (st.msel) { st.msel = null; markSel(); }
     const xs = [...root.querySelectorAll('.cv-day[open] .cv-t .cv-x')];
@@ -2723,6 +2732,7 @@ const xEl = key => { const [tid, part] = key.split('|'); return root.querySelect
 function origOf(key) { const [tid, part] = key.split('|'); const t = st.data.turns.find(x => String(x.id) === tid); return t ? (view(t)[part] || '') : ''; }
 const rawKey = key => st.dirty && st.dirty.has(key) ? st.dirty.get(key) : origOf(key);
 function startStyle() {
+    if (waitNew(startStyle)) return;
     findClear();
     if (st.msel) { st.msel = null; markSel(); }
     if (!root.querySelector('.cv-day[open] .cv-t .cv-x')) return note('꾸밀 글이 없어요 · 날짜를 펼쳐 주세요');
@@ -2849,8 +2859,37 @@ const PM_ME = ['민정', '김민정', '유이', '나'];
 const IMG_MD = /^!\[([^\]]*)\]\(([^)\s]+)\)$/;
 const figHtml = (u, cap, pb, ls) => `<figure class="tx-fig${pb || ''}" data-l="${ls}">${/^(https?:\/\/|data\/images\/)/.test(u) ? `<img data-src="${esc(u)}" alt="">` : ''}${cap ? `<figcaption>${esc(cap)}</figcaption>` : ''}</figure>`;
 let viewLoaded = null;
+// 색인(보기 설정 · 형광펜 …) 받기: 여기저기서 동시에 불러도 한 번만 (받은 뒤 5초 같이 씀 · 저장하면 비움)
+let IDXP = null;
+const PEEKM = () => import(new URL('../peek.js?v=1', import.meta.url).href);
+function idxNet() {
+    if (IDXP) return IDXP;
+    const p = IDXP = LR().then(r => r.readJSON(LIDX, { rooms: {} })), off = () => { if (IDXP === p) IDXP = null; };
+    p.then(x => { setTimeout(off, 5000); PEEKM().then(m => m.put('idx:' + LIDX, JSON.stringify(x))).catch(() => {}); }, off);
+    return p;
+}
+window.addEventListener('ghdb-commit', () => { IDXP = null; });
+// 글 화면: 지난번 색인으로 바로 그리고, 새 색인이 다르면(보기 설정 · 이 글 형광펜) 그때 다시 그림
+const idxSig = x => JSON.stringify([x && x.view, x && x.viewM, ((x && x.hl) || []).filter(h => POST && h.room === 'p:' + POST.post.id)]);
+async function postIdx() {
+    if (st.idx) return;
+    const net = idxNet(); net.catch(() => {});
+    const t = await Promise.race([net.then(() => null, () => null), PEEKM().then(m => m.get('idx:' + LIDX)).catch(() => null)]);
+    if (st.idx) return;
+    let q = null; try { q = t && JSON.parse(t); } catch (e) {}
+    if (!q || !q.rooms) { const n = await net.catch(() => ({ rooms: {} })); if (!st.idx) st.idx = n; return; }
+    const setV = x => { if (x.view) { if (POST) POST.keep = x.view; else VIEW = x.view; } };
+    st.idx = q; if (q.view) { VIEW = q.view; if (POST) POST.keep = q.view; } viewLoaded = Promise.resolve();
+    net.then(async n => {
+        if (st.idx !== q && st.idx !== n) return;   // 그 사이 저장함 → 저장한 것이 최신
+        const same = idxSig(q) === idxSig(n); st.idx = n; setV(n);
+        if (same || !POST || !root || !root.isConnected || st.editing || st.styling || LOCALV || document.querySelector('.cv-vw') || !getSelection().isCollapsed) return;
+        const y = window.scrollY; await renderPost(); window.scrollTo(0, y);
+    }).catch(() => {});
+}
+export function warm() { idxNet().catch(() => {}); }   // 글로 바로 들어올 때 미리 받기 (script.js start)
 function loadView() {
-    if (!viewLoaded) viewLoaded = (async () => { try { const idx = await (await LR()).readJSON(LIDX, { rooms: {} }); if (SRC) LV = idx; else if (!st.idx) st.idx = idx; if (idx && idx.view) { VIEW = idx.view; if (POST) POST.keep = idx.view; } } catch (e) {} })();   // 글로 바로 들어와도 메뉴 보기 설정이 기본 (예전엔 이 기기에 남은 것만 씀)
+    if (!viewLoaded) viewLoaded = (async () => { try { const idx = await idxNet(); if (SRC) LV = idx; else if (!st.idx) st.idx = idx; if (idx && idx.view) { VIEW = idx.view; if (POST) POST.keep = idx.view; } } catch (e) {} })();   // 글로 바로 들어와도 메뉴 보기 설정이 기본 (예전엔 이 기기에 남은 것만 씀)
     return viewLoaded;
 }
 /* 보기 설정 자리 (색인 index.json): A = view (예전 그대로) · B = viewM.b (아직 없으면 A 것) · 클린룸 노트 = viewM['lab-a'] · viewM['lab-b'] (카테고리 전체 · 모드마다 · 없으면 노트 기본 NDEF)
@@ -3425,7 +3464,7 @@ function setSrc(w) {
 /* 다른 사이트(white) 글 카테고리의 떠 있는 툴바 (Log 툴바처럼): 형광펜 모음 · 되돌리기 · 다시 — script.js tb* */
 export async function tbHls() {
     if (SRC) return [];
-    if (!st.idx) st.idx = await (await LR()).readJSON(LIDX, { rooms: {} }).catch(() => ({ rooms: {} }));
+    if (!st.idx) { const x = await idxNet().catch(() => ({ rooms: {} })); if (!st.idx || !SRC) st.idx = st.idx || x; }
     return (st.idx && st.idx.hl) || [];
 }
 export async function tbHlAct(a, id) {
@@ -3442,7 +3481,7 @@ export const tbStep = dir => popHist(dir);
 export const tbHist = () => [POPH.back.length, POPH.fwd.length];
 export async function postMount(box, frag, text, post, opt, hooks) {
     box.innerHTML = frag;
-    init({ post: { text, post, opt, hooks } });
+    return init({ post: { text, post, opt, hooks } });
 }
 export function init(opt) {
     if (POST) { VIEW = POST.keep; PM = null; POST = null; Object.assign(st, { room: null, data: null, sdMap: null, open: null, onlyM: null, openFor: null }); }
@@ -3682,5 +3721,5 @@ export function init(opt) {
         }
     });
     if (JUMP && !ONLY && !MODE && !POST && !!JUMP.src === !!SRC) { const j = JUMP; JUMP = null; openTurn(j.room, j.tid); }
-    else render();
+    else return render();
 }

@@ -82,7 +82,8 @@
 .lb-empty { padding: 46px 0; text-align: center; color: var(--color-font-sub); }
 
 /* 노트 글 본문: 굵은 소제목 밑에 줄이 바로 붙고, 빈 줄마다 한 칸 띄움 (.pb = 앞에 빈 줄) · 값은 전부 보기 설정(--cv-*)이 먼저 · 보기 설정 미리보기도 같은 규칙 */
-:root.lab-on .cv.cv-post .cv-x { max-width: 600px; margin: 0 auto; font-size: var(--cv-fs, 14px); line-height: var(--cv-lh, 1.6); letter-spacing: var(--cv-ls, -.02em); color: var(--cv-nc, inherit); word-break: normal; overflow-wrap: break-word; }
+:root.lab-on .cv.cv-post .cv-x { box-sizing: border-box; max-width: calc(600px + 2 * var(--cv-sx, 12px)); margin: 0 auto; padding-left: var(--cv-sx, 12px); padding-right: var(--cv-sx, 12px); font-size: var(--cv-fs, 14px); line-height: var(--cv-lh, 1.6); letter-spacing: var(--cv-ls, -.02em); color: var(--cv-nc, inherit); word-break: normal; overflow-wrap: break-word; }
+@media (max-width: 760px) { :root.lab-on .article:has(.cv-post) > .article-header { padding-left: var(--cv-sx, 12px); padding-right: var(--cv-sx, 12px); } }
 :root.lab-on .cv.cv-post .cv-x > * + * { margin-top: var(--cv-gn, 0); }
 :root.lab-on .cv.cv-post .cv-x > * + .pb { margin-top: var(--cv-gp, 1.05em); }
 :root.lab-on .cv.cv-post .cv-x .r { white-space: pre-wrap; }

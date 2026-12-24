@@ -2855,7 +2855,7 @@ function loadView() {
 }
 /* 보기 설정 자리 (색인 index.json): A = view (예전 그대로) · B = viewM.b (아직 없으면 A 것) · 클린룸 노트 = viewM['lab-a'] · viewM['lab-b'] (카테고리 전체 · 모드마다 · 없으면 노트 기본 NDEF)
    올린 프사 목록(imgs)은 view 것 하나로 같이 */
-const NDEF = { fs: 14, lh: 1.6, ls: -.02, gn: 0, gp: 1.05, ds: 'plain', ff: 'sans', ta: 'left' };
+const NDEF = { fs: 14, lh: 1.6, ls: -.02, gn: 0, gp: 1.05, sx: 12, ds: 'plain', ff: 'sans', ta: 'left' };
 const isLabK = k => /^lab-/.test(k || '');
 const vRead = (idx, k) => { const o = idx || {}; if (!k) return o.view; const v = Object.assign({}, (o.viewM && o.viewM[k]) || (isLabK(k) ? {} : o.view) || {}); if (o.view && o.view.imgs) v.imgs = o.view.imgs; return v; };
 const vWrite = (cur, k, v) => { if (!k) { cur.view = v; return cur; } const x = JSON.parse(JSON.stringify(v)), im = x.imgs; delete x.imgs; cur.viewM = Object.assign({}, cur.viewM || {}, { [k]: x }); if (im) cur.view = Object.assign({}, cur.view || {}, { imgs: im }); return cur; };
@@ -2939,6 +2939,7 @@ function applyView(el) {
     set('--cv-fs', VIEW.fs != null ? VIEW.fs + 'px' : null); set('--cv-lh', VIEW.lh != null ? String(VIEW.lh) : null);
     set('--cv-ls', VIEW.ls ? VIEW.ls + 'em' : null); ['g1', 'gn', 'gd', 'gp', 'g2', 'gm'].forEach(k => set('--cv-' + k, VIEW[k] != null ? VIEW[k] + 'em' : null)); el.classList.toggle('cv-vgp', VIEW.gp != null);
     set('--cv-bw', VIEW.bw != null ? VIEW.bw + '%' : null); ['sg', 'ig', 'mg'].forEach(k => set('--cv-' + k, VIEW[k] != null ? VIEW[k] + 'px' : null));   // 말풍선 너비 · 상태창/마크다운 위아래 여백
+    set('--cv-sx', VIEW.sx != null ? VIEW.sx + 'px' : null); const art = el === root && el.closest('.article'); if (art) art.style.setProperty('--cv-sx', vOf('sx') != null ? vOf('sx') + 'px' : '0px');   // 노트 양옆 여백 (제목 줄도 같이)
     set('--cv-nc', VIEW.nc || null); set('--cv-imc', VIEW.imc || null); set('--cv-imt', VIEW.imc ? inkOn(VIEW.imc) : null);
     ['m', 'p'].forEach(w => { const c = chOf(w); set(`--cv-${w}-nc`, c.nc); set(`--cv-${w}-bt`, c.bt); set(`--cv-${w}-bb`, c.bb); });
     ['plain', 'color', 'b1', 'b2'].forEach(d => el.classList.toggle('cv-vd-' + d, vOf('ds') === d));
@@ -2978,7 +2979,7 @@ function viewSheet(o = {}) {
     document.querySelectorAll('.cv-vw').forEach(x => x.remove());
     let before = JSON.stringify(VIEW);
     const w = document.createElement('div'); w.className = 'cv-vw' + (isDark() ? ' dark' : '') + (o.page ? ' page' : '');
-    const num = (k, v) => { const sp = { fs: .5, lh: .05, ls: .01, bw: 1, sg: 1, ig: 1, mg: 1 }[k] || .05; return (+v).toFixed(sp < 1 ? (sp < .1 ? 2 : 1) : 0) + (k === 'bw' ? '%' : /^(fs|sg|ig|mg)$/.test(k) ? 'px' : k === 'lh' ? '' : 'em'); };
+    const num = (k, v) => { const sp = { fs: .5, lh: .05, ls: .01, bw: 1, sg: 1, ig: 1, mg: 1, sx: 1 }[k] || .05; return (+v).toFixed(sp < 1 ? (sp < .1 ? 2 : 1) : 0) + (k === 'bw' ? '%' : /^(fs|sg|ig|mg|sx)$/.test(k) ? 'px' : k === 'lh' ? '' : 'em'); };
     const rng = (k, lbl, min, max, step) => `<label class="cv-vr"><span>${lbl}</span><input type="range" data-k="${k}" min="${min}" max="${max}" step="${step}" value="${vOf(k)}"><em data-o="${k}">${num(k, vOf(k))}</em></label>`;
     const seg = (k, lbl, opts) => `<div class="cv-vr"><span>${lbl}</span><div class="cv-vseg">${opts.map(([v, t]) => `<button type="button" data-k="${k}" data-v="${v}"${String(vOf(k)) === String(v) ? ' class="on"' : ''}>${t}</button>`).join('')}</div></div>`;
     const sw = (k, lbl, list) => `<div class="cv-vr"><span>${lbl}</span><div class="cv-vsw"><button type="button" class="cv-csw none${!VIEW[k] ? ' on' : ''}" data-k="${k}" data-v="" aria-label="기본"></button>${list.map(c => `<button type="button" class="cv-csw${String(VIEW[k] || '').toLowerCase() === c.toLowerCase() ? ' on' : ''}" data-k="${k}" data-v="${c}" style="background:${c}"></button>`).join('')}<label class="cv-csw add"><input type="color" data-k="${k}" value="${/^#[0-9a-f]{6}$/i.test(VIEW[k] || '') ? VIEW[k] : '#6b6b70'}"></label></div></div>`;
@@ -3001,6 +3002,7 @@ function viewSheet(o = {}) {
                 ${rng('ls', '자간', -0.08, 0.12, 0.01)}
                 ${rng('gn', '줄 사이', 0, 1.5, 0.05)}
                 ${rng('gp', '문단 사이', 0, 3, 0.05)}
+                ${rng('sx', '양옆 여백', 0, 36, 1)}
                 <p class="cv-hint" style="margin:2px 2px 0;font-size:10.5px">제목은 글자 크기를 따라 같이 커져요 · 문단 사이 = 빈 줄이 있던 곳</p>` : `
                 <h4>대사</h4>
                 ${seg('ds', '모양', [['bold', '굵게'], ['plain', '보통'], ['color', '소설 색'], ['b1', '말풍선1'], ['b2', '말풍선2']])}

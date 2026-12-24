@@ -784,7 +784,7 @@
                             });
                         });
                         var used = {}; db.posts.forEach(function (p) { used[p.board] = 1; });
-                        var keep = (db.boards || []).filter(function (b) { return (used[b.id] || (SP && SP.other && SP.other(b.id))) && !B.some(function (x) { return x.id === b.id; }); });   // 다른 기기에서 그사이 글이 생긴 카테고리는 남김
+                        var keep = (db.boards || []).filter(function (b) { return (used[b.id] || (SP && SP.other && SP.other(b.id))) && !B.some(function (x) { return x && x.id === b.id; }); });   // (B 의 null = 고정 페이지 줄) 다른 기기에서 그사이 글이 생긴 카테고리는 남김
                         db.boards = B.filter(Boolean).concat(keep);
                         return db;
                     } } }, null, {});

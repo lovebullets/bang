@@ -1,0 +1,1320 @@
+/* ===🤍K카테고리 === */
+/* ==========================================
+   K — SELECTED LOG / HUD FRAME (final v2)
+   각진 직사각 카드 · 헤더(제목+태그) 사진 위 · 공백/잘림 수정
+========================================== */
+
+@keyframes kHudEnter {
+  from { opacity: 0; translate: 0 18px; }
+  to   { opacity: 1; translate: 0 0; }
+}
+@keyframes kHudScan {
+  0%   { opacity: 0; transform: translateY(-10px); }
+  15%  { opacity: .8; }
+  80%  { opacity: .45; }
+  100% { opacity: 0; transform: translateY(180px); }
+}
+@keyframes kHudRead {
+  from { opacity: 0; transform: translateX(-8px); }
+  to   { opacity: 1; transform: translateX(0); }
+}
+
+/* === 목록 / 조절판 === */
+.pf-list[data-cat="K"] {
+  --k-gold: #c7a641;
+  --k-edge: #8b805d;
+  --k-paper: #ebe7dc;
+  --k-black: #0b0c0b;
+  --k-height: 155px;  /* 카드(사진) 높이 */
+  --k-head: 36px;     /* 사진 위 헤더(제목+태그) 높이 */
+
+  counter-reset: klog;
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) !important;
+  grid-auto-flow: row !important;
+  grid-auto-columns: auto !important;
+  align-items: stretch !important;
+  gap: 14px !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  max-width: 100% !important;
+  margin: 0 !important;
+  padding: 8px 0 14px !important;
+  box-sizing: border-box !important;
+  overflow: visible !important;
+}
+
+/* === 카드 틀 (직사각형, 헤더만큼 위 여백) === */
+.pf-list[data-cat="K"] .pf-it {
+  --k-delay: 0s;
+
+  counter-increment: klog;
+  position: relative !important;
+  isolation: isolate;
+  display: block !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  max-width: 100% !important;
+  height: var(--k-height) !important;
+  min-height: 0 !important;
+  margin: var(--k-head) 0 0 !important;
+  padding: 0 !important;
+  box-sizing: border-box !important;
+  background: var(--k-edge) !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  color: var(--ink) !important;
+  text-decoration: none !important;
+  overflow: visible !important;
+
+  animation: kHudEnter .65s cubic-bezier(.22, 1, .36, 1) var(--k-delay) backwards !important;
+  transition: transform .35s cubic-bezier(.22, 1, .36, 1), background-color .3s ease !important;
+}
+
+.pf-list[data-cat="K"] .pf-it:nth-child(6n+2) { --k-delay: .07s; }
+.pf-list[data-cat="K"] .pf-it:nth-child(6n+3) { --k-delay: .14s; }
+.pf-list[data-cat="K"] .pf-it:nth-child(6n+4) { --k-delay: .21s; }
+.pf-list[data-cat="K"] .pf-it:nth-child(6n+5) { --k-delay: .28s; }
+.pf-list[data-cat="K"] .pf-it:nth-child(6n+6) { --k-delay: .35s; }
+
+/* 안쪽 얇은 프레임 (직사각형, 4변 모두) */
+.pf-list[data-cat="K"] .pf-it::before {
+  content: "" !important;
+  position: absolute !important;
+  inset: 5px !important;
+  z-index: 4 !important;
+  border: 1px solid rgba(199, 166, 65, .24) !important;
+  background: none !important;
+  pointer-events: none !important;
+}
+
+/* 하단 계기 라인: 가는 선 + 사선 눈금 */
+.pf-list[data-cat="K"] .pf-it::after {
+  content: "" !important;
+  position: absolute !important;
+  left: 14px !important;
+  right: 22px !important;
+  bottom: 8px !important;
+  height: 4px !important;
+  z-index: 5 !important;
+  pointer-events: none !important;
+  background:
+    repeating-linear-gradient(
+      125deg,
+      var(--k-paper) 0 3px,
+      transparent 3px 7px
+    ) right center / 64px 4px no-repeat,
+    linear-gradient(
+      var(--k-edge), var(--k-edge)
+    ) left center / calc(100% - 76px) 1px no-repeat !important;
+  opacity: .65;
+  transition: background-position .6s ease, opacity .3s ease !important;
+}
+
+/* === 사진 === */
+.pf-list[data-cat="K"] .pf-th {
+  position: absolute !important;
+  inset: 1px !important;
+  z-index: 1 !important;
+  display: block !important;
+  width: auto !important;
+  height: auto !important;
+  min-height: 0 !important;
+  aspect-ratio: auto !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  box-sizing: border-box !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: var(--k-black) !important;
+  overflow: hidden !important;
+}
+
+.pf-list[data-cat="K"] .pf-th img.pf-img {
+  position: absolute !important;
+  inset: 0 !important;
+  display: block !important;
+  width: 100% !important;
+  height: 100% !important;
+  max-width: 100% !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  object-fit: cover !important;
+  object-position: center !important;
+  filter: saturate(.75) brightness(.85) !important;
+  transition: transform .8s cubic-bezier(.22, 1, .36, 1), filter .5s ease !important;
+}
+
+/* 사진 하단만 어둡게 (제목이 사진 위로 올라갔으니 상단은 밝게) */
+.pf-list[data-cat="K"] .pf-th::after {
+  content: "" !important;
+  position: absolute !important;
+  inset: 0 !important;
+  z-index: 2 !important;
+  pointer-events: none !important;
+  background: linear-gradient(
+    to top,
+    rgba(6, 8, 7, .97) 0%,
+    rgba(6, 8, 7, .58) 30%,
+    rgba(6, 8, 7, .10) 52%,
+    transparent 70%
+  ) !important;
+}
+
+/* 등장 시 한 번 훑는 골드 스캔선 */
+.pf-list[data-cat="K"] .pf-th::before {
+  content: "" !important;
+  position: absolute !important;
+  top: 0 !important;
+  left: 0 !important;
+  width: 100% !important;
+  height: 1px !important;
+  z-index: 3 !important;
+  background: var(--k-gold) !important;
+  box-shadow: 0 0 9px rgba(199, 166, 65, .65) !important;
+  pointer-events: none !important;
+  opacity: 0;
+  animation: kHudScan 1.25s cubic-bezier(.22, 1, .36, 1) calc(var(--k-delay) + .2s) backwards !important;
+}
+
+/* === 글자 틀: 헤더 줄 높이를 --k-head와 완전히 맞춤 (빈틈 제거) === */
+.pf-list[data-cat="K"] .pf-mt {
+  position: absolute !important;
+  inset: calc(0px - var(--k-head)) 0 0 !important;
+  z-index: 3 !important;
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 46%) !important;
+  grid-template-rows: var(--k-head) minmax(0, 1fr) !important;
+  column-gap: 8px !important;
+  row-gap: 0 !important;
+  align-items: stretch !important;
+  justify-content: normal !important;
+  width: 100% !important;
+  height: auto !important;
+  min-width: 0 !important;
+  margin: 0 !important;
+  padding: 0 0 20px !important;
+  box-sizing: border-box !important;
+  background: none !important;
+  border: 0 !important;
+  text-align: left !important;
+}
+.pf-list[data-cat="K"] .pf-mt::before,
+.pf-list[data-cat="K"] .pf-mt::after {
+  content: none !important;
+}
+
+/* === 제목: 헤더 줄 맨 아래 (= 사진 바로 위) === */
+.pf-list[data-cat="K"] .pf-mt b {
+  grid-column: 1 !important;
+  grid-row: 1 !important;
+  align-self: end !important;
+  position: relative !important;
+  display: block !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  margin: 0 !important;
+  padding: 0 0 8px 40px !important;
+  box-sizing: border-box !important;
+  border-bottom: 1px solid var(--line) !important;
+  font-family: 'Noto Sans KR', sans-serif !important;
+  font-size: 14px !important;
+  font-weight: 700 !important;
+  line-height: 21px !important;
+  letter-spacing: -.3px !important;
+  word-spacing: normal !important;
+  color: var(--ink) !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  animation: kHudRead .55s ease calc(var(--k-delay) + .15s) backwards !important;
+}
+.pf-list[data-cat="K"] .pf-mt b::before {
+  content: counter(klog, decimal-leading-zero) !important;
+  position: absolute !important;
+  left: 0 !important;
+  top: 1px !important;
+  width: 29px !important;
+  height: 18px !important;
+  border-left: 2px solid var(--k-gold) !important;
+  border-right: 1px solid var(--k-edge) !important;
+  background: rgba(199, 166, 65, .12) !important;
+  font-family: 'Oswald', monospace !important;
+  font-size: 11px !important;
+  font-weight: 500 !important;
+  line-height: 18px !important;
+  letter-spacing: 1px !important;
+  text-align: center !important;
+  color: var(--k-gold) !important;
+}
+
+/* === 태그: 제목과 같은 줄, 잘리지 않게 폭 확보 === */
+.pf-list[data-cat="K"] .pf-tg {
+  grid-column: 2 !important;
+  grid-row: 1 !important;
+  align-self: end !important;
+  display: flex !important;
+  flex-wrap: nowrap !important;
+  justify-content: flex-end !important;
+  gap: 5px !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  margin: 0 0 8px !important;
+  padding: 0 !important;
+  overflow: hidden !important;
+}
+.pf-list[data-cat="K"] .pf-tg em {
+  display: block !important;
+  flex: 0 1 auto !important;
+  min-width: 0 !important;
+  max-width: 100% !important;
+  margin: 0 !important;
+  padding: 2px 7px !important;
+  box-sizing: border-box !important;
+  border: 0 !important;
+  border-left: 1px solid var(--k-edge) !important;
+  border-bottom: 1px solid rgba(199, 166, 65, .35) !important;
+  border-radius: 0 !important;
+  background: rgba(7, 9, 8, .8) !important;
+  font-family: 'Noto Sans KR', sans-serif !important;
+  font-size: 9px !important;
+  font-weight: 500 !important;
+  font-style: normal !important;
+  line-height: 14px !important;
+  letter-spacing: .3px !important;
+  color: #c9c2ac !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  transition: color .3s ease, border-color .3s ease !important;
+}
+.pf-list[data-cat="K"] .pf-tg em:nth-child(2) {
+  max-width: 55% !important;
+}
+.pf-list[data-cat="K"] .pf-tg em:first-child {
+  border-left: 2px solid var(--k-gold) !important;
+  color: var(--k-gold) !important;
+}
+
+/* === 부제목: 사진 하단 자막 (인용선 없음) === */
+.pf-list[data-cat="K"] .pf-ln {
+  grid-column: 1 / -1 !important;
+  grid-row: 2 !important;
+  align-self: end !important;
+  position: relative !important;
+  display: -webkit-box !important;
+  -webkit-box-orient: vertical !important;
+  -webkit-line-clamp: 2 !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  margin: 0 !important;
+  padding: 0 22px 0 16px !important;
+  box-sizing: border-box !important;
+  border: 0 !important;
+  background: none !important;
+  font-family: 'Noto Serif KR', 'Batang', serif !important;
+  font-size: 11px !important;
+  font-weight: 400 !important;
+  line-height: 1.6 !important;
+  letter-spacing: -.15px !important;
+  color: #e1ddd1 !important;
+  text-shadow: 0 1px 4px #000 !important;
+  white-space: normal !important;
+  overflow-wrap: anywhere !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+}
+
+/* === 마우스: 프레임 점등 / 사진 확대 / 눈금 이동 === */
+@media (hover: hover) and (pointer: fine) {
+  .pf-list[data-cat="K"] .pf-it:hover {
+    transform: translateY(-4px) !important;
+    background-color: var(--k-gold) !important;
+  }
+  .pf-list[data-cat="K"] .pf-it:hover .pf-th img.pf-img {
+    transform: scale(1.045) !important;
+    filter: saturate(1) brightness(.98) !important;
+  }
+  .pf-list[data-cat="K"] .pf-it:hover::after {
+    background-position: calc(100% - 7px) center, left center !important;
+    opacity: 1;
+  }
+  .pf-list[data-cat="K"] .pf-it:hover .pf-tg em {
+    border-color: var(--k-gold) !important;
+    color: var(--k-paper) !important;
+  }
+}
+.pf-list[data-cat="K"] .pf-it:active {
+  transform: scale(.985) !important;
+}
+.pf-list[data-cat="K"] .pf-it:focus-visible {
+  outline: 0 !important;
+  background-color: var(--k-paper) !important;
+}
+.pf-list[data-cat="K"] .pf-it:focus-visible::before {
+  border: 2px solid var(--k-paper) !important;
+}
+
+/* === PC === */
+@media (min-width: 768px) {
+  .pf-list[data-cat="K"] {
+    --k-height: 175px;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)) !important;
+    gap: 16px 12px !important;
+  }
+  .pf-list[data-cat="K"] .pf-mt { padding-bottom: 22px !important; }
+  .pf-list[data-cat="K"] .pf-mt b { font-size: 16px !important; }
+  .pf-list[data-cat="K"] .pf-ln {
+    font-size: 12px !important;
+    padding: 0 24px 0 18px !important;
+  }
+}
+
+/* === 모바일 === */
+@media (max-width: 640px) {
+  .pf-list[data-cat="K"] {
+    --k-height: 155px;
+    grid-template-columns: minmax(0, 1fr) !important;
+    gap: 12px !important;
+  }
+  .pf-list[data-cat="K"] .pf-mt { padding-bottom: 19px !important; }
+  .pf-list[data-cat="K"] .pf-mt b { font-size: 14px !important; }
+  .pf-list[data-cat="K"] .pf-ln { padding: 0 20px 0 14px !important; }
+}
+
+/* === 모션 최소화 === */
+@media (prefers-reduced-motion: reduce) {
+  .pf-list[data-cat="K"] .pf-it,
+  .pf-list[data-cat="K"] .pf-it::after,
+  .pf-list[data-cat="K"] .pf-th::before,
+  .pf-list[data-cat="K"] .pf-th img.pf-img,
+  .pf-list[data-cat="K"] .pf-mt b,
+  .pf-list[data-cat="K"] .pf-tg em {
+    animation: none !important;
+    transition: none !important;
+  }
+  .pf-list[data-cat="K"] .pf-it:hover,
+  .pf-list[data-cat="K"] .pf-it:active,
+  .pf-list[data-cat="K"] .pf-it:hover .pf-th img.pf-img {
+    transform: none !important;
+  }
+  .pf-list[data-cat="K"] .pf-th::before {
+    opacity: 0 !important;
+  }
+}
+/* ===🤍메모카테고리 === */
+
+@import url('https://fonts.googleapis.com/css2?family=Oswald:wght@500;700&family=Noto+Sans+KR:wght@400;500;700&display=swap');
+
+/* ======================================
+   MEMO — BLACK & GOLD (JOKER 톤) · 타일형
+====================================== */
+@keyframes mCardIn {
+  from { opacity: 0; translate: 0 24px; }
+  to   { opacity: 1; translate: 0 0; }
+}
+@keyframes mRise {
+  from { opacity: 0; transform: translateY(10px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+@keyframes mBarGrow {
+  from { transform: scaleY(0); }
+  to   { transform: scaleY(1); }
+}
+
+/* === 목록: 타일 그리드 === */
+.memo-grid {
+  --m-gold: #c7a641;
+  --m-gold-dim: #6f5c2a;
+  --m-black: #0d0c08;
+  display: grid !important;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)) !important;
+  grid-auto-flow: row !important;
+  gap: 16px !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  padding: 6px 0 14px !important;
+  box-sizing: border-box !important;
+  overflow: visible !important;
+}
+
+/* === 카드 === */
+.memo-grid > .memo-card {
+  --m-d: 0s;
+  position: relative !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  padding: 56px 18px 18px !important;
+  box-sizing: border-box !important;
+  background: var(--m-gold-dim) !important;
+  border: none !important;
+  border-radius: 0 !important;
+  color: #f5f3eb !important;
+  overflow: hidden !important;
+  clip-path: polygon(
+    0 0, calc(100% - 18px) 0, 100% 18px,
+    100% 100%, 18px 100%, 0 calc(100% - 18px)
+  );
+  animation: mCardIn 0.6s cubic-bezier(0.22,1,0.36,1) var(--m-d) both !important;
+  transition: background-color 0.3s ease, transform 0.4s cubic-bezier(0.22,1,0.36,1) !important;
+}
+.memo-grid > .memo-card:nth-child(4n+1) { --m-d: 0s; }
+.memo-grid > .memo-card:nth-child(4n+2) { --m-d: 0.08s; }
+.memo-grid > .memo-card:nth-child(4n+3) { --m-d: 0.16s; }
+.memo-grid > .memo-card:nth-child(4n+4) { --m-d: 0.24s; }
+
+/* 안쪽 검정 패널 */
+.memo-grid > .memo-card::before {
+  content: "" !important;
+  position: absolute !important;
+  inset: 1.5px !important;
+  z-index: 0 !important;
+  pointer-events: none !important;
+  background:
+    linear-gradient(155deg, rgba(199,166,65,0.07), transparent 42%),
+    var(--m-black) !important;
+  clip-path: polygon(
+    0 0, calc(100% - 17px) 0, 100% 17px,
+    100% 100%, 17px 100%, 0 calc(100% - 17px)
+  );
+}
+
+/* 우상단 MEMO 배지 */
+.memo-grid > .memo-card::after {
+  content: "MEMO" !important;
+  position: absolute !important;
+  top: 20px !important;
+  right: 16px !important;
+  z-index: 3 !important;
+  padding: 3px 7px !important;
+  border: 1.5px solid var(--m-gold) !important;
+  font-family: 'Oswald', sans-serif !important;
+  font-size: 10px !important;
+  font-weight: 700 !important;
+  letter-spacing: 1.5px !important;
+  color: var(--m-gold) !important;
+  pointer-events: none !important;
+  animation: mRise 0.5s cubic-bezier(0.22,1,0.36,1) calc(var(--m-d) + 0.25s) both !important;
+}
+
+/* 이미지/비디오/iframe이 검정 패널 뒤로 숨는 문제 해결 */
+.memo-grid > .memo-card img,
+.memo-grid > .memo-card video,
+.memo-grid > .memo-card iframe,
+.memo-grid > .memo-card picture {
+  position: relative !important;
+  z-index: 2 !important;
+  display: block !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  height: auto !important;
+  margin: 0 0 10px !important;
+  border-radius: 0 !important;
+}
+
+/* === 제목/내용 영역 === */
+.memo-grid > .memo-card .mt {
+  position: relative !important;
+  z-index: 1 !important;
+  padding: 0 0 0 14px !important;
+  margin-bottom: 5px !important;
+  border-top: none !important;
+  font-family: 'Noto Sans KR', sans-serif !important;
+  font-size: 14px !important;
+  line-height: 1.7 !important;
+  color: #e6dcb8 !important;
+  animation: mRise 0.6s cubic-bezier(0.22,1,0.36,1) calc(var(--m-d) + 0.35s) both !important;
+}
+/* 왼쪽 골드 바 */
+.memo-grid > .memo-card .mt::before {
+  content: "" !important;
+  position: absolute !important;
+  top: 2px !important;
+  left: 0 !important;
+  bottom: 2px !important;
+  width: 3px !important;
+  background: var(--m-gold) !important;
+  transform-origin: top center;
+  animation: mBarGrow 0.6s cubic-bezier(0.22,1,0.36,1) calc(var(--m-d) + 0.4s) both !important;
+}
+
+/* === 본문 미리보기 줄 수 줄이기 (5줄) ===
+   실제 클래스명 모를 때 대비한 범용 선택자 */
+.memo-grid > .memo-card .mt ~ p,
+.memo-grid > .memo-card .mt ~ div:not(.mf) {
+  display: -webkit-box !important;
+  -webkit-box-orient: vertical !important;
+  -webkit-line-clamp: 5 !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+}
+
+/* === 하단 날짜 영역 === */
+.memo-grid > .memo-card .mf {
+  position: relative !important;
+  z-index: 1 !important;
+  margin-top: 14px !important;
+  padding-top: 10px !important;
+  border-top: 1px solid rgba(199,166,65,0.35) !important;
+}
+.memo-grid > .memo-card .mf i {
+  font-style: normal !important;
+  font-family: 'Oswald', sans-serif !important;
+  font-size: 11px !important;
+  letter-spacing: 1px !important;
+  text-transform: uppercase !important;
+  color: var(--m-gold) !important;
+}
+
+/* === 호버 (마우스 기기만) === */
+@media (hover: hover) and (pointer: fine) {
+  .memo-grid > .memo-card:hover {
+    background-color: var(--m-gold) !important;
+    transform: translateY(-4px) !important;
+  }
+}
+.memo-grid > .memo-card:focus-within {
+  outline: 2px solid var(--m-gold) !important;
+  outline-offset: -6px !important;
+}
+
+/* === 모바일: 1열 타일 (가로로 넓게) === */
+@media (max-width: 640px) {
+  .memo-grid {
+    grid-template-columns: 1fr !important;
+    gap: 10px !important;
+  }
+  .memo-grid > .memo-card {
+    padding: 50px 16px 16px !important;
+  }
+}
+
+/* === 모션 최소화 === */
+@media (prefers-reduced-motion: reduce) {
+  .memo-grid > .memo-card,
+  .memo-grid > .memo-card * ,
+  .memo-grid > .memo-card::before,
+  .memo-grid > .memo-card::after,
+  .memo-grid > .memo-card .mt::before {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+
+/* ===🩷J 카테고리 === */
+
+@import url('https://fonts.googleapis.com/css2?family=Oswald:wght@500;700&family=Noto+Sans+KR:wght@400;500;700&display=swap');
+
+/* ======================================
+   J — BLACK & GOLD PROFILE (v3)
+   세로형 카드 / 가로 스크롤
+====================================== */
+
+/* === 애니메이션 === */
+@keyframes jCardIn {
+    from { opacity: 0; translate: 0 34px; }
+    to   { opacity: 1; translate: 0 0; }
+}
+@keyframes jPhotoReveal {
+    from { clip-path: inset(100% 0 0 0); }
+    to   { clip-path: inset(0 0 0 0); }
+}
+@keyframes jPhotoSettle {
+    from { transform: scale(1.14); }
+    to   { transform: scale(1); }
+}
+@keyframes jRise {
+    from { opacity: 0; transform: translateY(16px); }
+    to   { opacity: 1; transform: translateY(0); }
+}
+@keyframes jBarGrow {
+    from { transform: scaleY(0); }
+    to   { transform: scaleY(1); }
+}
+@keyframes jQuoteFade {
+    from { opacity: 0; }
+    to   { opacity: 1; }
+}
+@keyframes jSheen {
+    from { transform: translateX(-130%) skewX(-18deg); }
+    to   { transform: translateX(330%) skewX(-18deg); }
+}
+@keyframes jSheenHover {
+    from { transform: translateX(-130%) skewX(-18deg); }
+    to   { transform: translateX(330%) skewX(-18deg); }
+}
+
+/* === 목록 === */
+.pf-list[data-cat="J"] {
+    --j-gold: #c7a641;
+    --j-gold-dim: #6f5c2a;
+    --j-black: #0d0c08;
+
+    display: grid !important;
+    grid-template-columns: none !important;
+    grid-auto-flow: column !important;
+    grid-auto-columns: minmax(280px, 1fr) !important;
+    align-items: stretch !important;
+    gap: 18px !important;
+
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    margin: 0 !important;
+    padding: 6px 0 16px !important;
+    box-sizing: border-box !important;
+
+    overflow-x: auto !important;
+    overflow-y: hidden !important;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x proximity;
+    scrollbar-width: thin;
+    scrollbar-color: #77632e transparent;
+}
+.pf-list[data-cat="J"]::-webkit-scrollbar { height: 4px; }
+.pf-list[data-cat="J"]::-webkit-scrollbar-track { background: rgba(255,255,255,0.04); }
+.pf-list[data-cat="J"]::-webkit-scrollbar-thumb { background: #77632e; border-radius: 10px; }
+
+/* === 카드 (골드 라인은 배경색, 안쪽 검정 패널이 ::before) === */
+.pf-list[data-cat="J"] .pf-it {
+    --j-d: 0s;
+
+    position: relative !important;
+    display: flex !important;
+    flex-direction: column !important;
+    align-self: stretch !important;
+
+    width: 100% !important;
+    min-width: 0 !important;
+    height: auto !important;
+    margin: 0 !important;
+    padding: 62px 20px 28px !important;
+    box-sizing: border-box !important;
+
+    background: var(--j-gold-dim) !important;
+    border: none !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    text-decoration: none !important;
+    color: #f5f3eb !important;
+    overflow: hidden !important;
+    filter: none !important;
+
+    /* 우상단 / 좌하단 모서리 컷 */
+    clip-path: polygon(
+        0 0, calc(100% - 24px) 0, 100% 24px,
+        100% 100%, 24px 100%, 0 calc(100% - 24px)
+    );
+
+    scroll-snap-align: start;
+
+    animation: jCardIn 0.7s cubic-bezier(0.22, 1, 0.36, 1) var(--j-d) both !important;
+    transition:
+        background-color 0.35s ease,
+        transform 0.45s cubic-bezier(0.22, 1, 0.36, 1) !important;
+}
+
+/* 카드별 등장 간격 (짧게) */
+.pf-list[data-cat="J"] .pf-it:nth-child(1) { --j-d: 0s;    --j-photo-position: 50% 30%; }
+.pf-list[data-cat="J"] .pf-it:nth-child(2) { --j-d: 0.14s; --j-photo-position: 45% 30%; }
+.pf-list[data-cat="J"] .pf-it:nth-child(3) { --j-d: 0.28s; --j-photo-position: 55% 30%; }
+
+/* 안쪽 검정 패널 */
+.pf-list[data-cat="J"] .pf-it::before {
+    content: "" !important;
+    position: absolute !important;
+    inset: 1.5px !important;
+    display: block !important;
+    z-index: 0 !important;
+    pointer-events: none !important;
+
+    background:
+        linear-gradient(155deg, rgba(199,166,65,0.07), transparent 42%),
+        var(--j-black) !important;
+    border: none !important;
+    clip-path: polygon(
+        0 0, calc(100% - 23px) 0, 100% 23px,
+        100% 100%, 23px 100%, 0 calc(100% - 23px)
+    );
+}
+
+/* 우측 상단 라벨 */
+.pf-list[data-cat="J"] .pf-it::after {
+    content: "JOKER" !important;
+    position: absolute !important;
+    top: 22px !important;
+    right: 24px !important;
+    z-index: 3 !important;
+    display: block !important;
+    padding: 5px 8px !important;
+    border: 1.5px solid var(--j-gold) !important;
+    background: transparent !important;
+
+    font-family: 'Oswald', sans-serif !important;
+    font-size: 12px !important;
+    font-weight: 700 !important;
+    line-height: 1 !important;
+    letter-spacing: 1.5px !important;
+    color: var(--j-gold) !important;
+    pointer-events: none !important;
+
+    animation: jRise 0.6s cubic-bezier(0.22, 1, 0.36, 1) calc(var(--j-d) + 0.35s) both !important;
+}
+
+/* === 사진 프레임 === */
+.pf-list[data-cat="J"] .pf-it .pf-th {
+    position: relative !important;
+    inset: auto !important;
+    display: block !important;
+    flex: none !important;
+    z-index: 1 !important;
+
+    width: 100% !important;
+    height: auto !important;
+    aspect-ratio: 3 / 4 !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 4px !important;
+    box-sizing: border-box !important;
+
+    background: #080806 !important;
+    border: 1px solid var(--j-gold) !important;
+    border-radius: 0 !important;
+    overflow: hidden !important;
+
+    animation: jPhotoReveal 0.95s cubic-bezier(0.77, 0, 0.175, 1) calc(var(--j-d) + 0.12s) both !important;
+}
+
+.pf-list[data-cat="J"] .pf-it .pf-th img.pf-img,
+.pf-list[data-cat="J"] .pf-it .pf-th iframe {
+    position: absolute !important;
+    top: 4px !important;
+    left: 4px !important;
+    right: auto !important;
+    bottom: auto !important;
+
+    display: block !important;
+    width: calc(100% - 8px) !important;
+    height: calc(100% - 8px) !important;
+    max-width: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+
+    object-fit: cover !important;
+    object-position: var(--j-photo-position, 50% 30%) !important;
+    border: none !important;
+    border-radius: 0 !important;
+
+    animation: jPhotoSettle 1.4s cubic-bezier(0.22, 1, 0.36, 1) calc(var(--j-d) + 0.12s) both !important;
+    transition: transform 0.9s cubic-bezier(0.22, 1, 0.36, 1), filter 0.4s ease !important;
+}
+
+/* 사진 위를 한 번 지나가는 골드 빛 */
+.pf-list[data-cat="J"] .pf-it .pf-th::after {
+    content: "" !important;
+    position: absolute !important;
+    top: 0 !important;
+    left: 0 !important;
+    width: 32% !important;
+    height: 100% !important;
+    z-index: 2 !important;
+    pointer-events: none !important;
+
+    background: linear-gradient(
+        100deg,
+        transparent,
+        rgba(255, 233, 160, 0.26),
+        transparent
+    ) !important;
+    transform: translateX(-130%) skewX(-18deg);
+
+    animation: jSheen 1.1s ease-in-out calc(var(--j-d) + 1s) 1 both !important;
+}
+
+/* === 이름 / 소개 영역 === */
+.pf-list[data-cat="J"] .pf-it .pf-mt {
+    position: relative !important;
+    inset: auto !important;
+    z-index: 1 !important;
+
+    display: flex !important;
+    flex-direction: column !important;
+    justify-content: flex-start !important;
+    align-items: flex-start !important;
+    flex: 1 !important;
+    gap: 0 !important;
+
+    width: 100% !important;
+    height: auto !important;
+    min-width: 0 !important;
+    margin: 0 !important;
+    padding: 20px 4px 0 !important;
+    box-sizing: border-box !important;
+
+    background: none !important;
+    border: none !important;
+    text-align: left !important;
+}
+.pf-list[data-cat="J"] .pf-it .pf-mt::before { content: none !important; }
+
+/* === 이름: 성(둘째 줄)은 골드 + 넓은 자간 === */
+.pf-list[data-cat="J"] .pf-it .pf-mt b {
+    display: block !important;
+    width: 100% !important;
+    margin: 0 !important;
+
+    font-family: 'Oswald', 'Noto Sans KR', sans-serif !important;
+    font-size: 19px !important;
+    font-weight: 700 !important;
+    line-height: 1.5 !important;
+    letter-spacing: 0.38em !important;
+    text-transform: uppercase !important;
+    color: var(--j-gold) !important;
+
+    /* 단어마다 줄바꿈 → 첫 단어(이름) / 둘째 단어(성) 분리 */
+    word-spacing: 100vw !important;
+    white-space: normal !important;
+    overflow: visible !important;
+    overflow-wrap: normal !important;
+    text-overflow: clip !important;
+
+    animation: jRise 0.7s cubic-bezier(0.22, 1, 0.36, 1) calc(var(--j-d) + 0.55s) both !important;
+}
+
+/* 첫 줄 = 이름: 크고 하얗게 */
+.pf-list[data-cat="J"] .pf-it .pf-mt b::first-line {
+    font-family: 'Oswald', 'Noto Sans KR', sans-serif !important;
+    font-size: 46px !important;
+    font-weight: 700 !important;
+    line-height: 1.08 !important;
+    letter-spacing: -0.5px !important;
+    text-transform: uppercase !important;
+    color: #f7f6f0 !important;
+}
+
+/* === 대사 박스 + 왼쪽 띠 === */
+.pf-list[data-cat="J"] .pf-it .pf-mt .pf-ln {
+    position: relative !important;
+    display: block !important;
+    width: 100% !important;
+    margin: 20px 0 0 !important;
+    padding: 15px 16px 15px 22px !important;
+    box-sizing: border-box !important;
+
+    background: rgba(199, 166, 65, 0.09) !important;
+    border: none !important;
+
+    font-family: 'Noto Sans KR', sans-serif !important;
+    font-size: 14px !important;
+    font-weight: 400 !important;
+    line-height: 1.75 !important;
+    letter-spacing: -0.2px !important;
+    color: #e6dcb8 !important; /* JS 없을 때의 기본색 */
+
+    white-space: normal !important;
+    overflow: visible !important;
+    overflow-wrap: anywhere !important;
+    text-overflow: clip !important;
+    -webkit-line-clamp: unset !important;
+
+    animation: jQuoteFade 0.7s ease calc(var(--j-d) + 0.7s) both !important;
+}
+
+/* 왼쪽 골드 띠: 위에서 아래로 자라남 */
+.pf-list[data-cat="J"] .pf-it .pf-mt .pf-ln::before {
+    content: "" !important;
+    position: absolute !important;
+    top: 0 !important;
+    left: 0 !important;
+    bottom: 0 !important;
+    width: 4px !important;
+    background: var(--j-gold) !important;
+    transform-origin: top center;
+
+    animation: jBarGrow 0.7s cubic-bezier(0.22, 1, 0.36, 1) calc(var(--j-d) + 0.75s) both !important;
+}
+
+/* JS가 나눠준 대사 / 번역 */
+.pf-list[data-cat="J"] .pf-it .pf-ln .j-quote {
+    display: block !important;
+    color: #f4f1e6 !important;
+}
+.pf-list[data-cat="J"] .pf-it .pf-ln .j-trans {
+    display: block !important;
+    margin-top: 4px !important;
+    color: var(--j-gold) !important;
+}
+
+/* 날짜 / 태그 숨김 */
+.pf-list[data-cat="J"] .pf-it .pf-mt .pf-tg,
+.pf-list[data-cat="J"] .pf-it .pf-mt .pf-dt {
+    display: none !important;
+}
+
+/* === 호버 (마우스 기기만) === */
+@media (hover: hover) and (pointer: fine) {
+    .pf-list[data-cat="J"] .pf-it:hover {
+        background-color: var(--j-gold) !important;
+        transform: translateY(-5px) !important;
+    }
+    .pf-list[data-cat="J"] .pf-it:hover .pf-th img.pf-img {
+        transform: scale(1.045) !important;
+        filter: brightness(1.07) !important;
+    }
+    .pf-list[data-cat="J"] .pf-it:hover .pf-th::after {
+        animation: jSheenHover 0.9s ease-in-out 1 both !important;
+    }
+}
+
+.pf-list[data-cat="J"] .pf-it:focus-visible {
+    outline: 2px solid var(--j-gold) !important;
+    outline-offset: -7px !important;
+}
+
+/* === 모바일: 다음 카드가 살짝 보이는 가로 스크롤 === */
+@media (max-width: 767px) {
+    .pf-list[data-cat="J"] {
+        grid-auto-columns: 84% !important;
+        gap: 14px !important;
+        scroll-snap-type: x mandatory;
+    }
+    .pf-list[data-cat="J"] .pf-it {
+        padding: 58px 18px 26px !important;
+    }
+    .pf-list[data-cat="J"] .pf-it .pf-mt b::first-line {
+        font-size: 42px !important;
+    }
+}
+
+/* === 모션 최소화 === */
+@media (prefers-reduced-motion: reduce) {
+    .pf-list[data-cat="J"] .pf-it,
+    .pf-list[data-cat="J"] .pf-it *,
+    .pf-list[data-cat="J"] .pf-it::after,
+    .pf-list[data-cat="J"] .pf-it .pf-th::after,
+    .pf-list[data-cat="J"] .pf-it .pf-ln::before {
+        animation: none !important;
+        transition: none !important;
+    }
+}
+
+/* ===🩶 O 카테고리 === */
+/* ============================
+   O 카테고리 — LOG ARCHIVE (v2)
+   시네마틱 등장 + 샤인 + 넘버링 + 글로우 호버
+   ============================ */
+
+/* === 등장 애니메이션 === */
+@keyframes oCardReveal {
+    0% {
+        opacity: 0;
+        transform: translateY(38px) scale(0.97);
+        filter: blur(8px);
+    }
+    60% {
+        opacity: 1;
+        filter: blur(0);
+    }
+    100% {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+        filter: blur(0);
+    }
+}
+/* 썸네일 위를 스치는 샤인 */
+@keyframes oShine {
+    from { transform: translateX(-140%) skewX(-16deg); }
+    to   { transform: translateX(340%) skewX(-16deg); }
+}
+/* 넘버 라벨 은은하게 떠오름 */
+@keyframes oNumFade {
+    from { opacity: 0; transform: translateY(6px); }
+    to   { opacity: 1; transform: translateY(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .pf-list[data-cat="O"] .pf-it,
+    .pf-list[data-cat="O"] .pf-it::before,
+    .pf-list[data-cat="O"] .pf-it::after,
+    .pf-list[data-cat="O"] .pf-it .pf-th::after {
+        animation: none !important;
+        opacity: 1 !important;
+    }
+}
+
+/* === 목록 그리드 (넘버링용 counter 포함) === */
+.pf-list[data-cat="O"] {
+    counter-reset: ologcount;
+    display: grid !important;
+    grid-template-columns: 1fr !important;
+    gap: 14px !important;
+    width: 100% !important;
+    padding: 10px 0 !important;
+}
+
+/* === 개별 카드 === */
+.pf-list[data-cat="O"] .pf-it {
+    --o-pri: var(--pri, #c7a641);
+    counter-increment: ologcount;
+    width: 100% !important;
+    height: 240px !important;
+    border-radius: 16px !important;
+    display: block !important;
+    position: relative !important;
+    overflow: hidden !important;
+    text-decoration: none !important;
+    border: 1px solid rgba(255,255,255,0.06) !important;
+    box-shadow: 0 6px 20px rgba(0,0,0,0.25) !important;
+    font-family: 'Noto Serif KR', serif !important;
+    background: #0F0F0F !important;
+    opacity: 0;
+    animation: oCardReveal 0.9s cubic-bezier(0.19, 1, 0.22, 1) forwards !important;
+    transition:
+        transform 0.5s cubic-bezier(0.19, 1, 0.22, 1),
+        box-shadow 0.4s ease,
+        border-color 0.4s ease !important;
+}
+.pf-list[data-cat="O"] .pf-it:nth-child(1) { animation-delay: 0.05s !important; }
+.pf-list[data-cat="O"] .pf-it:nth-child(2) { animation-delay: 0.15s !important; }
+.pf-list[data-cat="O"] .pf-it:nth-child(3) { animation-delay: 0.25s !important; }
+.pf-list[data-cat="O"] .pf-it:nth-child(4) { animation-delay: 0.35s !important; }
+.pf-list[data-cat="O"] .pf-it:nth-child(5) { animation-delay: 0.45s !important; }
+.pf-list[data-cat="O"] .pf-it:nth-child(6) { animation-delay: 0.55s !important; }
+.pf-list[data-cat="O"] .pf-it:nth-child(7) { animation-delay: 0.65s !important; }
+.pf-list[data-cat="O"] .pf-it:nth-child(8) { animation-delay: 0.75s !important; }
+.pf-list[data-cat="O"] .pf-it:nth-child(9) { animation-delay: 0.85s !important; }
+.pf-list[data-cat="O"] .pf-it:nth-child(10) { animation-delay: 0.95s !important; }
+.pf-list[data-cat="O"] .pf-it:nth-child(11) { animation-delay: 1.05s !important; }
+.pf-list[data-cat="O"] .pf-it:nth-child(12) { animation-delay: 1.15s !important; }
+
+/* 좌상단 은은한 로그 넘버 (01, 02...) */
+.pf-list[data-cat="O"] .pf-it::before {
+    content: counter(ologcount, decimal-leading-zero) !important;
+    position: absolute !important;
+    top: 10px !important;
+    left: 14px !important;
+    z-index: 4 !important;
+    font-family: 'Noto Serif KR', serif !important;
+    font-size: 42px !important;
+    font-weight: 700 !important;
+    color: var(--o-pri) !important;
+    opacity: 0.22 !important;
+    mix-blend-mode: screen !important;
+    pointer-events: none !important;
+    animation: oNumFade 0.7s ease calc(0.3s) both !important;
+    letter-spacing: 1px !important;
+}
+
+/* 상단 액센트 바 (호버 시 성장) */
+.pf-list[data-cat="O"] .pf-it::after {
+    content: "" !important;
+    position: absolute !important;
+    top: 0 !important;
+    left: 0 !important;
+    width: 100% !important;
+    height: 3px !important;
+    z-index: 11 !important;
+    background: linear-gradient(90deg, var(--o-pri), transparent 85%) !important;
+    transform: scaleX(0) !important;
+    transform-origin: left center !important;
+    pointer-events: none !important;
+    transition: transform 0.5s cubic-bezier(0.19, 1, 0.22, 1) !important;
+}
+
+/* 호버 효과 */
+.pf-list[data-cat="O"] .pf-it:hover {
+    transform: translateY(-6px) !important;
+    border-color: color-mix(in srgb, var(--o-pri) 45%, transparent) !important;
+    box-shadow:
+        0 16px 36px rgba(0,0,0,0.45),
+        0 0 0 1px color-mix(in srgb, var(--o-pri) 30%, transparent),
+        0 0 24px color-mix(in srgb, var(--o-pri) 18%, transparent) !important;
+}
+.pf-list[data-cat="O"] .pf-it:hover::after {
+    transform: scaleX(1) !important;
+}
+.pf-list[data-cat="O"] .pf-it:active {
+    transform: scale(0.98) !important;
+    transition: transform 0.15s ease !important;
+}
+.pf-list[data-cat="O"] .pf-it:focus-visible {
+    outline: 2px solid var(--o-pri, #c7a641) !important;
+    outline-offset: 2px !important;
+}
+
+/* === 표지 칸 === */
+.pf-list[data-cat="O"] .pf-it .pf-th {
+    position: absolute !important;
+    top: 0 !important;
+    left: 0 !important;
+    width: 100% !important;
+    height: 100% !important;
+    z-index: 1 !important;
+    overflow: hidden !important;
+}
+.pf-list[data-cat="O"] .pf-it .pf-th img.pf-img,
+.pf-list[data-cat="O"] .pf-it .pf-th iframe {
+    width: 100% !important;
+    height: 100% !important;
+    object-fit: cover !important;
+    border: none !important;
+    filter: saturate(0.92) !important;
+    transition: transform 0.7s cubic-bezier(0.19, 1, 0.22, 1), filter 0.5s ease !important;
+}
+.pf-list[data-cat="O"] .pf-it:hover .pf-th img.pf-img {
+    transform: scale(1.07) rotate(0.3deg) !important;
+    filter: saturate(1.05) !important;
+}
+/* 썸네일 샤인 스윕 (로드시 1회) */
+.pf-list[data-cat="O"] .pf-it .pf-th::after {
+    content: "" !important;
+    position: absolute !important;
+    top: 0 !important;
+    left: 0 !important;
+    width: 28% !important;
+    height: 100% !important;
+    z-index: 2 !important;
+    pointer-events: none !important;
+    background: linear-gradient(
+        100deg,
+        transparent,
+        rgba(255,255,255,0.18),
+        transparent
+    ) !important;
+    transform: translateX(-140%) skewX(-16deg);
+    animation: oShine 1.1s ease-in-out 0.9s 1 both !important;
+}
+
+/* === 글자 칸 === */
+.pf-list[data-cat="O"] .pf-it .pf-mt {
+    position: absolute !important;
+    top: 0 !important;
+    left: 0 !important;
+    width: 100% !important;
+    height: 100% !important;
+    z-index: 10 !important;
+    display: flex !important;
+    flex-direction: column !important;
+    justify-content: flex-end !important;
+    padding: 20px 22px !important;
+    background: linear-gradient(to top,
+        rgba(15, 15, 15, 0.95) 0%,
+        rgba(15, 15, 15, 0.8) 25%,
+        rgba(15, 15, 15, 0.4) 50%,
+        rgba(15, 15, 15, 0) 100%) !important;
+    transition: background 0.4s ease !important;
+}
+.pf-list[data-cat="O"] .pf-it:hover .pf-mt {
+    background: linear-gradient(to top,
+        rgba(15, 15, 15, 0.98) 0%,
+        rgba(15, 15, 15, 0.85) 30%,
+        rgba(15, 15, 15, 0.45) 55%,
+        rgba(15, 15, 15, 0) 100%) !important;
+}
+
+/* 제목 */
+.pf-list[data-cat="O"] .pf-it .pf-mt b {
+    font-size: 17px !important;
+    font-weight: 700 !important;
+    color: #F9F9F8 !important;
+    white-space: nowrap !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+    letter-spacing: -0.2px !important;
+    margin-bottom: 4px !important;
+    width: 100% !important;
+    display: block !important;
+    transition: transform 0.4s cubic-bezier(0.19,1,0.22,1), color 0.3s ease !important;
+}
+.pf-list[data-cat="O"] .pf-it:hover .pf-mt b {
+    transform: translateY(-2px) !important;
+    color: color-mix(in srgb, var(--o-pri) 60%, #F9F9F8) !important;
+}
+
+/* 설명 */
+.pf-list[data-cat="O"] .pf-it .pf-mt .pf-ln {
+    font-size: 12px !important;
+    color: #D1D1D1 !important;
+    line-height: 1.5 !important;
+    font-weight: 400 !important;
+    display: -webkit-box !important;
+    -webkit-line-clamp: 2 !important;
+    -webkit-box-orient: vertical !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+    width: 100% !important;
+}
+
+/* 태그 칩스 영역 */
+.pf-list[data-cat="O"] .pf-it .pf-mt .pf-tg {
+    display: flex !important;
+    flex-wrap: wrap !important;
+    gap: 5px !important;
+    margin-top: 10px !important;
+    width: 100% !important;
+}
+/* 태그 칩 디자인 */
+.pf-list[data-cat="O"] .pf-it .pf-mt .pf-tg em {
+    background: rgba(255, 255, 255, 0.06) !important;
+    border: 1px solid rgba(249, 249, 248, 0.12) !important;
+    padding: 4px 9px !important;
+    border-radius: 20px !important;
+    font-size: 10px !important;
+    font-weight: 700 !important;
+    color: rgba(249, 249, 248, 0.65) !important;
+    font-style: normal !important;
+    white-space: nowrap !important;
+    transition: background 0.3s ease, border-color 0.3s ease, color 0.3s ease !important;
+}
+.pf-list[data-cat="O"] .pf-it:hover .pf-mt .pf-tg em {
+    background: color-mix(in srgb, var(--o-pri) 18%, transparent) !important;
+    border-color: color-mix(in srgb, var(--o-pri) 45%, transparent) !important;
+    color: #F9F9F8 !important;
+}
+
+/* 날짜 뱃지 */
+.pf-list[data-cat="O"] .pf-it .pf-mt .pf-dt {
+    position: absolute !important;
+    top: 18px !important;
+    right: 20px !important;
+    z-index: 12 !important;
+    font-size: 10px !important;
+    color: #F9F9F8 !important;
+    font-weight: 700 !important;
+    letter-spacing: 0.3px !important;
+    background: rgba(0,0,0,0.45) !important;
+    border: 1px solid rgba(255,255,255,0.1) !important;
+    padding: 3px 9px !important;
+    border-radius: 4px !important;
+    backdrop-filter: blur(2px) !important;
+    box-shadow: 0 2px 5px rgba(0,0,0,0.2) !important;
+    transition: border-color 0.3s ease !important;
+}
+.pf-list[data-cat="O"] .pf-it:hover .pf-mt .pf-dt {
+    border-color: color-mix(in srgb, var(--o-pri) 50%, transparent) !important;
+}
+
+/* === PC 버전 === */
+@media (min-width: 768px) {
+    .pf-list[data-cat="O"] {
+        grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)) !important;
+        gap: 16px 12px !important;
+    }
+    .pf-list[data-cat="O"] .pf-it {
+        height: 280px !important;
+    }
+}
+
+/* === 모바일 버전 === */
+@media (max-width: 640px) {
+    .pf-list[data-cat="O"] {
+        grid-template-columns: 1fr !important;
+    }
+    .pf-list[data-cat="O"] .pf-it::before {
+        font-size: 34px !important;
+    }
+}

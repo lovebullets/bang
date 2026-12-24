@@ -9,7 +9,7 @@
      (사진 · 시각 · 글은 안 나감 · 한 번 찾은 이름은 trip.json 에 두고 다시 안 물음 · 1초에 한 번)
    ========================================================================== */
 const HERE = import.meta.url, at = p => new URL(p, HERE).href;
-const CSS_V = 1, ML = 'vendor/maplibre/maplibre-gl';
+const CSS_V = 2, ML = 'vendor/maplibre/maplibre-gl';
 const TILES = 'https://tiles.openfreemap.org/styles/', NOMI = 'https://nominatim.openstreetmap.org/';
 const DAY = 864e5, TRIP_GAP = 2;      // 사진 없는 날이 이만큼 넘게 이어지면 다른 여행
 const GAPS = [[30, '30분'], [60, '1시간'], [120, '2시간']];
@@ -229,8 +229,8 @@ function dayHtml(t, d, i) {
 }
 function momHtml(m) {
     const a = hm(m.xs[0]), b = hm(m.xs[m.xs.length - 1]), p = m.places;
-    return '<div class="tv-m"><div class="tv-mh"><time>' + a + (a === b ? '' : ' – ' + b) + '</time>' +
-        '<button type="button" class="tv-pl' + (p.length ? '' : ' no') + '" data-a="tv-pl" data-k="' + m.k + '">' + svg(PIN) + '<span>' + (p.length ? G.esc(full(p[0])) + (p.length > 1 ? ' 외 ' + (p.length - 1) + '곳' : '') : '장소 넣기') + '</span></button>' +
+    return '<div class="tv-m' + (p.length ? '' : ' no') + '"><div class="tv-mh"><time>' + a + (a === b ? '' : ' – ' + b) + '</time>' +
+        '<button type="button" class="tv-pl' + (p.length ? '' : ' no') + '" data-a="tv-pl" data-k="' + m.k + '">' + (p.length ? '' : svg(PIN)) + '<span>' + (p.length ? G.esc(full(p[0])) + (p.length > 1 ? ' 외 ' + (p.length - 1) + '곳' : '') : '장소 넣기') + '</span></button>' +
         '<button type="button" class="tv-ms" data-a="tv-msel" data-k="' + m.k + '">묶음 전부</button></div>' + cells(m.xs) + '</div>';
 }
 function placeHtml(p) {

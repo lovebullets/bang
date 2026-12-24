@@ -123,13 +123,19 @@ html[data-theme="dark"] .tv-ctl2 .tv-go, html[data-theme="dark"] .tv-x { backgro
 .tv-dh { display: flex; align-items: baseline; gap: 8px; font-size: 12px; color: var(--color-font-sub); font-variant-numeric: tabular-nums; }
 .tv-dh b { font-size: 15px; font-weight: 700; color: var(--color-font); }
 .tv-dh i { font-style: normal; }
-.tv-m { margin-top: 14px; }
+.tv-dh { margin-bottom: 12px; }
+/* 타임라인: 점(시간 · 장소) ─ 선 ─ 점 … · 선은 다음 점까지, 하루 마지막은 스르륵 사라짐 */
+.tv-m { position: relative; padding: 0 0 22px 24px; }
+.tv-m::before { content: ''; position: absolute; left: 1px; top: 7px; z-index: 1; width: 12px; height: 12px; box-sizing: border-box; border: 3px solid var(--color-primary); border-radius: 50%; background: var(--color-bg); box-shadow: 0 0 0 4px color-mix(in srgb, var(--color-primary) 16%, transparent); }
+.tv-m::after { content: ''; position: absolute; left: 6px; top: 25px; bottom: -1px; width: 2px; border-radius: 2px; background: color-mix(in srgb, var(--color-primary) 32%, transparent); }
+.tv-m:last-child { padding-bottom: 6px; }
+.tv-m:last-child::after { bottom: 6px; background: linear-gradient(color-mix(in srgb, var(--color-primary) 32%, transparent), transparent); }
+.tv-m.no::before { border-color: var(--color-font-sub); box-shadow: none; opacity: .6; }
 .tv-mh { display: flex; align-items: center; gap: 8px; min-height: 26px; font-size: 12.5px; }
 .tv-mh time { font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .tv-pl { display: inline-flex; align-items: center; gap: 3px; min-width: 0; height: 26px; padding: 0 4px; border: 0; background: none; color: var(--color-font-sub); font: inherit; font-size: 12.5px; cursor: pointer; }
-.tv-pl svg { width: 15px; height: 15px; color: var(--color-primary); }
 .tv-pl.no { opacity: .6; }
-.tv-pl.no svg { color: inherit; }
+.tv-pl svg { width: 15px; height: 15px; }
 .tv-pl span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tv-ms { display: none; margin-left: auto; flex: none; border: 0; background: none; color: var(--color-primary); font: inherit; font-size: 12px; cursor: pointer; }
 .gl-selecting .tv-ms { display: block; }

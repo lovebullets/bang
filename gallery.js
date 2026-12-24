@@ -171,7 +171,7 @@ export async function mount(root, ctx) {
     if (DIRTY.size && B) { clearTimeout(flushT); flush(); }   // 다른 카테고리로 넘어가기 전에 아직 안 올린 고침부터
     if (TR) TR.close();
     ROOT = root; CTX = ctx; B = ctx.board;
-    if (KIND() === 'trip') { TR = await import(new URL('./trip.js?v=1', import.meta.url).href); if (!ctx.alive()) return; }
+    if (KIND() === 'trip') { TR = await import(new URL('./trip.js?v=2', import.meta.url).href); if (!ctx.alive()) return; }
     S.trash = false; S.fav = false; S.tag = null; S.sel.clear(); S.selecting = false; S.q = ''; S.mon = null; S.search = false;
     S.view = lsGet('gl-v-' + B.id, B.style === 'ph-cap' ? 'fold' : KIND() === 'trip' ? 'trip' : 'all'); if (!viewsOf()[S.view]) S.view = KIND() === 'trip' ? 'trip' : 'all';
     S.openM = null; S.openD = new Set(); S.calSel = null;

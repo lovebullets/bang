@@ -40,6 +40,9 @@ GitHub Pages 정적 사이트 (lovebullets.github.io/bang). 빌드·테스트 �
   - 장소 이름 = OSM Nominatim 에 **약 1km 로 뭉갠 좌표만** 1초에 하나 · 찾은 건 `trip.json` geo 에 두고 다시 안 물음 (정확한 좌표 · 사진 · 시각은 보내지 말 것)
   - 카드 · 시트 = 유리 (`.tv-glass` · `#gl-sheet.tv-gs` · 위 알림 glass-toast 와 같은 재질) · 클래스는 `tv-` (`tr-` 은 휴지통 것) · trip.js 고치면 gallery.js 안 `trip.js?v=` · script.js GAL_V, trip.css 는 trip.js `CSS_V` 올림
 - `lab.js` `lab.css` — **클린룸 노트 양식** (공통 엔진 · 목록 모양 `lab` · script.js `renderLab`): 웨이퍼(공정은 한 줄에 하나 '10/6 열처리' → 타임라인) · 노트(그 카테고리 글 그대로) · 장비 · 데이터 `data/lab.json` · 가져오기 = JSON 파일 (형식 data/README.md) · 지금은 white 카테고리 `lab` 이 씀 · 고치면 shell.js V.lab
+  - 색 = 옅은 민트(lab.css 맨 위 · `html.lab-on`) · 노트 글 모양 = lab.css '노트 글 본문' (굵은 소제목 밑에 줄이 붙고 빈 줄마다 띄움)
+  - **보기 설정 = 노트 전부 한꺼번에** (첫 화면 · 글 화면의 조절 아이콘 → `caveduck.js noteView`) · A · B 따로 = 색인 index.json `viewM['lab-a'|'lab-b']` (기본값 `NDEF`) · 다른 글의 보기 설정도 A = `view` · B = `viewM.b` (사이트가 `BANG_SITE.mode` · `listMode` 로 알려 줌 · `vRead` `vWrite`)
+  - **글 고치기 = 보이는 모양 그대로** `caveduck/note-edit.js` (post.note 일 때만 · 줄마다 원문을 기억해서 손댄 줄만 다시 씀 · 모양으로 못 바꾸는 줄은 원문 글자 `.raw` · 사진 = 손잡이로 끌기 · ↑ ↓ · 빼기 · 설명) · 머리 ✎ = 바로 고치기, 제목 · 날짜 · 태그 · 사진 넣기 = ✎ 메뉴 → `#edit=` · 고치면 caveduck.js 안 `note-edit.js?v=` · script.js CAVE_V 올림
 - `ooc.js` `ooc.css` — **OOC 서랍** (`#ooc` · 위 메뉴 형광펜 · 하트 아래 = bunny/index.html SITE.menu): 김민정 인풋 중 OOC: 지시 모음 · 데이터 `data/caveduck/ooc.json` (형식 data/README.md)
   - 모으기: 케덕 백업 저장 때 자동 (`caveduck.js saveIn → addTurns`) · 서랍 열면 바뀐 달만 훑기 (드림홈 방 + MAIN · MAIN 잠겨 있으면 건너뜀) · 새로고침 아이콘 = 전부 다시
   - 같은 글(대소문자 · 띄어쓰기 전부 무시 · key() · 예전 것도 열 때 sets() 로 묶음) 한 줄 · 몇 번 · 나온 턴 (`#cvt=b|w/<방>/<턴>` → 그 턴으로) · 고친 글 · 묶은 글은 원본이 또 나와도 그 글 +1 · 지운 건 묘비(gone)

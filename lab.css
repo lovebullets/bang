@@ -33,9 +33,7 @@
 .lb-ht b { font-weight: 600; }
 .open .lb-ht b { white-space: normal; }
 .lb-no { flex: none; min-width: 42px; padding: 5px 6px; text-align: center; font-weight: 700; font-variant-numeric: tabular-nums; border: 1.5px solid var(--color-border); border-radius: 7px; }
-.lb-no.k-cap { border-color: var(--lb-c); background: var(--lb-bg); color: var(--lb-ink); }
-.lb-no.k-rs { border-color: transparent; border-bottom-color: var(--lb-c); border-radius: 0; color: var(--lb-ink); }
-.lb-no.k-rs::before { content: '△'; display: block; font-size: 9px; line-height: 1; }
+.lb .lb-no { border-color: var(--lb-c); background: var(--lb-bg); color: var(--lb-ink); }
 .lb-st { flex: none; font-size: 11px; color: var(--color-font-sub); }
 .lb-st.s-on { color: var(--color-primary); font-weight: 600; }
 .lb-st.s-bad { color: var(--color-like); }
@@ -65,3 +63,53 @@
 .lb-notes b { font-weight: 600; }
 .lb-notes small { display: block; }
 .lb-empty { padding: 46px 0; text-align: center; color: var(--color-font-sub); }
+
+/* 노트 글 본문: 굵은 소제목 밑에 줄이 바로 붙고, 빈 줄마다 한 칸 띄움 (.pb = 앞에 빈 줄) · 값은 전부 보기 설정(--cv-*)이 먼저 · 보기 설정 미리보기도 같은 규칙 */
+:root.lab-on .cv.cv-post .cv-x { max-width: 600px; margin: 0 auto; font-size: var(--cv-fs, 14px); line-height: var(--cv-lh, 1.6); letter-spacing: var(--cv-ls, -.02em); color: var(--cv-nc, inherit); word-break: normal; overflow-wrap: break-word; }
+:root.lab-on .cv.cv-post .cv-x > * + * { margin-top: var(--cv-gn, 0); }
+:root.lab-on .cv.cv-post .cv-x > * + .pb { margin-top: var(--cv-gp, 1.05em); }
+:root.lab-on .cv.cv-post .cv-x .r { white-space: pre-wrap; }
+:root.lab-on .cv.cv-post .cv-x ul { margin-bottom: 0; padding: 0; list-style: none; }
+:root.lab-on .cv.cv-post .cv-x li { margin: 0; padding: 0; }
+:root.lab-on .cv.cv-post .cv-x li + li { margin-top: var(--cv-gn, 0); }
+:root.lab-on .cv.cv-post .cv-x :is(li, .ne-l.li)::before { content: '- '; }
+:root.lab-on .cv.cv-post .cv-x > .h1 { margin-top: 1.5em; margin-bottom: .55em; font-size: 1.714em; font-weight: 700; line-height: 1.4; }
+:root.lab-on .cv.cv-post .cv-x > .h2 { margin-top: 1.5em; margin-bottom: .45em; font-size: 1.286em; font-weight: 700; line-height: 1.4; }
+:root.lab-on .cv.cv-post .cv-x > .h3 { margin-top: 1.3em; margin-bottom: .25em; font-size: 1.072em; font-weight: 700; }
+:root.lab-on .cv.cv-post .cv-x > .tx-meta { margin-bottom: 8px; text-align: left; font-size: .93em; font-weight: 600; color: var(--ink-2); }
+:root.lab-on .cv.cv-post .cv-x > hr, :root.lab-on .cv.cv-post .cv-x > * + hr { margin: 30px 0; }
+:root.lab-on .cv.cv-post .cv-x > hr + * { margin-top: 0; }
+:root.lab-on .cv.cv-post .cv-x > :is(.tx-fig, .tx-box, .tx-fold) { margin: 15px 0; }
+:root.lab-on .cv.cv-post .cv-x > :first-child { margin-top: 0; }
+:root.lab-on .cv .r.hl { padding: 0 2px; border-radius: 3px; background: #E4F4F6; color: #3E7177; }
+:root.lab-on[data-theme='dark'] .cv .r.hl { background: #2F4447; color: #BFE3E6; }
+.cv-vw .cv-vprev.cv.cv-post { padding: 12px 14px; }
+
+/* 보이는 모양 그대로 고치기 (caveduck/note-edit.js) */
+.cv .cv-x.ne { padding-bottom: 40px; background: none !important; box-shadow: none !important; }
+.cv-note.cv-editing .cv-fab, .cv-note.cv-editing .cv-fabx { z-index: 61; }
+.ne .ne-l { min-height: 1em; white-space: pre-wrap; }
+.ne .ne-l.bl:not(.li, .h1, .h2, .h3, .raw) { min-height: var(--cv-gp, 1.05em); line-height: max(var(--cv-gp, 1.05em), 1em); }
+.ne .ne-l.raw { padding: 2px 8px; border-radius: 6px; background: var(--color-content-sub); font-size: .93em; }
+:root.lab-on .cv.cv-post .ne > .ne-l:has(+ .bl) { margin-bottom: 0; }
+:root.lab-on .cv.cv-post .ne > .bl + .h1 { margin-top: .85em; }
+:root.lab-on .cv.cv-post .ne > .bl + :is(.h2, .h3) { margin-top: .6em; }
+:root.lab-on .cv.cv-post .ne > .ne-hr { margin: 0; padding: 30px 0; }
+:root.lab-on .cv.cv-post .ne > .bl + .ne-hr { padding-top: 14px; } :root.lab-on .cv.cv-post .ne > .ne-hr:has(+ .bl) { padding-bottom: 14px; }
+.ne .ne-hr hr { margin: 0; border: 0; border-top: 1px solid var(--line); }
+.ne .tx-fig { position: relative; padding: 6px; border-radius: 12px; outline: 1px dashed var(--lb-c, #ADDEE3); -webkit-user-select: none; user-select: none; }
+.ne .tx-fig.drag { opacity: .45; }
+.ne .tx-fig figcaption { min-height: 1.4em; -webkit-user-select: text; user-select: text; outline: none; }
+.ne .tx-fig figcaption:empty::before { content: attr(data-ph); opacity: .5; }
+.ne .ne-bar { position: absolute; top: 12px; left: 12px; display: flex; gap: 2px; padding: 3px; border-radius: 99px; background: color-mix(in srgb, var(--color-bg, #fff) 88%, transparent); box-shadow: 0 2px 10px rgba(0, 0, 0, .12); }
+.ne .ne-bar button { width: 34px; height: 34px; padding: 0; border: 0; border-radius: 99px; background: none; color: var(--color-font, #333); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
+.ne .ne-bar button[data-n=grip] { touch-action: none; cursor: grab; }
+.ne .ne-bar svg { width: 18px; height: 18px; }
+.ne .ne-mark { height: 4px; margin: 4px 0 !important; border-radius: 4px; background: var(--lb-c, #ADDEE3); }
+.cv-note .cv-kb :is([data-k=nar], [data-k=mint], [data-k=pink], [data-k=talk], [data-k=msg], [data-k=plain], [data-k=mob]) { display: none; }
+.cv-note .cv-kb button[data-k=ok] { position: sticky; right: 0; background: var(--lb-c); color: var(--lb-ink); }
+.cv-note .cv-kb button[data-k=del] { position: static; box-shadow: none !important; }
+.bang-embed:has(.cv-editing) .emb-tb { display: none; }   /* 고치는 동안엔 ✓ ✕ 와 키보드 툴바만 */
+.bang-embed:has(.lb-form) .emb-tb { display: none; }   /* 웨이퍼 · 장비 칸 적는 동안엔 저장 버튼 안 가리게 */
+.bang-embed:has(#page .lb) .emb-tb { flex-direction: row; right: auto; left: 50%; translate: -50% 0; }   /* 첫 화면: 아래 가운데 가로로 (세로면 카드 오른쪽 버튼을 가림) */
+.bang-embed .lb { padding-bottom: 90px; }

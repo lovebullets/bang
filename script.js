@@ -390,6 +390,7 @@
         window.scrollTo(0, 0);
         $('.act-del').addEventListener('click', function (e) { e.preventDefault(); delPost(p); });
         $('.act-view').addEventListener('click', function (e) { e.preventDefault(); postView(p); });
+        if (isLab(p) && !tr) $('.act-edit').addEventListener('click', function (e) { e.preventDefault(); cave().then(function (m) { m.editNow(); }); });   // 클린룸 노트 ✎ = 그 자리에서 (제목 · 날짜 · 태그는 ✎ 메뉴)
         if ($('.act-share')) $('.act-share').addEventListener('click', function (e) { e.preventDefault(); var b = e.currentTarget; shareMod().then(function (S) { return S.press(p, b); }).catch(function (er) { alert('공유를 못 불러왔어요: ' + (er.message || er)); }); });
         if (tr) {   // 휴지통 글: 되살리기 · 완전히 지우기만
             var acts = $('.article-admin-actions'); [].forEach.call(acts.children, function (x) { x.style.display = 'none'; });
@@ -445,11 +446,17 @@
         }
         return caveFrag;
     }
+    // 보기 설정 자리: A · B 따로 (다른 사이트가 BANG_SITE.mode 로 알려 줌 · bang 은 하나) · 클린룸 노트는 카테고리 전체가 하나 (caveduck.js vRead)
+    function modeNow() { return SP && SP.mode === 'b' ? 'b' : 'a'; }
+    function isLab(p) { return boardOf(p.board).style === 'lab'; }
+    function vkOf(p) { return isLab(p) ? 'lab-' + modeNow() : modeNow() === 'b' ? 'b' : ''; }
+    async function labView(b) { var m = await cave(); return m.noteView('lab-' + modeNow(), b.name, SP && SP.mode ? modeNow().toUpperCase() : ''); }
     async function mountText(box, text, p) {
         var m = await cave(), frag = await caveFragment();
-        await m.postMount(box, frag, text, Object.assign({}, p, { chars: charsOf(p) }), { me: SITE.me || [] }, {
+        await m.postMount(box, frag, text, Object.assign({}, p, { chars: charsOf(p), note: isLab(p), vk: vkOf(p) }), { me: SITE.me || [] }, {
             after: afterPaint,
             view: function () { postView(p); },
+            info: function () { location.hash = 'edit=' + p.id; },
             fresh: function (val) { FRESH[p.file] = val; },   // 저장 전에도 다시 열면 고친 글로
             save: async function (val) {
                 var repo = needRepo(); if (!repo) throw new Error('글쓰기를 켜 주세요');
@@ -474,8 +481,9 @@
     }
     // 이 글 보기 설정 (팝업 카드) → posts.json 의 그 글 view (모든 글 기본과 다른 것만)
     async function postView(p) {
+        if (isLab(p)) return labView(boardOf(p.board));
         var m = await cave();
-        m.postViewSheet(Object.assign({}, p, { chars: charsOf(p) }), async function (diff) {
+        m.postViewSheet(Object.assign({}, p, { chars: charsOf(p), vk: vkOf(p) }), async function (diff) {
             var repo = needRepo(); if (!repo) throw new Error('글쓰기를 켜 주세요 (자물쇠)');
             var res = await repo.commit('글: 보기 설정', {}, { 'data/posts.json': { fallback: { boards: [], posts: [] }, mutate: function (db) {
                 db.posts.forEach(function (x) { if (x.id === p.id) { if (Object.keys(diff).length) x.view = diff; else delete x.view; } });
@@ -971,6 +979,7 @@
             await m.mount($('#page'), { board: b, slug: slugOf, number: numberAll, db: function () { return DB; },
                 posts: function () { return visible().filter(function (p) { return p.board === b.id; }); },
                 setDb: function (d, text) { DB = d; Object.keys(text || {}).forEach(function (f) { FRESH[f] = text[f]; }); renderSide(); },
+                view: function () { return labView(b); },
                 write: function () { TB.w = b.id; location.hash = 'write'; }, alive: function () { return seq === viewSeq; } });
         } catch (e) {
             console.error('[lab]', e);
@@ -998,7 +1007,7 @@
 
     /* ---------------- 길 찾기 ---------------- */
     /* ---------------- 케덕 백업 (white category/caveduck 복사본 · caveduck/) ---------------- */
-    var CAVE_V = 50, caveFrag = null, CIDX = null;
+    var CAVE_V = 52, caveFrag = null, CIDX = null;
     function loadCidx() {
         if (!window.ghdb) return;
         window.ghdb.repo().readJSON('data/caveduck/index.json', { rooms: {} }).then(function (x) { CIDX = x || { rooms: {} }; renderSide(); markSide(parseHash().route); }).catch(function () {});
@@ -1141,7 +1150,6 @@
         var r = parseHash().route; if (!r || r === 'cats') return null;
         var p = postRoute(r);
         var b = DB.boards.find(function (x) { return x.id === (p ? p.board : r.split('/')[0]); });
-        if (b && b.style === 'lab' && !p) return null;   // 클린룸 노트 첫 화면: 자기 버튼이 있음 (툴바가 저장 버튼을 가림)
         return b && !isPhoto(b) ? b : null;
     }
     function tbMod() { return cave().then(function (m) { TB.m = m; return m; }); }

@@ -33,10 +33,11 @@
             var k = open.lastIndexOf(key);
             if (k > -1) closeTo(k); else { out += openOf(key); open.push(key); }
         };
+        var raw = /^[+\-\s]*\+[+\-\s]*$/.test(s);   // + 와 - 만 있는 줄은 밑줄 기호로 안 봄 (caveduck.js runs 와 같게)
         while (i < s.length) {
             var r = s.slice(i);
             if (r.startsWith('**')) { tog('b'); i += 2; continue; }
-            if (r.startsWith('++')) { tog('u'); i += 2; continue; }
+            if (!raw && r.startsWith('++')) { tog('u'); i += 2; continue; }
             if (r.startsWith('~~')) { tog('s'); i += 2; continue; }
             if (r.startsWith('==')) { tog('mark'); i += 2; continue; }
             if (r.charAt(0) === '*' && (open.indexOf('i|n') > -1 || /^\*[^*\s]/.test(r) && r.indexOf('*', 1) > 1)) { tog('i|n'); i += 1; continue; }

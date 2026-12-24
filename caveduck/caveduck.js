@@ -15,6 +15,7 @@ let CB = LOCAL, IDX = LIDX;   // MAIN 이면 white 의 minjung/caveduck/ (setSrc
 const roomPath = uuid => `${CB}${uuid}.json`;
 import { white } from './white.js?v=3';
 import { ask, B as KB, ICB, rowHtml as kRow, rowTap, IC_UNDO, IC_REDO, KSVG, makeHist, undoBar, hlBox, later, FONTS, fontLoad } from './kit.js?v=5';   // 공통 조각 (white Log 도 같이 씀)
+import { mount as noteEdit } from './note-edit.js?v=1';   // 클린룸 노트 글: 보이는 모양 그대로 고치기
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 let root, main, st = { room: null, data: null, idx: null };
 
@@ -929,7 +930,7 @@ async function render() {
         title.textContent = { view: '보기 설정', hl: '형광펜', hearts: '하트' }[ONLY] || '상태창';
         main.innerHTML = '<p class="cv-empty">불러오는 중…</p>';
         st.idx = await (await R()).readJSON(IDX, { rooms: {} }).catch(() => ({ rooms: {} }));
-        if (ONLY === 'view') { if (st.idx.view) VIEW = st.idx.view; viewLoaded = Promise.resolve(); applyView.mine = true; applyView(); main.innerHTML = ''; viewSheet({ page: main }); return; }
+        if (ONLY === 'view') { const S = window.BANG_SITE, two = S && S.listMode; VK = two === 'b' ? 'b' : ''; VIEW = vRead(st.idx, VK) || VIEW; viewLoaded = Promise.resolve(); applyView.mine = true; applyView(); main.innerHTML = ''; viewSheet(two ? { page: main, title: '보기 설정 · ' + two.toUpperCase(), sub: 'A · B 따로 저장돼요 · 클린룸 노트는 그 카테고리의 조절 아이콘에서' } : { page: main }); return; }
         if (ONLY === 'hl') { st.hlOpen = true; main.innerHTML = homeHl(); applyCols(); applyView(); return; }
         if (ONLY === 'hearts') { main.innerHTML = await heartsHtml(); applyCols(); applyView(); return; }
         await loadSk(true); st.skinOpen = true; main.innerHTML = skinBar(); return;
@@ -1208,6 +1209,7 @@ function lineParts(s, ls, le) {
 // 글 한 줄 → 보이는 조각들 (숨는 기호는 빼고, 조각마다 원문 위치 data-o)
 function runs(s, i, e, marks) {
     const out = []; let st = { b: 0, i: 0, u: 0, s: 0, hl: 0, q: '' }, spans = [], buf = '', at = i, mk = null;
+    const raw = /^[+\-\s]*\+[+\-\s]*$/.test(s.slice(i, e));   // + 와 - 만 있는 줄 (전하 그림 '++++ - -')은 밑줄 기호로 안 봄
     const flush = () => {
         if (buf) {
             const cls = ['r', st.b ? 'b' : '', st.q ? 'q' : '', st.i ? 'i' : '', st.u ? 'u' : '', st.s ? 's' : '', st.hl ? 'hl' : '', mk ? mk.c : ''].filter(Boolean).join(' ');
@@ -1226,7 +1228,7 @@ function runs(s, i, e, marks) {
         if (r.startsWith('<!--')) { const j = s.indexOf('-->', k); hid(j < 0 || j + 3 > e ? e - k : j + 3 - k); continue; }
         if ((m = /^\{\{\s*img::[^}]*\}\}/i.exec(r))) { hid(m[0].length); continue; }
         if (r.startsWith('**')) { hid(2, () => { st.b ^= 1; }); continue; }
-        if (r.startsWith('++')) { hid(2, () => { st.u ^= 1; }); continue; }
+        if (!raw && r.startsWith('++')) { hid(2, () => { st.u ^= 1; }); continue; }
         if (r.startsWith('~~')) { hid(2, () => { st.s ^= 1; }); continue; }
         if (r.startsWith('==')) { hid(2, () => { st.hl ^= 1; }); continue; }
         if (r[0] === '*') { hid(1); continue; }   // 안쪽 나레이션 별표: 숨기기만
@@ -2504,8 +2506,12 @@ function rawOf(el) {
     const w = el.closest('.cv-t'), t = w && st.data.turns.find(x => String(x.id) === w.dataset.tid);
     return t ? (view(t)[w.dataset.part] || '') : '';
 }
+let NE = null;   // 노트 글 고치는 중 (note-edit.js)
+const noteRaw = t => /^(\+\+\+(\s|$)|♪|<!--|\{\{|\[[^:\]\n]{1,20}[:：])/.test(t) || ROLE.test(t) || isNarr(t) || !!imParse(t, null);
+export function editNow() { if (POST && root && root.isConnected && !st.editing && !st.styling) startEdit(); }   // 글 머리 ✎ (script.js)
 function editable(el) {
     const raw = rawOf(el);
+    if (POST && POST.post.note) { el.dataset.orig = raw; NE = noteEdit(el, raw, { runs, isRaw: noteRaw, note, paint: x => { if (POST.hooks.after) POST.hooks.after(x, []); } }); return; }
     el.dataset.orig = raw; el.textContent = raw;
     try { el.contentEditable = 'plaintext-only'; } catch (e) {}
     if (el.contentEditable !== 'plaintext-only') el.contentEditable = 'true';
@@ -2526,14 +2532,14 @@ function startEdit() {
 }
 function endEdit(keep) {
     if (!st.editing) return;
-    root.querySelectorAll('.cv-t .cv-x[contenteditable]').forEach(el => { paint(el, fmt(keep ? el.innerText : el.dataset.orig)); el.removeAttribute('contenteditable'); delete el.dataset.orig; });
+    root.querySelectorAll('.cv-t .cv-x[contenteditable]').forEach(el => { const v = keep ? (NE && NE.el === el ? NE.value() : el.innerText) : el.dataset.orig; if (NE && NE.el === el) { NE.off(); NE = null; } paint(el, fmt(v)); el.removeAttribute('contenteditable'); delete el.dataset.orig; });
     root.classList.remove('cv-editing');
     st.editing = false;
     root.querySelector('#cv-fab').classList.remove('on');
     root.querySelector('#cv-fabx').hidden = true;
     kbShow(false);
 }
-const valOf = el => flat(el).replace(/\u00a0/g, ' ').replace(/\n$/, '');
+const valOf = el => NE && NE.el === el ? NE.value() : flat(el).replace(/\u00a0/g, ' ').replace(/\n$/, '');
 // 중복 턴 정리: 글이 똑같은 턴 → 오래된 것 하나만 (고친 글 · 하트 있는 건 남김)
 async function dupClean() {
     await work(null, '전부 불러오는 중…', async () => { if (moreMonths().length) await loadAll(); });
@@ -2648,6 +2654,8 @@ let kbEl = null, kbRange = null;
 function kbDo(k) {
     const el = kbEl; if (!el || !el.isConnected) return;
     if (document.activeElement !== el) { el.focus(); if (kbRange) { const s = getSelection(); s.removeAllRanges(); s.addRange(kbRange); } }
+    if (k === 'ok') { kbShow(false); return root.querySelector('#cv-fab').click(); }   // 노트: 키보드 툴바의 ✓
+    if (NE && NE.el === el) return NE.act(k);
     if (k === 'undo' || k === 'redo') { try { document.execCommand(k); } catch (e) {} return; }
     const full = flat(el), sel = getSel(el) || [full.length, full.length];
     let [a, b] = sel;
@@ -2827,7 +2835,7 @@ const CHDEF = { m: { name: '하시온', nc: '#237768', bt: '#1d6f60', bb: '#eef8
 const PRES = [['base', '기본'], ['daily', '일상']];
 const VNC = ['#6b6b70', '#8a7a6a', '#5b6b82', '#6f7f6a', '#8a6a7c'];
 let VIEW = (() => { try { return JSON.parse(localStorage.getItem('cvd_view') || '{}'); } catch (e) { return {}; } })();
-const vOf = k => { if (k === 'gm' && VIEW.gm == null) return vOf('g2'); const v = VIEW[k] != null ? VIEW[k] : VDEF[k]; return k === 'ds' && v === 'bubble' ? 'b1' : v; };
+const vOf = k => { if ((NOTEV || (POST && POST.post && POST.post.note)) && VIEW[k] == null && NDEF[k] != null) return NDEF[k]; if (k === 'gm' && VIEW.gm == null) return vOf('g2'); const v = VIEW[k] != null ? VIEW[k] : VDEF[k]; return k === 'ds' && v === 'bubble' ? 'b1' : v; };
 const chOf = w => Object.assign({}, CHDEF[w], (VIEW.ch || {})[w] || {});
 const avOf = (w, pre) => (((VIEW.av || {})[pre || vOf('pre')] || {})[w]) || IBB[w];
 const LOCALIMG = {};   // 방금 올린 사진 (사이트에 올라가기 전까지 이 기기 blob 으로)
@@ -2845,8 +2853,27 @@ function loadView() {
     if (!viewLoaded) viewLoaded = (async () => { try { const idx = await (await LR()).readJSON(LIDX, { rooms: {} }); if (SRC) LV = idx; else if (!st.idx) st.idx = idx; if (idx && idx.view) { VIEW = idx.view; if (POST) POST.keep = idx.view; } } catch (e) {} })();   // 글로 바로 들어와도 메뉴 보기 설정이 기본 (예전엔 이 기기에 남은 것만 씀)
     return viewLoaded;
 }
+/* 보기 설정 자리 (색인 index.json): A = view (예전 그대로) · B = viewM.b (아직 없으면 A 것) · 클린룸 노트 = viewM['lab-a'] · viewM['lab-b'] (카테고리 전체 · 모드마다 · 없으면 노트 기본 NDEF)
+   올린 프사 목록(imgs)은 view 것 하나로 같이 */
+const NDEF = { fs: 14, lh: 1.6, ls: -.02, gn: 0, gp: 1.05, ds: 'plain', ff: 'sans', ta: 'left' };
+const isLabK = k => /^lab-/.test(k || '');
+const vRead = (idx, k) => { const o = idx || {}; if (!k) return o.view; const v = Object.assign({}, (o.viewM && o.viewM[k]) || (isLabK(k) ? {} : o.view) || {}); if (o.view && o.view.imgs) v.imgs = o.view.imgs; return v; };
+const vWrite = (cur, k, v) => { if (!k) { cur.view = v; return cur; } const x = JSON.parse(JSON.stringify(v)), im = x.imgs; delete x.imgs; cur.viewM = Object.assign({}, cur.viewM || {}, { [k]: x }); if (im) cur.view = Object.assign({}, cur.view || {}, { imgs: im }); return cur; };
+let VK = '';   // 지금 열린 보기 설정 화면(#view)이 고치는 자리
+let NOTEV = false;   // 노트 보기 설정 창이 열려 있음
+// 클린룸 노트 보기 설정: 노트 전부 한꺼번에 (lab.js 조절 아이콘 · 노트 글 화면의 같은 아이콘) · k = 'lab-a' | 'lab-b'
+export async function noteView(k, name, tag) {
+    await loadView();
+    const was = VIEW, back = () => { NOTEV = false; LOCALV = false; VIEW = was; };
+    NOTEV = true; LOCALV = true; VIEW = vRead(vIdx(), k); delete VIEW.imgs;
+    viewSheet({ note: true, title: (name || '노트') + ' 보기 설정', sub: '노트 전부 같이 바뀌어요' + (tag ? ' · ' + tag + ' 모드에서만' : ''), reset: {}, cancel: back, done: async v => {
+        back(); const x = JSON.parse(JSON.stringify(v)); delete x.imgs;
+        await saveIdx(cur => vWrite(cur, k, x), '보기 설정: 노트', 1);
+        if (POST && POST.post.vk === k && !st.editing && !st.styling) { const y = window.scrollY; await render(); window.scrollTo(0, y); }
+    } });
+}
 function postBase(post) {
-    const v = JSON.parse(JSON.stringify(POST ? POST.keep : VIEW)), c = (post && post.chars) || {};
+    const v = JSON.parse(JSON.stringify((post && post.vk && vRead(vIdx(), post.vk)) || (POST ? POST.keep : VIEW))), c = (post && post.chars) || {};
     [['민트', 'm'], ['핑크', 'p']].forEach(([lab, w]) => {
         const x = c[lab]; if (!x) return;
         if (x.name) { v.ch = Object.assign({}, v.ch || {}); v.ch[w] = Object.assign({}, v.ch[w] || {}, { name: x.name }); }
@@ -2920,6 +2947,7 @@ function applyView(el) {
 }
 const VSAMPLE_Q = '[김민정: 내 메시지1\n내 메시지2]\n\n*나레이션*\n\n"내 대사"';   // 예시글: 실제 글 순서 (내 인풋 → 하시온) · 줄 종류 이름 그대로
 const VSAMPLE = '*나레이션*\n[하시온: 메시지]\n*나레이션*\n*나레이션*\n"대사1"\n"대사2"\n*나레이션*';
+const vprevNote = () => { const pm = PM; PM = PM || { me: [], chars: {}, blocks: [], depth: 0, re: null }; try { return `<div class="cv-t"><div class="cv-x">${fmt('**소제목**\n- ==칠한 글==\n- 목록 한 줄\n\n**목표**: 문단이 바뀌면 이만큼 띄어요. 글이 길어서 다음 줄로 넘어가면 행간이 보여요.\n이어 쓴 줄')}</div></div>`; } finally { PM = pm; } };
 const vprevIn = () => { const pm = PM; PM = null; try { return `<div class="cv-t me" style="--hm:'21:04'"><div class="cv-x">${fmt(VSAMPLE_Q)}</div></div><div class="cv-t" style="--hm:'21:05'"><div class="cv-x">${fmt(VSAMPLE)}</div></div>`; } finally { PM = pm; } };   // 글 화면 중이어도 미리보기는 기본 규칙 (말풍선 보이게)
 // 저장한 보기 설정: 색인 viewSets [{id, name, v, at}] · v = 그때 VIEW (올린 사진 목록 · 고른 세트 표시는 빼고)
 const vSets = () => (vIdx() && vIdx().viewSets) || [];
@@ -2961,8 +2989,19 @@ function viewSheet(o = {}) {
     const draw = () => {
         const y = (w.querySelector('.cv-vbody') || {}).scrollTop || 0;
         w.innerHTML = `<div class="cv-vwh"><b>${esc(o.title || '보기 설정')}</b><span>${esc(o.sub || '원본은 그대로 · 보이는 모양만 · 저장 눌러야 반영')}</span></div>
-            <div class="cv-vprev cv">${vprevIn()}</div>
-            <div class="cv-vbody">
+            <div class="cv-vprev cv${o.note ? ' cv-post' : ''}">${o.note ? vprevNote() : vprevIn()}</div>
+            <div class="cv-vbody">${o.note ? `
+                <h4>글자</h4>
+                ${rng('fs', '크기', 11, 21, 0.5)}
+                ${seg('ff', '글꼴', FONT_OPTS)}
+                ${seg('ta', '정렬', [['left', '왼쪽'], ['justify', '양쪽']])}
+                ${sw('nc', '색', VNC)}
+                <h4>간격</h4>
+                ${rng('lh', '행간', 1.2, 2.4, 0.05)}
+                ${rng('ls', '자간', -0.08, 0.12, 0.01)}
+                ${rng('gn', '줄 사이', 0, 1.5, 0.05)}
+                ${rng('gp', '문단 사이', 0, 3, 0.05)}
+                <p class="cv-hint" style="margin:2px 2px 0;font-size:10.5px">제목은 글자 크기를 따라 같이 커져요 · 문단 사이 = 빈 줄이 있던 곳</p>` : `
                 <h4>대사</h4>
                 ${seg('ds', '모양', [['bold', '굵게'], ['plain', '보통'], ['color', '소설 색'], ['b1', '말풍선1'], ['b2', '말풍선2']])}
                 ${rng('bw', '말풍선 너비', 60, 100, 1)}
@@ -2993,7 +3032,7 @@ function viewSheet(o = {}) {
                 <p class="cv-hint" style="margin:2px 2px 0;font-size:10.5px">행간 = 한 줄 안에서 넘어간 줄 사이 · 문단 사이 = 원문에 빈 줄이 있던 곳</p>
                 <h4>저장한 설정 <small>서버에 저장 · 어느 기기에서나 같이</small></h4>
                 <div class="cv-vsets">${vSets().map(x => `<div class="cv-vset${x.id === VIEW.set ? ' on' : ''}"><button type="button" data-set="use" data-id="${esc(x.id)}">${esc(x.name)}</button><button type="button" data-set="over" data-id="${esc(x.id)}">덮어쓰기</button><button type="button" data-set="ren" data-id="${esc(x.id)}" aria-label="이름 바꾸기">✎</button><button type="button" data-set="del" data-id="${esc(x.id)}" aria-label="지우기">✕</button></div>`).join('')}
-                    <button type="button" class="cv-vsadd" data-set="add">＋ 지금 설정 저장</button></div>
+                    <button type="button" class="cv-vsadd" data-set="add">＋ 지금 설정 저장</button></div>`}
             </div>
             <div class="cv-csb"><button type="button" class="cancel">취소</button><button type="button" class="reset">기본으로</button><button type="button" class="ok">저장</button></div>`;
         applyView(w.querySelector('.cv-vprev'));
@@ -3011,10 +3050,10 @@ function viewSheet(o = {}) {
         if (JSON.stringify(VIEW) === before) { shut(); return note('바뀐 게 없어요'); }
         const ov = JSON.parse(before || '{}'); before = JSON.stringify(VIEW); shut();
         applyView.mine = true; applyView();
-        try { localStorage.setItem('cvd_view', JSON.stringify(VIEW)); } catch (e) {}
+        if (!VK) try { localStorage.setItem('cvd_view', JSON.stringify(VIEW)); } catch (e) {}
         await quick(o.page ? btn : null, async () => {
             if (st.room && st.data && ['ds', 'ch', 'av', 'pre'].some(k => JSON.stringify(ov[k]) !== JSON.stringify(VIEW[k]))) { const y = window.scrollY; await render(); window.scrollTo(0, y); }   // 말풍선 · 프사 · 이름은 다시 그림
-            if (window.ghdb && window.ghdb.hasToken()) { const v = VIEW; await saveIdx(cur => { cur.view = v; return cur; }, '케덕 백업: 보기 설정', 1).catch(() => {}); }
+            if (window.ghdb && window.ghdb.hasToken()) { const v = VIEW, k = ONLY === 'view' ? VK : ''; await saveIdx(cur => vWrite(cur, k, v), '케덕 백업: 보기 설정', 1).catch(() => {}); }
             note('보기 설정 저장했어요');
         });
     };
@@ -3066,8 +3105,8 @@ function imgPicker(who, pre, done) {
             if (VIEW.av) { const av = JSON.parse(JSON.stringify(VIEW.av)); Object.values(av).forEach(o => Object.keys(o).forEach(k => { if (o[k] === src) delete o[k]; })); VIEW.av = av; }
             applyView.mine = true; draw();
             if (window.ghdb.hasToken() && !/^https?:/.test(src)) {   // 저장소에서도 파일 지우고 색인 view 도 바로 저장
-                const v = VIEW; try { localStorage.setItem('cvd_view', JSON.stringify(v)); } catch (er) {}
-                await work(null, '사진 지우는 중…', () => (async () => { const repo = await LR(); await repo.commit('케덕 백업: 프사 사진 지움', { [src]: null }, { [LIDX]: { fallback: { rooms: {} }, mutate: cur => { cur = cur || { rooms: {} }; cur.view = LOCALV ? Object.assign({}, cur.view || {}, { imgs: v.imgs }) : v; return cur; } } }); })()).catch(() => note('저장소에서 못 지웠어요'));
+                const v = VIEW, k = ONLY === 'view' ? VK : ''; if (!k) try { localStorage.setItem('cvd_view', JSON.stringify(v)); } catch (er) {}
+                await work(null, '사진 지우는 중…', () => (async () => { const repo = await LR(); await repo.commit('케덕 백업: 프사 사진 지움', { [src]: null }, { [LIDX]: { fallback: { rooms: {} }, mutate: cur => { cur = cur || { rooms: {} }; if (LOCALV) { cur.view = Object.assign({}, cur.view || {}, { imgs: v.imgs }); return cur; } return vWrite(cur, k, v); } } }); })()).catch(() => note('저장소에서 못 지웠어요'));
                 if (LOCALIMG[src]) { URL.revokeObjectURL(LOCALIMG[src]); delete LOCALIMG[src]; }
             }
             return;
@@ -3361,6 +3400,7 @@ function sbInit() {
         const m = b.dataset.mode;
         if (m === 'style') return startStyle();
         if (m === 'edit') return startEdit();
+        if (m === 'info') return POST && POST.hooks.info && POST.hooks.info();
         if (m === 'view') return POST ? POST.hooks.view() : viewSheet();
         if (m === 'msel') { root.querySelector('.cv-mems') && (root.querySelector('.cv-mems').open = true); if (st.pick) { st.pick = null; markPick(); } st.msel = new Set(); markSel(); redrawMem(); return note('넣을 턴을 하나씩 눌러요 (여러 개 가능 · 날짜 펼쳐서)'); }
         if (m === 'ep') { if (st.msel) { st.msel = null; markSel(); } st.pane = 'ep'; st.pick = {}; markPick(); redrawTools(); return note('에피소드 시작 턴을 눌러요'); }
@@ -3422,6 +3462,14 @@ export function init(opt) {
     if (opt && opt.sendEp) { const i = opt.sendEp.lastIndexOf('/'); st.room = opt.sendEp.slice(0, i); SENDEP = opt.sendEp.slice(i + 1); }   // white 에피소드 → 드림홈 화
     root = document.getElementById('cv'); main = root.querySelector('#cv-main');
     root.classList.toggle('cv-pm', !!POST);
+    root.classList.toggle('cv-note', !!(POST && POST.post.note));
+    if (POST && POST.post.note) {   // 클린룸 노트: ✎ 메뉴 · 키보드 툴바를 노트에 맞게
+        const mE = root.querySelector('#cv-menu [data-mode="edit"]'); mE.querySelector('span').textContent = '보이는 모양 그대로 · 사진도 옮기기';
+        root.querySelector('#cv-menu [data-mode="view"] span').textContent = '노트 전체 같이';
+        mE.insertAdjacentHTML('afterend', '<button type="button" data-mode="info"><b>제목 · 날짜 · 태그</b><span>글쓰기 화면에서 · 사진 넣기</span></button>');
+        root.querySelector('#cv-kb [data-k="b"]').insertAdjacentHTML('afterend', '<button data-k="hl" aria-label="칠하기"><span class="r hl">칠</span></button>');
+        root.querySelector('#cv-kb').insertAdjacentHTML('beforeend', '<button data-k="ok" aria-label="저장"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button>');
+    }
     if (BAR.mem && !root.querySelector('#cv-selbar')) {
         const ep = root.querySelector('#cv-menu [data-mode="ep"]');
         if (ep) ep.insertAdjacentHTML('beforebegin', '<button type="button" data-mode="msel"><b>턴 골라 시온 기억</b><span>제목만 늘 · 얘기 나오면 원문</span></button>');

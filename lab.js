@@ -12,7 +12,7 @@ const uid = p => p + Date.now().toString(36) + Math.random().toString(36).slice(
 const KIND = { cap: '커패시터', rs: 'R-sensor', '': '미정' };
 const STAT = { on: '진행 중', done: '완료', bad: '실패', '': '미정' };
 const I = d => `<svg class="lb-i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
-const PLUS = I('<path d="M12 5v14M5 12h14"/>'), PEN = I('<path d="M12 20h8"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>'), BIN = I('<path d="M4 7h16M9.5 7V4.5h5V7M6 7l1 13h10l1-13"/>'), IN = I('<path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 20h14"/>'), DOWN = I('<path d="m6 9 6 6 6-6"/>');
+const TUNE = I('<path d="M4 8h9M17 8h3M4 16h3M11 16h9"/><circle cx="15" cy="8" r="2"/><circle cx="9" cy="16" r="2"/>'), PLUS = I('<path d="M12 5v14M5 12h14"/>'), PEN = I('<path d="M12 20h8"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>'), BIN = I('<path d="M4 7h16M9.5 7V4.5h5V7M6 7l1 13h10l1-13"/>'), IN = I('<path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 20h14"/>'), DOWN = I('<path d="m6 9 6 6 6-6"/>');
 
 let C = null, root = null, D = null, tab = 'wafer', q = '', kind = 'all', grp = '', open = {}, edit = null, wired = false;
 const norm = d => { d = d && typeof d === 'object' ? d : {}; d.v = 1; d.memo = d.memo || ''; d.wafers = d.wafers || []; d.tools = d.tools || []; return d; };
@@ -64,7 +64,7 @@ function wCard(w) {
     if (edit === w.id) return wForm(w);
     const st = w.steps || [], last = st[st.length - 1], on = !!open[w.id];
     return `<section class="lb-card${on ? ' open' : ''}"><button type="button" class="lb-hd" data-a="open" data-v="${esc(w.id)}" aria-expanded="${on}">` +
-        `<span class="lb-no k-${w.kind || 'x'}">#${esc(w.no)}</span><span class="lb-ht"><b>${esc(last ? last.t : '기록 없음')}</b><small>${[KIND[w.kind || ''], st.length + '단계', last && last.d].filter(Boolean).map(esc).join(' · ')}</small></span>` +
+        `<span class="lb-no">#${esc(w.no)}</span><span class="lb-ht"><b>${esc(last ? last.t : '기록 없음')}</b><small>${[w.kind ? KIND[w.kind] : '', st.length + '단계', last && last.d].filter(Boolean).map(esc).join(' · ')}</small></span>` +
         `<span class="lb-st s-${w.st || 'x'}">${STAT[w.st || '']}</span>${DOWN}</button>` +
         (on ? `<div class="lb-bd"><ol class="lb-tl">${st.map(s => `<li><time>${esc(s.d)}</time><span>${esc(s.t)}</span></li>`).join('')}</ol>` +
             (w.memo ? `<p class="lb-memo">${esc(w.memo)}</p>` : '') +
@@ -91,7 +91,7 @@ function body() {
         const list = all.filter(w => (kind === 'all' || (w.kind || '') === kind) && hit('#' + w.no, stepText(w.steps), w.memo, KIND[w.kind || '']));
         return (edit === 'memo' ? `<form class="lb-card lb-form" data-form="memo">${field('memo', '기준 조건', D.memo, 3)}${formEnd}</form>`
             : `<button type="button" class="lb-base" data-a="edit" data-v="memo"><span>기준</span>${D.memo ? esc(D.memo) : '자주 보는 조건 적어 두기 (예: 증착 두께)'}</button>`) +
-            chips('kind', [['all', '전체', all.length], ['cap', '□ 커패시터', n('cap')], ['rs', '△ R-sensor', n('rs')], ['', '미정', n('')]], kind) +
+            chips('kind', [['all', '전체', all.length], ['cap', '커패시터', n('cap')], ['rs', 'R-sensor', n('rs')], ['', '미정', n('')]], kind) +
             (edit === 'new' ? wForm({ id: 'new', no: '', kind: 'cap', st: 'on', steps: [] }) : '') +
             (list.map(wCard).join('') || (edit === 'new' ? '' : empty(all.length ? '맞는 웨이퍼가 없어요' : '+ 를 눌러 첫 웨이퍼를 적어 보세요')));
     }
@@ -109,7 +109,7 @@ function list() { const el = root && root.querySelector('.lb-body'); if (el) el.
 function draw() {
     if (!root || !C.alive()) return;
     const T = [['wafer', '웨이퍼', D.wafers.length], ['note', '노트', C.posts().length], ['tool', '장비', D.tools.length]];
-    root.innerHTML = `<div class="lb"><header class="lb-top"><h2>${esc(C.board.name)}</h2><span>${can() ? `<label class="lb-b" title="가져오기" aria-label="가져오기">${IN}<input type="file" accept=".json,application/json" hidden></label>${btn('new', '', PLUS, '추가', 'pri')}` : ''}</span></header>` +
+    root.innerHTML = `<div class="lb"><header class="lb-top"><h2>${esc(C.board.name)}</h2><span>${C.view ? btn('view', '', TUNE, '노트 보기 설정') : ''}${can() ? `<label class="lb-b" title="가져오기" aria-label="가져오기">${IN}<input type="file" accept=".json,application/json" hidden></label>${btn('new', '', PLUS, '추가', 'pri')}` : ''}</span></header>` +
         `<nav class="lb-tabs" role="tablist">${T.map(([k, n, c]) => `<button type="button" role="tab" aria-selected="${k === tab}" data-a="tab" data-v="${k}">${n}<small>${c || ''}</small></button>`).join('')}</nav>` +
         `<input class="lb-q" type="search" placeholder="찾기" aria-label="찾기" value="${esc(q)}"><div class="lb-body"></div></div>`;
     list();
@@ -152,6 +152,7 @@ function onClick(e) {
     if (a === 'grp') { grp = v; return list(); }
     if (a === 'cancel') { edit = null; return list(); }
     if (a === 'edit') { if (!can()) return; edit = v; return list(); }
+    if (a === 'view') return C.view();
     if (a === 'new') { if (tab === 'note') return C.write(); edit = 'new'; list(); const i = root.querySelector('.lb-form input'); return i && i.focus(); }
     if (a === 'delw') { const w = D.wafers.find(x => x.id === v); return w && del('wafers', w, '#' + w.no); }
     if (a === 'delt') { const t = D.tools.find(x => x.id === v); return t && del('tools', t, t.name); }

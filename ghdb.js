@@ -23,7 +23,12 @@
     if (SITE_P) SELF = SITE_P.root || new URL('./', document.baseURI).pathname;   // 데이터는 부른 사이트 쪽
 
     // GitHub API 응답은 브라우저가 60초간 기억(캐시)해서, 연달아 저장하면 옛 상태를 받음 → 항상 새로 받기
-    function nfetch(url, opts) { opts = opts || {}; opts.cache = 'no-store'; return fetch(url, opts); }
+    // 답이 아예 안 오면 끊음 (끝없이 도는 것 막기): 받기 1분 · 올리기 5분 — 답이 오기 시작하면 내려받는 시간은 안 잼
+    async function nfetch(url, opts) {
+        opts = opts || {}; opts.cache = 'no-store';
+        var ac = window.AbortController && !opts.signal ? new AbortController() : null, tm = ac && setTimeout(function () { ac.abort(); }, opts.body ? 300000 : 60000); if (ac) opts.signal = ac.signal;
+        try { return await fetch(url, opts); } catch (e) { if (ac && ac.signal.aborted) throw new Error('GitHub 에서 답이 안 와요 · 인터넷을 확인하고 다시 해 주세요'); throw e; } finally { clearTimeout(tm); }
+    }
 
     /* ---------------- 암호화 (vault.js) ----------------
        커밋 메시지에는 내용이 드러나지 않게 '종류: 저장'만 남김 (저장소가 공개라서) */
@@ -191,6 +196,7 @@
     R.api = async function (path, opts) {
         opts = opts || {};
         for (var attempt = 0; ; attempt++) {
+            if (opts.onWait && opts.onWait.stop && opts.onWait.stop()) throw new Error('취소했어요');   // 저장 중 취소: 부르는 쪽이 onWait.stop 을 주면 단계마다 확인 (마지막 반영 직전까지)
             var res = await nfetch(this.base + path, {
                 method: opts.method || 'GET',
                 headers: this.hdr(opts.body ? { 'Content-Type': 'application/json' } : {}),

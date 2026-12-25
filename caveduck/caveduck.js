@@ -469,7 +469,7 @@ async function saveIn(pk, onProg) {
             return cur;
         } };
       if (onProg) onProg(batches.length > 1 ? `저장 중 ${bi + 1}/${batches.length} · ${batches[bi][0]}${batches[bi].length > 1 ? ' ~ ' + batches[bi][batches[bi].length - 1] : ''}` : `턴 저장 중… ${inc.length}턴`, .16 + .68 * bi / batches.length);
-      await repo.commit('케덕 백업 ' + (pk.charName || uuid.slice(0, 8)) + (batches.length > 1 ? ` (${bi + 1}/${batches.length})` : ''), {}, j);
+      await repo.commit('케덕 백업 ' + (pk.charName || uuid.slice(0, 8)) + (batches.length > 1 ? ` (${bi + 1}/${batches.length})` : ''), {}, j, onProg && onProg.wait);
     }
     // 바뀐 달이 하나도 없고 방 이름 · 캐릭터도 그대로면 방 정보도 안 씀 (커밋 0개)
     let metaSame = false;
@@ -520,7 +520,7 @@ async function saveIn(pk, onProg) {
         cur.rooms[uuid] = [...new Set((cur.rooms[uuid] || []).concat(inc.map(hOf).filter(Boolean)))];
         return cur;
     } };
-    if (!metaSame) { await repo.commit('케덕 백업 ' + (pk.charName || uuid.slice(0, 8)) + ' · 방 정보', {}, j); if (tlq.length) tlQSet([]); }
+    if (!metaSame) { await repo.commit('케덕 백업 ' + (pk.charName || uuid.slice(0, 8)) + ' · 방 정보', {}, j, onProg && onProg.wait); if (tlq.length) tlQSet([]); }
     else { const r0 = ((st.idx && st.idx.rooms) || {})[uuid]; if (r0 && r0.count) tl.tot = r0.count; tlQSet(tlq.concat([tl])); }   // 커밋 0개 → 이 기기에 두었다가 다음 저장 때 같이
     // OOC 서랍: 새로 들어온 턴의 내 인풋 중 OOC: 지시 (ooc.js · 실패해도 백업은 그대로)
     if (!HOST && !g && touched && onProg) onProg('OOC 서랍 정리 중…', .92);
@@ -559,20 +559,21 @@ async function branchOf(pk, dry, grp) {   // dry = 묶을 방만 찾고 색인�
 const JOBS = window.__cvdJobs || (window.__cvdJobs = {});
 const KNOWN = window.__cvdKnown || (window.__cvdKnown = {});   // 북마크 3 '이미 있는 턴' 물음 (rid 별)
 /* 받는 화면 진행 카드 (사진 올리기 현황 막대처럼): 위 가운데 · 받은 턴 수 · 지금 하는 일 · 막대 · 걸린 시간 → 끝나면 ✓ 결과 (톡 = 닫기 · 10초 뒤 저절로) */
-function recvCard(sub) {
+function recvCard(sub, stop) {
     let c = document.getElementById('cv-recv');
-    if (!c) { c = document.createElement('div'); c.id = 'cv-recv'; c.className = 'cv-recv'; document.body.appendChild(c); c.addEventListener('click', () => c.remove()); }
-    c.innerHTML = '<div class="cv-rv-h"><i></i><b>케덕 백업 받는 중</b><em>0초</em></div><p class="cv-rv-m"></p><div class="cv-rv-bar"><i></i></div><small class="cv-rv-s"></small>';
+    if (!c) { c = document.createElement('div'); c.id = 'cv-recv'; c.className = 'cv-recv'; document.body.appendChild(c); c.addEventListener('click', e => { if (e.target.closest('button')) { if (c._stop) c._stop(); } else c.remove(); }); }
+    c._stop = stop;
+    c.innerHTML = '<div class="cv-rv-h"><i></i><b>케덕 백업 받는 중</b><em>0초</em></div><p class="cv-rv-m"></p><div class="cv-rv-bar"><i></i></div><small class="cv-rv-s"></small><button type="button" class="cv-rv-x">취소</button>';
     c.className = 'cv-recv'; clearTimeout(c._t); clearInterval(c._iv);
     const t0 = Date.now(), q = k => c.querySelector(k);
     const sec = () => { const n = Math.round((Date.now() - t0) / 1000); q('em').textContent = n < 60 ? n + '초' : Math.floor(n / 60) + '분 ' + (n % 60) + '초'; };
-    c._iv = setInterval(sec, 1000);
+    let tu = Date.now(); c._iv = setInterval(() => { sec(); if (Date.now() - tu > 60000) { tu = Infinity; q('.cv-rv-m').textContent = '1분째 그대로예요 · 인터넷이 끊겼을 수 있어요 · 취소하고 다시 보내 보세요'; } }, 1000);
     q('.cv-rv-s').textContent = sub || '';
-    const end = (cls, title, msg) => { clearInterval(c._iv); sec(); c.classList.add(cls); q('b').textContent = title; q('.cv-rv-m').textContent = msg; if (cls === 'ok') { q('.cv-rv-bar i').style.width = '100%'; c._t = setTimeout(() => c.remove(), 10000); } };
+    const end = (cls, title, msg) => { clearInterval(c._iv); sec(); c.classList.add(cls); q('.cv-rv-x').remove(); q('b').textContent = title; q('.cv-rv-m').textContent = msg; if (cls === 'ok') { q('.cv-rv-bar i').style.width = '100%'; c._t = setTimeout(() => c.remove(), 10000); } };
     return {
-        set(msg, p) { if (!c.isConnected) document.body.appendChild(c); q('.cv-rv-m').textContent = msg; if (p != null) q('.cv-rv-bar i').style.width = Math.round(p * 100) + '%'; },
+        set(msg, p) { tu = Date.now(); if (!c.isConnected) document.body.appendChild(c); q('.cv-rv-m').textContent = msg; if (p != null) q('.cv-rv-bar i').style.width = Math.round(p * 100) + '%'; },
         done: (title, msg) => end('ok', '✓ 케덕 백업 ' + title, msg),
-        fail: msg => end('err', '저장 실패', msg)
+        fail: msg => end('err', /^취소/.test(msg) ? '케덕 백업 취소' : '저장 실패', msg)
     };
 }
 function listen() {
@@ -587,6 +588,7 @@ function listen() {
         // 보내기 번호(rid)별 상태: 같은 걸 다시 보내도 한 번만 저장 · 물어보면 진행/결과 다시 알려 줌 (중간에 사라진 건 ready → 북마클릿이 다시 보냄)
         const rid = e.data.rid, J = JOBS[rid];
         const tell = j => reply(j.res ? Object.assign({ type: 'cvd-saved', rid }, j.res) : j.err ? { type: 'cvd-error', rid, msg: j.err } : { type: 'cvd-progress', rid, msg: j.msg, p: j.p });
+        if (e.data.type === 'cvd-stop') { if (J) { if (J.quit) J.quit(); } else if (rid) { JOBS[rid] = { err: '취소했어요' }; note(''); } return; }   // 북마클릿에서 취소
         // 북마크 3: 보내기 전에 '이미 있는 턴' 물어봄 (hello 에 ask · rid 마다 한 번만 셈 · 물을 때마다 진행/결과 · 답도 progress 에 실어서 — white 바깥 창 중계가 아는 형식 그대로)
         if (e.data.type === 'cvd-hello' && e.data.ask === 'known' && rid && !J) {
             let k = KNOWN[rid];
@@ -601,16 +603,22 @@ function listen() {
         if (e.data.type !== 'cvd-data' || !Array.isArray(e.data.turns)) return;
         if (J) return tell(J);
         const job = { msg: '받는 중…', p: .03 };
+        // 취소 (받는 카드 · 북마클릿): 바로 멈춘 걸로 보이고, 뒤에서 하던 저장은 다음 단계에서 그만둠 (prog · ghdb onWait.stop)
+        let cut; const stop = new Promise((_, no) => { cut = no; }); stop.catch(() => {});
+        job.quit = () => { if (job.res || job.err || job.off) return; job.off = true; cut(new Error('취소했어요' + (job.p >= .16 ? ' · 그 전에 저장된 턴은 그대로 있어요' : ''))); };
         if (rid) JOBS[rid] = job;
-        const card = recvCard(e.data.turns.length + '턴 받았어요');
-        const prog = (msg, p) => { job.msg = msg; if (p != null) job.p = Math.max(job.p, p); reply({ type: 'cvd-progress', rid, msg, p: job.p }); card.set(msg, job.p); note(msg); };
-        if (window.__cvdBusy) { prog('앞에 받은 것 저장 끝나면 이어서 저장해요…'); while (window.__cvdBusy) await new Promise(r => setTimeout(r, 400)); }   // 줄 서서 (안 버림)
-        window.__cvdBusy = true;
-        prog('케덕에서 ' + e.data.turns.length + '턴 받았어요 · 저장 준비 중…', .03);
+        const card = recvCard(e.data.turns.length + '턴 받았어요', job.quit);
+        const prog = (msg, p) => { if (job.off) throw new Error('취소했어요'); job.msg = msg; if (p != null) job.p = Math.max(job.p, p); reply({ type: 'cvd-progress', rid, msg, p: job.p }); card.set(msg, job.p); note(msg); };
+        prog.wait = Object.assign(() => {}, { stop: () => !!job.off }); let mine = false;
         try {
+          const [pk, r] = await Promise.race([stop, (async () => {
+            if (window.__cvdBusy) { prog('앞에 받은 것 저장 끝나면 이어서 저장해요…'); while (window.__cvdBusy) { await new Promise(r => setTimeout(r, 400)); if (job.off) return stop; } }   // 줄 서서 (안 버림)
+            window.__cvdBusy = mine = true;
+            prog('케덕에서 ' + e.data.turns.length + '턴 받았어요 · 저장 준비 중…', .03);
             const pk = await branchOf(e.data);
             const r = await save(pk, prog);
             if (!e.data.kh && (e.data.want || e.data.mode === 'new')) try { r.known = await knownOf(pk.uuid, subProg(prog, .93, .99), okG(pk.g)); } catch (er) {}   // 북마클릿 3: 이 방 이미 있는 턴 지문
+            return [pk, r]; })()]);
             if (!r.groups) r.groups = groupsNow();
             if (pk.mvg != null) r.mvg = pk.mvg;   // 방째 옮긴 방 → 북마클릿 '백업할 곳'도 따라오게
             if (HOST || pk.g) st.idx = null;   // 색인은 다음에 그릴 때 새로 (새 방 · 새 AU)
@@ -625,7 +633,7 @@ function listen() {
             job.err = er.message || String(er);
             tell(job);
             note('저장 실패: ' + job.err); card.fail(job.err);
-        } finally { window.__cvdBusy = false; }
+        } finally { if (mine) window.__cvdBusy = false; }
     });
     // 북마클릿이 연 창이면 먼저 '준비됐어요'
     try { if (window.opener) window.opener.postMessage({ type: 'cvd-ready', g: 2 }, 'https://caveduck.io'); } catch (e) {}

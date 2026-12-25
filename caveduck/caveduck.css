@@ -215,7 +215,7 @@ html[data-theme="dark"] .cv-load, html[data-theme="dark"] #cv-undo, .cv-load.dar
 .cv-soft svg { flex: none; width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
 .cv-soft button { flex: none; height: 26px; padding: 0 12px; border: 0; border-radius: 13px; font: inherit; font-weight: 600; background: rgba(127,127,127,.18); color: inherit; cursor: pointer; }
 /* 북마클릿에서 받는 중: 진행 카드 (사진 올리기 현황 막대처럼 · 받은 턴 수 · 지금 하는 일 · 막대 · 걸린 시간) · 톡 = 닫기 */
-.cv-recv { position: fixed; top: calc(12px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); z-index: 10011; width: min(340px, calc(100vw - 24px)); box-sizing: border-box;
+.cv-recv { position: fixed; top: calc(12px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); z-index: 1000001; width: min(340px, calc(100vw - 24px)); box-sizing: border-box;
     padding: 12px 14px 11px; border-radius: 14px; background: #fff; color: #111; font-size: 12.5px; line-height: 1.45; box-shadow: 0 0 0 1px rgba(0,0,0,.06), 0 8px 24px rgba(0,0,0,.14); animation: cvIn .2s cubic-bezier(.23,1,.32,1); cursor: pointer; }
 .cv-rv-h { display: flex; align-items: center; gap: 7px; }
 .cv-rv-h i { flex: none; width: 13px; height: 13px; border-radius: 50%; border: 2px solid rgba(0,0,0,.15); border-top-color: #111; animation: cvSpin .7s linear infinite; }
@@ -225,6 +225,7 @@ html[data-theme="dark"] .cv-load, html[data-theme="dark"] #cv-undo, .cv-load.dar
 .cv-rv-bar { height: 4px; margin-top: 8px; border-radius: 4px; background: rgba(127,127,127,.2); overflow: hidden; }
 .cv-rv-bar i { display: block; width: 3%; height: 100%; border-radius: 4px; background: #111; transition: width .3s ease; }
 .cv-rv-s { display: block; margin-top: 5px; font-size: 11px; color: #8a8a8e; }
+.cv-rv-x { display: block; margin-top: 9px; padding: 7px 14px; border: 0; border-radius: 99px; background: rgba(127,127,127,.16); color: inherit; font: inherit; font-weight: 600; cursor: pointer; }
 .cv-recv.ok .cv-rv-h i, .cv-recv.err .cv-rv-h i { display: none; }
 .cv-recv.ok .cv-rv-bar i { background: #2EA66B; }
 .cv-recv.err { color: #C93B40; } .cv-recv.err .cv-rv-bar i { width: 100% !important; background: #E5484D; }

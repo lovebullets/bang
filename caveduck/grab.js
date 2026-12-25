@@ -151,7 +151,8 @@
     async function getJson(url, tries) {
         tries = tries == null ? 4 : tries;
         for (var i = 0; ; i++) {
-            var res = await fetch(url, { credentials: 'include' });
+            var ac = window.AbortController ? new AbortController() : null, tm = ac && setTimeout(function () { ac.abort(); }, 40000), res;   // 답이 안 오면 끊음 (끝없이 도는 것 막기)
+            try { res = await fetch(url, ac ? { credentials: 'include', signal: ac.signal } : { credentials: 'include' }); } catch (er) { throw ac && ac.signal.aborted ? new Error('케덕에서 답이 안 와요 · 다시 눌러 주세요') : er; } finally { clearTimeout(tm); }
             if (res.status === 429 && i < tries) { await sleep(Math.pow(2, i) * 1000); continue; }
             if (!res.ok) { var e = new Error('HTTP ' + res.status); e.status = res.status; throw e; }
             return res.json();
@@ -265,12 +266,17 @@
     // 북마크 1 · 2 · 3 공통: 위(옛날)로 더 읽는 고리 하나 — 모드마다 '언제 멈출지(enough)' · 보일 말(label)만 다름
     // 끝(has_next 없음) · 빈 묶음 · 2만 턴 · 새 턴 안 늘어남(older) 이면 어느 모드든 멈춤
     async function readOlder(enough, label) {
-        while (!enough() && S.page.has_next && S.page.chats.length && S.pool.length < 20000) { say(label()); await older(); }
+        var stop, halt = new Promise(function (r) { stop = r; }), own = !S.cut; S.halt = false; S.stop = function () { S.halt = true; stop(); };
+        if (own) cancel(S.stop);   // 읽는 중 취소 = 여기까지 받은 것만 (보내는 중이면 그쪽 취소가 같이 멈춤)
+        try { while (!enough() && !S.halt && S.page.has_next && S.page.chats.length && S.pool.length < 20000) { say(label()); await Promise.race([older(), halt]); } }
+        finally { S.stop = null; if (own) cancel(null); }
     }
+    // 취소 버튼 (받는 중 · 보내는 중에만 보임)
+    function cancel(f) { S.cut = f; var b = root && root.querySelector('#cx'); if (b) b.hidden = !f; }
     async function fillN(n) {   // 1: 최근 n턴
         await readOlder(function () { return S.pool.length >= n; }, function () { return '최근 ' + n + '턴 받는 중… ' + S.pool.length + '턴'; });
         S.chats = S.pool.slice(0, n).reverse();
-        S.how = '최근 ' + S.chats.length + '턴';
+        S.how = '최근 ' + S.chats.length + '턴' + (S.halt ? ' · 취소해서 여기까지만' : '');
         S.end = !S.page.has_next && S.pool.length <= n;
     }
     // 3: 새 턴만 — 최근부터 읽다가 이미 있는 글이 STOP_RUN 턴 연속이면 멈춤 (그 위는 이미 사이트에 있음)
@@ -288,13 +294,13 @@
         }, function () { return '새 턴 찾는 중… ' + out.length + '턴 (읽은 ' + S.pool.length + ')'; });
         S.chats = out.reverse();
         S.part = !stop && !full && !!(S.page.has_next && S.page.chats.length);
-        S.how = stop ? '새 턴만 (이미 있는 데서 멈춤)' : S.part ? '새 턴만 · 보낼 때 ' + NAME + '에 있는 턴을 받아 와서 거기서 멈춰요' : '새 턴만 (끝까지 읽음)';
+        S.how = S.halt ? '새 턴만 · 취소해서 여기까지만' : stop ? '새 턴만 (이미 있는 데서 멈춤)' : S.part ? '새 턴만 · 보낼 때 ' + NAME + '에 있는 턴을 받아 와서 거기서 멈춰요' : '새 턴만 (끝까지 읽음)';
         S.end = true;
     }
     async function fillAll() {   // 2: 대화 전부
         await readOlder(function () { return false; }, function () { return '전부 받는 중… ' + S.pool.length + '턴'; });
         S.chats = S.pool.slice().reverse();   // 오래된 순
-        S.how = '대화 전부'; S.end = true;
+        S.how = S.halt ? '취소해서 여기까지만' : '대화 전부'; S.end = true;
     }
 
     /* ---------- 글로 만들기 (복사 · 파일) ---------- */
@@ -442,8 +448,8 @@
             (h || []).forEach(function (x) { KH.add(x); }); (ids || []).forEach(function (x) { KI.add(String(x)); }); if (h) { learned(1); gotH = true; }
             say(h ? NAME + '에 이미 있는 턴 ' + h.length + '개 확인 · 새 턴 찾는 중…' : '새 턴 찾는 중…');
             try { await fillNew(true); }
-            catch (er) { done = true; cleanup(); bar(-1); return say('케덕에서 못 읽었어요: ' + (er && er.message || er)); }
-            render(); build();
+            catch (er) { if (done) return; done = true; cleanup(); bar(-1); return say('케덕에서 못 읽었어요: ' + (er && er.message || er)); }
+            if (done) return; render(); build();
             if (!list.length) { done = true; cleanup(); bar(1); say('보낼 새 턴이 없어요 · 이미 다 ' + NAME + '에 있어요'); try { w.close(); } catch (er) {} return; }
             phase = 'data'; heard = Date.now(); post(src, origin);
         }
@@ -451,7 +457,7 @@
             if (SITES.indexOf(e.origin) < 0 || !e.data || typeof e.data !== 'object' || done) return;
             var d = e.data; if (d.rid && d.rid !== rid) return;
             heard = Date.now();
-            if (d.type === 'cvd-error') { done = true; cleanup(); bar(-1); return say((phase === 'data' ? '저장 실패: ' : '확인 실패: ') + d.msg); }
+            if (d.type === 'cvd-error') { done = true; cleanup(); bar(-1); return say((/^취소/.test(d.msg) ? '' : phase === 'data' ? '저장 실패: ' : '확인 실패: ') + d.msg); }
             if (phase !== 'data') {
                 if (phase !== 'known') return;
                 if (d.type === 'cvd-progress' && d.kh && ((d.g || '') !== DEST || (DEST && !WH && !(d.cap >= GCAP)))) return stale();
@@ -486,14 +492,19 @@
             if (sent) {   // 보낸 뒤: 조용하면 가끔 물어봄 → 사이트가 저장 중이면 진행 · 끝났으면 결과 · 못 받았으면 ready (→ 다시 보냄)
                 var q = Date.now() - heard;
                 if (q > 4000 && ++tick % 4 === 0) hello();
-                if (q > 60000) say(NAME + ' 창에서 답이 없어요 · 그 창을 열어 잠금 · 토큰을 확인해 주세요 (계속 기다려요)');
+                if (q > 60000) say(NAME + ' 창에서 답이 없어요 · 그 창을 열어 잠금 · 토큰을 확인하거나, 취소하고 다시 눌러 주세요');
                 return;
             }
             if (++tries > 400) { cleanup(); fallback(); return; }
             hello();
         }, 700);
-        function cleanup() { clearInterval(iv); window.removeEventListener('message', onMsg); unbusy(); }
+        function cleanup() { clearInterval(iv); window.removeEventListener('message', onMsg); unbusy(); cancel(null); }
         window.addEventListener('message', onMsg);
+        cancel(function () {   // 취소: 사이트에도 그만하라고 알림
+            if (done) return; done = true; if (S.stop) S.stop();
+            SITES.forEach(function (o) { try { w.postMessage({ type: 'cvd-stop', rid: rid }, o); } catch (e) {} });
+            cleanup(); $('pg').hidden = true; if (S.chats) render(); say('취소했어요' + (sent ? ' · 그 전에 저장된 턴은 그대로 있어요' : ''));
+        });
         function fallback() {
             // 자동 전달이 안 됐을 때: 백업 내용을 복사해서 드림홈 → 케덕 백업 → 붙여넣기 (복사는 버튼을 눌러야 됨)
             if (!pk) build();
@@ -541,7 +552,7 @@
         '.dot{display:none;position:relative;width:52px;height:52px;border-radius:50%;background:#111;color:#fff;box-shadow:0 0 0 1px rgba(0,0,0,.06),0 6px 20px rgba(0,0,0,.18);align-items:center;justify-content:center;animation:in .26s cubic-bezier(.23,1,.32,1)}' +
         '.dot svg{width:22px;height:22px}.dot em{position:absolute;right:-4px;top:-4px;min-width:20px;height:20px;padding:0 5px;border-radius:99px;background:#fff;color:#111;font:700 10.5px/20px Pretendard,-apple-system,sans-serif;font-style:normal;box-shadow:0 0 0 1px rgba(0,0,0,.08)}' +
         '.fold .p{display:none}.fold .dot{display:flex}' +
-        '.busy button:not(.busy):not(.r):not(.dot){opacity:.45}.ic button.busy i{position:relative}.ic button.busy i svg{opacity:0}' +
+        '.busy button:not(.busy):not(.r):not(.dot):not(.cx){opacity:.45}.cx{margin:2px 0 8px;background:rgba(127,127,127,.14);color:#111}.cx[hidden]{display:none}.ic button.busy i{position:relative}.ic button.busy i svg{opacity:0}' +
         '.ic button.busy i::after,.m.busy::after,.dot::before{content:"";position:absolute;width:18px;height:18px;border-radius:50%;border:2px solid rgba(127,127,127,.3);border-top-color:currentColor;animation:sp .7s linear infinite}' +
         '.dot::before{display:none;width:58px;height:58px;left:-3px;top:-3px;border-color:transparent;border-top-color:#111}.busy .dot::before{display:block}' +
         '.m.busy{position:relative;color:transparent}.m.busy::after{left:50%;top:50%;margin:-9px 0 0 -9px;border-top-color:#fff}' +
@@ -553,7 +564,7 @@
         (PICK ? '<button class="ds" id="ds" data-a="dest"></button>' : '') + '<div class="st" id="st">준비 중…</div><div class="ch" id="ch" hidden></div>' +
         '<div class="ic"><button data-a="copy"><i>' + I.copy + '</i>복사</button><button data-a="send" class="main"><i>' + I.send + '</i>' + NAME + ' 보내기</button><button data-a="file"><i>' + I.file + '</i>파일</button><button data-a="probe"><i>' + I.probe + '</i>구조 확인</button></div>' +
         (WH ? '' : '<input id="memo" type="text" placeholder="채팅방 이름 (비우면 전에 쓴 이름 그대로)" style="display:block;width:100%;box-sizing:border-box;margin:8px 0 0;padding:8px 10px;border:1px solid rgba(0,0,0,.12);border-radius:10px;font:inherit;font-size:16px;background:transparent;color:inherit">') +
-        '<div class="msg" id="msg"></div><div class="pg" id="pg" hidden><i></i></div>' +
+        '<div class="msg" id="msg"></div><div class="pg" id="pg" hidden><i></i></div><button class="m cx" id="cx" data-a="cx" hidden>취소</button>' +
         '<details><summary>옵션 ›</summary>' +
         '<label>유저 이름<input type="text" data-o="userName" placeholder="비우면 페르소나"></label>' +
         '<label>캐릭터 이름<input type="text" data-o="charName" placeholder="비우면 자동"></label>' +
@@ -606,6 +617,7 @@
         var b = e.target.closest('[data-a]'); if (!b) return;
         var a = b.dataset.a;
         if (a === 'x') return host.remove();
+        if (a === 'cx') return S.cut && S.cut();
         if (S.busy && a !== 'fold' && a !== 'unfold') return say('앞에 누른 게 아직 처리 중이에요 · 잠깐만요');
         if (a === 'dest') return S.uuid ? openPick() : say('대화방 확인 중이에요 · 잠깐만요');
         if (PICK && !PICKED && (a === 'send' || a === 'force')) return S.uuid ? openPick(function () { root.querySelector('[data-a="send"]').click(); }) : null;   // 처음 보는 방: 어디로 보낼지 먼저

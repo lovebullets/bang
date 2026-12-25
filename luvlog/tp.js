@@ -83,7 +83,7 @@ async function flush(T, c, W, o) {   // o { label, cfg(설정 mutate 더하기),
 
 /* 받은 것 → 글로 · 돌려줌 { n 새 턴, same, up 바뀐 턴, posts, gone 옮긴 글이라 뺀 턴, g 간 곳, at, else 다른 데 이미 있던 곳 } */
 export async function take(T, pk, say) {
-  const { D } = T.A, cat = bkCat(T); if (!cat) throw Error('비밀 카테고리(♥)가 없어요');
+  const { D } = T.A, cat = bkCat(T); if (!cat) throw Error('비밀 카테고리(♥)가 없어요'); const wait = Object.assign(n => { if (typeof n === 'number') say(`GitHub 이 잠깐 쉬래요 · ${n}초 뒤 이어서 올려요`); }, { stop: say.stop });   // stop = 취소 (ghdb 가 저장 단계마다 봄)
   if (!Array.isArray(pk.ms) || !pk.ms.length) throw Error('받은 대화가 없어요');
   say('이미 있는 턴 확인하는 중…', .15); const c = await conf(T), room = String(pk.room || 'room').slice(0, 80), C = { n: new Set(), same: new Set(), up: new Set(), gone: new Set() }, R = { posts: 0 }, cnt = (w, l) => l.forEach(t => { if (!t.g) C[w].add(t.k); else if (w === 'n') R.g0 = 1; });
   if (c.v < 2 && Object.keys(c.days).length) { say('예전 글 날짜 맞추는 중…', .15); await tidy(T, c); await T.load(); T.show(); }
@@ -114,9 +114,9 @@ export async function take(T, pk, say) {
     let id = slot(T, c, W, room, E.d[i], G), s = id && (W.get(id) || await openDay(T, c, W, id)); if (!s || s.ed == null && s.ms.length > 1 && s.ms.reduce((a, m) => a + m.t.length, 0) > CAP) s = blank(T, c, W, room, E.d[i], G); add(s, t); where.set(t.k, s.id); cnt('n', [t]);
   }
   const L = [...dirty].map(i => W.get(i)), cfg = x => { x.rooms[room] = Object.assign({}, x.rooms[room], RM); adopt.forEach(i => { if (x.days[i] && !x.days[i].g) x.days[i].g = G; }); };
-  if (!L.length) await T.repo.commit('luvlog: 티팟 설정', {}, { [CF]: { fallback: none(), mutate: x => { x = mergeConf(x, c); cfg(x); return x; } } }, () => { }, {});
+  if (!L.length) await T.repo.commit('luvlog: 티팟 설정', {}, { [CF]: { fallback: none(), mutate: x => { x = mergeConf(x, c); cfg(x); return x; } } }, wait, {});
   for (let i = 0; i < L.length; i += 15) {   // 많으면 나눠서 (커밋 하나 = 글 15개까지)
-    say(`저장하는 중… 글 ${Math.min(i + 15, L.length)}/${L.length}`, .6 + .38 * i / L.length); await flush(T, c, new Map(L.slice(i, i + 15).map(s => [s.id, s])), { label: 'luvlog: 티팟 백업', cfg, wait: n => { if (typeof n === 'number') say(`GitHub 이 잠깐 쉬래요 · ${n}초 뒤 이어서 올려요`); } });
+    say(`저장하는 중… 글 ${Math.min(i + 15, L.length)}/${L.length}`, .6 + .38 * i / L.length); await flush(T, c, new Map(L.slice(i, i + 15).map(s => [s.id, s])), { label: 'luvlog: 티팟 백업', cfg, wait });
   }
   Object.keys(C).forEach(w => { R[w] = C[w].size; }); return Object.assign(R, { posts: L.length, known: [...where.keys()], g: G, at: RM.at || 0, groups: groupsOf(c), else: [...had].filter(g => g !== G) });
 }
@@ -154,12 +154,12 @@ export const saveCfg = (T, label, fn) => T.repo.commit(label, {}, { [CF]: { fall
 
 /* ---------- 받기 (글 받기 · 진행 표시 = tp-in.js) ---------- */
 export async function receive(T) {
-  const I = await window.__tpIn; if (!I) throw Error('티팟 백업 화면을 못 불러왔어요 · 다시 보내 주세요'); const d = await I.data(); history.replaceState(null, '', location.pathname + location.hash);
+  const I = await window.__tpIn; if (!I) throw Error('티팟 백업 화면을 못 불러왔어요 · 다시 보내 주세요'); const d = await I.data();
   for (let n = 0; ; n++) {
-    try {
-      if (n) { await T.load(); T.show(); } const r = await take(T, d, I.say), nm = i => (r.groups.find(x => x.id === i) || { name: '아직 안 나눈 방' }).name, w = [r.g0 && '도입부', r.n && `새로 ${r.n}턴`, r.up && `바뀐 것 ${r.up}턴`, r.same && `이미 있던 것 ${r.same}턴${r.else.length ? ` (${r.else.map(nm).join(' · ')}에 있어요)` : ''}`, r.gone && `옮긴 글이라 뺀 것 ${r.gone}턴`].filter(Boolean).join(' · ');
+    const a = I.arm(); try {
+      const r = await a.run(async () => { if (n) { await T.load(); T.show(); } return take(T, d, a.say); }), nm = i => (r.groups.find(x => x.id === i) || { name: '아직 안 나눈 방' }).name, w = [r.g0 && '도입부', r.n && `새로 ${r.n}턴`, r.up && `바뀐 것 ${r.up}턴`, r.same && `이미 있던 것 ${r.same}턴${r.else.length ? ` (${r.else.map(nm).join(' · ')}에 있어요)` : ''}`, r.gone && `옮긴 글이라 뺀 것 ${r.gone}턴`].filter(Boolean).join(' · ');
       I.ok(r.g0 || r.n || r.up ? `${r.g ? nm(r.g) : '♥'}에 넣었어요 · ${w}` : `새 턴이 없어요 · ${w}`, r.known, { g: r.g, at: r.at, groups: r.groups }); await T.load(); T.show(); T.goto(r.g); return;
-    } catch (x) { console.warn('[tp]', x); await new Promise(go => I.no((x && x.message) || String(x), { b: '다시 하기', f: go })); I.say('다시 하는 중…', .1); }
+    } catch (x) { console.warn('[tp]', x); const go = new Promise(ok => I.no((x && x.message) || String(x), { b: '다시 하기', f: ok })); if (x && x.stop) T.load().then(() => T.show(), () => { }); await go; I.say('다시 하는 중…', .1); }
   }
 }
 

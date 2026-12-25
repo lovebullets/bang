@@ -16,7 +16,7 @@ export function tok() { try { return localStorage.getItem(SP.tokenKey || (OWNER 
 
 const BOX = {};
 export function boxRepo(name) {
-    return BOX[name] || (BOX[name] = !window.ghdb.makeRepo ? window.ghdb.repo(name) : window.ghdb.makeRepo({   // white 바깥 창 ghdb 엔 makeRepo 가 없음 → 같은 계정 틀 (putBlob 셋째 칸 true = 안 잠금)
+    return BOX[name] || (BOX[name] = window.ghdb.makeRepo({
         name, owner: OWNER, label: '사진 저장소(' + name + ')', token: tok,
         sealBytes: (p, b) => b,   // 여기 오기 전에 이미 잠금
         denyMsg: '이 토큰엔 사진 저장소(' + name + ') 쓰기 권한이 없어요. GitHub 토큰 설정에서 ' + name + ' 에 Contents 읽기/쓰기를 넣어 주세요.'

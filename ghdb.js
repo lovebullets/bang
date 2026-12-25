@@ -1,5 +1,9 @@
 /* ==========================================================================
-   ghdb.js — GitHub 저장소를 데이터베이스처럼 쓰는 모듈 (white 의 ghdb.js 에서 bang 에 필요한 것만)
+   ghdb.js — GitHub 저장소를 데이터베이스처럼 쓰는 모듈 (공통 엔진 · bang · white 같이)
+   - 다른 사이트가 쓸 때는 먼저 window.BANG_SITE (안쪽 화면) 또는 window.GHDB_SITE (바깥 화면 · white engine.js) 를 정함 :
+       owner · repo · tokenKey · name(이름) · root(사이트 맨 위 경로) · onKey(자물쇠 눌렀을 때) · keyTitle [켜짐, 꺼짐]
+       onWrite { 옛 경로: 워크플로 } 데이터 저장소에 저장한 뒤 부를 것 · quietFiles 사진만 바뀐 커밋은 되돌리기에 안 알림
+     white 만의 것(실시간 · QR · 예전 표 문법 · 시온 기록)은 white ghdb.js 가 이 위에 얹음
    - 글 목록: data/posts.json  /  본문: data/post/<게시판>/<id>.html  /  사진: data/images/<무작위>.<확장자>
    - 쓰기(커밋)는 이 기기에 저장된 GitHub 토큰으로 · 잠금이 켜져 있으면 data/ 는 암호화해서 (vault.js)
    - 사진은 올리기 전에 항상 새로 그려서 메타데이터(EXIF·GPS·기기·시각·색 프로필·파일 이름)를 모두 버림
@@ -17,7 +21,7 @@
         REPO = first && !/\.html?$/i.test(first) ? first : m[1] + '.github.io';
     })();
     var TOKEN_KEY = 'bang_gh_token';   // 같은 주소(lovebullets.github.io)의 다른 저장소와 안 섞이게 bang_ 으로
-    var SITE_P = window.BANG_SITE || null;   // 다른 사이트(white)가 이 엔진을 불러 쓸 때: { owner, repo, tokenKey, name }
+    var SITE_P = window.BANG_SITE || window.GHDB_SITE || null;   // 다른 사이트(white)가 이 엔진을 불러 쓸 때
     if (SITE_P) { OWNER = SITE_P.owner || OWNER; REPO = SITE_P.repo || REPO; TOKEN_KEY = SITE_P.tokenKey || TOKEN_KEY; }
     var SELF = document.currentScript ? new URL('./', document.currentScript.src).pathname : '/' + REPO + '/';
     if (SITE_P) SELF = SITE_P.root || new URL('./', document.baseURI).pathname;   // 데이터는 부른 사이트 쪽
@@ -27,15 +31,21 @@
     async function nfetch(url, opts) {
         opts = opts || {}; opts.cache = 'no-store';
         var ac = window.AbortController && !opts.signal ? new AbortController() : null, tm = ac && setTimeout(function () { ac.abort(); }, opts.body ? 300000 : 60000); if (ac) opts.signal = ac.signal;
-        try { return await fetch(url, opts); } catch (e) { if (ac && ac.signal.aborted) throw new Error('GitHub 에서 답이 안 와요 · 인터넷을 확인하고 다시 해 주세요'); throw e; } finally { clearTimeout(tm); }
+        try { return await fetch(url, opts); } catch (e) { if (ac && ac.signal.aborted) throw Object.assign(new Error('GitHub 에서 답이 안 와요 · 인터넷을 확인하고 다시 해 주세요'), { stay: 1 }); e.net = 1; throw e; } finally { clearTimeout(tm); }
     }
 
     /* ---------------- 암호화 (vault.js) ----------------
        커밋 메시지에는 내용이 드러나지 않게 '종류: 저장'만 남김 (저장소가 공개라서) */
     var td = new TextDecoder();
+    // 잠금 엔진(vault.js)이 아예 안 불러와졌으면 잠글 자리엔 안 씀 (공개 저장소에 평문이 남지 않게) · 잠그지 않는 자리(javier/ 등)는 그대로
+    var LOCKED = (window.VAULT_SITE || {}).private || ['data/'];
+    function bare(path, v) {
+        if (path == null || LOCKED.some(function (x) { return String(path).indexOf(x) === 0; })) return Promise.reject(Object.assign(new Error('잠금을 못 불러와서 저장하지 않았어요. 새로고침해 주세요.'), { stay: 1 }));
+        return Promise.resolve(v);
+    }
     function openText(bytes) { return window.vault ? window.vault.openText(bytes) : Promise.resolve(td.decode(bytes)); }
-    function sealText(path, text) { return window.vault ? window.vault.sealText(path, text) : Promise.resolve(text); }
-    function sealBytes(path, bytes) { return window.vault ? window.vault.sealBytes(path, bytes) : Promise.resolve(bytes); }
+    function sealText(path, text) { return window.vault ? window.vault.sealText(path, text) : bare(path, text); }
+    function sealBytes(path, bytes) { return window.vault ? window.vault.sealBytes(path, bytes) : bare(path, bytes); }
     function safeMsg(m) {
         var s = String(m || ''), i = s.indexOf(':');
         return (i > 0 && i <= 12 ? s.slice(0, i) + ': ' : '') + '저장';
@@ -101,7 +111,8 @@
         if (!btn) return;
         var on = !!getToken();
         btn.innerHTML = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="10.5" width="14" height="10" rx="2"/>' + (on ? '<path d="M8.5 10.5V7.5a3.5 3.5 0 0 1 6.8-1.2"/>' : '<path d="M8.5 10.5V7.5a3.5 3.5 0 0 1 7 0v3"/>') + '<path d="M12 14.5v2"/></svg>';
-        btn.title = on ? 'GitHub 토큰 (드림홈 · 갠홈)' : '글쓰기 켜기 (GitHub 토큰 입력)';
+        var kt = SITE_P && SITE_P.keyTitle || ['GitHub 토큰 (드림홈 · 갠홈)', '글쓰기 켜기 (GitHub 토큰 입력)'];
+        btn.title = on ? kt[0] : kt[1];
     }
     // 자물쇠 → 토큰 두 칸: 드림홈(bang) 글쓰기 · 갠홈(white) MAIN 고치기 (따로 저장 · 섞이면 403)
     var WTK = 'white_gh_token';
@@ -149,7 +160,7 @@
             if (k === 'off-white' && confirm('갠홈 토큰을 이 기기에서 지울까요?')) { setWTok(''); tokPanel(); }
         });
     }
-    function onKeyClick() { tokPanel(); }
+    function onKeyClick() { if (SITE_P && SITE_P.onKey) SITE_P.onKey(); else tokPanel(); }
     function wireKey() {
         var btn = document.getElementById('btn-key');
         if (btn) { btn.addEventListener('click', onKeyClick); updateKeyIcon(); }
@@ -168,7 +179,7 @@
         this.label = c.label || name;
         this.base = 'https://api.github.com/repos/' + this.owner + '/' + name;
         this.raw = 'https://raw.githubusercontent.com/' + this.owner + '/' + name + '/' + BRANCH + '/';
-        this.site = c.owner ? c.site || null : SELF;
+        this.site = c.owner ? c.site || null : name === REPO ? SELF : null;   // 사이트 주소로 읽는 건 이 저장소 것만
     }
     var R = Repo.prototype;
     R.tok = function () { return this.c.token ? this.c.token() : getToken(); };
@@ -187,7 +198,7 @@
         var msg = '';
         try { msg = (await res.json()).message || ''; } catch (e) {}
         if (res.status === 401) { if (this.c.onBadToken) this.c.onBadToken(); else { setToken(''); updateKeyIcon(); } msg = this.label + ' 토큰이 올바르지 않거나 만료됐어요. 다시 넣어 주세요.'; }
-        else if (res.status === 403 && /not accessible by personal access token/i.test(msg)) msg = this.c.denyMsg || '이 토큰엔 bang 저장소 쓰기 권한이 없어요. 자물쇠 → 드림홈 칸에 lovebullets 계정에서 만든 토큰(저장소 bang · Contents 읽기/쓰기)을 넣어 주세요. (갠홈 토큰은 갠홈 칸에)';
+        else if (res.status === 403 && /not accessible by personal access token/i.test(msg)) msg = this.c.denyMsg || (SITE_P || this.name !== REPO) && '이 토큰엔 ' + this.name + ' 저장소 쓰기 권한이 없어요. GitHub 토큰 설정에서 ' + this.name + ' 에 Contents 읽기/쓰기를 넣어 주세요.' || '이 토큰엔 bang 저장소 쓰기 권한이 없어요. 자물쇠 → 드림홈 칸에 lovebullets 계정에서 만든 토큰(저장소 bang · Contents 읽기/쓰기)을 넣어 주세요. (갠홈 토큰은 갠홈 칸에)';
         var e = new Error(what + ' 실패 (' + res.status + ') ' + msg);
         e.status = res.status;
         return e;
@@ -198,11 +209,12 @@
     R.api = async function (path, opts) {
         opts = opts || {};
         for (var attempt = 0; ; attempt++) {
-            if (opts.onWait && opts.onWait.stop && opts.onWait.stop()) throw new Error('취소했어요');   // 저장 중 취소: 부르는 쪽이 onWait.stop 을 주면 단계마다 확인 (마지막 반영 직전까지)
+            if (opts.onWait && opts.onWait.stop && opts.onWait.stop()) throw Object.assign(new Error('취소했어요'), { stay: 1 });   // 저장 중 취소: 부르는 쪽이 onWait.stop 을 주면 단계마다 확인 (마지막 반영 직전까지)
             var res = await nfetch(this.base + path, {
                 method: opts.method || 'GET',
-                headers: this.hdr(opts.body ? { 'Content-Type': 'application/json' } : {}),
-                body: opts.body ? JSON.stringify(opts.body) : undefined
+                headers: this.hdr(opts.body ? { 'Content-Type': 'application/json' } : opts.raw ? { 'Accept': 'application/vnd.github.raw' } : {}),
+                body: opts.body ? JSON.stringify(opts.body) : undefined,
+                keepalive: !!opts.keepalive   // 페이지가 닫히는 순간에도 끝까지 보냄 (작은 요청만)
             });
             if ((res.status === 403 || res.status === 429) && attempt < 5) {
                 var wait = Number(res.headers.get('retry-after')) || 20 * (attempt + 1);
@@ -215,6 +227,7 @@
             }
             if (opts.allow404 && res.status === 404) return null;
             if (!res.ok) throw await this.err(res, this.label + path);
+            if (opts.raw) return new Uint8Array(await res.arrayBuffer());
             return res.status === 204 ? null : res.json();
         }
     };
@@ -237,7 +250,7 @@
     var SOON = {}, KEEP = 1500;
     function now() { var w = window; try { if (window.top.location.origin === location.origin) w = window.top; } catch (e) {} return w; }
     function saved() { try { var w = now(); w.__ghSaved = (w.__ghSaved || 0) + 1; } catch (e) {} SOON = {}; try { TABS.postMessage(1); } catch (e) {} }
-    var TABS = null; try { TABS = new BroadcastChannel('gh-saved'); TABS.onmessage = function () { SOON = {}; }; } catch (e) {}   // 다른 탭에서 저장해도 바로 새로 받음
+    var TABS = null; try { TABS = new BroadcastChannel('gh-saved'); TABS.onmessage = function () { SOON = {}; for (var k in REPOS) REPOS[k].last = null; for (k in DREPO) DREPO[k].last = null; }; } catch (e) {}   // 다른 탭에서 저장해도 바로 새로 받음
     R.readText = function (path, atRef) {
         var self = this, key = this.base + '|' + path + '|' + (atRef || '') + '|' + (this.tok() ? 1 : 0), n = now().__ghSaved || 0, c = SOON[key];
         if (c && c.n === n) return c.p;
@@ -255,6 +268,22 @@
        이 저장소의 data/stores.json paths 에 있는 옛 경로는 목적별 데이터 저장소에서 읽고 씀 · 없으면 예전 그대로
        데이터 저장소는 이 저장소와 같은 계정 · 토큰 · 잠금으로 (c 를 물려받음) */
     var STORES = 'data/stores.json', STORE_JS = 'https://xn--oi3b.love/store.js?v=9', DREPO = {}, mod = null;
+    // 데이터 저장소(공개)는 안의 경로와 상관없이 늘 잠금 · 읽기 쉬운 모양 (store.js stringify) · 누가 어디서 부르든 이 틀 하나로만 (아래 repo() 도)
+    //   잠금 설정을 못 불러왔거나 꺼져 있으면 저장하지 않고 멈춤 → 공개 저장소에 평문이 남는 일이 없게
+    async function mustSeal(own) {
+        if (own.c.seal) return;   // 다른 계정(MAIN)은 자기 열쇠 · guard 로
+        var v = window.vault;
+        if (v && v.ready) await Promise.race([v.ready, new Promise(function (ok) { setTimeout(ok, 5000); })]);
+        if (!v || !v.enabled()) throw Object.assign(new Error('잠금 설정을 못 불러와서 데이터 저장소에 저장하지 않았어요. 새로고침 뒤 다시 해 주세요.'), { stay: 1 });
+    }
+    function dataRepo(own, n) {
+        var k = own.base + '|' + n;
+        return DREPO[k] || (DREPO[k] = new Repo(n, Object.assign({}, own.c, { owner: own.owner, site: null, label: n, noStore: true,
+            seal: async function (p, t) { await mustSeal(own); return own.seal('data/' + p, t); },
+            sealBytes: async function (p, b) { await mustSeal(own); return own.sealB(p == null ? null : 'data/' + p, b); },
+            fmt: function (v) { return mod ? mod.stringify(v) : JSON.stringify(v) + '\n'; } })));
+    }
+    var DATA_RE = new RegExp('^' + REPO.replace(/[^\w-]/g, '\\$&') + '-(?!img-)[a-z]+-\\d+$');   // <사이트>-<목적>-<번호> (사진 저장소 -img- 는 부르는 쪽이 잠가서 줌)
     R.store = function () {
         if (this.c.noStore) return Promise.resolve(null);
         if (!this._sp) {
@@ -264,16 +293,13 @@
                 hasToken: function () { return !!self.tok(); },
                 repo: function (n) {
                     if (n === self.name) return self;
-                    var k = self.base + '|' + n;
-                    // 데이터 저장소(공개)는 안의 경로와 상관없이 늘 잠금 · 읽기 쉬운 모양 (store.js stringify)
-                    return DREPO[k] || (DREPO[k] = new Repo(n, Object.assign({}, self.c, { owner: self.owner, site: null, label: n, noStore: true,
-                        seal: function (p, t) { return self.seal('data/' + p, t); },
-                        sealBytes: function (p, b) { return self.sealB(p == null ? null : 'data/' + p, b); },
-                        fmt: function (v) { return mod ? mod.stringify(v) : JSON.stringify(v) + '\n'; } })));
+                    return dataRepo(self, n);
                 }
             };
             this._sp = import(STORE_JS).then(function (m) { mod = m; return m.open({ ghdb: g, code: self.name }); }, async function (e) {
-                var S = await self.readJSON0(STORES, null).catch(function () { return null; });
+                // 엔진도 목록도 못 받았으면 길이 켜져 있는지 모르는 것 → 옛 자리에 쓰면 기록이 두 곳으로 갈라지니 멈춤
+                var S;
+                try { S = await self.readJSON0(STORES, null); } catch (e2) { self._sp = null; throw e2; }
                 if (S && [].concat(S.paths || [], S.paths2 || []).some(function (r) { return r.on !== false; })) { self._sp = null; throw new Error('저장 엔진(store.js)을 못 불러와서 멈췄어요. 잠시 뒤 다시 해 주세요.'); }
                 console.warn('[ghdb] store.js', e); return null;
             });
@@ -316,15 +342,20 @@
     };
     // 파일 바이트 그대로 (잠긴 채)
     R.readBytes = async function (path) {
-        if (!this.c.token) requireToken();   // 드림홈: 사이트 주소로 받으면 잠금이 풀린 채 와서 꼭 API 로
+        var rt = await this.routed(path, true);
+        if (rt) {   // 데이터 저장소로 옮긴 사진 · 거기 없으면 옛 자리
+            try { return await rt.s.repo(rt.kind, rt.s.where(rt.kind, rt.file)).readBytes(rt.file); } catch (e) { if (e.status !== 404) throw e; }
+        }
+        if (!this.c.token) requireToken();   // 사이트 주소로 받으면 잠금이 풀린 채 와서 꼭 API 로
         var b = await this.fetchRaw(path);
-        if (b == null) throw new Error(path + ' 읽기 실패 (404)');
+        if (b == null) throw Object.assign(new Error(path + ' 읽기 실패 (404)'), { status: 404 });
         return b;
     };
     // 파일 바이트 → blob sha (커밋 전에 미리 올려둠) · 잠금이 켜져 있으면 암호화해서
+    //   path: 그 경로 규칙대로 · 안 주면 늘 잠금 · true 면 안 잠금 (홈 화면 아이콘처럼 공개로 둘 것 · 이미 잠근 것)
     R.putBlob = async function (bytes, onWait, path) {
         this.need();
-        bytes = await this.sealB(path || null, bytes);
+        if (path !== true) bytes = await this.sealB(path || null, bytes);
         var out = await this.api('/git/blobs', { method: 'POST', body: { content: bytesToB64(bytes), encoding: 'base64' }, onWait: onWait });
         return out.sha;
     };
@@ -343,12 +374,25 @@
             files = files || {}; json = json || {}; text = text || {};
             var moved = [], local = {}, out = {}, p, lfiles = {}, ltext = {}, raws = {}, nraw = 0;
             for (p in json) { var rt = await self.routed(p); if (rt) moved.push([p, rt]); else local[p] = json[p]; }
-            // 옮긴 곳의 글자 파일 · 지우기(null) → 그 데이터 저장소에 커밋 (사진처럼 미리 올린 blob 은 저장소가 달라서 못 씀)
-            for (p in files) { var rf = await self.routed(p); if (!rf) { lfiles[p] = files[p]; continue; } if (files[p] !== null) throw new Error('이 파일은 데이터 저장소로 옮겨져서 여기서 못 써요: ' + p); var nf = rf.s.name(rf.kind, rf.s.where(rf.kind, rf.file)); (raws[nf] = raws[nf] || { rt: rf, files: {}, text: {} }).files[rf.file] = null; nraw++; }
-            for (p in text) { var rx = await self.routed(p); if (!rx) { ltext[p] = text[p]; continue; } var nx = rx.s.name(rx.kind, rx.s.where(rx.kind, rx.file)); (raws[nx] = raws[nx] || { rt: rx, files: {}, text: {} }).text[rx.file] = text[p]; nraw++; }
+            // 옮긴 곳의 파일 → 그 데이터 저장소에 커밋 · 여기에 미리 올린 blob(사진)은 저장소가 달라서 잠긴 채로 그쪽에 옮겨 담음
+            var at = function (rt) { var nm = rt.s.name(rt.kind, rt.s.where(rt.kind, rt.file)); return raws[nm] = raws[nm] || { rt: rt, files: {}, text: {} }; };
+            for (p in files) {
+                var rf = await self.routed(p);
+                if (!rf) { lfiles[p] = files[p]; continue; }
+                var G = at(rf), sha = files[p]; nraw++;
+                if (sha != null) {
+                    var bl = await self.api('/git/blobs/' + sha, { onWait: onWait });
+                    sha = (await G.rt.s.repo(rf.kind, rf.s.where(rf.kind, rf.file)).api('/git/blobs', { method: 'POST', body: { content: String(bl.content || '').replace(/\n/g, ''), encoding: 'base64' }, onWait: onWait })).sha;
+                    G.quiet = true;
+                }
+                G.files[rf.file] = sha;
+            }
+            for (p in text) { var rx = await self.routed(p); if (!rx) { ltext[p] = text[p]; continue; } at(rx).text[rx.file] = text[p]; nraw++; }
             if (!moved.length && !nraw) return self.commit0(message, files, json, onWait, text);
             if (Object.keys(local).length || Object.keys(lfiles).length || Object.keys(ltext).length) Object.assign(out, await self.commit0(message, lfiles, local, onWait, ltext));
-            for (var nm in raws) await raws[nm].rt.s.g.repo(nm).commit0(message, raws[nm].files, {}, onWait, raws[nm].text);
+            for (var nm in raws) await raws[nm].rt.s.g.repo(nm).commit0(message, raws[nm].files, {}, onWait, raws[nm].text, raws[nm].quiet || !!(SITE_P && SITE_P.quietFiles));
+            var wf = {};
+            moved.forEach(function (m) { var w = self.name === REPO && !self.c.owner && SITE_P && SITE_P.onWrite && SITE_P.onWrite[m[0]]; if (w) wf[w] = 1; });
             for (var i = 0; i < moved.length; i++) {
                 if (moved[i][1].split) {   // 나눠 저장 (store.js writeDoc · 바뀐 조각 + 바탕만 커밋 하나로)
                     var mp = moved[i][0], rs = moved[i][1];
@@ -363,77 +407,107 @@
                 var r = await m[1].s.write(m[1].kind, m[1].file, json[m[0]].mutate, message, fb);
                 out[m[0]] = r && r[m[1].file] !== undefined ? r[m[1].file] : r;
             }
+            // 이 저장소에 push 가 안 생기니 그 파일을 지켜보던 워크플로를 대신 부름
+            Object.keys(wf).forEach(function (w) { self.api('/actions/workflows/' + w + '/dispatches', { method: 'POST', body: { ref: BRANCH } }).catch(function (e) { console.warn('[ghdb] ' + w, e); }); });
             return out;
         })();
     };
-    // 커밋 하나로 여러 파일: build(head) → { 경로: 글자 } (잠금은 이 저장소 규칙대로) · 그 사이 다른 커밋이 생기면 build 부터 다시
+    // 커밋이 겹치면 잠깐 쉼 (GitHub 이 방금 바뀐 브랜치를 옛것으로 줄 때가 있어서 바로 다시 하면 또 겹침)
+    function nap(n) { return new Promise(function (ok) { setTimeout(ok, 600 * (n + 1) + Math.random() * 400); }); }
+    // 다시 해 볼 만한 실패: 다른 커밋과 겹침 · 잠깐 끊김(net) · GitHub 쪽 오류 (취소 · 시간 초과(stay) · 잠금 문제 · 고치는 함수가 멈춘 것은 바로 알림)
+    function again(e) { return !!e.net || e.status === 422 || e.status === 409 || e.status >= 500; }
+    // 새 나무 → 커밋 → 브랜치 옮기기 · 마지막 답만 못 받았으면 정말 옮겨졌는지 보고 옮겨졌으면 성공
+    R._push = async function (message, head, base, tree, onWait) {
+        var nt = await this.api('/git/trees', { method: 'POST', body: { base_tree: base, tree: tree }, onWait: onWait });
+        var nc = await this.api('/git/commits', { method: 'POST', body: { message: safeMsg(message), tree: nt.sha, parents: [head] }, onWait: onWait });
+        try { await this.api('/git/refs/heads/' + BRANCH, { method: 'PATCH', body: { sha: nc.sha, force: false }, onWait: onWait }); }
+        catch (e) {
+            var ref = e.status && e.status < 500 || e.message === '취소했어요' ? null : await this.api('/git/ref/heads/' + BRANCH).catch(function () { return null; });
+            if (!(ref && ref.object && ref.object.sha === nc.sha)) throw e;
+        }
+        return { sha: nc.sha, tree: nt.sha };
+    };
+    R._row = function (job) {   // 같은 저장소 커밋은 한 줄로
+        var j = (QUEUE[this.base] || Promise.resolve()).then(job);
+        QUEUE[this.base] = j.catch(function () {});
+        return j;
+    };
+    Object.defineProperty(R, 'queue', { get: function () { return QUEUE[this.base] || Promise.resolve(); } });   // 앞의 저장이 다 끝나길 기다릴 때
+    // 커밋 하나로 여러 파일: build(head) → { 경로: 글자 · null(지움) · { sha }(이미 올린 blob) } (잠금은 이 저장소 규칙대로) · 그 사이 다른 커밋이 생기면 build 부터 다시
     R.commitFiles = function (message, build, onWait) {
-        var self = this, q = QUEUE[this.base] || Promise.resolve();
-        var job = q.then(async function () {
+        var self = this;
+        return this._row(async function () {
             self.need();
-            for (var attempt = 0; attempt < 5; attempt++) {
-                var head = (await self.api('/git/ref/heads/' + BRANCH, { onWait: onWait })).object.sha;
-                var c = await self.api('/git/commits/' + head, { onWait: onWait });
-                var files = await build(head), ps = Object.keys(files);
-                if (!ps.length) return files;
-                var sealed = await Promise.all(ps.map(function (p) { return self.seal(p, files[p]); }));
-                var tree = ps.map(function (p, i) { return { path: p, mode: '100644', type: 'blob', content: sealed[i] }; });
+            self.last = null;
+            for (var attempt = 0; ; attempt++) {
                 try {
-                    var nt = await self.api('/git/trees', { method: 'POST', body: { base_tree: c.tree.sha, tree: tree }, onWait: onWait });
-                    var nc = await self.api('/git/commits', { method: 'POST', body: { message: safeMsg(message), tree: nt.sha, parents: [head] }, onWait: onWait });
-                    await self.api('/git/refs/heads/' + BRANCH, { method: 'PATCH', body: { sha: nc.sha, force: false }, onWait: onWait });
+                    var head = (await self.api('/git/ref/heads/' + BRANCH, { onWait: onWait })).object.sha;
+                    var c = await self.api('/git/commits/' + head, { onWait: onWait });
+                    var files = await build(head), ps = Object.keys(files);
+                    if (!ps.length) return files;
+                    var tree = await Promise.all(ps.map(async function (p) {
+                        var v = files[p], t = { path: p, mode: '100644', type: 'blob' };
+                        if (v === null) t.sha = null; else if (typeof v === 'object') t.sha = v.sha; else t.content = await self.seal(p, v);
+                        return t;
+                    }));
+                    await self._push(message, head, c.tree.sha, tree, onWait);
                     saved();
                     return files;
                 } catch (e) {
-                    if ((e.status === 422 || e.status === 409) && attempt < 4) continue;
-                    throw e;
+                    if (!again(e) || attempt >= 4) throw e;
+                    await nap(attempt);
                 }
             }
         });
-        QUEUE[this.base] = job.catch(function () {});
-        return job;
     };
-    R.commit0 = function (message, files, json, onWait, text) {
-        var self = this, q = QUEUE[this.base] || Promise.resolve();
-        var job = q.then(function () { return self._commit(message, files, json, onWait, text); });
-        QUEUE[this.base] = job.catch(function () {});
-        return job;
+    R.commit0 = function (message, files, json, onWait, text, quiet) {
+        var self = this;
+        return this._row(function () { return self._commit(message, files, json, onWait, text, quiet); });
     };
-    R._commit = async function (message, files, json, onWait, text) {
+    /* last: 방금 이 창이 만든 커밋 { head, tree, json(그때 저장한 값), n, t } → 이어서 저장할 때 확인 요청 2~3번을 건너뜀
+         1분 안 · 그 사이 다른 창이나 탭이 저장하지 않았을 때만 · 빗나가면(다른 기기 · 봇) 브랜치 옮기기가 거절돼서 최신으로 다시 (덮어쓰는 일 없음) */
+    R._commit = async function (message, files, json, onWait, text, quiet) {
         this.need();
         files = files || {}; json = json || {}; text = text || {};
         var self = this, jks = Object.keys(json), tks = Object.keys(text);
-        for (var attempt = 0; attempt < 4; attempt++) {
-            var head = (await this.api('/git/ref/heads/' + BRANCH, { onWait: onWait })).object.sha;
-            // 한꺼번에 (하나씩 기다리면 느림): 커밋 정보 · 고칠 JSON 읽기 · 글 잠그기
-            var got = await Promise.all([
-                this.api('/git/commits/' + head, { onWait: onWait }),
-                Promise.all(jks.map(function (jp) { return self.readJSON(jp, NONE, head); })),
-                Promise.all(tks.map(function (tp) { return self.seal(tp, text[tp]); }))
-            ]);
-            var tree = [], results = {}, same = {};
-            jks.forEach(function (jp, i) { if (got[1][i] === NONE) got[1][i] = json[jp].fallback; else same[jp] = JSON.stringify(got[1][i]); });   // same: 저장소에 이미 있던 글
-            for (var p in files) tree.push({ path: p, mode: '100644', type: 'blob', sha: files[p] });
-            tks.forEach(function (tp, i) { tree.push({ path: tp, mode: '100644', type: 'blob', content: got[2][i] }); });
-            jks.forEach(function (jp, i) { results[jp] = json[jp].mutate(JSON.parse(JSON.stringify(got[1][i]))); });
-            // 내용이 그대로인 파일은 다시 안 씀 (잠근 파일은 같은 내용도 다시 쓰면 저장소가 커짐) · 바뀐 게 하나도 없으면 커밋도 안 함
-            var put = jks.filter(function (jp) { return same[jp] === undefined || same[jp] !== JSON.stringify(results[jp]); });
-            if (!put.length && !tree.length) return results;
-            // 데이터 JSON 은 줄바꿈 · 들여쓰기 없이 (어차피 잠기면 통째로 바뀌어서 들여쓰기는 용량만 먹음)
-            var sealed = await Promise.all(put.map(function (jp) { return self.seal(jp, json[jp].text ? json[jp].text(results[jp]) : self.c.fmt ? self.c.fmt(results[jp]) : JSON.stringify(results[jp]) + '\n'); }));
-            put.forEach(function (jp, i) { tree.push({ path: jp, mode: '100644', type: 'blob', content: sealed[i] }); });
+        for (var attempt = 0; ; attempt++) {
+            var L = attempt === 0 && this.last && this.last.n === (now().__ghSaved || 0) && Date.now() - this.last.t < 60000 ? this.last : null;
+            this.last = null;
             try {
-                var newTree = await this.api('/git/trees', { method: 'POST', body: { base_tree: got[0].tree.sha, tree: tree }, onWait: onWait });
-                var newCommit = await this.api('/git/commits', { method: 'POST', body: { message: safeMsg(message), tree: newTree.sha, parents: [head] }, onWait: onWait });
-                await this.api('/git/refs/heads/' + BRANCH, { method: 'PATCH', body: { sha: newCommit.sha, force: false }, onWait: onWait });
-                saved();
-                // 되돌리기 엔진(undo.js)에 알림: 그 전 · 후 (기록은 기기 메모리에만)
-                try { var bef = {}; jks.forEach(function (jp, i) { bef[jp] = got[1][i]; }); window.dispatchEvent(new CustomEvent('ghdb-commit', { detail: { repo: this, base: this.base, message: message, head: head, sha: newCommit.sha, before: bef, after: results, raw: Object.keys(files).concat(tks) } })); } catch (e) {}
-                return results;
+                var head = L ? L.head : (await this.api('/git/ref/heads/' + BRANCH, { onWait: onWait })).object.sha;
+                // 한꺼번에 (하나씩 기다리면 느림): 커밋 정보 · 고칠 JSON 읽기 · 글 잠그기
+                var got = await Promise.all([
+                    L ? { tree: { sha: L.tree } } : this.api('/git/commits/' + head, { onWait: onWait }),
+                    Promise.all(jks.map(function (jp) { return L && L.json[jp] !== undefined ? JSON.parse(L.json[jp]) : self.readJSON(jp, NONE, head); })),
+                    Promise.all(tks.map(function (tp) { return self.seal(tp, text[tp]); }))
+                ]);
+                var tree = [], results = {}, same = {};
+                jks.forEach(function (jp, i) { if (got[1][i] === NONE) got[1][i] = json[jp].fallback; else same[jp] = JSON.stringify(got[1][i]); });   // same: 저장소에 이미 있던 글
+                for (var p in files) tree.push({ path: p, mode: '100644', type: 'blob', sha: files[p] });
+                tks.forEach(function (tp, i) { tree.push({ path: tp, mode: '100644', type: 'blob', content: got[2][i] }); });
+                jks.forEach(function (jp, i) { results[jp] = json[jp].mutate(got[1][i] === undefined ? undefined : JSON.parse(JSON.stringify(got[1][i]))); });
+                // 내용이 그대로인 파일은 다시 안 씀 (잠근 파일은 같은 내용도 다시 쓰면 저장소가 커짐) · 바뀐 게 하나도 없으면 커밋도 안 함
+                var str = {}; jks.forEach(function (jp) { str[jp] = JSON.stringify(results[jp]); });
+                var put = jks.filter(function (jp) { return same[jp] === undefined || same[jp] !== str[jp]; });
+                if (!put.length && !tree.length) { if (L) continue; return results; }   // 기억해 둔 값으로 본 거면 최신으로 한 번 더 확인
+                // 데이터 JSON 은 줄바꿈 · 들여쓰기 없이 (어차피 잠기면 통째로 바뀌어서 들여쓰기는 용량만 먹음)
+                var sealed = await Promise.all(put.map(function (jp) { return self.seal(jp, json[jp].text ? json[jp].text(results[jp]) : self.c.fmt ? self.c.fmt(results[jp]) : str[jp] + '\n'); }));
+                put.forEach(function (jp, i) { tree.push({ path: jp, mode: '100644', type: 'blob', content: sealed[i] }); });
+                var done = await this._push(message, head, got[0].tree.sha, tree, onWait);
             } catch (e) {
-                if ((e.status === 422 || e.status === 409) && attempt < 3) continue;
-                throw e;
+                if (e.stay || !(again(e) || L) || attempt >= 3) throw e;
+                if (!L) await nap(attempt);
+                continue;
             }
+            saved();
+            // 이어서 저장할 때 쓸 것: 작은 값만 글자로 (큰 파일까지 들고 있으면 기기 메모리만 먹음)
+            var keep = L ? Object.assign({}, L.json) : {};
+            tks.concat(Object.keys(files)).forEach(function (x) { delete keep[x]; });
+            jks.forEach(function (jp) { if (str[jp] && str[jp].length < 4e6) keep[jp] = str[jp]; else delete keep[jp]; });
+            this.last = { head: done.sha, tree: done.tree, json: keep, n: now().__ghSaved || 0, t: Date.now() };
+            // 되돌리기 엔진(undo.js)에 알림: 그 전 · 후 (기록은 기기 메모리에만)
+            if (!quiet) try { var bef = {}; jks.forEach(function (jp, i) { bef[jp] = got[1][i]; }); window.dispatchEvent(new CustomEvent('ghdb-commit', { detail: { repo: this, base: this.base, message: message, head: head, sha: done.sha, before: bef, after: results, raw: Object.keys(files).concat(tks) } })); } catch (e) {}
+            return results;
         }
     };
     R.url = function (path) { return (this.site || this.raw) + path; };
@@ -441,12 +515,20 @@
     var QUEUE = {}, REPOS = {};
 
     window.ghdb = {
-        repo: function (name) { name = name || REPO; return REPOS[name] || (REPOS[name] = new Repo(name)); },   // 같은 저장소는 한 개 (커밋 줄 세우기 공유)
+        // 같은 저장소는 한 개 (커밋 줄 세우기 공유) · 데이터 저장소 이름이면 꼭 늘 잠그는 틀로 (되돌리기 undo.js 가 이름으로 찾아 저장함)
+        repo: function (name) {
+            name = name || REPO;
+            if (name !== REPO && DATA_RE.test(name)) return dataRepo(window.ghdb.repo(), name);
+            return REPOS[name] || (REPOS[name] = new Repo(name));
+        },
         makeRepo: function (c) { return new Repo(c.name, c); },   // 다른 계정 저장소 (MAIN = 갠홈 white)
         owner: OWNER, repoName: REPO, root: SELF,
         hold: hold,
         // 데이터 저장소 이름 + 안쪽 파일 → 옛 경로 (되돌리기 알림용) · 이 저장소면 그대로
         oldPath: async function (name, file) { if (name === REPO) return file; var s = await window.ghdb.repo().store().catch(function () { return null; }); var d = s && s.liveRepos().find(function (x) { return x.name === name; }); return (d && s.unroute(d.kind, file)) || file; },
+        // 옮긴 파일(사진)의 원본 주소 (공개 데이터 저장소 · 잠긴 채) · 옮기지 않았으면 null (vault.js 사진)
+        rawUrlOf: async function (path) { var rt = await window.ghdb.repo().routed(path); if (!rt) return null; var d = rt.s.repo(rt.kind, rt.s.where(rt.kind, rt.file)); return d.raw + rt.file; },
+        getToken: getToken, updateKey: updateKeyIcon, nfetch: nfetch, saved: saved,   // white ghdb.js 가 얹어 쓰는 것
         hasToken: function () { return !!getToken(); },
         setToken: function (t) { setToken(t); updateKeyIcon(); },
         cleanImage: cleanImage,

@@ -12,7 +12,7 @@
                  w, h, sz, name, ai(1=AI 정보 있음), ll([위도,경도] 찍은 곳), pl(직접 쓴 장소), gx(1=원본에 위치 없음), fav, tags, memo, del(휴지통에 넣은 시각), add }
    ========================================================================== */
 const SP = window.BANG_SITE || {};   // white 처럼 다른 사이트가 불러 쓰면 그 사이트 계정 · 사진 저장소 (usagiarchiving/white-img-1 …)
-import { REPO_MAX, tok, hex, wait, boxRepo as imgRepo, pickBox, fetchSealed as getSealed, listTree, squash } from './filebox.js?v=1';   // 사진 저장소 다루기 (브금 파일과 같이 쓰는 공통 조각)
+import { REPO_MAX, tok, hex, wait, boxRepo as imgRepo, pickBox, fetchSealed as getSealed, listTree, squash } from './filebox.js?v=2';   // 사진 저장소 다루기 (브금 파일과 같이 쓰는 공통 조각)
 const GIDX = 'data/gallery/index.json';
 const BATCH = 20, PAR = 3, TRASH_DAYS = 30, CACHE = 'bang-gal-1';
 const monthPath = (bid, m) => 'data/gallery/' + bid + '/' + m + '.json';

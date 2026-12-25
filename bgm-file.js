@@ -7,7 +7,7 @@
    - 공유 목록 = white 저장소 data/bgm-share.json (white 잠금) { lists: [{id, name, ids}], songs: [줄 그대로], refs: { 폴더: [따로 가져간 계정] } }
      bang 에서는 MAIN 과 같은 연결(caveduck/white.js · white 비밀번호 한 번 + white 토큰)로 읽고 씀
    ========================================================================== */
-import { OWNER, tok, hex, wait, boxRepo, pickBox, fetchSealed, rawUrl, squash } from './filebox.js?v=1';
+import { OWNER, tok, hex, wait, boxRepo, pickBox, fetchSealed, rawUrl, squash } from './filebox.js?v=2';
 const V = () => window.VaultCore, HOME = 'usagiarchiving', CACHE = 'bang-bgm-1', PIECE = 4 * 1048576;
 export const SHARE = 'data/bgm-share.json', MAX = 200 * 1048576, me = OWNER;
 const b64 = u => btoa(String.fromCharCode.apply(null, u)), un64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));

@@ -54,7 +54,7 @@ export async function purge(ids, r, msg) {
     del.forEach(e => (e.files || []).forEach(f => { if (f) files[f] = null; }));
     await R(r).commit(msg || '휴지통 비움', files, { [PATH]: { fallback: { items: [] }, mutate(cur) { cur = fresh(cur); cur.items = cur.items.filter(x => !ids.includes(x.id)); return cur; } } });
     const box = del.map(e => e.box).filter(Boolean);   // 브금 파일: 사진 저장소에 있는 조각까지
-    if (box.length) try { await (await import('./bgm-file.js?v=1')).drop(box); } catch (e) { console.warn('[trash]', e); }
+    if (box.length) try { await (await import('./bgm-file.js?v=2')).drop(box); } catch (e) { console.warn('[trash]', e); }
     window.dispatchEvent(new Event('bang-trash'));
 }
 export async function autoPurge(r) {

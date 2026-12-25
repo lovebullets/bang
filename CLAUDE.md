@@ -82,7 +82,10 @@ GitHub Pages 정적 사이트 (lovebullets.github.io/bang). 빌드·테스트 �
 - `text.js` — 본문 글(.txt) 그리기 · 글쓰기/수정/삭제는 `script.js` (#write · #edit=)
 - **코드 빨리 열기 = 공통 엔진 `sw-code.js`** (bang · white 의 sw.js 가 같이 부름): `?v=` 붙은 js · css 를 기기에 두고 바로 씀 → 뒤에서 10분에 한 번 새것 확인 (버전 안 올리고 고친 것도 다음에 열 때 들어옴) · 고치면 두 sw.js 의 `sw-code.js?v=` 같이
 - **저장 · 읽기 아끼기 (ghdb.js · bang · white 같은 규칙)**: 같은 파일을 1.5초 안에 여러 곳이 읽으면 한 번만 받음(저장하면 다른 탭까지 바로 새로) · 내용이 그대로인 JSON 은 다시 안 쓰고, 바뀐 게 없으면 커밋도 안 함 · 글 속 사진은 눈에 안 보이는 투명도(250 이상 · NovelAI)면 PNG 대신 JPEG (vault.py 도 같음)
-- `vault-core.js` `vault.js` `sw.js` — 잠금(암호화) · `ghdb.js` — GitHub 토큰으로 커밋 (저장소 틀 `Repo` 하나 · MAIN 의 `caveduck/white.js` 도 `ghdb.makeRepo` 로 같은 틀 씀 · 데이터 JSON 은 들여쓰기 없이 저장)
+- **저장 · 잠금 = 공통 엔진 (bang · white 같이 · 여기만 고치면 둘 다)**: `vault-core.js`(암호) · `vault.js`(잠금 화면 · 열쇠) · `sw-open.js`(서비스 워커가 잠긴 파일 풀기 · 두 sw.js 가 부름) · `ghdb.js`(GitHub 토큰으로 커밋 · 저장소 틀 `Repo` 하나 · MAIN 의 `caveduck/white.js` 도 `ghdb.makeRepo`)
+  - 사이트마다 다른 것은 설정으로만: `window.VAULT_SITE`(잠그는 폴더 · 이름 · 잠금 화면) · `window.BANG_SITE`/`GHDB_SITE`(저장소 · 토큰 자리 · 쓴 뒤 부를 봇) · 없으면 bang · white 설정 = white `engine.js` · **id · cfgCache · tokenKey 는 절대 바꾸지 말 것** (모든 기기가 비밀번호 · 토큰을 다시 물음)
+  - 데이터 저장소(`bang-post-1` …)는 `ghdb.repo(이름)` 으로 바로 불러도 늘 잠가서 저장 (`mustSeal`) · 잠금 엔진이 안 불러와졌거나 저장소 목록을 못 읽으면 저장하지 않고 멈춤 (평문 · 두 곳 저장 막기 · 이 규칙 빼지 말 것)
+  - 저장 = 끊김 · GitHub 잠깐 오류 · 다른 기기와 겹침은 스스로 다시 (이미 들어갔는지 먼저 확인) · 바꾸는 함수가 던진 에러는 다시 안 함 · 이어서 저장하면 앞 커밋을 기억해서 세 번만 물음
 - `data/posts.json` — 글 목록 (형식은 `data/README.md`) · `data/post/<게시판>/<id>.txt` — 본문 (글 기호, 형식은 README) · `data/images/` — 사진
 - `caveduck/` — 케덕 백업 (white 에서 복사 · `#caveduck` · 데이터 `data/caveduck/`) · 보기 설정 `#view` (말풍선 너비 bw · 상태창 sg · 내 인풋 ig · 마크다운 mg 여백(위=아래) · 글별은 바뀐 칸만 posts.json view, 나머지는 메뉴 설정 따름) · 상태창 `#skins`
   - **bang 만** (white = HOST 는 예전 달 카드 · 제목 달 그대로): 케덕 백업 첫 화면 카드 = 채팅방마다 하나 (오른쪽 위 돋보기 = 이름 · 날짜 찾기 · 방 안 제목도 채팅방 이름 · 기본 오래된 순) (`homeCards`): 제목 = 채팅방 이름(index.json rooms[].memo · 북마클릿 '채팅방 이름' 칸 · 그 방은 기기에 기억해서 다음에 자동으로 채움 · 없으면 캐릭터 이름) · 밑 = 만든 날짜(first) · 턴 수 · 꾹(`roomPress`) = 이름 바꾸기 · 목록에서 빼기(rooms[].hide · 턴 · 글 그대로 · 다시 보내면 돌아옴)

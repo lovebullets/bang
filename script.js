@@ -997,7 +997,7 @@
     }
 
     /* ---------------- 휴지통 = 공통 엔진 trash.js (bang · white 같이 · 데이터 그 사이트 data/trash.json) ---------------- */
-    var TRASH_V = 2, TR = [];
+    var TRASH_V = 3, TR = [];
     function trashMod() { return import(ENG + 'trash.js?v=' + TRASH_V); }
     function trashOf() { return TR; }
     async function loadTrash() {
@@ -1061,7 +1061,7 @@
     }
 
     /* ---------------- 사진 갤러리 (gallery.js · 필요할 때만 불러옴) ---------------- */
-    var GAL_V = 18;
+    var GAL_V = 19;
     function gal() { return import(ENG + 'gallery.js?v=' + GAL_V); }
     function loadGidx() {
         gal().then(function (g) { return g.loadIndex(); }).then(function (x) { GIDX = x; renderSide(); markSide(parseHash().route); }).catch(function (e) { console.warn('[gallery]', e); });

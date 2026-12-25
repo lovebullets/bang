@@ -1,5 +1,8 @@
 /* ==========================================================================
-   vault-core.js — 암호화 도구 (화면 vault.js 와 일꾼 sw.js 가 같이 씀) · white 와 같은 방식
+   vault-core.js — 암호화 도구 (공통 엔진 · bang · white 의 화면 vault.js 와 일꾼 sw-open.js 가 같이 씀)
+   - 사이트마다 다른 것은 먼저 불린 VAULT_SITE 로만 (없으면 bang) :
+       id: 열쇠 보관함 · 확인 줄 이름 (바꾸면 모든 기기가 비밀번호를 다시 물음 → 바꾸지 말 것)
+       private: 잠그는 폴더 [앞부분 …] · plain(경로): 그 안에서 평문으로 두는 것 → true
    - 데이터 키(DEK): 무작위 256비트 AES-GCM. GitHub Secret VAULT_KEY = 복구 키
    - 비밀번호 → PBKDF2-SHA256(100만 번) → 데이터 키를 감싸서 vault.json 에 (공개돼도 비밀번호 없이는 못 품)
    - 잠긴 파일 모양
@@ -9,12 +12,13 @@
    - 이 기기에 기억한 키는 IndexedDB 에 '꺼낼 수 없는(non-extractable)' 키로 저장
    ========================================================================== */
 (function (g) {
+    var S = g.VAULT_SITE || {}, ID = S.id || 'bang';
     var C = g.crypto.subtle;
     var MAGIC = [0x57, 0x45, 0x4E, 0x43, 0x01];          // "WENC" 1
     var TXT = [0x57, 0x45, 0x4E, 0x43, 0x31, 0x2E];      // "WENC1."
     var TXT2 = [0x57, 0x45, 0x4E, 0x43, 0x32, 0x2E];     // "WENC2." (압축 후 잠금)
     var WRITE_V = 1;   // 글을 잠글 때 모양: 1 = WENC1 · 2 = WENC2 (모든 화면 · 봇이 WENC2 를 읽게 된 뒤에 2 로)
-    var CHECK = 'bang-vault-ok';
+    var CHECK = ID + '-vault-ok';
     var ITER = 1000000;
     var te = new TextEncoder(), td = new TextDecoder();
 
@@ -41,12 +45,12 @@
     function concat(a, b) { var o = new Uint8Array(a.length + b.length); o.set(a, 0); o.set(b, a.length); return o; }
 
     /* ---------- 어떤 파일을 잠그나 (vault.py 와 같은 규칙) ---------- */
-    var PRIVATE = ['data/'];
+    var PRIVATE = S.private || ['data/'];
     function isPrivatePath(p) {
         p = String(p || '').replace(/^\.?\//, '');
         if (!PRIVATE.some(function (x) { return p.indexOf(x) === 0; })) return false;
         if (/\.md$/i.test(p)) return false;                           // 설명서(README)만 평문
-        return true;
+        return !(S.plain && S.plain(p));
     }
 
     /* ---------- 잠금 / 풀기 ---------- */
@@ -110,7 +114,7 @@
     async function makeCheck(key) { return (await sealText(key, CHECK, 1)).trim(); }   // 비밀번호 확인 줄은 늘 WENC1 (옛 화면도 읽게)
 
     /* ---------- 이 기기에 기억 (IndexedDB) ---------- */
-    function dbName(scopePath) { return 'bang-vault:' + (scopePath || '/'); }
+    function dbName(scopePath) { return ID + '-vault:' + (scopePath || '/'); }
     function idb(scopePath) {
         return new Promise(function (ok, fail) {
             var r = g.indexedDB.open(dbName(scopePath), 1);

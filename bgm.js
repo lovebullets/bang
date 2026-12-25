@@ -18,7 +18,7 @@
     'use strict';
     if (window.siteBgm) return;
     var CSS_V = 2, C = Object.assign({ path: 'data/bgm.json', slot: ['#sb--1 .sb-menu'], cls: 'sidebar-item element' }, window.BGM_SITE || {});
-    var ME = document.currentScript.src, fileP = null, mod = function () { return fileP || (fileP = import(new URL('bgm-file.js?v=1', ME).href).catch(function (e) { fileP = null; throw e; })); };   // 파일 올리기 · 받기 · 공유 목록
+    var ME = document.currentScript.src, fileP = null, mod = function () { return fileP || (fileP = import(new URL('bgm-file.js?v=2', ME).href).catch(function (e) { fileP = null; throw e; })); };   // 파일 올리기 · 받기 · 공유 목록
     (function () { var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = new URL('bgm.css?v=' + CSS_V, document.currentScript.src).href; document.head.appendChild(l); })();
     var KEY = 'site_bgm', LOOKS = [['white', '화이트'], ['gray', '그레이'], ['glass', '글라스'], ['clear', '투명']], FORMS = ['big', 'bar', 'dot'];
     var S = (function () { try { return JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { return {}; } })();
@@ -793,7 +793,7 @@
             if (kept && !shSongs.some(function (y) { return y.id === id; })) shSongs.push(x);
             lib = lib.filter(function (y) { return y !== x; }); lists.forEach(function (q) { if (!q.sh) off(q); }); if (edSnap) edSnap.forEach(function (q) { if (!q.sh) off(q); });
             var bo = JSON.parse(base.own); bo.forEach(off); base.own = JSON.stringify(bo);
-            (isF(x) ? import(new URL('trash.js?v=2', ME).href) : Promise.resolve()).then(function (T) {
+            (isF(x) ? import(new URL('trash.js?v=3', ME).href) : Promise.resolve()).then(function (T) {
                 return commitAll(isF(x) ? '브금: 파일 지우기' : '브금: YouTube 지우기', { only: true, json: T ? T.part([{ kind: '브금', title: x.title, text: sub(x), path: C.path, key: 'bgm.files', item: x, box: { o: x.f.o, r: x.f.r, d: x.f.d } }]) : null, fn: function (d) {
                     var no = function (y) { return y.id !== id; }; if (d.library) d.library = d.library.filter(no); if (d.bgm && d.bgm.files) d.bgm.files = d.bgm.files.filter(no); if (d.bgm && d.bgm.lists) d.bgm.lists.forEach(off);
                 } });

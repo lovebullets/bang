@@ -1,17 +1,24 @@
 /* ==========================================================================
-   vault.js — 사이트 잠금 (비밀번호 화면 · 처음 설정 · 복구 키 · 비밀번호 바꾸기 · 이 기기 잠그기)
+   vault.js — 사이트 잠금 (공통 엔진 · bang · white 같이 · 비밀번호 화면 · 처음 설정 · 복구 키 · 비밀번호 바꾸기 · 이 기기 잠그기)
    - 저장소의 데이터·사진은 암호화돼 있음 (vault-core.js). 비밀번호가 없으면 F12로 봐도 암호문뿐
    - 처음 한 번 비밀번호를 넣으면 이 기기가 키를 기억 → 다음부터는 바로 열림 (헤더 방패 → 지금 잠그기)
    - vault.json (공개): 비밀번호로 감싼 키 · 힌트 · 확인용 값.  vault.json 이 없으면 잠금 전(예전처럼 열림)
    - 화면은 window.vault.ready 가 끝난 뒤에 그려짐 (script.js · site-settings.js)
+   - 사이트마다 다른 것은 먼저 불린 window.VAULT_SITE 로만 (없으면 bang · white = 그 저장소 engine.js · vault-look.js):
+       id · private · plain (vault-core.js) · scope 사이트 맨 위 경로 · title 이름 · user 비밀번호 관리자에 보일 이름
+       cfgCache 설정 기억 이름 · keep 잠글 때 남길 기억 · pre 이 앞글자로 시작하는 기억만 지움 (없으면 전부 + 캐시도)
+       css 모양 전부 (없으면 bang 모양) · lock { html(cfg, esc), rk, pw, after(bg) } 첫 잠금 화면을 직접 그릴 때 (칸 이름 vl-pw · vl-err · vl-mode 는 꼭) · bots 자동 작업 설명
    ========================================================================== */
 (function () {
-    var V = window.VaultCore;
+    var V = window.VaultCore, S = window.VAULT_SITE || {}, L = S.lock || {};
+    var kst = function () { return new Date(Date.now() + 324e5).toISOString().slice(0, 23) + '+09:00'; };   // 저장 시각은 한국 시간
     var root = document.documentElement;
     root.classList.add('vault-wait');
-    var SCOPE = (document.currentScript ? new URL('./', document.currentScript.src) : new URL('./', location.href)).pathname;   // sw.js 범위와 같음 (/bang/) · log/ 같은 하위 화면에서도 같은 키
-    var CFG_CACHE = 'bang_vault_cfg';
-    var KEEP = ['bang_theme', 'bang_gh_token'];                 // 잠글 때 남겨 두는 것 (bang_ 으로 시작하는 나머지 기억은 지움 · 같은 주소의 다른 저장소 것은 안 건드림)
+    var SCOPE = S.scope || (document.currentScript ? new URL('./', document.currentScript.src) : new URL('./', location.href)).pathname;   // sw.js 범위와 같음 · 하위 화면에서도 같은 키
+    var TITLE = S.title || 'BANG', USER = S.user || 'bang';
+    var CFG_CACHE = S.cfgCache || 'bang_vault_cfg';
+    var KEEP = S.keep || ['bang_theme', 'bang_gh_token'];       // 잠글 때 남겨 두는 것
+    var PRE = S.pre == null ? 'bang_' : S.pre;                  // 이 앞글자로 시작하는 기억만 지움 (같은 주소의 다른 저장소 것은 안 건드림)
     var MIN_LEN = 10;
 
     var cfg = null, key = null, readyDone = false, readyResolve;
@@ -30,7 +37,7 @@
     /* ---------------- 모양 ---------------- */
     var css = document.createElement('style');
     // 깔끔한 대문: 사이트 글씨체 · 흰 바탕 · 가운데 작은 자물쇠 · 잠겨 있는 동안 사이트는 하나도 안 보임
-    css.textContent =
+    css.textContent = S.css ||
         'html.vault-wait body>*:not(.vl-bg),html.vault-locked body>*:not(.vl-bg){visibility:hidden!important}' +
         'html.vault-wait,html.vault-locked{background:var(--color-bg,#fff)}' +
         '.vl-bg{position:fixed;inset:0;z-index:40000;background:var(--color-bg,#fff);color:var(--color-font,#2c2c2e);display:flex;align-items:center;justify-content:center;padding:24px 20px;font-family:var(--font-family,"Pretendard Variable",-apple-system,sans-serif);overflow-y:auto;box-sizing:border-box;-webkit-font-smoothing:antialiased}' +
@@ -91,7 +98,8 @@
         if (!('serviceWorker' in navigator)) return;
         try {
             var reg = await navigator.serviceWorker.register(SCOPE + 'sw.js', { scope: SCOPE, updateViaCache: 'none' });
-            reg.update().catch(function () {});   // 일꾼이 바뀌었으면 바로 새 걸로
+            if (!reg) return;
+            if (Date.now() - (+lsGet(CFG_CACHE + '_sw') || 0) > 6e5) { lsSet(CFG_CACHE + '_sw', String(Date.now())); reg.update().catch(function () {}); }   // 일꾼이 바뀌었으면 새 걸로 (10분에 한 번만 물어봄)
             await Promise.race([navigator.serviceWorker.ready, wait(5000)]);
             if (!navigator.serviceWorker.controller) await waitController(4000);
             var c = navigator.serviceWorker.controller;
@@ -123,6 +131,7 @@
         return false;
     }
     async function start() {
+        try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}   // 기기가 이 사이트 저장소(잠금 키 · 토큰)를 함부로 비우지 않게 부탁
         var cached = null;
         try { cached = JSON.parse(lsGet(CFG_CACHE) || 'null'); } catch (e) {}
         // 이 기기가 이미 열려 있으면 기다리지 않고 바로 (설정은 뒤에서 새로 받음)
@@ -146,7 +155,7 @@
     }
     function showOffline() {
         root.classList.add('vault-locked');
-        var bg = screen('<div class="vl-title">BANG</div><p class="vl-hint">연결을 확인하지 못했어요.</p><button class="vl-btn" data-act="retry">다시 시도</button>');
+        var bg = screen('<div class="vl-title">' + TITLE + '</div><p class="vl-hint">연결을 확인하지 못했어요.</p><button class="vl-btn" data-act="retry">다시 시도</button>');
         bg.querySelector('[data-act=retry]').onclick = function () { closeUi(); start(); };
     }
 
@@ -154,11 +163,11 @@
     function showLock() {
         root.classList.add('vault-locked');
         var mode = 'pw';
-        var bg = screen(
+        var bg = screen(L.html ? L.html(cfg, esc) :
             '<form class="vl-form" autocomplete="on">' +
                 '<div class="vl-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8.5 10.5V7.5a3.5 3.5 0 0 1 7 0v3"/></svg></div>' +
-                '<div class="vl-title">BANG</div>' +
-                '<input type="text" name="username" autocomplete="username" value="bang" style="display:none">' +
+                '<div class="vl-title">' + TITLE + '</div>' +
+                '<input type="text" name="username" autocomplete="username" value="' + USER + '" style="display:none">' +
                 '<input class="vl-input" id="vl-pw" type="password" name="password" autocomplete="current-password" placeholder="비밀번호">' +
                 '<button class="vl-btn" type="submit">열기</button>' +
                 '<div class="vl-err" id="vl-err"></div>' +
@@ -166,6 +175,7 @@
                 '<button type="button" class="vl-link" id="vl-mode">복구 키로 열기</button>' +
             '</form>');
         bg.classList.add('vl-lock');
+        if (L.after) L.after(bg);
         var form = bg.querySelector('form'), inp = $('vl-pw'), err = $('vl-err'), btn = form.querySelector('[type=submit]');
         $('vl-mode').onclick = function () {
             mode = mode === 'pw' ? 'rk' : 'pw';
@@ -173,14 +183,14 @@
             inp.type = mode === 'pw' ? 'password' : 'text';
             inp.placeholder = mode === 'pw' ? '비밀번호' : '복구 키';
             inp.autocomplete = mode === 'pw' ? 'current-password' : 'off';
-            this.textContent = mode === 'pw' ? '복구 키로 열기' : '비밀번호로 열기';
+            this.textContent = mode === 'pw' ? L.rk || '복구 키로 열기' : '비밀번호로 열기';
             inp.focus();
         };
         form.onsubmit = async function (e) {
             e.preventDefault();
             var v = inp.value;
             if (!v) return;
-            btn.disabled = true; form.classList.remove('shake'); err.textContent = '';
+            btn.disabled = true; form.classList.add('busy'); form.classList.remove('shake'); err.textContent = '';
             var raw = null;
             try {
                 if (mode === 'pw') raw = await V.unwrapWithPassword(cfg, v);
@@ -190,8 +200,8 @@
                 }
             } catch (x) {
                 await wait(600);
-                btn.disabled = false; void form.offsetWidth; form.classList.add('shake');
-                err.textContent = !window.isSecureContext ? '지금은 보안(https) 주소가 아니라서 열 수 없어요. 주소창이 https:// 로 시작할 때 다시 시도해 주세요.'
+                btn.disabled = false; form.classList.remove('busy'); void form.offsetWidth; form.classList.add('shake');
+                err.textContent = !window.isSecureContext ? '지금은 보안(https) 주소가 아니라서 열 수 없어요. 비밀번호는 맞아요. 주소창이 https:// 로 시작할 때 다시 시도해 주세요.'
                     : mode === 'pw' ? '비밀번호가 맞지 않아요.' : '복구 키가 맞지 않아요.';
                 inp.select();
                 return;
@@ -205,7 +215,7 @@
             if (viaRecovery) setTimeout(function () { changePassword(raw); }, 300);
             else raw.fill(0);
         };
-        setTimeout(function () { inp.focus(); }, 50);
+        if (!L.html) setTimeout(function () { inp.focus(); }, 50);
     }
 
     /* ---------------- 헤더 방패 버튼 ---------------- */
@@ -246,7 +256,7 @@
         var bg = screen(
             '<form>' +
             '<div class="vl-title">복구 키 다시 보기</div>' +
-            '<input type="text" name="username" autocomplete="username" value="bang" style="display:none">' +
+            '<input type="text" name="username" autocomplete="username" value="' + USER + '" style="display:none">' +
             '<input class="vl-input" id="vl-cur" type="password" autocomplete="current-password" placeholder="비밀번호">' +
             '<div class="vl-err" id="vl-err"></div>' +
             '<div class="vl-row"><button type="button" class="vl-btn ghost" data-act="close">취소</button><button class="vl-btn" type="submit">보기</button></div>' +
@@ -281,10 +291,11 @@
         // 화면이 기억해 둔 내용(캐시)도 지움 — 테마와 글쓰기 토큰만 남김
         try {
             var drop = [];
-            for (var i = 0; i < localStorage.length; i++) { var k = localStorage.key(i); if (k.indexOf('bang_') === 0 && KEEP.indexOf(k) < 0) drop.push(k); }
+            for (var i = 0; i < localStorage.length; i++) { var k = localStorage.key(i); if (k.indexOf(PRE) === 0 && KEEP.indexOf(k) < 0) drop.push(k); }
             drop.forEach(function (k) { localStorage.removeItem(k); });
         } catch (e) {}
         try { sessionStorage.clear(); } catch (e) {}
+        if (!PRE) try { if (window.caches) { var ks = await caches.keys(); await Promise.all(ks.map(function (k) { return caches.delete(k); })); } } catch (e) {}
         location.reload();
     }
 
@@ -299,7 +310,7 @@
         return '';
     }
     var PW_FIELDS = function (hint) {
-        return '<input type="text" name="username" autocomplete="username" value="bang" style="display:none">' +
+        return '<input type="text" name="username" autocomplete="username" value="' + USER + '" style="display:none">' +
             '<input class="vl-input" id="vl-new" type="password" autocomplete="new-password" placeholder="새 비밀번호 (' + MIN_LEN + '자 이상)">' +
             '<input class="vl-input" id="vl-new2" type="password" autocomplete="new-password" placeholder="한 번 더">' +
             '<input class="vl-input" id="vl-hint" type="text" autocomplete="off" placeholder="힌트 (모두에게 보여요)" value="' + esc(hint || '') + '">';
@@ -327,7 +338,7 @@
             var raw = crypto.getRandomValues(new Uint8Array(32));
             var w = await V.wrapWithPassword(raw, pw);
             var k = await V.importDek(raw, false);
-            var next = { v: 1, kdf: w.kdf, wrap: w.wrap, hint: hint, check: await V.makeCheck(k), created_at: new Date().toISOString() };
+            var next = { v: 1, kdf: w.kdf, wrap: w.wrap, hint: hint, check: await V.makeCheck(k), created_at: kst() };
             setupKey(raw, next);
         };
     }
@@ -341,7 +352,7 @@
             '<button class="vl-btn ghost" data-act="copy">복사하기</button>' +
             '<ol class="vl-steps">' +
                 '<li>복구 키를 <b>사진·메모 등 안전한 곳</b>에 따로 보관</li>' +
-                '<li><a href="' + secretsUrl() + '" target="_blank" rel="noopener">GitHub Secret 만들기</a> → Name: <b>VAULT_KEY</b> → Secret: 복구 키 붙여넣기 → Add secret<br><span style="color:var(--sub-color)">Settings → Secrets and variables → Actions 의 <b>Secrets</b> 탭 → <b>Repository secrets</b> 에 생겨야 해요 (Variables·Environment 아님). 자동 암호화(Actions)가 이 키로 잠가요</span></li>' +
+                '<li><a href="' + secretsUrl() + '" target="_blank" rel="noopener">GitHub Secret 만들기</a> → Name: <b>VAULT_KEY</b> → Secret: 복구 키 붙여넣기 → Add secret<br><span style="color:var(--sub-color)">Settings → Secrets and variables → Actions 의 <b>Secrets</b> 탭 → <b>Repository secrets</b> 에 생겨야 해요 (Variables·Environment 아님). ' + (S.bots || '자동 암호화(Actions)가 이 키로 잠가요') + '</span></li>' +
             '</ol>' +
             '<label class="vl-check"><input type="checkbox" id="vl-done"> 둘 다 했어요</label>' +
             '<div class="vl-err" id="vl-err"></div>' +
@@ -388,7 +399,7 @@
             after.querySelector('button').onclick = runEncrypt;
             return;
         }
-        st.textContent = '외부 사진을 옮기고 데이터와 사진을 잠그는 중… (보통 1~5분)';
+        st.textContent = '데이터와 사진을 잠그는 중… (보통 1~5분)';
         for (var i = 0; i < 120; i++) {
             await wait(6000);
             if (!document.body.contains(bg)) return;
@@ -448,7 +459,7 @@
                     if (!r) throw new Error('지금 비밀번호가 맞지 않아요.');
                 }
                 var w = await V.wrapWithPassword(r, pw);
-                var next = Object.assign({}, cfg, { kdf: w.kdf, wrap: w.wrap, hint: hint, updated_at: new Date().toISOString() });
+                var next = Object.assign({}, cfg, { kdf: w.kdf, wrap: w.wrap, hint: hint, updated_at: kst() });
                 await window.ghdb.repo().commit('보안: 비밀번호 변경', {}, { 'vault.json': { fallback: null, mutate: function () { return next; } } });
                 r.fill(0);
                 cfg = next; lsSet(CFG_CACHE, JSON.stringify(next));
@@ -463,8 +474,7 @@
     /* ---------------- 잠긴 사진을 화면에서 직접 풀기 ----------------
        사진은 보통 일꾼(sw.js)이 풀어 주는데, 아이패드 사파리는 일꾼이 기억한 키를 못 읽거나
        일꾼이 안 붙어 있을 때가 있음 → <img>가 못 뜨면 여기서 받아서 풀고 blob 주소로 바꿔 끼움 */
-    var PRIV = ['data/'];
-    var IMG_TYPES = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', gif: 'image/gif', svg: 'image/svg+xml', heic: 'image/heic', avif: 'image/avif', ttf: 'font/ttf', otf: 'font/otf', woff: 'font/woff', woff2: 'font/woff2' };
+    var IMG_TYPES = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', gif: 'image/gif', svg: 'image/svg+xml', heic: 'image/heic', avif: 'image/avif', ttf: 'font/ttf', otf: 'font/otf', woff: 'font/woff', woff2: 'font/woff2', mp4: 'video/mp4', m4v: 'video/mp4', mov: 'video/quicktime', webm: 'video/webm', pdf: 'application/pdf', '3gp': 'video/3gpp' };   // 동영상 · pdf: white 메시지 · 대화로 보낸 것
     var pageUrls = {};
     function repoPathOf(src) {
         var u; try { u = new URL(src, document.baseURI); } catch (e) { return null; }
@@ -473,7 +483,7 @@
         else if (u.hostname === 'raw.githubusercontent.com') p = u.pathname.split('/').slice(4).join('/');
         if (p == null) return null;
         try { p = decodeURIComponent(p); } catch (e) {}
-        return PRIV.some(function (x) { return p.indexOf(x) === 0; }) && V.isPrivatePath(p) ? p : null;
+        return V.isPrivatePath(p) ? p : null;
     }
     async function fetchOpen(url) {
         var r = await fetch(url, { cache: 'no-store' });
@@ -484,6 +494,14 @@
     // 한 번 받아 보기: 사이트 → (토큰 있으면) GitHub API 최신본 → 원본 주소
     //   다른 기기에서 방금 저장한 사진은 사이트(배포 1~수 분) · 원본 주소(브랜치 캐시 최대 5분)에 아직 없을 수 있어서 API 를 앞에
     async function fetchAny(p) {
+        // 데이터 저장소로 옮긴 사진 : 거기 원본 주소부터
+        var ru = null;
+        try { ru = window.ghdb && window.ghdb.rawUrlOf ? await window.ghdb.rawUrlOf(p) : null; } catch (e) {}
+        if (ru) {
+            var rp = window.ghdb.repo();
+            if (window.ghdb.hasToken()) { try { var b0 = await rp.readBytes(p); return V.isSealed(b0) ? V.open(key, b0) : b0; } catch (e) {} }
+            try { return await fetchOpen(ru.split('/').map(function (x, i) { return i < 3 ? x : encodeURIComponent(x); }).join('/') + '?t=' + Date.now()); } catch (e) {}
+        }
         try { return await fetchOpen(SCOPE + p.split('/').map(encodeURIComponent).join('/')); } catch (e) {}
         var repo = window.ghdb && window.ghdb.repo && window.ghdb.repo();
         if (repo && window.ghdb.hasToken()) {

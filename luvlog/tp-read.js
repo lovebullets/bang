@@ -21,13 +21,15 @@ export function parts(src) {
   const sts = [], out = []; src = String(src || '').replace(/\r\n?/g, '\n');
   const code = []; src = src.replace(/```[a-z]*\n([\s\S]*?)```/gi, (m, t) => { code.push(t); return '\n@@CODE' + (code.length - 1) + '@@\n'; });
   src = src.replace(/<(Apogee(\d*)|Petalpink|Petalglass)\b((?:"[^"]*"|[^">])*?)\/?>(?:\s*<\/\1>)?/gi, (m, nm, n, at) => { const d = {}; at.replace(/([A-Za-z][A-Za-z0-9]*)="([^"]*)"/g, (_, k, v) => { d[k] = v; }); sts.push({ t: 'st', v: +n || 1, p: /^petalpink$/i.test(nm), g: /^petalglass$/i.test(nm), d }); return '\n@@STATUS' + (sts.length - 1) + '@@\n'; });
+  // 모르는 상태창 (<이름 칸="값" … />): 접히는 표로
+  src = src.replace(/(^|\n)[ \t]*<([A-Z][A-Za-z0-9]*)\s+((?:[A-Za-z_][\w-]*=(?:"[^"]*"|'[^']*'|\{[^{}]*\})\s*)+)\/?>(?:\s*<\/\2>)?/g, (m, a, nm, at) => { const d = []; at.replace(/([A-Za-z_][\w-]*)=(?:"([^"]*)"|'([^']*)'|\{([^{}]*)\})/g, (_, k, x, y, z) => { const v = (x ?? y ?? z).trim(); if (v) d.push([k, v]); }); sts.push({ t: 'tag', n: nm, d }); return '\n@@STATUS' + (sts.length - 1) + '@@\n'; });
   for (const c of cutHtml(src)) {
     if (c.html) { out.push({ t: 'html', s: c.html }); continue; }
     const L = c.replace(/<br\s*\/?>\s*(?=\()/gi, '\n').replace(/<br\s*\/?>/gi, '\n').split('\n'), next = i => { let j = i + 1; while (j < L.length && !L[j].trim()) j++; for (const r of TR) { const t = (L[j] || '').match(r); if (t) return [t[1], j]; } return [null, i]; };
     for (let i = 0; i < L.length; i++) {
       let l = L[i], m = l.trim().match(/^@@(STATUS|CODE)(\d+)@@$/); if (m) { out.push(m[1] === 'STATUS' ? sts[+m[2]] : { t: 'code', s: code[+m[2]] }); continue; }
       if (!l.trim()) continue;
-      IMG.lastIndex = 0; if (IMG.test(l)) { IMG.lastIndex = 0; let p = 0, q; const rest = []; while ((q = IMG.exec(l))) { rest.push(l.slice(p, q.index)); rest.push(q[1] != null ? { t: 'im', k: q[1] } : { t: 'im', u: q[2] }); p = IMG.lastIndex; } rest.push(l.slice(p)); const more = []; for (const r of rest) if (typeof r === 'string') { if (r.trim()) more.push(...parts(r)); } else more.push(r); out.push(...more); continue; }
+      IMG.lastIndex = 0; if (IMG.test(l)) { IMG.lastIndex = 0; let p = 0, q; const rest = []; while ((q = IMG.exec(l))) { rest.push(l.slice(p, q.index)); rest.push(q[1] != null ? /^https?:/i.test(q[1]) ? { t: 'im', u: q[1] } : { t: 'im', k: q[1] } : { t: 'im', u: q[2] }); p = IMG.lastIndex; } rest.push(l.slice(p)); const more = []; for (const r of rest) if (typeof r === 'string') { if (r.trim()) more.push(...parts(r)); } else more.push(r); out.push(...more); continue; }
       if (/^\s*([-*_])(\s*\1){2,}\s*$/.test(l)) { out.push({ t: 'hr' }); continue; }
       if ((m = l.match(/^\s*(#{1,6})\s+(.*)$/))) { out.push({ t: 'h', n: m[1].length, l: m[2] }); continue; }
       if ((m = l.match(DLG)) && !/^\s*\|/.test(l)) { const [tr, j] = next(i); i = j; out.push({ t: 'd', n: (m[1] || m[2]).trim(), l: m[3].trim(), tr }); continue; }
@@ -56,7 +58,7 @@ const trans = (t, c, z) => `<br><span style="font-size:${z || 12}px"><span style
 let SC = 0;
 /* 글 안 html: 그 덩어리 안에만 먹게 (style 은 @scope · html/body 규칙이 화면을 못 건드림) */
 export function block(h, cfg) {
-  h = h.replace(IMG, (m, k, u) => { const v = u ? { u } : (cfg.imgs || {})[kw(k)]; return v ? `<img src="${esc(v.h ? 'IMG/' + v.h + '.webp' : v.u)}" alt="">` : m; });
+  h = h.replace(IMG, (m, k, u) => { if (/^https?:/i.test(k || '')) u = k; const v = u ? { u } : (cfg.imgs || {})[kw(k)]; return v ? `<img src="${esc(v.h ? 'IMG/' + v.h + '.webp' : v.u)}" alt="">` : m; });
   if (/<style/i.test(h)) { const id = 'tp-s' + (++SC).toString(36) + Math.random().toString(36).slice(2, 7), im = []; h = `<div class="${id}">` + h.replace(/<style[^>]*>([\s\S]*?)<\/style>/gi, (m, c) => `<style>@scope (.${id}) {${c.replace(/@import[^;]+;/gi, x => { im.push(x); return ''; })}}</style>`) + '</div>'; }
   return `<div class="html-block">${h}</div>`;
 }
@@ -68,6 +70,7 @@ export function draw(src, cfg, st) {
     if (b.t === 'n') return `<p>${inline(b.l)}${b.tr != null ? trans(b.tr, cfg.nc || '#86868b', z) : ''}</p>`;
     if (b.t === 'im') return image(b.k, cfg, b.u);
     if (b.t === 'st') { const h = status(b), m = /^<style>[\s\S]*?<\/style>/.exec(h); if (!m) return `<div class="html-block">${h}</div>`; const had = st.css.has(m[0]); st.css.add(m[0]); return `<div class="html-block">${had ? h.slice(m[0].length) : h}</div>`; }
+    if (b.t === 'tag') return `<div class="html-block"><details style="border:1px solid color-mix(in srgb,currentColor 18%,transparent);border-radius:14px;padding:10px 14px;font-size:12px;line-height:1.6"><summary style="cursor:pointer;font-weight:600">${esc(b.n)}</summary>${b.d.map(([k, v]) => `<div style="margin-top:8px"><div style="opacity:.5;font-size:10px">${esc(k)}</div>${inline(v.replace(/&#10;/g, '\n')).replace(/\n/g, '<br>')}</div>`).join('')}</details></div>`;
     if (b.t === 'html') return block(b.s, cfg);
     if (b.t === 'code') return /<\w+[\s\S]*>/.test(b.s) ? block(b.s, cfg) : `<pre style="white-space:pre-wrap;font-size:12px">${esc(b.s.trim())}</pre>`;
     if (b.t === 'hr') return '<hr class="hr-dia">';

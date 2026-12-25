@@ -5,7 +5,7 @@
    data/luvlog/tp/<무작위>.json (잠김) { ms:[{i, r, t, at, h?}] } = 그 글의 원문 → 설정이 바뀌면 여기서 다시 그림 (글 모양 = tp-read.js)
    지킬 것: 이미 있는 턴은 다시 안 넣음 · 사람이 고친 글(본문 지문이 다름)은 새 턴만 끝에 붙이고 손대지 않음 · 지운 글은 되살리지 않음 · ♥ 밖으로 옮긴 글은 안 건드림 */
 import { putSec, clean } from './secret.js?v=2';
-import { page, kw, esc } from './tp-read.js?v=1';
+import { page, kw, esc } from './tp-read.js?v=2';
 import { sheet } from './settings.js?v=3';
 
 const CF = 'data/luvlog/tp.json', DIR = 'data/luvlog/tp/', CAP = 5e5, cl = o => JSON.parse(JSON.stringify(o)), OK = /^https:\/\/([\w-]+\.)?teapotchat\.com$/;
@@ -14,7 +14,7 @@ const hash = s => { let h = 5381, g = 52711; for (let i = 0; i < s.length; i++) 
 const p2 = n => String(n).padStart(2, '0'), dayOf = at => { const d = new Date(at); return `${d.getFullYear()}.${p2(d.getMonth() + 1)}.${p2(d.getDate())}`; };
 const none = () => ({ v: 1, people: null, imgs: {}, z: 12, nc: '#86868b', rooms: {}, days: {} });
 const bodyHash = b => hash(b.replace(/tp-s\w+|\b(apl|apg|pg)[a-z0-9]{10,}/g, ''));
-const useK = ms => [...new Set(ms.flatMap(m => m.h ? [] : [...m.t.matchAll(/\{\{\s*img\s*::\s*([^{}]+?)\s*\}\}/gi)].map(x => kw(x[1]))))];
+const useK = ms => [...new Set(ms.flatMap(m => m.h ? [] : [...m.t.matchAll(/\{\{\s*img\s*::\s*([^{}]+?)\s*\}\}/gi)].map(x => kw(x[1])).filter(k => !/^https?:/.test(k))))];
 
 /* 기본값 = 변환기 것 (white editor/luvlog1 · 처음 한 번 읽어서 잠긴 설정에 담음) */
 const RAW = ['https://raw.githubusercontent.com/usagiarchiving/white/main/editor/luvlog1/', 'https://hasion.love/editor/luvlog1/'];
@@ -37,7 +37,10 @@ export async function take(T, pk, say) {
   const { D } = T.A, cat = D.cats.find(c => c.k === 'bk'); if (!cat) throw Error('비밀 카테고리(♥)가 없어요');
   if (!Array.isArray(pk.ms) || !pk.ms.length) throw Error('받은 대화가 없어요');
   say('이미 있는 턴 확인하는 중…', .15); await T.load(); const c = await conf(T), room = String(pk.room || 'room').slice(0, 80), rk = hash(room).slice(0, 7), R = { n: 0, same: 0, up: 0, posts: 0, gone: 0 };
-  Object.entries(pk.imgs || {}).forEach(([k, u]) => { k = kw(k); if (k && !c.imgs[k] && /^https:\/\//.test(u)) c.imgs[k] = { u }; });   // 티팟이 보여 준 그림 = 키워드에 자동으로
+  // 티팟이 보여 준 그림 = 키워드에 자동으로 · 글 속 그림 주소는 키워드로 되돌림 (같은 키워드에 다른 그림이 이미 있으면 주소 그대로 = 그때 그 그림)
+  const back = new Map(), file = u => decodeURIComponent(String(u).split('?')[0]).split('/').pop();
+  Object.entries(pk.imgs || {}).forEach(([k, u]) => { k = kw(k); if (!k || !/^https:\/\//.test(u)) return; if (!c.imgs[k]) c.imgs[k] = { u }; const v = c.imgs[k]; if (v.h || file(v.u) === file(u)) back.set(file(u), k); });
+  pk.ms.forEach(m => { if (m && typeof m.t === 'string' && !m.h) m.t = m.t.replace(/\{\{\s*img\s*::\s*(https?:[^{}]+?)\s*\}\}/gi, (x, u) => back.has(file(u)) ? `{{img::${back.get(file(u))}}}` : x); });
   const name = String(pk.title || (c.rooms[room] || {}).t || '티팟').slice(0, 60); c.rooms[room] = Object.assign({}, c.rooms[room], { t: name });
   const mine = Object.keys(c.days).filter(i => c.days[i].r === room), where = new Map(), G = new Map(); mine.forEach(i => c.days[i].k.forEach(k => where.set(k, i)));
   const add = (id, m, k) => { if (!G.has(id)) G.set(id, []); G.get(id).push([m, k]); }, last = {}, size = {};

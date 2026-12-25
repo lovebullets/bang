@@ -1,7 +1,7 @@
 /* 티팟(teapotchat.com) 대화방 — 북마클릿 (같은 북마크 · grab.js 가 티팟 주소면 이 파일을 불러옴)
    하는 일: 화면이 이미 들고 있는 이 방의 대화만 읽음 → 하비에르 러브로그(♥ 비밀 카테고리)로 보냄 (받는 쪽 = luvlog/tp.js · 글 모양은 거기서)
    - 티팟 서버에 따로 묻지 않음 · 쿠키 · 토큰 · 요청 머리글 · 저장소(localStorage)는 아예 안 읽음 · 예전 턴은 화면을 위로 올려서 티팟이 스스로 불러오게 함
-   - 찾는 법: 글 상자(aria-busy)를 그린 값에서 그 글이 든 메시지 하나를 찾고 → 같은 모양인 것 전부 (react 가 들고 있는 값 안에서) → 못 찾으면 화면에 보이는 글 그대로
+   - 찾는 법: 턴 줄([data-turn-key])을 그린 목록의 rows [{serverId, index, userText, response[], responseIdx, timeMs, raw.original_response}] = 티팟 지금 모양 (2026.12) → 그게 없으면 어림: 글 상자(aria-busy)를 그린 값에서 그 글이 든 메시지 하나를 찾고 → 같은 모양인 것 전부 (react 가 들고 있는 값 안에서) → 못 찾으면 화면에 보이는 글 그대로
    - '구조 복사' = 모양만 (한글 → 가 · 영문 → a · 숫자 → 0 · 60자까지) · 어디로도 안 보냄 */
 (function () {
     'use strict';
@@ -80,8 +80,24 @@
         var i = (idOf(o) || 'h' + hash(t)) + (role === 'me' ? '-q' : ''), was = MS.get(i), num = ['order', 'index', 'seq', 'turn', 'sequence', 'number'].map(function (k) { return o[k]; }).find(function (x) { return typeof x === 'number'; });
         if (was && was.t === t && was.at) return 0; MS.set(i, { i: i, r: r, t: t, at: timeOf(o) || (was && was.at) || '', n: num == null ? null : num, q: was ? was.q : SEQ++ }); return was ? 0 : 1;
     }
+    /* 티팟 지금 모양: 목록 하나가 chatId · rows 를 들고 있음 (보이는 것만 그리고 멀어진 턴은 비우니까 올리면서 모음) */
+    function listProps() {
+        var el = document.querySelector('[data-turn-key]') || document.querySelector('[data-message-id]'), f = el && fiberOf(el);
+        for (var i = 0; f && i < 80; i++, f = f.return) { var p = f.memoizedProps; if (p && Array.isArray(p.rows) && (p.chatId || p.onStartReached)) return p; } return null;
+    }
+    var IMG = /\{\{\s*img\s*::\s*([^{}]+?)\s*\}\}/gi, imgsOf = function (t) { return (String(t).match(IMG) || []).map(function (x) { return x.replace(/^\{\{\s*img\s*::\s*|\s*\}\}$/gi, ''); }); };
+    function put(i, r, t, ms, n) { if (typeof t !== 'string' || !t.trim()) return 0; var was = MS.get(i); MS.set(i, { i: i, r: r, t: t, at: ms ? new Date(ms).toISOString() : '', n: n, q: was ? was.q : SEQ++ }); return was ? 0 : 1; }
+    function rows(p) {
+        var add = 0; p.rows.forEach(function (o) {
+            if (!o || typeof o !== 'object') return; var raw = o.raw || {}, id = o.serverId || raw.id || o.clientKey, k = +o.responseIdx || 0, n = +o.index || 0, ms = +o.timeMs || Date.parse(timeOf(raw) || timeOf({ time: raw.time_created })) || 0; if (!id || raw.is_deleted) return;
+            var a = Array.isArray(o.response) ? o.response[k] != null ? o.response[k] : o.response[0] : o.response, org = (raw.original_response || [])[k]; org = org && org.response;
+            add += put(id + '-q', 'me', o.userText != null ? o.userText : raw.user_chat, ms, n * 2); if (o.status && /^(pending|loading|streaming|sending|error|failed)$/i.test(o.status)) return; add += put(id, 'ai', a, ms, n * 2 + 1);
+            var u = imgsOf(a || ''), w = imgsOf(org || ''); if (u.length && u.length === w.length) u.forEach(function (x, i) { if (/^https:\/\//.test(x) && !/^https?:/.test(w[i])) KWS[w[i].toLowerCase()] = x; });
+        }); return add;
+    }
     var SIG = null, RAW = [];
     function scan() {
+        var lp = listProps(); if (lp) { SIG = { rows: lp.rows.length, keys: Object.keys(lp.rows[0] || {}).join(',') }; return rows(lp); }
         var bs = boxes(), as = bs.map(anchor).filter(function (a) { return a && a.sc >= 4; }), before = MS.size;
         if (as.length) {
             var top = as.sort(function (a, b) { return b.sc - a.sc; })[0], rk = roomKey(top.o), rv = rk && top.o[rk], has = ['id', '_id', 'messageId', 'message_id', 'msgId', 'uid', 'uuid', 'key'].find(function (k) { return top.o[k] != null; }), rl = roleOf(top.o);
@@ -102,10 +118,11 @@
     function list() { return Array.from(MS.values()).sort(function (a, b) { return a.at && b.at && a.at !== b.at ? (a.at < b.at ? -1 : 1) : a.n != null && b.n != null && a.n !== b.n ? a.n - b.n : (/-q$/.test(b.i) && b.i === a.i + '-q') ? 1 : (/-q$/.test(a.i) && a.i === b.i + '-q') ? -1 : a.q - b.q; }); }
     function title() { var t = document.title.replace(/\s*[|·\-–—]\s*(teapot|티팟)[^|]*$/i, '').replace(/^(teapot|티팟)[^|·\-–—]*[|·\-–—]\s*/i, '').trim(); return /^(teapot|티팟)/i.test(t) ? '' : t.slice(0, 60); }
     /* 예전 턴: 위로 올리면 티팟이 불러옴 → 더 안 늘 때까지 */
-    function scroller() { var e = boxes()[0]; while (e && e !== document.body) { var s = getComputedStyle(e); if (/auto|scroll/.test(s.overflowY) && e.scrollHeight > e.clientHeight + 40) return e; e = e.parentElement; } return document.scrollingElement; }
+    function scroller() { var lp = listProps(); if (lp && lp.customScrollParent && lp.customScrollParent.scrollHeight) return lp.customScrollParent; var e = boxes()[0]; while (e && e !== document.body) { var s = getComputedStyle(e); if (/auto|scroll/.test(s.overflowY) && e.scrollHeight > e.clientHeight + 40) return e; e = e.parentElement; } return document.scrollingElement; }
     var STOP = false; async function older(tell) {
         STOP = false; var quiet = 0, sc = scroller(), rev = sc && getComputedStyle(sc).flexDirection === 'column-reverse', home = sc ? sc.scrollTop : 0;
-        while (!STOP && quiet < 6) { sc = scroller(); if (!sc) break; var h = sc.scrollHeight; sc.scrollTop = rev ? 60 - sc.scrollHeight : 60; await wait(60); sc.scrollTop = rev ? -sc.scrollHeight : 0; try { sc.dispatchEvent(new Event('scroll', { bubbles: true })); } catch (e) {} await wait(850); var n = scan(); quiet = n > 0 || Math.abs(sc.scrollHeight - h) > 40 ? 0 : quiet + 1; tell(); }
+        while (!STOP && quiet < 6) { sc = scroller(); if (!sc) break; var h = sc.scrollHeight; sc.scrollTop = rev ? 60 - sc.scrollHeight : 60; await wait(60); sc.scrollTop = rev ? -sc.scrollHeight : 0; try { sc.dispatchEvent(new Event('scroll', { bubbles: true })); } catch (e) {} await wait(850); var n = scan(), lp = listProps(); if (!n && quiet && quiet % 2 && lp && typeof lp.onStartReached === 'function') { try { lp.onStartReached(0); } catch (e) {} await wait(900); n = scan(); } quiet = n > 0 || Math.abs(sc.scrollHeight - h) > 40 ? 0 : quiet + 1; tell(); }
+        var end = listProps(); if (end && end.hasNewer && typeof end.onGoLatest === 'function') { try { end.onGoLatest(); return; } catch (e) {} }
         if (sc) sc.scrollTop = rev ? 0 : home || sc.scrollHeight;
     }
     var wait = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };

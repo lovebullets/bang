@@ -225,12 +225,17 @@
                 Object.keys(r.mv || {}).forEach(function (k) { var n = 0; Object.keys(r.mv[k]).forEach(function (m) { n += r.mv[k][m]; }); own -= n; var g = k === '_' ? '' : k; bn[g] = (bn[g] || 0) + n; });
                 bn[r.g || ''] = (bn[r.g || ''] || 0) + Math.max(0, own);
             });
+            var waus = []; try { waus = JSON.parse(localStorage.getItem('bang_white_aus') || '[]') || []; } catch (e) {}   // 토끼굴 AU (MAIN 처럼 white 것 그대로)
+            waus.forEach(function (x) { bn['w:' + x.id] = x.n; });
             var gs0 = (CIDX.groups || []).filter(function (g) { return g && g.id; }), box = function (id, title, ic, kids) {
                 var tot = kids.reduce(function (a, g) { return a + (bn[g.id] || 0); }, id === '@' ? 0 : bn[id] || 0), k = '@g-' + id, fold = k in FOLD ? FOLD[k] : true;
                 html += '<li class="' + (kids.length ? 'has-sub' + (fold ? ' cate-sub--fold' : '') : '') + '" data-b="' + k + '"><a class="link_tit" href="#caveduck/' + id + '" data-route="caveduck/' + id + '">' + wrap(' cate--main', ic, title, tot || '') + '</a>' +
-                    (kids.length ? '<button type="button" class="cate-fold" aria-label="하위 펼치기 · 접기">' + icon('down') + '</button><ul class="sub_category_list">' + kids.map(function (g) { return '<li><a class="link_sub_item" href="#caveduck/' + esc(g.id) + '" data-route="caveduck/' + esc(g.id) + '">' + wrap(' cate-sub', '', g.name, bn[g.id] || '') + '</a></li>'; }).join('') + '</ul>' : '') + '</li>';
+                    (kids.length ? '<button type="button" class="cate-fold" aria-label="하위 펼치기 · 접기">' + icon('down') + '</button><ul class="sub_category_list">' + kids.map(function (g) { var h = g.w ? 'wau/' + g.w : 'caveduck/' + g.id; return '<li><a class="link_sub_item" href="#' + esc(h) + '" data-route="' + esc(h) + '">' + wrap(' cate-sub', '', g.name, bn[g.id] || '') + '</a></li>'; }).join('') + '</ul>' : '') + '</li>';
             };
-            CVK.forEach(function (k) { box(k[0], k[1], k[2], gs0.filter(function (g) { return !g.del && g.k === k[0] && g.id !== k[0]; })); });
+            CVK.forEach(function (k) { var own = gs0.filter(function (g) { return !g.del && g.k === k[0] && g.id !== k[0]; });
+                if (k[0] === 'au') own = waus.map(function (x) { return { id: 'w:' + x.id, name: x.name, w: x.id }; }).concat(own.filter(function (g) { return bn[g.id] || !waus.some(function (x) { return x.name === g.name; }); }));   // 이름 같은 빈 하위는 안 겹쳐 보이게
+                box(k[0], k[1], k[2], own);
+            });
             if (gs0.some(function (g) { return !g.k; })) box('@', '따로 백업', 'box', gs0.filter(function (g) { return !g.del && !g.k; }));
         }
         // 미분류: 드림홈으로 받은 방 턴 중 아직 화로 안 묶은 것
@@ -1125,7 +1130,7 @@
     /* ---------------- 길 찾기 ---------------- */
     /* ---------------- 케덕 백업 (white category/caveduck 복사본 · caveduck/) ---------------- */
     var CVK = [['event', 'EVENT', 'star'], ['ooc', 'OOC', 'chat'], ['au', 'AU', 'box']];   // 케덕 백업 큰 칸 셋 (groups.js KINDS 와 같게 · 아이콘)
-    var CAVE_V = 62, caveFrag = null, CIDX = null;
+    var CAVE_V = 63, caveFrag = null, CIDX = null;
     function loadCidx() {
         if (!window.ghdb) return;
         return window.ghdb.repo().readJSON('data/caveduck/index.json', { rooms: {} }).then(function (x) { CIDX = x || { rooms: {} }; renderSide(); markSide(parseHash().route); }).catch(function () {});
@@ -1197,6 +1202,8 @@
         if (tj) { var te = TR.find(function (x) { return x.id === tj[1]; }); if (te && te.item) return renderPost(te.item.id, Object.assign({}, te.item, { _tr: te })); location.hash = 'trash'; return; }
         var cj = /^cvt=([bw])\/([^/]+)\/(.+)$/.exec(o.route);   // OOC 서랍 → 그 턴 (b 드림홈 방 · w MAIN)
         if (cj) return renderCave('', cj[1] === 'w' ? { src: 'white', jump: { room: cj[2], tid: cj[3] }, mark: 'main' } : { jump: { room: cj[2], tid: cj[3] }, mark: 'caveduck' });
+        var wa = /^wau\/([a-z0-9]{1,24})$/.exec(o.route);   // AU ↳ 토끼굴 AU 하나 (데이터는 white 한 곳 · caveduck/white-au.js)
+        if (wa) return renderCave('', { src: 'white', g: wa[1], mark: o.route });
         var mm = /^main(?:\/(.+))?$/.exec(o.route);   // MAIN · MAIN/달
         if (mm) return renderCave('', { src: 'white', mon: mm[1] || '', mark: o.route });
         var se = /^sendep=(.+\/.+)$/.exec(o.route);   // white 케덕 백업 에피소드 → 화 (방/에피소드 id)
@@ -1395,6 +1402,7 @@
         var rt0 = parseHash().route; if (rt0 === 'trash' || /^trash=/.test(rt0) || rt0 === 'cats' || !postRoute(rt0)) done = null;
         await Promise.race([done, new Promise(function (ok) { setTimeout(ok, 6000); })]).catch(function () {});
         loadTrash();
+        if (!SP) import(ENG + 'caveduck/white-au.js?v=1').then(function (W) { return W.refresh(); }).catch(function (e) { console.warn('[wau]', e); });
         if (!(SP && SP.embed)) loadCidx();   // 사이드바 것 (다른 사이트 안에선 사이드바가 없음)
         loadGidx();
         numberPosts();

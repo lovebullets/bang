@@ -264,3 +264,7 @@ div.tr-main { cursor: pointer; }
 .tr-row button { margin-top: 10px; }
 /* 찾기: 러브로그 글 */
 .luv-list{margin-top:28px}.luv-hit{display:block;line-height:1.55;padding:11px 4px;border-bottom:1px solid rgba(127,127,127,.18);color:inherit;text-decoration:none}.luv-hit b{font-weight:500}.luv-hit small{margin-left:8px;opacity:.55}.luv-hit span{display:block;margin-top:2px;font-size:.88em;opacity:.7}.luv-hit mark{background:none;color:inherit;font-weight:600;text-decoration:underline;text-underline-offset:3px}
+
+/* 브금 (bgm.js · bgm.css): ♪ 메뉴 버튼 · 처음 자리 = 떠 있는 ✎ · 맨 위로 버튼 위 */
+:root { --bgm-b: 70px; }
+:is(.menu-item, .nav-item).bgm-btn.playing :is(i, span) { color: var(--color-primary); }

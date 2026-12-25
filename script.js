@@ -36,6 +36,7 @@
         'arrow-right': '<path d="M5 12h14M13 6l6 6-6 6"/>',
         left: '<path d="m15 5-7 7 7 7"/>',
         down: '<path d="m6 9 6 6 6-6"/>',
+        music: '<path d="M9 17.5V6.5l10-2v11"/><circle cx="6.8" cy="17.5" r="2.2"/><circle cx="16.8" cy="15.5" r="2.2"/>',
         marker: '<path d="m15 5 4 4-9 9H6v-4z"/><path d="M4 20h16"/>',
         heart: '<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>',
         right: '<path d="m9 5 7 7-7 7"/>',
@@ -193,11 +194,13 @@
         });
         document.title = SITE.title;
         $('#menu-list').innerHTML = SITE.menu.map(function (m) {
-            return '<li><a class="menu-item" href="' + esc(m.href) + '"><i class="solar-icon">' + icon(m.icon) + '</i><span class="menu-label">' + esc(m.label) + '</span></a></li>';
+            return '<li><a class="menu-item' + (m.act ? ' ' + m.act + '-btn" role="button" data-act="' + m.act : '') + '" href="' + esc(m.href) + '"><i class="solar-icon">' + icon(m.icon) + '</i><span class="menu-label">' + esc(m.label) + '</span></a></li>';
         }).join('');
         $('#nav-list').innerHTML = SITE.menu.map(function (m) {
-            return '<li><a class="nav-item" href="' + esc(m.href) + '" aria-label="' + esc(m.label) + '"><i class="solar-icon">' + icon(m.icon) + '</i></a></li>';
+            return '<li><a class="nav-item' + (m.act ? ' ' + m.act + '-btn" role="button" data-act="' + m.act : '') + '" href="' + esc(m.href) + '" aria-label="' + esc(m.label) + '"><i class="solar-icon">' + icon(m.icon) + '</i></a></li>';
         }).join('');
+
+        if (window.siteBgm) window.siteBgm.redraw();
 
         var posts = visible();
         var count = function (f) { return posts.filter(f).length; };
@@ -1251,6 +1254,8 @@
             location.hash = q ? 'q=' + encodeURIComponent(q) : '';
         });
         $('#btn-write').addEventListener('click', function () { location.hash = 'write'; });
+        // 메뉴 ♪ (SITE.menu 의 act:'bgm') = 화면 이동 없이 브금 켜기 · 접기 ↔ 펼치기 (bgm.js)
+        document.addEventListener('click', function (e) { if (!e.target.closest || !e.target.closest('.bgm-btn')) return; e.preventDefault(); e.stopPropagation(); if (window.siteBgm) window.siteBgm.button(); }, true);
         tbWire();   // 다른 사이트 안 (사이드바 없음): 글 카테고리 떠 있는 툴바
         if (SP && SP.embed && window.parent !== window) {   // 부른 사이트 주소도 같이 (글 주소로 바꿔 적는 것까지)
             var tell = function () { try { window.parent.postMessage({ bang: 'hash', hash: location.hash.slice(1) }, location.origin); } catch (e) {} };

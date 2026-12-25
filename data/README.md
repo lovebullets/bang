@@ -64,6 +64,9 @@
 - `{ v:1, memo(기준 조건), wafers:[{ id, no, kind:'cap'|'rs'|'', st:'on'|'done'|'bad'|''(미정), steps:[{ d:'10/6'|'', t }], memo, old:'#19 → #4'(이전 번호), img:[{ u:'data/images/…', d:'12/24' }](사진) }], tools:[{ id, name, group, model, maker, loc, use, spec, memo(내 메모), url }] }` · 노트 = posts.json 글 그대로
 - 가져오기 파일: `{ memo, wafers(steps 는 글도 됨), tools, posts:[{ date, title, body }] }` → 있는 웨이퍼 번호 · 글은 건너뜀, 장비는 빈 칸만 채움 · 글은 비공개로
 
+## bgm.json — 브금 노래 목록 (공통 엔진 bgm.js · bang 전용 목록 · white 는 자기 minjung/minjung.json)
+- `{ library: [{ id, type: 'youtube', title, url, creator, date, time, at }], bgm: { lists: [{ id, name, ids: [library id 재생 순서] }] } }` · '전체' 는 저장 안 하고 library 전부
+
 ## caveduck/index.json — log (작업 타임라인 · caveduck.js tlBox)
 - `log: [{ t, u, f?, v, n, a, c, d, k1?, k2?, tot?, nm?, z? }]` 백업 저장 한 번에 한 줄 · 최근 100줄만 · 방 정보 커밋에 같이 (따로 커밋 없음)
 - t 저장한 때 · k1/k2 받은 턴 처음/끝 (UTC `YYYY-MM-DDTHH:MM`) · u 방 · f 분기 방 · v `r|a|n` 북마크 1·2·3 · `p`(+원래 북마크) 붙여넣기 · n 받은 턴 · a 새로 · c 바뀐 · d 중복 · tot 저장 뒤 방 전체 턴 · nm 그때 방 이름 · z 이미 다 있음 (커밋 0개라 기기 localStorage `cvd_tlq:<색인>` 에 두었다가 다음 저장 때 같이)

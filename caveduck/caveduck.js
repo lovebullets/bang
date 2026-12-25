@@ -998,7 +998,7 @@ async function render() {
         if (/^(hl|hearts)$/.test(ONLY) && !window.BANG_SITE) { const M = await import('./mark-all.js?v=1'), at = main; applyCols(); applyView(); if (ONLY && at.isConnected) await M.open(at, { only: ONLY, note, forget }); return; }   // 글 · 케덕 · MAIN · 러브로그 · Log 한 목록
         st.idx = await (await R()).readJSON(IDX, { rooms: {} }).catch(() => ({ rooms: {} }));
         if (ONLY === 'view') { const S = window.BANG_SITE, two = S && S.listMode; VK = two === 'b' ? 'b' : ''; VIEW = vRead(st.idx, VK) || VIEW; viewLoaded = Promise.resolve(); applyView.mine = true; applyView(); main.innerHTML = ''; viewSheet(two ? { page: main, title: '보기 설정 · ' + two.toUpperCase(), sub: 'A · B 따로 저장돼요 · 클린룸 노트는 그 카테고리의 조절 아이콘에서' } : { page: main }); return; }
-        if (ONLY === 'hl') { st.hlOpen = true; main.innerHTML = homeHl(); applyCols(); applyView(); return; }
+        if (ONLY === 'hl' || ONLY === 'hearts') { st.hlOpen = true; main.innerHTML = homeHl(); applyCols(); applyView(); return; }
         await loadSk(true); st.skinOpen = true; main.innerHTML = skinBar(); return;
     }
     if (MODE === 'inbox' && !st.room) return renderInbox();

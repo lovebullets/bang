@@ -1129,7 +1129,7 @@
     /* ---------------- 길 찾기 ---------------- */
     /* ---------------- 케덕 백업 (white category/caveduck 복사본 · caveduck/) ---------------- */
     var CVK = [['event', 'EVENT', 'star'], ['ooc', 'OOC', 'chat'], ['au', 'AU', 'box']];   // 케덕 백업 큰 칸 셋 (groups.js KINDS 와 같게 · 아이콘)
-    var CAVE_V = 68, caveFrag = null, CIDX = null;
+    var CAVE_V = 69, caveFrag = null, CIDX = null;
     function loadCidx() {
         if (!window.ghdb) return;
         return window.ghdb.repo().readJSON('data/caveduck/index.json', { rooms: {} }).then(function (x) { CIDX = x || { rooms: {} }; renderSide(); markSide(parseHash().route); }).catch(function () {});
@@ -1374,6 +1374,21 @@
         if (got) peekPut('db', JSON.stringify(got));
         return got;
     }
+    // 목록을 받을 때까지 다시 (4초부터 조금씩 뜸하게 · 인터넷이 돌아오면 바로)
+    function dbAgain() {
+        return new Promise(function (ok) {
+            var n = 0, t = 0, busy = false;
+            function go() {
+                if (busy) return;
+                busy = true; clearTimeout(t);
+                readDb().catch(function () { return null; }).then(function (g) {
+                    busy = false;
+                    if (g) { window.removeEventListener('online', go); ok(g); } else t = setTimeout(go, Math.min(60000, 5000 * ++n));
+                });
+            }
+            window.addEventListener('online', go); t = setTimeout(go, 4000);
+        });
+    }
     async function start() {
         wire();
         var direct = /\//.test(location.hash) || /^#p=/.test(location.hash);   // 글로 바로 들어옴
@@ -1387,10 +1402,17 @@
             if (od && od.posts && od.boards) { DB = od; if (postRoute(parseHash().route)) { renderSide(); early = Promise.resolve(route()); tbSync(); } }
         }
         var got = await net;
-        if (!got && early) { console.warn('[posts] 새 목록을 못 받아서 지난번 것으로'); return; }
-        if (!got) { $('#page').innerHTML = '<div class="not-found element"><div class="not-found-text">글 목록을 불러오지 못했어요.</div></div>'; return; }
+        if (!got) {   // 연결이 잠깐 안 됨: 이 기기에 있는 지난번 목록으로 열어 두고 뒤에서 다시 받음 (저장은 늘 최신을 다시 읽고 하니 안 덮음)
+            if (!early) {
+                try { od = JSON.parse(await peekGet('db') || 'null'); } catch (e) { od = null; }
+                if (od && od.posts && od.boards) { DB = od; renderSide(); early = Promise.resolve(route()); tbSync(); }
+                else { od = null; renderSide(); $('#page').innerHTML = '<div class="not-found element"><div class="not-found-text">글 목록을 불러오지 못했어요 · 다시 받는 중…</div></div>'; }
+            }
+            if (early) import(ENG + 'glass-toast.js?v=3').then(function (T) { T.toast('연결이 잠깐 안 돼요', { description: '지난번 목록을 보여 주고 있어요' }); }).catch(function () {});
+            got = await dbAgain();
+        }
         if (early && DB !== od) got = DB;   // 그 사이 저장함 → 저장한 것이 최신
-        var was = DB, ep = early && postRoute(parseHash().route), wr = early && /^(write$|edit=)/.test(parseHash().route);
+        var was = DB, ep = early && postRoute(parseHash().route), wr = early && (/^(write$|edit=|cats$)/.test(parseHash().route) || JSON.stringify(od) === JSON.stringify(got));   // 쓰는 중이거나 목록이 그대로면 화면은 그대로
         DB = got; DB.boards = DB.boards || []; DB.posts = DB.posts || [];
         renderSide();
         // 먼저 연 글: 그 카테고리 목록이 그대로면(또는 고치는 중이면) 다시 안 그림

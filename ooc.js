@@ -108,7 +108,7 @@ async function scan(force, prog) {
     for (const [s, r, b] of srcs) {
         const idx = await r.readJSON(b + 'index.json', { rooms: {} }).catch(() => ({ rooms: {} }));
         const rooms = Object.entries((idx && idx.rooms) || {});
-        const top = s === 'w' ? rooms.slice().sort((x, y) => (y[1].count || 0) - (x[1].count || 0))[0] : null;
+        const top = s === 'w' ? rooms.filter(x => !x[1].g).sort((x, y) => (y[1].count || 0) - (x[1].count || 0))[0] : null;
         for (let ri = 0; ri < rooms.length; ri++) {
             const [u, rr] = rooms[ri], rk = s + ':' + u;
             names[rk] = top && top[0] === u ? 'MAIN' : (rr.memo || rr.char || u.slice(0, 8));

@@ -14,8 +14,12 @@
 .cv-msg { background: var(--fill); border-radius: var(--cw-round-s, 8px); padding: 8px 12px; margin-bottom: 10px; font-size: .9em; color: var(--ink-2); }
 .cv-empty { color: var(--ink-2); text-align: center; padding: 30px 0; font-size: .9em; }
 .cv-list { display: flex; flex-direction: column; gap: 8px; margin-bottom: 16px; }
+/* 목록 카드 (달 · 채팅방 · 미분류 — cards.js 가 그림 · bang · white · 백업 카테고리 같이) */
 .cv .cv-room { display: flex; flex-direction: column; align-items: flex-start; text-align: left; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--cw-round-m, 12px); }
 .cv-room span { font-size: .85em; color: var(--ink-2); }
+/* 묶음(AU) 이름표: 연회색 알약 밑줄 (달 카드 · 방 안 머리 · 작업 타임라인) */
+.cv-gt { position: relative; z-index: 0; font-style: normal; white-space: nowrap; padding: 0 3px; }
+.cv-gt::before { content: ""; position: absolute; z-index: -1; left: 0; right: 0; bottom: -.04em; height: .5em; border-radius: 99px; background: rgba(125, 130, 140, .2); }
 .cv-hfind { display: flex; justify-content: flex-end; align-items: center; gap: 6px; margin: -4px 0 6px; }
 .cv .cv-hfind input { flex: 1; min-width: 0; font: inherit; font-size: .9em; padding: 4px 10px; border: 1px solid var(--line); border-radius: 999px; background: transparent; color: inherit; }
 .cv-hfind .cv-ic svg { width: 16px; height: 16px; }
@@ -240,6 +244,7 @@ html[data-theme="dark"] .cv-rv-bar i { background: #f4f4f5; }
 .cv-t > i .cv-del { display: inline-flex; }   /* 턴 머리 줄(두 번 누르면 · 늘 보기)엔 늘 · 날짜 줄 지우기는 고치는 중에만 */
 .cv-day summary { align-items: center; }
 .cv-editing .cv-day summary span { flex: 1; text-align: right; margin-right: 2px; }
+.cv .cv-room[data-g] { -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
 .cv-roomdel { display: none; justify-content: center; margin-top: 24px; }
 .cv-editing .cv-roomdel { display: flex; }
 .cv .cv-roomdel button { color: #c0392b; }

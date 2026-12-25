@@ -45,7 +45,7 @@ export async function start(V) {
   const { X, D, L, esc, ls, draw } = V, H = document.documentElement, $ = s => document.querySelector(s);
   if (H.classList.contains('lva')) return; H.classList.add('lva');
   const DIR = new URL(L.base, location.href.split('#')[0]).pathname.replace(/^\/(bang\/)?/, ''), PB = DIR + 'blog.json', PS = DIR + 'search.json', PU = DIR + 'use.json';
-  const SD = 'data/luvlog/', SJ = SD + L.key + '.json', SS = SD + L.key + '-s.json', HJ = SD + 'hl.json', KJ = SD + 'key.json', LOCK = 'luvlog/lock.json', INBOX = 'luvlog/k/in.json';
+  const SD = 'data/luvlog/', SJ = SD + L.key + '.json', SS = SD + L.key + '-s.json', HJ = SD + 'hl.json', KJ = SD + 'key.json', LOCK = 'luvlog/lock.json', INBOX = 'luvlog/k/in.json', INBOX2 = 'luvlog/k/in2.json';
   const st = document.createElement('style'); st.textContent = CSS; document.head.append(st);
   await Promise.all([css('caveduck/base.css?v=1'), css('caveduck/caveduck.css?v=35')]);
   await js('vault-core.js?v=2'); await js('ghdb.js?v=20');
@@ -359,16 +359,30 @@ export async function start(V) {
   async function keys() {
     KEYS = await repo.readJSON(KJ, null);
     if (!KEYS || !KEYS.priv) { const kp = await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveBits']), j = k => crypto.subtle.exportKey('jwk', k), priv = await j(kp.privateKey), pub = await j(kp.publicKey); KEYS = { priv, cks: {} }; await commit('luvlog: 열쇠', null, { [KJ]: { fallback: null, mutate: c => c && c.priv ? (KEYS = c) : KEYS } }, { [LOCK]: JSON.stringify({ kty: pub.kty, crv: pub.crv, x: pub.x, y: pub.y }) }); }
-    const box = await repo.readJSON(INBOX, null).catch(() => null); if (!box) return;
+    let got = false; for (const f of [INBOX, INBOX2]) { const o = await unseal(f); if (!o) continue; await take(f, o); got = true; } if (got) SEC = Object.assign(SEC, await repo.readJSON(SJ, SEC));
+  }
+  async function unseal(file) {
+    const box = await repo.readJSON(file, null).catch(() => null); if (!box) return null;
     const imp = (k, u) => crypto.subtle.importKey('jwk', k, { name: 'ECDH', namedCurve: 'P-256' }, false, u), bits = await crypto.subtle.deriveBits({ name: 'ECDH', public: await imp(box.epk, []) }, await imp(Object.assign({}, KEYS.priv, { key_ops: ['deriveBits'] }), ['deriveBits']), 256);
     const hk = await crypto.subtle.deriveKey({ name: 'HKDF', hash: 'SHA-256', salt: un64(box.salt), info: new TextEncoder().encode('luvlog') }, await crypto.subtle.importKey('raw', bits, 'HKDF', false, ['deriveKey']), { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
-    const o = JSON.parse(new TextDecoder().decode(await openGcm(hk, un64(box.ct)))), json = { [KJ]: { fallback: null, mutate: c => { c = c || KEYS; c.cks = Object.assign(c.cks || {}, { [o.kid]: o.ck }); return KEYS = c; } } };
+    return JSON.parse(new TextDecoder().decode(await openGcm(hk, un64(box.ct))));
+  }
+  // 봉투 안: blogs = 넣을 글 · trash {블로그: [id]} = 목록 말고 bang 휴지통(data/trash.json)으로 · body {블로그: {id: 새 본문 파일}}
+  async function take(file, o) {
+    const json = { [KJ]: { fallback: null, mutate: c => { c = c || KEYS; c.cks = Object.assign(c.cks || {}, { [o.kid]: o.ck }); return KEYS = c; } } }, tr = [], none = { posts: [], gal: [], im: {} };
     KEYS.cks = Object.assign(KEYS.cks || {}, { [o.kid]: o.ck });
-    Object.entries(o.blogs).forEach(([k, d]) => {
-      json[SD + k + '.json'] = { fallback: { posts: [], gal: [], im: {} }, mutate: c => { const a = new Set(c.posts.map(p => p.id)), g = new Set(c.gal.map(gk)); c.posts.push(...d.posts.filter(p => !a.has(p.id))); c.posts.sort((x, y) => x.d < y.d ? 1 : x.d > y.d ? -1 : 0); c.gal.push(...d.gal.filter(x => !g.has(gk(x)))); c.im = Object.assign(c.im || {}, d.im); return c; } };
+    Object.entries(o.blogs || {}).forEach(([k, d]) => {
+      json[SD + k + '.json'] = { fallback: none, mutate: c => { const a = new Set(c.posts.map(p => p.id)), g = new Set(c.gal.map(gk)); c.posts.push(...d.posts.filter(p => !a.has(p.id))); c.posts.sort((x, y) => x.d < y.d ? 1 : x.d > y.d ? -1 : 0); c.gal.push(...d.gal.filter(x => !g.has(gk(x)))); c.im = Object.assign(c.im || {}, d.im); return c; } };
       json[SD + k + '-s.json'] = { fallback: {}, mutate: c => Object.assign(c, d.s) };
     });
-    await commit('luvlog: 열쇠', { [INBOX]: null }, json); SEC = Object.assign(SEC, await repo.readJSON(SJ, SEC));
+    for (const k of new Set([...Object.keys(o.trash || {}), ...Object.keys(o.body || {})])) {
+      const path = SD + k + '.json', c = await repo.readJSON(path, null), out = new Set((o.trash || {})[k] || []), nb = (o.body || {})[k] || {}; if (!c) continue;
+      const stay = JSON.stringify([c.posts.filter(p => !out.has(p.id)).map(p => [p.th, p.im]), c.gal]);
+      c.posts.forEach((p, i) => { if (!out.has(p.id)) return; const hs = [...new Set([p.th, ...(p.im || [])])].filter(h => h && c.im[h] && !stay.includes(h)); tr.push({ kind: '러브로그 글', title: p.t, text: p.x, path, key: 'posts', item: Object.assign({}, p, { nx: (c.posts[i + 1] || {}).id || '' }), files: [p.f, ...hs.flatMap(h => c.im[h])] }); });
+      json[path] = { fallback: none, mutate: d => { d.posts = d.posts.filter(p => !out.has(p.id)); d.posts.forEach(p => { if (nb[p.id]) p.f = nb[p.id]; }); return d; } };
+      json[SD + k + '-s.json'] = { fallback: {}, mutate: m => { out.forEach(i => delete m[i]); return m; } };
+    }
+    if (tr.length) Object.assign(json, part(tr)); await commit('luvlog: 열쇠', { [file]: null }, json);
   }
   X.drawn(); await load(); ready = true; merge(); V.skin(); V.redo();
   await keys().then(() => { if (SEC.posts.length || SEC.gal.length) show(); }).catch(e => console.warn('[luvlog] 열쇠', e)); await tidy().then(() => {}, e => console.warn('[luvlog] 정리', e));

@@ -219,10 +219,19 @@
         if (CIDX) {
             var left = 0;
             Object.keys(CIDX.rooms || {}).forEach(function (u) {
-                var r = CIDX.rooms[u], used = DB.posts.reduce(function (a, p) { return a + (p.cave && p.cave.room === u && !p.cave.src ? (p.cave.n || 0) : 0); }, 0);
+                var r = CIDX.rooms[u]; if (r.g) return;   // 백업 카테고리(묶음) 방은 미분류에 안 셈
+                var used = DB.posts.reduce(function (a, p) { return a + (p.cave && p.cave.room === u && !p.cave.src ? (p.cave.n || 0) : 0); }, 0);
                 left += Math.max(0, (r.count || 0) - used);
             });
             html += '<li><a class="link_tit" href="#inbox" data-route="inbox">' + wrap(' cate--main', 'inbox', '미분류', left || '') + '</a></li>';
+        }
+        // 백업 카테고리 (케덕 백업 묶음 · caveduck/groups.js): 북마클릿 '백업할 곳'에서 고른 곳마다 자기 화면 · 추가 · 이름 · 차례 · 지우기 = 카테고리 편집
+        var bks = CIDX ? (CIDX.groups || []).filter(function (g) { return g && !g.del; }) : [];
+        if (CIDX && (CIDX.groups || []).length) {   // 다 지웠어도 되살리러 갈 자리는 둠
+            var bn = {}, bt = 0, bFold = !!FOLD['@cave']; Object.keys(CIDX.rooms || {}).forEach(function (u) { var r = CIDX.rooms[u]; if (r && r.g) bn[r.g] = (bn[r.g] || 0) + (r.count || 0); });
+            bks.forEach(function (g) { bt += bn[g.id] || 0; });
+            html += '<li class="has-sub' + (bFold ? ' cate-sub--fold' : '') + '" data-b="@cave"><a class="link_tit" href="#caveduck/@" data-route="caveduck/@">' + wrap(' cate--main', 'box', '백업', bt || '') + '</a><button type="button" class="cate-fold" aria-label="백업 카테고리 펼치기 · 접기">' + icon('down') + '</button><ul class="sub_category_list">' +
+                bks.map(function (g) { return '<li><a class="link_sub_item" href="#caveduck/' + esc(g.id) + '" data-route="caveduck/' + esc(g.id) + '">' + wrap(' cate-sub', '', g.name, bn[g.id] || '') + '</a></li>'; }).join('') + '</ul></li>';
         }
         // OOC 서랍은 위 메뉴(형광펜 · 하트 아래 · bunny/index.html SITE.menu)
         if (trashOf().length) html += '<li><a class="link_tit" href="#trash" data-route="trash">' + wrap(' cate--main', 'trash', '휴지통', trashOf().length) + '</a></li>';   // 글 휴지통
@@ -706,6 +715,12 @@
             R = []; var into = function (r) { if (R.indexOf(r) >= 0) return; R.push(r); ord.forEach(function (y) { if (y.up === r.id) into(y); }); };   // 고정 페이지의 아래 페이지(up = 위 페이지 id)는 늘 위 페이지 바로 밑에
             ord.forEach(function (r) { if (!r.up || !ord.some(function (y) { return y.id === r.up; })) into(r); }); ord.forEach(into);
         }
+        var CBYE = '메뉴와 목록에서만 빠지고 저장한 턴은 그대로 있어요 (사이드바 백업 화면에서 되살리기)';
+        if (!SP && CIDX) {   // bang: 백업 카테고리 (케덕 백업 묶음) — 맨 아래 한 덩어리 · posts.json 이 아니라 data/caveduck/index.json groups 에
+            R.push({ t: 'b', id: 'cave', name: '백업 카테고리', up: '', x: { page: '#caveduck/@', cv: 1, lock: 1, kid: 'g-', note: '북마클릿 [백업할 곳]에서 골라 보내면 여기 모여요 · + 로 추가' } });
+            (CIDX.groups || []).forEach(function (g) { if (g && !g.del) R.push({ t: 'b', id: 'g-' + g.id, name: g.name, was: g.name, up: 'cave', x: { page: '#caveduck/' + g.id, cv: 1, can: 1, bye: CBYE } }); });
+        } else if (!SP) (loadCidx() || Promise.resolve()).then(function () { if (CIDX && parseHash().route === 'cats' && !touched) renderCats(); });   // 아직 못 읽었으면 읽고 다시
+        var touched = false;
         var START = SP && SP.pages ? SP.start || 'home' : null;   // 부른 사이트(white): 처음 열 화면도 여기서 (설정 창은 디자인만)
         var P = DB.posts.map(function (p) { return { b: p.board, c: p.category || '' }; });   // 옮긴 뒤 글 수 세기용
         var GONE = [];   // 지운 고정 페이지 줄 (can = 추가 · 지우기 되는 아래 페이지: white AU) → onCats 로 알려 줌
@@ -748,9 +763,9 @@
                 '<p class="cats-hint cats-rule">⚠ 카테고리 이름은 <b>겹치면 안 돼요</b> (하위 이름 포함 · 띄어쓰기 · 대소문자 무시)</p>' +
                 '<p class="cats-dupw" hidden>빨간 줄 이름이 다른 것과 겹쳐요 · 바꿔야 저장돼요</p>' +
                 '<div class="cats-list">' + R.map(function (r, i) {
-                    var n = cnt(r), sub = r.t === 'c';
-                    var first = sub ? !(R[i - 1] && R[i - 1].t === 'c') : sibB(i) < 0;
-                    var last = sub ? !(R[i + 1] && R[i + 1].t === 'c') : !R[i + block(i)] || lv(R[i + block(i)]) < lv(r);
+                    var n = cnt(r), sub = r.t === 'c', nx = sub ? null : R[i + block(i)], lk = !!(r.x && r.x.lock);
+                    var first = sub ? !(R[i - 1] && R[i - 1].t === 'c') : lk || sibB(i) < 0;
+                    var last = sub ? !(R[i + 1] && R[i + 1].t === 'c') : lk || !nx || lv(nx) < lv(r) || !!(nx.x && nx.x.lock);
                     var hasSub = !sub && subs(r.id).length, ph = photo(r), pb0 = prevB(i);
                     var posts = sub ? 0 : P.filter(function (q) { return q.b === r.id; }).length, pics = sub ? 0 : galN(r.id);
                     var pg = pageR(r), dp = pg ? lv(r) : 0, hid = !sub && !!r.x.hide;
@@ -758,7 +773,7 @@
                     var appH = sub ? '' : '<div class="cats-app"><button type="button" class="cats-appic' + (ap.icon || ap.file ? ' on' : '') + '" data-a="appic" aria-label="홈 화면 사진 바꾸기" title="홈 화면 사진 (누르면 바꾸기)"><img src="' + esc(apSrc) + '" alt="" onerror="this.style.visibility=\'hidden\'"></button>' +
                         '<input class="cats-appn" data-s="app" value="' + esc(ap.name || '') + '" placeholder="홈 화면 이름 · ' + esc(r.name || '') + '">' +
                         (ap.icon || ap.file ? '<button type="button" class="cats-appx" data-a="appx" aria-label="기본 사진으로" title="기본 사진으로">기본</button>' : '') + '</div>';
-                    var opt = sub ? '' : pg ? '<div class="cats-opt"><span class="cats-pg">페이지 · ' + esc(r.x.page) + '</span>' + appH + '</div>' : '<div class="cats-opt"><label class="cats-sel"><span>목록 모양</span><select data-s="style">' + KINDS.list.reduce(function (acc, k) {
+                    var opt = sub ? '' : pg ? '<div class="cats-opt"><span class="cats-pg">페이지 · ' + esc(r.x.note || r.x.page) + '</span>' + (r.x.cv ? '' : appH) + '</div>' : '<div class="cats-opt"><label class="cats-sel"><span>목록 모양</span><select data-s="style">' + KINDS.list.reduce(function (acc, k) {
                         // 글 ↔ 사진 갤러리 언제든 왔다 갔다 (바꿔도 글 · 사진은 그대로 남고, 화면에서 '글 보기 · 사진 보기'로 둘 다 열림) · 양식은 kinds.js
                         var g = acc.g !== k.group ? (acc.g ? '</optgroup>' : '') + '<optgroup label="' + esc(k.group) + '">' : '';
                         acc.g = k.group; acc.h += g + '<option value="' + k.id + '" title="' + esc(k.desc || '') + '"' + (styleOf(r) === k.id ? ' selected' : '') + '>' + esc(k.name) + '</option>'; return acc;
@@ -767,12 +782,12 @@
                         (ph ? '<label class="cats-chk"><input type="checkbox" data-s="orig"' + (r.x.orig !== false && (r.x.orig || styleOf(r) !== 'ph-cap') ? ' checked' : '') + '><span>원본 그대로 보관 (메타데이터 · AI 정보 유지)</span></label>' : '') + appH + '</div>';
                     return '<div class="cats-row' + (sub ? ' cats-sub' : '') + (ph ? ' cats-ph' : '') + (pg ? ' cats-page' : '') + (hid ? ' cats-hid' : '') + (dp ? ' cats-dp' : '') + '"' + (dp ? ' style="--dp:' + dp + '"' : '') + ' data-i="' + i + '">' +
                         (sub ? '' : hasSub ? ib('fold', r.fold ? 'shut' : 'open', r.fold ? '하위 접어 둠 (누르면 펼쳐 둠)' : '하위 펼쳐 둠 (누르면 접어 둠)') : '<i class="cats-sp"></i>') +
-                        '<span class="cats-inw"><input class="cats-in" value="' + esc(r.name) + '" placeholder="' + (sub ? '하위 이름' : '카테고리 이름') + '"></span>' +
+                        '<span class="cats-inw"><input class="cats-in" value="' + esc(r.name) + '" placeholder="' + (sub ? '하위 이름' : '카테고리 이름') + '"' + (lk ? ' readonly' : '') + '></span>' +
                         '<span class="cats-n">' + n + '</span>' +
                         ib('up', 'up', '위로', first) + ib('down', 'down', '아래로', last) +
                         (sub ? ib('out', 'out', '카테고리로 꺼내기') : dp ? '<i class="cats-sp"></i>' : ib('in', 'inn', pics ? '사진이 있으면 하위로 못 넣어요' : '위 카테고리의 하위로', pg || pb0 < 0 || hasSub || pics > 0 || photo(R[pb0]) || pageR(R[pb0]))) +
                         (sub ? '' : pg && !r.x.kid ? '<i class="cats-sp"></i>' : ib('sub', 'plus', '하위 추가')) +
-                        (sub ? '' : ib('hide', hid ? 'eyeoff' : 'eye', hid ? '숨김 (누르면 메뉴에 보임)' : '메뉴에 보임 (누르면 숨김)', false, hid)) +
+                        (sub ? '' : r.x.cv ? '<i class="cats-sp"></i>' : ib('hide', hid ? 'eyeoff' : 'eye', hid ? '숨김 (누르면 메뉴에 보임)' : '메뉴에 보임 (누르면 숨김)', false, hid)) +
                         (pg ? (r.x.can ? ib('del', 'x', '지우기') : '<i class="cats-sp"></i>') : ib('del', 'x', n > 0 ? '글 · 사진이 있으면 못 지워요' : '지우기', n > 0 || hasSub)) + opt + '</div>';
                 }).join('') + '</div>' +
                 '<button type="button" class="cats-add" data-a="add">+ 카테고리 추가</button>' +
@@ -791,20 +806,22 @@
         };
         var focusRow = function (i) { var el = $$('.cats-row')[i]; if (el) el.querySelector('.cats-in').focus(); };
         box.oninput = function (e) {
+            touched = true;
             var t = e.target; if (!t.classList.contains('cats-in')) return;
             R[+t.closest('.cats-row').dataset.i].name = t.value;
             markDup();
         };
         box.onclick = async function (e) {
             var btn = e.target.closest('[data-a]'); if (!btn || btn.disabled || btn.classList.contains('busy')) return;
+            touched = true;
             var a = btn.dataset.a, row = btn.closest('.cats-row'), i = row ? +row.dataset.i : -1, r = R[i], k, blk, pb, nb;
-            if (a === 'add') { R.push({ t: 'b', id: uid('b'), name: '', fold: false, x: {} }); draw(); return focusRow(R.length - 1); }
+            if (a === 'add') { k = R.findIndex(function (y) { return y.x && y.x.lock; }); if (k < 0) k = R.length; R.splice(k, 0, { t: 'b', id: uid('b'), name: '', fold: false, x: {} }); draw(); return focusRow(k); }
             if (a === 'fold') { r.fold = !r.fold; return draw(); }
             if (a === 'hide') { if (r.x.hide) delete r.x.hide; else r.x.hide = true; return draw(); }
             if (a === 'icon') return pickIcon(btn);
             if (a === 'appic') return squareIcon(function (out) { r.x.app = Object.assign({}, r.x.app, { file: out }); draw(); });   // 카테고리 웹앱 사진 (저장할 때 올림)
             if (a === 'appx') { r.x.app = Object.assign({}, r.x.app, { icon: '' }); delete r.x.app.file; return draw(); }
-            if (a === 'sub' && r.x.kid) { k = i + block(i); R.splice(k, 0, { t: 'b', id: r.x.kid + uid('n'), name: '', fresh: true, fold: false, up: r.id, x: { page: '저장하면 생겨요', can: 1 } }); draw(); return focusRow(k); }
+            if (a === 'sub' && r.x.kid) { k = i + block(i); R.splice(k, 0, { t: 'b', id: r.x.kid + uid('n'), name: '', fresh: true, fold: false, up: r.id, x: Object.assign({ page: '저장하면 생겨요', can: 1 }, r.x.cv ? { cv: 1 } : {}) }); draw(); return focusRow(k); }
             if (a === 'sub') { k = i + block(i); R.splice(k, 0, { t: 'c', id: uid('c'), name: '', of: r.id }); draw(); return focusRow(k); }
             if (a === 'up' || a === 'down') {
                 if (r.t === 'c') { k = a === 'up' ? i - 1 : i + 1; R[i] = R[k]; R[k] = r; return draw(); }
@@ -861,7 +878,15 @@
                     else { var pbB = B[B.length - 1]; pbB.cats = pbB.cats || {}; pbB.cats[y.id] = y.name.trim(); }
                 });
                 try {
-                    var res = await repo.commit('글: 카테고리', FILES, { 'data/posts.json': { fallback: { boards: [], posts: [] }, mutate: function (db) {
+                    var CI = 'data/caveduck/index.json', GJ = {}, cvR = !SP ? R.filter(function (y) { return y.x && y.x.cv && y.x.can; }) : [];
+                    if (cvR.length || GONE.length && !SP) {   // 백업 카테고리: 바뀐 것만 묶음 목록에
+                        var GM = await import(ENG + 'caveduck/groups.js?v=3'), now0 = ((await repo.readJSON(CI, { rooms: {} })) || {}).groups || [];
+                        var gr = cvR.map(function (y) { return { hash: y.id, name: y.name.trim(), was: y.was, fresh: y.fresh }; }), was0 = JSON.stringify(gr.map(function (y) { return y.hash; }));
+                        var gp = GM.plan(now0, gr, GONE, 'g-'), ids = gr.map(function (y) { return y.hash.slice(2); });
+                        var after = GM.order(GM.merge(now0, gp.edits), ids);
+                        if (JSON.stringify(after) !== JSON.stringify(GM.merge(now0, []))) GJ[CI] = { fallback: { rooms: {} }, mutate: function (cur) { cur = cur || { rooms: {} }; cur.groups = GM.order(GM.merge(cur.groups, gp.edits), ids); return cur; } };
+                    }
+                    var res = await repo.commit('글: 카테고리', FILES, Object.assign(GJ, { 'data/posts.json': { fallback: { boards: [], posts: [] }, mutate: function (db) {
                         MV.forEach(function (m) {
                             (db.posts || []).concat(db.series || []).forEach(function (p) {
                                 if (p.board !== m.fb || (m.fc != null && (p.category || '') !== m.fc)) return;
@@ -872,8 +897,8 @@
                         var keep = (db.boards || []).filter(function (b) { return (used[b.id] || (SP && SP.other && SP.other(b.id))) && !B.some(function (x) { return x && x.id === b.id; }); });   // (B 의 null = 고정 페이지 줄) 다른 기기에서 그사이 글이 생긴 카테고리는 남김
                         db.boards = B.filter(Boolean).concat(keep);
                         return db;
-                    } } }, null, {});
-                    DB = res['data/posts.json'];
+                    } } }), null, {});
+                    DB = res['data/posts.json']; if (res[CI]) CIDX = res[CI];
                     if (SP && SP.onCats) await SP.onCats(R.filter(function (y) { return y.t === 'b'; }).map(function (y) {   // 그 사이트 메뉴(순서 · 이름 · 보임)도 같이
                         var ya2 = y.x.app || {};
                         return { hash: y.id, name: y.name.trim(), active: !y.x.hide, page: y.x.page || '', board: !y.x.page, up: y.up || '', was: y.was, fresh: !!y.fresh, photo: photo(y), icon: ya2.icon || '', app: ya2.name || '', iconBytes: ya2.file ? ya2.file.bytes : null };
@@ -1084,10 +1109,10 @@
 
     /* ---------------- 길 찾기 ---------------- */
     /* ---------------- 케덕 백업 (white category/caveduck 복사본 · caveduck/) ---------------- */
-    var CAVE_V = 58, caveFrag = null, CIDX = null;
+    var CAVE_V = 59, caveFrag = null, CIDX = null;
     function loadCidx() {
         if (!window.ghdb) return;
-        window.ghdb.repo().readJSON('data/caveduck/index.json', { rooms: {} }).then(function (x) { CIDX = x || { rooms: {} }; renderSide(); markSide(parseHash().route); }).catch(function () {});
+        return window.ghdb.repo().readJSON('data/caveduck/index.json', { rooms: {} }).then(function (x) { CIDX = x || { rooms: {} }; renderSide(); markSide(parseHash().route); }).catch(function () {});
     }
     // 되돌리기 · 다시 (undo.js): 새로고침 없이 그 자리에서 바뀐 것만 다시 읽어 그림 (저장이 끝나기 전엔 ghdb.hold 값이 읽힘)
     window.addEventListener('ghdb-undo', function (e) {
@@ -1149,7 +1174,7 @@
         $('#sb--1').classList.remove('active');
         if (o.route === 'cats') return renderCats();
         var cg = /^caveduck(?:\/(@|[a-z0-9]{1,24}))?$/.exec(o.route);   // 케덕 백업 · 케덕 백업/묶음 (AU 하나) · /@ (AU 전부)
-        if (cg) return renderCave('', { g: cg[1] || '', mark: 'caveduck' });
+        if (cg) return renderCave('', { g: cg[1] || '', mark: o.route });
         if (o.route === 'ooc') return renderOoc();
         if (o.route === 'trash') return renderTrash();
         var tj = /^trash=(.+)$/.exec(o.route);   // 휴지통 글 보기

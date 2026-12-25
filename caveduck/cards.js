@@ -14,13 +14,13 @@ export const tagHtml = name => name ? `<em class="cv-gt">${esc(name)}</em>` : ''
 // 카드 하나: { room, mon, title, tag, sub: [글…], cls, g, q(찾기용 글) }
 export function card(o) {
     const sub = [tagHtml(o.tag)].concat((o.sub || []).filter(Boolean).map(esc)).filter(Boolean).join(' · ');
-    return `<button class="cv-room${o.cls ? ' ' + o.cls : ''}" data-room="${esc(o.room)}"${o.mon ? ` data-mon="${esc(o.mon)}"` : ''}${o.g ? ` data-g="${esc(o.g)}"` : ''}${o.q != null ? ` data-q="${esc(o.q)}"` : ''}><b>${esc(o.title)}</b><span>${sub}</span></button>`;
+    return `<button class="cv-room${o.cls ? ' ' + o.cls : ''}" data-room="${esc(o.room)}"${o.mon ? ` data-mon="${esc(o.mon)}"` : ''}${o.g ? ` data-g="${esc(o.g)}"` : ''}${o.part ? ` data-part="${esc(o.part)}"` : ''}${o.q != null ? ` data-q="${esc(o.q)}"` : ''}><b>${esc(o.title)}</b><span>${sub}</span></button>`;
 }
-// 달 카드 목록: list = [{ room, char, count, sm: { 'YYYY-MM': 턴 수 }, g, tag }] → 최근 달이 위 (날짜순이면 옛 달이 위) · 같은 달이면 기본이 먼저, 그 밑에 AU 카드
+// 달 카드 목록: list = [{ room, char, count, sm: { 'YYYY-MM': 턴 수 }, g, tag, part(옮긴 턴 묶음) }] → 최근 달이 위 (날짜순이면 옛 달이 위) · 같은 달이면 기본이 먼저, 그 밑에 AU 카드
 export function monthCards(list) {
     const all = [], old = listOld();
     list.forEach(r => {
-        const who = r.char || '이름 없음', ms = Object.keys(r.sm || {}), base = { room: r.room, tag: r.tag, g: r.g };
+        const who = r.char || '이름 없음', ms = Object.keys(r.sm || {}), base = { room: r.room, tag: r.tag, g: r.g, part: r.part };
         if (!ms.length) all.push(['', r.g, card(Object.assign({ title: who, sub: [(r.count || 0) + '턴'] }, base))]);
         ms.forEach(m => all.push([m === '날짜 없음' ? '0' : m, r.g, card(Object.assign({ mon: m, title: monName(m), sub: [who, r.sm[m] ? r.sm[m] + '턴' : ''] }, base))]));
     });

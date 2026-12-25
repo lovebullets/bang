@@ -786,6 +786,11 @@ html[data-theme="dark"] .cv-vd-color .cv-x .t-p { color: #f3a5c3; }
 .cv .cv-vbtn { padding: 10px 0; border-top: 1px solid var(--line); display: flex; align-items: baseline; gap: 8px; width: 100%; text-align: left; }
 .cv .cv-vbtn b { font-weight: inherit; }
 .cv .cv-vbtn span { flex: 1; font-size: 11px; color: var(--ink-2); }
+.cv .cv-selbar button:disabled { opacity: .35; }
+.cv .cv-parts { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin: -2px 0 10px; font-size: .82em; color: var(--ink-2); }
+.cv .cv-parts small { font-size: 1em; opacity: .7; }
+.cv .cv-parts button { padding: 3px 0; color: var(--ink-2); border-bottom: 1px solid var(--line); }
+.cv .cv-parts i { font-style: normal; opacity: .6; margin-left: 4px; }
 .cv .cv-gback { border-top: 0; padding: 6px 0; }
 .cv .cv-vbtn i { font-style: normal; color: var(--ink-2); }
 

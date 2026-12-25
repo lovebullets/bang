@@ -215,23 +215,31 @@
                 var lb = /^\d{4}-\d{2}$/.test(x.m) ? x.m.slice(0, 4) + '년 ' + (+x.m.slice(5)) + '월' : x.m;
                 return '<li><a class="link_sub_item" href="#main/' + esc(x.m) + '" data-route="main/' + esc(x.m) + '">' + wrap(' cate-sub', '', lb, x.n || '') + '</a></li>';
             }).join('') + '</ul>' : '') + '</li>';
+        // EVENT · OOC · AU (케덕 백업 묶음 · caveduck/groups.js): 이름 = 그 칸 전부 · 화살표 = 하위 · 늘 닫힌 채로 시작 · 하위 추가 · 이름 · 지우기 = 카테고리 편집 · 북마클릿 (OOC 서랍 #ooc 과 다름)
+        if (CIDX) {
+            var bn = {}; Object.keys(CIDX.rooms || {}).forEach(function (u) {
+                var r = CIDX.rooms[u] || {}, own = r.count || 0;
+                Object.keys(r.mv || {}).forEach(function (k) { var n = 0; Object.keys(r.mv[k]).forEach(function (m) { n += r.mv[k][m]; }); own -= n; var g = k === '_' ? '' : k; bn[g] = (bn[g] || 0) + n; });
+                bn[r.g || ''] = (bn[r.g || ''] || 0) + Math.max(0, own);
+            });
+            var gs0 = (CIDX.groups || []).filter(function (g) { return g && g.id; }), box = function (id, title, ic, kids) {
+                var tot = kids.reduce(function (a, g) { return a + (bn[g.id] || 0); }, id === '@' ? 0 : bn[id] || 0), k = '@g-' + id, fold = k in FOLD ? FOLD[k] : true;
+                html += '<li class="' + (kids.length ? 'has-sub' + (fold ? ' cate-sub--fold' : '') : '') + '" data-b="' + k + '"><a class="link_tit" href="#caveduck/' + id + '" data-route="caveduck/' + id + '">' + wrap(' cate--main', ic, title, tot || '') + '</a>' +
+                    (kids.length ? '<button type="button" class="cate-fold" aria-label="하위 펼치기 · 접기">' + icon('down') + '</button><ul class="sub_category_list">' + kids.map(function (g) { return '<li><a class="link_sub_item" href="#caveduck/' + esc(g.id) + '" data-route="caveduck/' + esc(g.id) + '">' + wrap(' cate-sub', '', g.name, bn[g.id] || '') + '</a></li>'; }).join('') + '</ul>' : '') + '</li>';
+            };
+            CVK.forEach(function (k) { box(k[0], k[1], k[2], gs0.filter(function (g) { return !g.del && g.k === k[0] && g.id !== k[0]; })); });
+            if (gs0.some(function (g) { return !g.k; })) box('@', '따로 백업', 'box', gs0.filter(function (g) { return !g.del && !g.k; }));
+        }
         // 미분류: 드림홈으로 받은 방 턴 중 아직 화로 안 묶은 것
         if (CIDX) {
             var left = 0;
             Object.keys(CIDX.rooms || {}).forEach(function (u) {
                 var r = CIDX.rooms[u]; if (r.g) return;   // 백업 카테고리(묶음) 방은 미분류에 안 셈
                 var used = DB.posts.reduce(function (a, p) { return a + (p.cave && p.cave.room === u && !p.cave.src ? (p.cave.n || 0) : 0); }, 0);
+                Object.keys(r.mv || {}).forEach(function (k) { Object.keys(r.mv[k]).forEach(function (m) { used += r.mv[k][m]; }); });   // 카테고리를 옮긴 턴
                 left += Math.max(0, (r.count || 0) - used);
             });
             html += '<li><a class="link_tit" href="#inbox" data-route="inbox">' + wrap(' cate--main', 'inbox', '미분류', left || '') + '</a></li>';
-        }
-        // 백업 카테고리 (케덕 백업 묶음 · caveduck/groups.js): 북마클릿 '백업할 곳'에서 고른 곳마다 자기 화면 · 추가 · 이름 · 차례 · 지우기 = 카테고리 편집
-        var bks = CIDX ? (CIDX.groups || []).filter(function (g) { return g && !g.del; }) : [];
-        if (CIDX && (CIDX.groups || []).length) {   // 다 지웠어도 되살리러 갈 자리는 둠
-            var bn = {}, bt = 0, bFold = !!FOLD['@cave']; Object.keys(CIDX.rooms || {}).forEach(function (u) { var r = CIDX.rooms[u]; if (r && r.g) bn[r.g] = (bn[r.g] || 0) + (r.count || 0); });
-            bks.forEach(function (g) { bt += bn[g.id] || 0; });
-            html += '<li class="has-sub' + (bFold ? ' cate-sub--fold' : '') + '" data-b="@cave"><a class="link_tit" href="#caveduck/@" data-route="caveduck/@">' + wrap(' cate--main', 'box', '백업', bt || '') + '</a><button type="button" class="cate-fold" aria-label="백업 카테고리 펼치기 · 접기">' + icon('down') + '</button><ul class="sub_category_list">' +
-                bks.map(function (g) { return '<li><a class="link_sub_item" href="#caveduck/' + esc(g.id) + '" data-route="caveduck/' + esc(g.id) + '">' + wrap(' cate-sub', '', g.name, bn[g.id] || '') + '</a></li>'; }).join('') + '</ul></li>';
         }
         // OOC 서랍은 위 메뉴(형광펜 · 하트 아래 · bunny/index.html SITE.menu)
         if (trashOf().length) html += '<li><a class="link_tit" href="#trash" data-route="trash">' + wrap(' cate--main', 'trash', '휴지통', trashOf().length) + '</a></li>';   // 글 휴지통
@@ -263,7 +271,8 @@
             bt.addEventListener('click', function (e) {
                 e.preventDefault(); var li = bt.parentNode, on = !li.classList.contains('cate-sub--fold');
                 li.classList.toggle('cate-sub--fold', on); FOLD[li.dataset.b] = on;
-                try { localStorage.setItem(LS + 'fold', JSON.stringify(FOLD)); } catch (er) {}
+                var keep = {}; Object.keys(FOLD).forEach(function (k) { if (!/^@g-/.test(k)) keep[k] = FOLD[k]; });   // EVENT · OOC · AU 는 늘 닫힌 채로 시작 (펼친 것 기억 안 함)
+                try { localStorage.setItem(LS + 'fold', JSON.stringify(keep)); } catch (er) {}
             });
         });
 
@@ -715,10 +724,12 @@
             R = []; var into = function (r) { if (R.indexOf(r) >= 0) return; R.push(r); ord.forEach(function (y) { if (y.up === r.id) into(y); }); };   // 고정 페이지의 아래 페이지(up = 위 페이지 id)는 늘 위 페이지 바로 밑에
             ord.forEach(function (r) { if (!r.up || !ord.some(function (y) { return y.id === r.up; })) into(r); }); ord.forEach(into);
         }
-        var CBYE = '메뉴와 목록에서만 빠지고 저장한 턴은 그대로 있어요 (사이드바 백업 화면에서 되살리기)';
+        var CBYE = '메뉴와 목록에서만 빠지고 저장한 턴은 그대로 있어요 (그 칸 화면 아래에서 되살리기)';
         if (!SP && CIDX) {   // bang: 백업 카테고리 (케덕 백업 묶음) — 맨 아래 한 덩어리 · posts.json 이 아니라 data/caveduck/index.json groups 에
-            R.push({ t: 'b', id: 'cave', name: '백업 카테고리', up: '', x: { page: '#caveduck/@', cv: 1, lock: 1, kid: 'g-', note: '북마클릿 [백업할 곳]에서 골라 보내면 여기 모여요 · + 로 추가' } });
-            (CIDX.groups || []).forEach(function (g) { if (g && !g.del) R.push({ t: 'b', id: 'g-' + g.id, name: g.name, was: g.name, up: 'cave', x: { page: '#caveduck/' + g.id, cv: 1, can: 1, bye: CBYE } }); });
+            CVK.concat((CIDX.groups || []).some(function (g) { return g && !g.k && !g.del; }) ? [['', '따로 백업']] : []).forEach(function (k) {
+                R.push({ t: 'b', id: 'g@' + k[0], name: k[1], up: '', x: { page: '#caveduck/' + (k[0] || '@'), cv: 1, lock: 1, kid: 'g-', k: k[0], note: '케덕 백업 · 북마클릿 [백업할 곳]에도 같이 나와요 · + 로 하위 추가' } });
+                (CIDX.groups || []).forEach(function (g) { if (g && !g.del && (g.k || '') === k[0] && g.id !== k[0]) R.push({ t: 'b', id: 'g-' + g.id, name: g.name, was: g.name, up: 'g@' + k[0], x: { page: '#caveduck/' + g.id, cv: 1, can: 1, k: k[0], bye: CBYE } }); });
+            });
         } else if (!SP) (loadCidx() || Promise.resolve()).then(function () { if (CIDX && parseHash().route === 'cats' && !touched) renderCats(); });   // 아직 못 읽었으면 읽고 다시
         var touched = false;
         var START = SP && SP.pages ? SP.start || 'home' : null;   // 부른 사이트(white): 처음 열 화면도 여기서 (설정 창은 디자인만)
@@ -732,11 +743,12 @@
         var hidOf = function (r) { if (r.t === 'b') return !!r.x.hide; for (var j = R.indexOf(r) - 1; j >= 0; j--) if (R[j].t === 'b') return !!R[j].x.hide; return false; };
         var styleOf = function (r) { return r.x.style || SITE.listStyle[r.id] || 'webzine'; };
         // 이름 겹침 (카테고리 · 하위 전부 통틀어 · 띄어쓰기 · 대소문자 무시)
+        var cvn = function (r) { return r.x && r.x.cv ? 'cv|' : ''; };   // 케덕 백업 칸 이름은 글 카테고리 이름과 겹쳐도 됨
         var norm = function (t) { return String(t || '').trim().replace(/\s+/g, ' ').toLowerCase(); };
-        var dups = function () { var seen = {}, out = {}; R.forEach(function (r) { var k = norm(r.name); if (!k || hidOf(r)) return; if (seen[k]) out[k] = 1; seen[k] = 1; }); return out; };   // 숨긴 줄은 안 셈
+        var dups = function () { var seen = {}, out = {}; R.forEach(function (r) { var k = norm(r.name); if (!k || hidOf(r)) return; k = cvn(r) + k; if (seen[k]) out[k] = 1; seen[k] = 1; }); return out; };   // 숨긴 줄은 안 셈
         var markDup = function () {
             var d = dups(), any = false;
-            $$('.cats-row').forEach(function (el) { var rr = R[+el.dataset.i], on = !hidOf(rr) && !!d[norm(rr.name)]; el.classList.toggle('dup', on); if (on) any = true; });
+            $$('.cats-row').forEach(function (el) { var rr = R[+el.dataset.i], on = !hidOf(rr) && !!d[cvn(rr) + norm(rr.name)]; el.classList.toggle('dup', on); if (on) any = true; });
             var w = $('.cats-dupw'); if (w) w.hidden = !any;
         };
         var subs = function (id) { return R.filter(function (r) { return r.t === 'c' && r.of === id; }); };
@@ -821,7 +833,7 @@
             if (a === 'icon') return pickIcon(btn);
             if (a === 'appic') return squareIcon(function (out) { r.x.app = Object.assign({}, r.x.app, { file: out }); draw(); });   // 카테고리 웹앱 사진 (저장할 때 올림)
             if (a === 'appx') { r.x.app = Object.assign({}, r.x.app, { icon: '' }); delete r.x.app.file; return draw(); }
-            if (a === 'sub' && r.x.kid) { k = i + block(i); R.splice(k, 0, { t: 'b', id: r.x.kid + uid('n'), name: '', fresh: true, fold: false, up: r.id, x: Object.assign({ page: '저장하면 생겨요', can: 1 }, r.x.cv ? { cv: 1 } : {}) }); draw(); return focusRow(k); }
+            if (a === 'sub' && r.x.kid) { k = i + block(i); R.splice(k, 0, { t: 'b', id: r.x.kid + uid('n'), name: '', fresh: true, fold: false, up: r.id, x: Object.assign({ page: '저장하면 생겨요', can: 1 }, r.x.cv ? { cv: 1, k: r.x.k } : {}) }); draw(); return focusRow(k); }
             if (a === 'sub') { k = i + block(i); R.splice(k, 0, { t: 'c', id: uid('c'), name: '', of: r.id }); draw(); return focusRow(k); }
             if (a === 'up' || a === 'down') {
                 if (r.t === 'c') { k = a === 'up' ? i - 1 : i + 1; R[i] = R[k]; R[k] = r; return draw(); }
@@ -849,7 +861,7 @@
             if (a === 'del') { if (r.name && !confirm('\'' + r.name + '\' 지울까요?' + (r.x && r.x.bye ? '\n' + r.x.bye : ''))) return; if (pageR(r)) { if (!r.fresh) GONE.push(r.id); if (START === r.id) START = 'home'; } R.splice(i, 1); return draw(); }
             if (a === 'save') {
                 if (R.some(function (y) { return !String(y.name || '').trim(); })) return alert('이름이 빈 줄이 있어요');
-                var dd = Object.keys(dups()); if (dd.length) { markDup(); return alert('카테고리 이름이 겹쳐요: ' + dd.join(', ') + '\n겹치지 않게 바꿔 주세요'); }
+                var dd = Object.keys(dups()); if (dd.length) { markDup(); return alert('카테고리 이름이 겹쳐요: ' + dd.join(', ').replace(/cv\|/g, '') + '\n겹치지 않게 바꿔 주세요'); }
                 R.forEach(function (y) {   // 사진 갤러리: 사진 저장소 폴더 이름 (무작위 · 카테고리 이름이 공개 저장소에 안 드러나게)
                     if (!photo(y) || y.x.gdir) return;
                     var a = crypto.getRandomValues(new Uint8Array(5)); y.x.gdir = Array.prototype.map.call(a, function (v) { return ('0' + v.toString(16)).slice(-2); }).join('');
@@ -880,8 +892,8 @@
                 try {
                     var CI = 'data/caveduck/index.json', GJ = {}, cvR = !SP ? R.filter(function (y) { return y.x && y.x.cv && y.x.can; }) : [];
                     if (cvR.length || GONE.length && !SP) {   // 백업 카테고리: 바뀐 것만 묶음 목록에
-                        var GM = await import(ENG + 'caveduck/groups.js?v=3'), now0 = ((await repo.readJSON(CI, { rooms: {} })) || {}).groups || [];
-                        var gr = cvR.map(function (y) { return { hash: y.id, name: y.name.trim(), was: y.was, fresh: y.fresh }; }), was0 = JSON.stringify(gr.map(function (y) { return y.hash; }));
+                        var GM = await import(ENG + 'caveduck/groups.js?v=4'), now0 = ((await repo.readJSON(CI, { rooms: {} })) || {}).groups || [];
+                        var gr = cvR.map(function (y) { return { hash: y.id, name: y.name.trim(), was: y.was, fresh: y.fresh, k: y.x.k }; });
                         var gp = GM.plan(now0, gr, GONE, 'g-'), ids = gr.map(function (y) { return y.hash.slice(2); });
                         var after = GM.order(GM.merge(now0, gp.edits), ids);
                         if (JSON.stringify(after) !== JSON.stringify(GM.merge(now0, []))) GJ[CI] = { fallback: { rooms: {} }, mutate: function (cur) { cur = cur || { rooms: {} }; cur.groups = GM.order(GM.merge(cur.groups, gp.edits), ids); return cur; } };
@@ -1109,7 +1121,8 @@
 
     /* ---------------- 길 찾기 ---------------- */
     /* ---------------- 케덕 백업 (white category/caveduck 복사본 · caveduck/) ---------------- */
-    var CAVE_V = 59, caveFrag = null, CIDX = null;
+    var CVK = [['event', 'EVENT', 'star'], ['ooc', 'OOC', 'chat'], ['au', 'AU', 'box']];   // 케덕 백업 큰 칸 셋 (groups.js KINDS 와 같게 · 아이콘)
+    var CAVE_V = 60, caveFrag = null, CIDX = null;
     function loadCidx() {
         if (!window.ghdb) return;
         return window.ghdb.repo().readJSON('data/caveduck/index.json', { rooms: {} }).then(function (x) { CIDX = x || { rooms: {} }; renderSide(); markSide(parseHash().route); }).catch(function () {});

@@ -9,7 +9,7 @@
    - 복사 · 드림홈 보내기 · 파일 내보내기 · 구조 확인
    - 백업할 곳 (PICK): 기본 말고 따로 모으는 묶음 (white = 현대물AU … 추가 · 이름 · 삭제) · 패널 '백업할 곳' 줄 → 고르는 창
      · 방마다 기억(이 기기) → 처음 보는 방은 [보내기] 누를 때 한 번 물어봄 · 보낸 기억 · 이미 있는 턴도 묶음마다 따로 → 기본과 겹치는 턴도 묶음에는 전부 감
-     · 드림홈: 기본 이름 = bang (보통 여기 · 처음부터 골라져 있음) · 추가한 곳 = bunny 사이드바 '백업' 아래 카테고리
+     · 드림홈: 기본 이름 = bang (보통 여기 · 처음부터 골라져 있음) · EVENT · OOC · AU 와 그 하위 = bunny 사이드바 그 칸 (북마클릿 · 카테고리 편집 어느 쪽에서 추가해도 같이)
      · 사이트가 묶음을 모르는 예전 화면이면(ready 에 g 없음) 안 보내고 새로 엶 — 묶음 턴이 기본에 섞이지 않게
    - 글은 고치지 않음: 드림홈으로는 케이브덕이 준 원본(content.data)을 그대로 보냄
    대화 API 참고: AI 채팅 txt 추출기 https://github.com/e-e1ght/text-extraction */
@@ -36,7 +36,7 @@
     /* ---------- 백업할 곳 (묶음) ---------- */
     var PICK = true, GCAP = WH ? 1 : 2;   // 고르기 켬 · 사이트가 묶음을 이만큼 알아야 보냄 (ready 의 g)
     var LSG = 'cvd_groups_' + (WH ? 'white' : 'bang'), LSD = 'cvd_dest_' + (WH ? 'white' : 'bang');
-    var BASE = WH ? { name: '기본', hint: '지금 메인' } : { name: 'bang', hint: '드림홈 케덕 백업' }, SEED = WH ? [{ id: 'modern', name: '현대물AU', at: 0 }] : [];
+    var BASE = WH ? { name: '기본', hint: '지금 메인' } : { name: 'bang', hint: '드림홈 케덕 백업' }, SEED = WH ? [{ id: 'modern', name: '현대물AU', at: 0 }] : [{ id: 'event', name: 'EVENT', at: 0, k: 'event' }, { id: 'ooc', name: 'OOC', at: 0, k: 'ooc' }, { id: 'au', name: 'AU', at: 0, k: 'au' }];   // 드림홈 = 큰 칸 셋 (groups.js SEED_BANG 과 같게) · k = 어느 칸 하위인지
     var DEST = '', PICKED = false;   // DEST '' = 기본 · PICKED = 이 방은 고른 적 있음
     function lsJson(k, d) { try { return JSON.parse(localStorage.getItem(k) || '') || d; } catch (e) { return d; } }
     // 사이트 groups.js merge 와 같게 (같은 id 는 at 이 더 큰 것)
@@ -44,8 +44,9 @@
         var out = [];
         (a || []).concat(b || []).forEach(function (x) {
             if (!x || !/^[a-z0-9]{1,24}$/.test(x.id || '') || !String(x.name || '').trim()) return;
-            x = Object.assign({ id: x.id, name: String(x.name).trim().slice(0, 20), at: +x.at || 0 }, x.del ? { del: 1 } : {});
+            x = Object.assign({ id: x.id, name: String(x.name).trim().slice(0, 20), at: +x.at || 0 }, x.del ? { del: 1 } : {}, x.k ? { k: x.k } : {});
             var i = out.findIndex(function (y) { return y.id === x.id; });
+            if (i >= 0 && out[i].k && !x.k) x.k = out[i].k;
             if (i < 0) out.push(x); else if (x.at > out[i].at) out[i] = x;
         });
         return out;
@@ -456,7 +457,7 @@
         probe: '<svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/></svg>',
         fold: '<svg viewBox="0 0 24 24"><path d="M6 12h12"/></svg>',
         pen: '<svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>', bin: '<svg viewBox="0 0 24 24"><path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 12.5h9l1-12.5"/></svg>', ok: '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>', down: '<svg viewBox="0 0 24 24"><path d="M7 10l5 5 5-5"/></svg>',
-        x: '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>'
+        plus: '<svg viewBox="0 0 24 24"><path d="M12 6v12M6 12h12"/></svg>', x: '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>'
     };
     // 브금 창처럼: 하얀 카드 · 검은 알약 버튼 · 접으면 동그라미 (누르면 다시 펼침)
     root.innerHTML = '<style>' +
@@ -496,7 +497,7 @@
         '.gr{display:flex;align-items:center;gap:4px;border-radius:14px}.gr.on{background:rgba(127,127,127,.1)}.gr .go{flex:1;min-width:0;display:flex;align-items:center;gap:8px;padding:11px 12px;text-align:left;font-size:13px}.gr .go:active{transform:scale(.98)}.gr .go b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.gr .go small{font-size:11px;color:#8a8a8e;flex:none}.gr .go svg{width:16px;height:16px;margin-left:auto;flex:none}' +
         '.gr .e{flex:none;width:30px;height:34px;padding:10px 8px;color:#b4b4b9}.gr .e svg{width:14px;height:14px}' +
         '.gr input[type=text],.ad input[type=text]{flex:1;width:auto;min-width:0;margin:5px 0 5px 6px;font-size:16px;padding:6px 10px}' +
-        '.ad{display:flex;align-items:center;gap:4px;margin-top:2px}.ad .nw{padding:11px 12px;font-size:13px;color:#8a8a8e}.pc .ok{flex:none;padding:7px 12px;border-radius:99px;background:#111;color:#fff;font-size:11.5px;font-weight:600;margin-right:4px}.pc .ok.red{background:#E5484D}.pc .no{flex:none;padding:7px 10px;font-size:11.5px;color:#8a8a8e}' +
+        '.gr.sb,.ad.sb{margin-left:16px}.ad{display:flex;align-items:center;gap:4px;margin-top:2px}.ad .nw{padding:11px 12px;font-size:13px;color:#8a8a8e}.pc .ok{flex:none;padding:7px 12px;border-radius:99px;background:#111;color:#fff;font-size:11.5px;font-weight:600;margin-right:4px}.pc .ok.red{background:#E5484D}.pc .no{flex:none;padding:7px 10px;font-size:11.5px;color:#8a8a8e}' +
         '.pc{position:relative}.px{position:absolute;top:14px;right:12px}.dq{flex:1;padding:9px 12px}.dq p{margin:0 0 8px;color:#111;font-size:12px}.dq div{display:flex;justify-content:flex-end}' +
         '</style><div class="w" id="w"><button class="dot" data-a="unfold" aria-label="케덕 백업 펼치기">' + I.send + '<em id="cnt">…</em></button><div class="p">' +
         '<div class="h"><b>케덕 백업</b><button class="r" data-a="fold" aria-label="접기">' + I.fold + '</button><button class="r" data-a="x" aria-label="닫기">' + I.x + '</button></div>' +
@@ -523,19 +524,25 @@
     /* 백업할 곳 고르는 창 (기본 팝업 아님): 고르기 · 이름 바꾸기 · 삭제(목록에서만) · 추가 */
     function destRow() { var b = $('ds'); if (b) b.innerHTML = '<span>백업할 곳</span><b>' + esc(PICKED || !WH ? destName(DEST) : '보낼 때 고르기') + '</b>' + I.down; }
     function syncG(list) { setGroups(list); destRow(); }
-    var PK = null;   // { then, edit: id | '+', del: id }
+    var PK = null;   // { then, edit: id | '+' | '+칸', del: id }
+    var big = function (x) { return !!x.k && x.id === x.k; };
+    function adder(k, ph) { return '<div class="ad' + (k ? ' sb' : '') + '"><input type="text" id="pkn" maxlength="20" placeholder="' + esc(ph) + '"><button class="no" data-g="off">취소</button><button class="ok" data-g="add" data-v="' + k + '">추가</button></div>'; }
     function pkDraw() {
         var box = $('pk'); box.hidden = !PK; box.style.display = PK ? '' : 'none'; if (!PK) { box.innerHTML = ''; return; }
-        var row = function (id, name, hint) {
+        var row = function (id, name, hint, o) {
+            o = o || {};
             var on = (PICKED || !WH) && DEST === id;
             if (id && PK.edit === id) return '<div class="gr on"><input type="text" id="pkn" maxlength="20" value="' + esc(name) + '"><button class="no" data-g="off">취소</button><button class="ok" data-g="save" data-v="' + id + '">저장</button></div>';
             if (id && PK.del === id) return '<div class="gr on"><div class="dq"><p>「' + esc(name) + '」 목록에서 뺄까요?<br>' + NAME + '에 이미 백업한 턴은 그대로 있어요.</p><div><button class="no" data-g="off">취소</button><button class="ok red" data-g="rm" data-v="' + id + '">빼기</button></div></div></div>';
-            return '<div class="gr' + (on ? ' on' : '') + '"><button class="go" data-g="go" data-v="' + id + '"><b>' + esc(name) + '</b>' + (hint ? '<small>' + esc(hint) + '</small>' : '') + (on ? I.ok : '') + '</button>' +
-                (id ? '<button class="e" data-g="edit" data-v="' + id + '" aria-label="이름 바꾸기">' + I.pen + '</button><button class="e" data-g="del" data-v="' + id + '" aria-label="목록에서 빼기">' + I.bin + '</button>' : '') + '</div>';
+            return '<div class="gr' + (on ? ' on' : '') + (o.sub ? ' sb' : '') + '"><button class="go" data-g="go" data-v="' + id + '"><b>' + esc(name) + '</b>' + (hint ? '<small>' + esc(hint) + '</small>' : '') + (on ? I.ok : '') + '</button>' +
+                (o.big ? '<button class="e" data-g="new" data-v="' + id + '" aria-label="' + esc(name) + ' 하위 추가">' + I.plus + '</button>' : id ? '<button class="e" data-g="edit" data-v="' + id + '" aria-label="이름 바꾸기">' + I.pen + '</button><button class="e" data-g="del" data-v="' + id + '" aria-label="목록에서 빼기">' + I.bin + '</button>' : '') + '</div>';
         };
         box.innerHTML = '<div class="pc" role="dialog" aria-modal="true"><button class="r px" data-g="x" aria-label="닫기">' + I.x + '</button><h3>어디에 백업할까요?</h3><p>이 방은 다음부터 고른 곳으로 가요</p>' + row('', BASE.name, BASE.hint) +
-            GROUPS.filter(function (x) { return !x.del; }).map(function (x) { return row(x.id, x.name, ''); }).join('') +
-            '<div class="ad">' + (PK.edit === '+' ? '<input type="text" id="pkn" maxlength="20" placeholder="새 이름"><button class="no" data-g="off">취소</button><button class="ok" data-g="add">추가</button>' : '<button class="nw" data-g="new">+ 추가</button>') + '</div>' +
+            (WH ? '' : GROUPS.filter(big).map(function (b) {   // 드림홈: 큰 칸 + 하위 (들여 쓰기)
+                return row(b.id, b.name, '', { big: 1 }) + GROUPS.filter(function (x) { return !x.del && x.k === b.id && !big(x); }).map(function (x) { return row(x.id, x.name, '', { sub: 1 }); }).join('') + (PK.edit === '+' + b.id ? adder(b.id, b.name + ' 하위 이름') : '');
+            }).join('')) +
+            GROUPS.filter(function (x) { return !x.del && !x.k; }).map(function (x) { return row(x.id, x.name, ''); }).join('') +
+            (PK.edit === '+' ? adder('', '새 이름') : '<div class="ad"><button class="nw" data-g="new">+ ' + (WH ? '추가' : '따로 하나 더') + '</button></div>') +
             '</div>';
         var i = $('pkn'); if (i) { i.focus(); i.select(); }
     }
@@ -548,11 +555,12 @@
         if (a === 'x') { PK = null; return pkDraw(); }
         if (a === 'edit') { PK.edit = v; PK.del = ''; return pkDraw(); }
         if (a === 'del') { PK.del = v; PK.edit = ''; return pkDraw(); }
-        if (a === 'new') { PK.edit = '+'; PK.del = ''; return pkDraw(); }
+        if (a === 'new') { PK.edit = '+' + v; PK.del = ''; return pkDraw(); }
         if (a === 'off') { PK.edit = PK.del = ''; return pkDraw(); }
         if (a === 'save' || a === 'add') {
             if (!n) return $('pkn').focus();
-            setGroups([{ id: a === 'add' ? 'g' + Date.now().toString(36) : v, name: n, at: Date.now() }]);
+            var od = GROUPS.find(function (x) { return x.id === v; });
+            setGroups([Object.assign({ id: a === 'add' ? 'g' + Date.now().toString(36) : v, name: n, at: Date.now() }, a === 'add' ? (v ? { k: v } : {}) : od && od.k ? { k: od.k } : {})]);
             PK.edit = ''; destRow(); return pkDraw();
         }
         if (a === 'rm') {

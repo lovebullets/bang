@@ -22,6 +22,8 @@
     var HOME = WH ? 'https://hasion.love/#caveduck' : 'https://xn--oi3b.love/bunny/#caveduck', WIN = WH ? 'cvd_home' : 'cvd_bang';
     // 새로 읽은 화면으로 (전에 열어 둔 창이 있으면 주소 # 만 바뀌어서 예전 코드가 그대로 남음 → ?t= 로 새로 염)
     function fresh() { return HOME.replace('#', '?t=' + Date.now() + '#'); }
+    // 티팟이면 티팟 파일로 (같은 북마크 · 드림홈 쪽만)
+    if (/(^|\.)teapotchat\.com$/.test(location.hostname)) { var tp = document.createElement('script'); tp.src = 'https://xn--oi3b.love/caveduck/teapot.js?' + Date.now(); tp.onerror = function () { alert('티팟이 막아서 못 불러왔어요.'); }; document.body.appendChild(tp); return; }
     var API = location.origin + '/api/';
     var UUID_RE = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;
     var OPT_KEY = 'cvd_grab_opts';

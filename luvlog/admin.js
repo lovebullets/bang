@@ -7,9 +7,9 @@
      luvlog/k/ = 밖에서 이 기기만 열 수 있게 잠가 올린 것: 처음 열 때 만드는 열쇠 쌍(luvlog/lock.json = 잠그는 열쇠 · data/luvlog/key.json = 여는 열쇠, 잠김) → k/in.json(봉투) 이 있으면 풀어서 목록에 넣음
    - 설정(카테고리 · 목록) · 메모 창 · 스레드 쓰는 칸 = settings.js (아래 A 를 넘김) · 시간 지정 글 = 비공개 쪽에 at 과 같이 두었다가 때가 되면 관리 기기에서 공개(due)
    - 형광펜 = data/luvlog/hl.json (나만 보임) · 굵게 · 밑줄 등 꾸미기 = p/<id>.json mk (모두 보임) · 자리 찾기 marks.js */
-import * as K from '../caveduck/kit.js?v=8';
-import * as U from '../undo.js?v=3';
-import { part } from '../trash.js?v=1';
+import * as K from '../caveduck/kit.js?v=9';
+import * as U from '../undo.js?v=4';
+import { part } from '../trash.js?v=2';
 import { grab, paint, put, wipe, isHl, names, penSet, penOf, penVars } from './marks.js?v=2';
 import { sane, strip, excerpt, picsIn, secPics, clean, openLk } from './secret.js?v=3';
 
@@ -52,7 +52,7 @@ export async function start(V) {
   const SD = 'data/luvlog/', SJ = SD + L.key + '.json', SS = SD + L.key + '-s.json', HJ = SD + 'hl.json', KJ = SD + 'key.json', LOCK = 'luvlog/lock.json', INBOX = 'luvlog/k/in.json', INBOX2 = 'luvlog/k/in2.json', INBOX3 = 'luvlog/k/in3.json';
   const st = document.createElement('style'); st.textContent = CSS; document.head.append(st);
   await Promise.all([css('caveduck/base.css?v=1'), css('caveduck/caveduck.css?v=41')]);
-  await js('vault-core.js?v=2'); await js('ghdb.js?v=21');
+  await js('vault-core.js?v=3'); await js('ghdb.js?v=22');
   if (V.hash() === 'login') { history.replaceState(null, '', location.pathname); if (!window.ghdb.hasToken()) window.ghdb.askToken(); draw(); }
   if (!window.ghdb.hasToken()) { H.classList.remove('lva'); return; }
   const theme = () => { H.dataset.theme = V.LT() ? 'light' : 'dark'; penVars(H, !V.LT()); };
@@ -106,7 +106,7 @@ export async function start(V) {
   const commit = (label, files, json, text, wait) => repo.commit(label, files || {}, json || {}, wait, text || {});
 
   /* ---------- 비공개: 풀기 ---------- */
-  const b64 = b => { let s = ''; b = new Uint8Array(b); for (let i = 0; i < b.length; i += 32768) s += String.fromCharCode(...b.subarray(i, i + 32768)); return btoa(s); }, un64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+  const un64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
   const KP = repo.readJSON(KJ, null).then(k => { if (k && !KEYS) KEYS = k; }); KP.catch(() => { });   // 여는 열쇠 (봉투 사진은 이게 와야 열림)
   const AES = {}, aes = kid => AES[kid] || (AES[kid] = crypto.subtle.importKey('raw', un64((KEYS.cks || {})[kid] || ''), 'AES-GCM', false, ['decrypt']));
   const openGcm = async (key, b) => new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b.subarray(0, 12) }, key, b.subarray(12)));
@@ -380,7 +380,7 @@ export async function start(V) {
 
   /* 중복 지우기 = dups.js (갠홈 것은 읽기만 · 지우기는 위 remove) */
   const PIC = {}, pic = h => SEC.im && SEC.im[h] ? pull(h, true) : PIC[h] || (PIC[h] = (async () => { const u = V.at('img/' + h + T); let r = await fetch(u).catch(() => null); if (!r || !r.ok) r = await fetch(repo.rawUrl(DIR + 'img/' + h + T)); if (!r.ok) throw Error('404'); return URL.createObjectURL(await r.blob()); })().catch(e => { delete PIC[h]; throw e; }));
-  async function dups() { const m = await import('./dups.js?v=2'); while (!ready) await new Promise(r => setTimeout(r, 200)); await m.open({ D, DIR, repo, gk, pic, strip, remove, sea: X.sea }); }
+  async function dups() { const m = await import('./dups.js?v=3'); while (!ready) await new Promise(r => setTimeout(r, 200)); await m.open({ D, DIR, repo, gk, pic, strip, remove, sea: X.sea }); }
 
   /* 티팟 백업 = tp.js (받기 #tp · 인물 · 이미지 키워드 설정) · pics: 올린 사진을 잠가서 넣고 SEC.keep 에 적음 (글을 지워도 안 지움) */
   const TP = { A, K, repo, load, show, line: line1, get cfg() { return CFG; }, mod: () => import('./tp.js?v=9'), has: i => SEC.posts.some(p => p.id === i), at: () => { const h = V.hash(); return { h, p: D.posts.find(x => x.id === h), sub: h.startsWith('c=') ? V.part(h.slice(2))[1] : '' }; }, goto: g => { const c = D.cats.find(x => x.k === 'bk'); if (c) history.replaceState(null, '', '#c=' + encodeURIComponent(c.n) + (g ? '/' + g : '')); V.redo(); }, fresh: l => l.forEach(i => { delete FRESH[i]; touch(i); }), penOf, url: h => X.url(h), pics: async (label, hs, json, pen) => { const files = {}, im = {}; await sendPics(hs, true, files, im); if (hs.length || pen) json[SJ] = { fallback: { posts: [], gal: [], im: {} }, mutate: d => { if (pen) d.pen = pen; if (!hs.length) return d; d.im = Object.assign(d.im || {}, im); d.keep = [...new Set([...(d.keep || []), ...hs])]; return d; } }; await commit(label, files, json); hs.forEach(h => delete NEW[h]); await load(); } };

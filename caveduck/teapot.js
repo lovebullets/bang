@@ -255,7 +255,6 @@
     var T = $('t'), B = function (a) { return root.querySelector('[data-a=' + a + ']'); }, busy = false, SWAP = false, say = function (h) { T.innerHTML = h; };
     var rOf = function (m) { return SWAP && m.r ? (m.r === 'me' ? 'ai' : 'me') : m.r; }, day = function (s) { if (!s) return ''; var d = new Date(s); return (d.getMonth() + 1) + '월 ' + d.getDate() + '일'; };
     var plain = function (s) { return String(s).replace(/<style[\s\S]*?<\/style>/gi, '').replace(/<[^>]+>/g, ' ').replace(/\{\{[^{}]*\}\}|[*#_]/g, '').replace(/\s+/g, ' ').trim(); };
-    var LABEL = { recent: '최근 턴', all: '대화 전부', 'new': '새 턴만' }[MODE];
     function draw(msg) {
         var t = pickT(), n = cnt(t), g = t.length > n, l = t.length ? t[0].ms.concat(t.length > 1 ? t[t.length - 1].ms : []) : [], dom = l.length && l[0].h, a = l[0], z = l[l.length - 1], f = MODE === 'new' ? fresh() : null;
         var how = STUCK ? '티팟이 여기서 더 안 불러와요 · 이어서 불러오기를 누르면 이 위부터 다시 해요' : MODE === 'recent' ? '최근 ' + n + '턴' : MODE === 'all' ? (END ? '대화 전부' : STOP ? '여기까지만 불러왔어요' : '지금까지 불러온 만큼') : f.stop ? '새 턴만 · 보낸 데서 멈췄어요' : END ? '새 턴만 · 처음까지 봤어요' : PEND.size && !SENT.size && seenP() ? '새 턴 + 지난번에 넘긴 턴 · 이미 저장된 건 러브로그에서 빠져요' : '새 턴만 · 아직 처음까지 못 갔어요 · 최근 ' + f.all + '턴까지 봤어요';

@@ -80,9 +80,11 @@
         c.width = bmp.width; c.height = bmp.height;
         var g = c.getContext('2d');
         g.drawImage(bmp, 0, 0);
-        if (bmp.close) bmp.close();
         var px = g.getImageData(0, 0, c.width, c.height).data, alpha = false;
-        for (var i = 3; i < px.length; i += 4) if (px[i] < 255) { alpha = true; break; }
+        // 눈에 안 보이는 투명도(NovelAI 그림은 255 · 254 로 글자를 숨겨 둠)는 투명으로 안 침 → 큰 PNG 대신 JPEG (용량 1/5 · 숨은 글자도 없어짐)
+        for (var i = 3; i < px.length; i += 4) if (px[i] < 250) { alpha = true; break; }
+        if (!alpha) { g.globalCompositeOperation = 'destination-over'; g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); }
+        if (bmp.close) bmp.close();
         var type = alpha ? 'image/png' : 'image/jpeg';
         var blob = await new Promise(function (ok) { c.toBlob(ok, type, 0.92); });
         return { bytes: new Uint8Array(await blob.arrayBuffer()), ext: alpha ? 'png' : 'jpg' };
@@ -231,9 +233,19 @@
         return r.ok ? new Uint8Array(await r.arrayBuffer()) : null;
     };
     // 글자 파일 읽기 · 잠겨 있으면 풀어서
-    R.readText = async function (path, atRef) {
-        var b = await this.fetchRaw(path, atRef);
-        return b == null ? null : this.openText(b);
+    // 같은 파일을 여러 곳이 (거의) 같이 읽으면 한 번만 받아서 나눠 씀 (1.5초) · 누가 저장하면(NOW 가 바뀌면) 바로 새로 받음 · 맨 위 창에 세서 iframe 안팎도 같이
+    var SOON = {}, KEEP = 1500;
+    function now() { var w = window; try { if (window.top.location.origin === location.origin) w = window.top; } catch (e) {} return w; }
+    function saved() { try { var w = now(); w.__ghSaved = (w.__ghSaved || 0) + 1; } catch (e) {} SOON = {}; try { TABS.postMessage(1); } catch (e) {} }
+    var TABS = null; try { TABS = new BroadcastChannel('gh-saved'); TABS.onmessage = function () { SOON = {}; }; } catch (e) {}   // 다른 탭에서 저장해도 바로 새로 받음
+    R.readText = function (path, atRef) {
+        var self = this, key = this.base + '|' + path + '|' + (atRef || '') + '|' + (this.tok() ? 1 : 0), n = now().__ghSaved || 0, c = SOON[key];
+        if (c && c.n === n) return c.p;
+        c = SOON[key] = { n: n };
+        var drop = function () { if (SOON[key] === c) delete SOON[key]; };
+        c.p = this.fetchRaw(path, atRef).then(function (b) { return b == null ? null : self.openText(b); });
+        c.p.then(function () { setTimeout(drop, KEEP); }, drop);
+        return c.p;
     };
     R.readJSON0 = async function (path, fallback, atRef) {
         var t = await this.readText(path, atRef);
@@ -242,7 +254,7 @@
     /* 데이터 저장소 길 바꾸기 (공통 엔진 store.js · white ghdb 와 같은 규칙)
        이 저장소의 data/stores.json paths 에 있는 옛 경로는 목적별 데이터 저장소에서 읽고 씀 · 없으면 예전 그대로
        데이터 저장소는 이 저장소와 같은 계정 · 토큰 · 잠금으로 (c 를 물려받음) */
-    var STORES = 'data/stores.json', STORE_JS = 'https://xn--oi3b.love/store.js?v=8', DREPO = {}, mod = null;
+    var STORES = 'data/stores.json', STORE_JS = 'https://xn--oi3b.love/store.js?v=9', DREPO = {}, mod = null;
     R.store = function () {
         if (this.c.noStore) return Promise.resolve(null);
         if (!this._sp) {
@@ -370,6 +382,7 @@
                     var nt = await self.api('/git/trees', { method: 'POST', body: { base_tree: c.tree.sha, tree: tree }, onWait: onWait });
                     var nc = await self.api('/git/commits', { method: 'POST', body: { message: safeMsg(message), tree: nt.sha, parents: [head] }, onWait: onWait });
                     await self.api('/git/refs/heads/' + BRANCH, { method: 'PATCH', body: { sha: nc.sha, force: false }, onWait: onWait });
+                    saved();
                     return files;
                 } catch (e) {
                     if ((e.status === 422 || e.status === 409) && attempt < 4) continue;
@@ -395,20 +408,25 @@
             // 한꺼번에 (하나씩 기다리면 느림): 커밋 정보 · 고칠 JSON 읽기 · 글 잠그기
             var got = await Promise.all([
                 this.api('/git/commits/' + head, { onWait: onWait }),
-                Promise.all(jks.map(function (jp) { return self.readJSON(jp, json[jp].fallback, head); })),
+                Promise.all(jks.map(function (jp) { return self.readJSON(jp, NONE, head); })),
                 Promise.all(tks.map(function (tp) { return self.seal(tp, text[tp]); }))
             ]);
-            var tree = [], results = {};
+            var tree = [], results = {}, same = {};
+            jks.forEach(function (jp, i) { if (got[1][i] === NONE) got[1][i] = json[jp].fallback; else same[jp] = JSON.stringify(got[1][i]); });   // same: 저장소에 이미 있던 글
             for (var p in files) tree.push({ path: p, mode: '100644', type: 'blob', sha: files[p] });
             tks.forEach(function (tp, i) { tree.push({ path: tp, mode: '100644', type: 'blob', content: got[2][i] }); });
             jks.forEach(function (jp, i) { results[jp] = json[jp].mutate(JSON.parse(JSON.stringify(got[1][i]))); });
+            // 내용이 그대로인 파일은 다시 안 씀 (잠근 파일은 같은 내용도 다시 쓰면 저장소가 커짐) · 바뀐 게 하나도 없으면 커밋도 안 함
+            var put = jks.filter(function (jp) { return same[jp] === undefined || same[jp] !== JSON.stringify(results[jp]); });
+            if (!put.length && !tree.length) return results;
             // 데이터 JSON 은 줄바꿈 · 들여쓰기 없이 (어차피 잠기면 통째로 바뀌어서 들여쓰기는 용량만 먹음)
-            var sealed = await Promise.all(jks.map(function (jp) { return self.seal(jp, json[jp].text ? json[jp].text(results[jp]) : self.c.fmt ? self.c.fmt(results[jp]) : JSON.stringify(results[jp]) + '\n'); }));
-            jks.forEach(function (jp, i) { tree.push({ path: jp, mode: '100644', type: 'blob', content: sealed[i] }); });
+            var sealed = await Promise.all(put.map(function (jp) { return self.seal(jp, json[jp].text ? json[jp].text(results[jp]) : self.c.fmt ? self.c.fmt(results[jp]) : JSON.stringify(results[jp]) + '\n'); }));
+            put.forEach(function (jp, i) { tree.push({ path: jp, mode: '100644', type: 'blob', content: sealed[i] }); });
             try {
                 var newTree = await this.api('/git/trees', { method: 'POST', body: { base_tree: got[0].tree.sha, tree: tree }, onWait: onWait });
                 var newCommit = await this.api('/git/commits', { method: 'POST', body: { message: safeMsg(message), tree: newTree.sha, parents: [head] }, onWait: onWait });
                 await this.api('/git/refs/heads/' + BRANCH, { method: 'PATCH', body: { sha: newCommit.sha, force: false }, onWait: onWait });
+                saved();
                 // 되돌리기 엔진(undo.js)에 알림: 그 전 · 후 (기록은 기기 메모리에만)
                 try { var bef = {}; jks.forEach(function (jp, i) { bef[jp] = got[1][i]; }); window.dispatchEvent(new CustomEvent('ghdb-commit', { detail: { repo: this, base: this.base, message: message, head: head, sha: newCommit.sha, before: bef, after: results, raw: Object.keys(files).concat(tks) } })); } catch (e) {}
                 return results;

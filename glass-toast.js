@@ -5,6 +5,10 @@
    - 여러 개면 최신 뒤로 겹쳐 쌓임 → 누르면 펼쳐서 목록 (머리: 알림 · 접기 · × → 한 번 더 = 모두 지우기)
    - 위/아래로 밀기 · 모서리 × = 닫기 · 5초 뒤 저절로 (펼쳐 있거나 손/마우스 올려 있으면 멈춤)
    - 글자 12px · 울렁거림(물결) 없음 · 색은 화면 바탕 밝기 따라 (밝음/어두움)
+   - 더 붙일 때 (white 기록 제안): mount(el, api) 로 알림 안에 칸 넣기 · onTap(api) 한 개일 때 / 펼친 목록에서 톡 ·
+     api = { id, el, close, layout, hold(true면 시간 멈춤), set(제목, 설명) } · onClose(why: 'x'|'swipe'|'time'|'action'|'all'|'api') ·
+     link(api): 알림 전체가 누르는 것 (누르면 닫히고 실행 · 쌓여 뒤에 있으면 먼저 펼침 · 가려진 동안은 시간 멈춤) · icon: 왼쪽 그림 html · time: 오른쪽 작은 글자 · noX: 모서리 × 없음 → 시온 메시지 · 대화 · 편지 알림 (minjung.js sionBanner)
+     lean: 화면 요소(또는 셀렉터) → 올라올 때 그 화면이 살짝 안으로 기울었다 놓임 · bare: 펼친 머리의 '알림' 글자 숨김
    ========================================================================== */
 const EASE = 'cubic-bezier(.22,1,.36,1)';
 const CSS = `
@@ -35,6 +39,17 @@ const CSS = `
 .gt-t:hover .gt-x,.gt.exp .gt-x{opacity:1}
 @media (hover:none){.gt-t:not(.back) .gt-x{opacity:1}}
 .gt svg{width:11px;height:11px;stroke:currentColor;stroke-width:2.2;fill:none;stroke-linecap:round}
+.gt-t{flex-wrap:wrap}.gt-dt{flex:0 0 100%;min-width:0;transition:opacity .25s ${EASE}}.gt-t.back .gt-dt{opacity:0;pointer-events:none}
+.gt-lk{cursor:pointer}.gt-lk:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+.gt-lk .gt-tx,.gt-lk .gt-tx p{line-height:1.45}.gt-lk .gt-tx b{line-height:1.45}
+.gt-ic{flex:none;width:34px;height:34px;box-sizing:border-box;border-radius:11px;overflow:hidden;display:inline-flex;align-items:center;justify-content:center;background:#f3b3c5;color:#fff;transition:opacity .25s ${EASE}}
+.gt-ic svg{width:20px;height:20px;stroke-width:1.8}.gt-ic img{width:100%;height:100%;object-fit:cover;display:block;pointer-events:none;-webkit-user-drag:none}
+.gt-tm{flex:none;align-self:flex-start;font-size:11px;line-height:1.55;opacity:.5;transition:opacity .25s ${EASE}}
+.gt-t.back .gt-ic,.gt-t.back .gt-tm{opacity:0}
+.gt.bare .gt-hd b{visibility:hidden}
+.gt-leanA{animation:gtLeanA .7s ${EASE}}.gt-leanB{animation:gtLeanB .7s ${EASE}}
+@keyframes gtLeanA{35%{transform:scale(.985) translateY(3px)}}@keyframes gtLeanB{35%{transform:scale(.985) translateY(3px)}}
+@media (prefers-reduced-motion:reduce){.gt-t{transition:none}.gt-leanA,.gt-leanB{animation:none}}
 `;
 const X = '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg>';
 let box, list = [], exp = false, hover = false, seq = 0;
@@ -63,6 +78,7 @@ function setExp(v) { exp = v && list.length > 1; box.classList.toggle('exp', exp
 function layout() {
     if (!box) return;
     box.classList.toggle('dk', dark());
+    box.classList.toggle('bare', list.some(t => t.bare));
     let y = exp ? 36 : 0;
     list.forEach((t, i) => {
         const el = t.el; if (t.dy != null) return;
@@ -79,39 +95,63 @@ function layout() {
     box.style.height = (exp ? y : (list[0] ? list[0].el.offsetHeight + Math.min(list.length - 1, 2) * 9 : 0)) + 'px';
 }
 // 시간: 펼쳐 있거나 올려 있으면 멈춤
-function tick() {
+// 메시지 알림(link)이 낀 채로 겹치면 뒤에 가린 것도 멈춤 → 앞의 것이 사라진 뒤 제 시간만큼 보임 · keep: 이미 가고 있는 시간은 그대로
+function tick(keep) {
     const now = Date.now();
-    list.forEach(t => {
+    list.forEach((t, i) => {
+        const under = i > 0 && list.slice(0, i + 1).some(x => x.link), stop = exp || hover || t.hold || t.ms <= 0 || under;
+        if (keep && !stop && t.st) return;
         clearTimeout(t.tm);
-        if (exp || hover || t.ms <= 0) { if (t.st) t.left -= now - t.st; t.st = 0; return; }
+        if (stop) { if (t.st) t.left -= now - t.st; t.st = 0; return; }
         t.st = now; t.tm = setTimeout(() => close(t.id), Math.max(600, t.left));
     });
 }
-function fill(el, id, title, o) {
-    el.innerHTML = `<div class="gt-tx"><b>${esc(title)}</b>${o.description ? `<p>${esc(o.description)}</p>` : ''}</div>` +
-        (o.action ? `<button type="button" class="gt-ac">${esc(o.action.label)}</button>` : '') + `<button type="button" class="gt-x" aria-label="닫기">${X}</button>`;
-    if (o.action) el.querySelector('.gt-ac').onclick = e => { e.stopPropagation(); try { o.action.onClick && o.action.onClick(); } finally { close(id); } };
-    el.querySelector('.gt-x').onclick = e => { e.stopPropagation(); close(id); };
+function fill(t, title, o) {
+    const { el, id } = t;
+    el.innerHTML = (o.icon ? `<span class="gt-ic">${o.icon}</span>` : '') + `<div class="gt-tx"><b>${esc(title)}</b>${o.description ? `<p>${esc(o.description)}</p>` : ''}</div>` +
+        (o.action ? `<button type="button" class="gt-ac">${esc(o.action.label)}</button>` : '') + (o.time ? `<span class="gt-tm">${esc(o.time)}</span>` : '') + (o.noX ? '' : `<button type="button" class="gt-x" aria-label="닫기">${X}</button>`);
+    if (o.action) el.querySelector('.gt-ac').onclick = e => { e.stopPropagation(); try { o.action.onClick && o.action.onClick(t.api); } finally { close(id, 0, 'action'); } };
+    const xb = el.querySelector('.gt-x'); if (xb) xb.onclick = e => { e.stopPropagation(); close(id, 0, 'x'); };
 }
 export function update(id, title, o) {
     o = o || {}; const t = list.find(x => x.id === id); if (!t) return o.quiet ? null : toast(title, o);
-    fill(t.el, id, title, o); t.ms = t.left = o.ms == null ? 5000 : o.ms; t.st = 0; layout(); tick(); return id;
+    fill(t, title, o); t.ms = t.left = o.ms == null ? 5000 : o.ms; t.st = 0; layout(); tick(); return id;
 }
 export function toast(title, o) {
     o = o || {}; init();
     const id = ++seq, el = document.createElement('div');
-    el.className = 'gt-t'; fill(el, id, title, o);
-    const t = { id, el, ms: o.ms == null ? 5000 : o.ms, left: o.ms == null ? 5000 : o.ms, st: 0 };
+    el.className = 'gt-t' + (o.link ? ' gt-lk' : '');
+    if (o.link) { el.setAttribute('role', 'button'); el.tabIndex = 0; }
+    const t = { id, el, ms: o.ms == null ? 5000 : o.ms, left: o.ms == null ? 5000 : o.ms, st: 0, bare: !!o.bare, link: o.link, onTap: o.onTap, onClose: o.onClose };
+    t.api = { id, el, close: () => close(id, 0, 'api'), layout, hold: v => { t.hold = !!v; tick(); },
+        set: (title, desc) => { const b = el.querySelector('.gt-tx b'); if (b && title != null) b.textContent = title; let p = el.querySelector('.gt-tx p'); if (desc != null) { if (!p) { p = document.createElement('p'); el.querySelector('.gt-tx').appendChild(p); } p.textContent = desc; } } };
     el.style.transform = 'translateY(-130%) scale(.92)'; el.style.opacity = '0';
     box.appendChild(el); list.unshift(t);
+    fill(t, title, o);
+    if (o.mount) try { o.mount(el, t.api); } catch (er) { console.warn('[toast]', er); }
     swipe(t);
+    if (o.lean) lean(o.lean);
     el.getBoundingClientRect(); requestAnimationFrame(layout);
     tick(); return id;
 }
+// 올라올 때 화면이 살짝 안으로 기울었다 놓임 (물결 없음)
+let leanN = 0;
+function lean(target) {
+    const el = typeof target === 'string' ? document.querySelector(target) : target;
+    if (!el || !el.classList) return;
+    el.classList.remove('gt-leanA', 'gt-leanB'); el.classList.add(++leanN % 2 ? 'gt-leanA' : 'gt-leanB');
+    clearTimeout(el.__gtLean); el.__gtLean = setTimeout(() => el.classList.remove('gt-leanA', 'gt-leanB'), 800);   // 끝나면 빼기 (다시 보일 때 또 움직이지 않게)
+}
 // 밀어서 닫기 (위 · 아래) · 그냥 톡 = 겹친 것 펼치기
 function swipe(t) {
-    const el = t.el; let y0 = 0, x0 = 0, on = false, moved = false, t0 = 0;
-    el.addEventListener('pointerdown', e => { if (e.target.closest('button')) return; on = true; moved = false; y0 = e.clientY; x0 = e.clientX; t0 = Date.now(); el.setPointerCapture(e.pointerId); });
+    const el = t.el; let y0 = 0, x0 = 0, on = false, moved = false, back = false, t0 = 0;
+    // 메시지 알림: 손을 뗀 뒤 오는 click 에서 열기 (pointerup 에 닫으면 아이폰이 그 밑 화면을 누름)
+    const go = () => { close(t.id, 0, 'link'); try { t.link(t.api); } catch (er) { console.warn('[toast]', er); } };
+    if (t.link) {
+        el.addEventListener('click', () => { if (!moved && !back) go(); });
+        el.addEventListener('keydown', e => { if (e.target === el && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); go(); } });
+    }
+    el.addEventListener('pointerdown', e => { if (e.target.closest('button, input, select, textarea, label, [data-gt-free]')) return; on = true; moved = false; back = !exp && list[0] !== t; y0 = e.clientY; x0 = e.clientX; t0 = Date.now(); el.setPointerCapture(e.pointerId); });
     el.addEventListener('pointermove', e => {
         if (!on) return; const dy = e.clientY - y0;
         if (!moved && Math.abs(dy) < 5 && Math.abs(e.clientX - x0) < 5) return;
@@ -121,18 +161,19 @@ function swipe(t) {
     const up = e => {
         if (!on) return; on = false; el.classList.remove('drag');
         const dy = t.dy || 0; t.dy = null;
-        if (!moved) { if (!exp && list.length > 1) setExp(true); return; }
+        if (!moved) { if (t.link && !back) return; if (!exp && list.length > 1) setExp(true); else if (t.onTap) try { t.onTap(t.api); } catch (er) { console.warn('[toast]', er); } return; }
         const v = Math.abs(dy) / Math.max(1, Date.now() - t0);
-        if (Math.abs(dy) > 45 || v > .5) close(t.id, dy < 0 ? -1 : 1); else layout();
+        if (Math.abs(dy) > 45 || v > .5) close(t.id, dy < 0 ? -1 : 1, 'swipe'); else layout();
     };
     el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
 }
-function close(id, dir) {
+function close(id, dir, why) {
     const i = list.findIndex(t => t.id === id); if (i < 0) return;
     const [t] = list.splice(i, 1); clearTimeout(t.tm);
+    if (t.onClose) try { t.onClose(why || 'time'); } catch (er) { console.warn('[toast]', er); }
     t.el.style.pointerEvents = 'none';
     t.el.style.transform = dir > 0 ? 'translateY(60px) scale(.96)' : 'translateY(-130%) scale(.92)'; t.el.style.opacity = '0';
     setTimeout(() => t.el.remove(), 450);
-    if (list.length < 2) setExp(false); else layout();
+    if (list.length < 2) setExp(false); else { layout(); tick(true); }
 }
-export function dismiss(id) { if (id != null) return close(id); list.slice().forEach(t => close(t.id)); }
+export function dismiss(id) { if (id != null) return close(id, 0, 'api'); list.slice().forEach(t => close(t.id, 0, 'all')); }

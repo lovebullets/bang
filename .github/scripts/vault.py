@@ -158,6 +158,11 @@ def clean_image(data):
         except Exception:
             pass
     alpha = im.mode in ('RGBA', 'LA', 'PA') or 'transparency' in im.info
+    if alpha:
+        im = im.convert('RGBA')
+        if im.getchannel('A').getextrema()[0] >= 250:   # 눈에 안 보이는 투명도(AI 그림의 숨은 글자 · 255/254)는 투명으로 안 침 → 큰 PNG 대신 JPEG (ghdb.js cleanImage 와 같게)
+            bg = Image.new('RGBA', im.size, (255, 255, 255, 255))
+            im, alpha = Image.alpha_composite(bg, im), False
     clean = Image.new('RGBA' if alpha else 'RGB', im.size)
     clean.paste(im.convert('RGBA' if alpha else 'RGB'))     # 픽셀만 옮김 (info 는 안 따라옴)
     if alpha:
@@ -247,10 +252,6 @@ def _router():
 def routed(p):
     """옛 경로 → 받아 둔 데이터 저장소 안 경로 (길 바꿀 것 없으면 None)"""
     return _router().routed(p) if _stores() else None
-
-
-def _spec(p):
-    return _router().spec(p) if _stores() else None
 
 
 def _read_file_json(f):

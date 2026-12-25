@@ -1,7 +1,7 @@
 /* 케덕 백업 목록 카드 — 공통 엔진 하나 (bang · white · 백업 카테고리 전부 · MAIN)
    달 카드 · 채팅방 카드 · 방 안 달 막대를 여기서만 그림 → 목록 모양을 바꿀 땐 여기(HTML) + caveduck.css '목록 카드'(모양)만 고치면 다 같이 바뀜
    부르는 쪽(caveduck.js)은 값만 넘김 · 누르기 = data-room(방) + data-mon(달) */
-import { esc } from './common.js?v=1';
+import { esc } from './common.js?v=2';
 
 // 목록 차례 (작고 옅은 아이콘 하나): 최신순(기본) ↔ 날짜순(오래된 것부터) · 이 기기에 기억 · 모든 목록 같이
 export const listOld = () => { try { return localStorage.getItem('cvd_lsort') === 'old'; } catch (e) { return false; } };

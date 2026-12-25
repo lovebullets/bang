@@ -1,7 +1,7 @@
 /* 케덕 엔진 공통 조각 — caveduck.js(케덕 백업 · 글 · MAIN · white 케덕 백업)와 white Log 툴바가 같이 씀
    여기 하나 고치면 다 같이 바뀜: 확인 창(ask) · 줄 메뉴(rowHtml · ICB) · 드래그 바 버튼(B) · 되돌리기/다시(makeHist · undoBar) · 먼저 보이고 뒤에서 저장(later) · 형광펜 모음(hlBox) · 보기 설정 카드(viewCard) · 글꼴
    모양은 caveduck.css (.cv-ask · .cv-row · .cv-ab · .cv-sb · #cv-undo · .cv-hls · .cv-pills · .cv-hlx) */
-import { esc } from './common.js?v=1';
+import { esc } from './common.js?v=2';
 
 export const IC_UNDO = '<svg viewBox="0 0 24 24"><path d="M9 7L5 11l4 4"/><path d="M5 11h9a5 5 0 0 1 0 10h-2"/></svg>';
 export const IC_REDO = '<svg viewBox="0 0 24 24"><path d="M15 7l4 4-4 4"/><path d="M19 11h-9a5 5 0 0 0 0 10h2"/></svg>';

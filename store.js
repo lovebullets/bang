@@ -14,7 +14,7 @@
    - paths: [{ from: 'minjung/letters.json', kind: 'hasion', to: 'letters.json' }, { from: 'minjung/caveduck/', kind: 'caveduck', to: '' }]
        화면 · 봇은 옛 경로 그대로 쓰고, ghdb 가 여기서 길을 바꿈 (from 이 / 로 끝나면 폴더 전체 · on: false 면 아직 옛 자리)
    - stores.json 이 없으면 enabled = false → 부르는 쪽은 예전 경로 그대로
-   쓰기: const S = await (await import('https://xn--oi3b.love/store.js?v=1')).open();  S.enabled && S.read('hasion', 'chat/2026-12.json', [])
+   쓰기: const S = await (await import('https://xn--oi3b.love/store.js')).open();  S.enabled && S.read('hasion', 'chat/2026-12.json', [])
    ========================================================================== */
 
 const TOMBS = 'tombs.json', DAY_START_H = 4, PART_MAX = 1024 * 1024;
@@ -30,11 +30,6 @@ export function month(d) {
 }
 
 // 조각 고르기: sizes = 그 달 조각들 바이트 [1번, 2번 …] · add = 이번에 늘어날 바이트 → 쓸 조각 번호 (1부터)
-export function pickPart(sizes, add, max) {
-    sizes = sizes || []; max = max || PART_MAX;
-    if (!sizes.length) return 1;
-    return sizes[sizes.length - 1] + (add || 0) > max ? sizes.length + 1 : sizes.length;
-}
 
 // 삭제 표시 반영: id 가 ids 에 든 줄 빼기 (맨 위 배열 · 한 단계 안쪽 배열)
 export function filterIds(data, ids) {

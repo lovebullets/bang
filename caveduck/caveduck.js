@@ -5,7 +5,7 @@
            글은 케이브덕이 준 content.data 원본 그대로 (여기서 고치지 않음)
    - 보기: 방 → 날짜별
    ========================================================================== */
-import { esc, KDOW } from './common.js?v=1';
+import { esc, KDOW } from './common.js?v=2';
 
 const CAVE = /^https:\/\/([a-z0-9-]+\.)?caveduck\.io$/;
 const HOST = (window.BANG_SITE && window.BANG_SITE.cave) || null;   // white 케덕 백업 화면이 이 엔진을 부를 때: { base, grab, vdef } (데이터 = white minjung/caveduck/ 그대로)
@@ -15,9 +15,9 @@ let CB = LOCAL, IDX = LIDX;   // MAIN 이면 white 의 minjung/caveduck/ (setSrc
 const roomPath = uuid => `${CB}${uuid}.json`;
 import { white } from './white.js?v=3';
 import { saved as whiteAus, keep as keepAus } from './white-au.js?v=1';   // 토끼굴 AU → 드림홈 AU 하위 (#wau/묶음)
-import { ask, B as KB, penHtml, IC_Q, ICB, rowHtml as kRow, rowTap, IC_UNDO, IC_REDO, KSVG, makeHist, undoBar, hlBox, later, FONTS, fontLoad } from './kit.js?v=8';   // 공통 조각 (white Log 도 같이 씀)
-import { card, monName, monthCards, roomCards, monthBar, tagHtml, sortBtn, listFlip } from './cards.js?v=3';   // 목록 카드(달 · 채팅방) = 공통 하나 · 모양은 거기서
-import { okG, gid, merge as mergeG, nameOf as gName, worth, edit as editG, order as orderG, isRoot, KINDS, SEED as SEEDG, SEED_BANG } from './groups.js?v=5';
+import { ask, penHtml, IC_Q, ICB, rowHtml as kRow, rowTap, IC_UNDO, IC_REDO, makeHist, undoBar, hlBox, later, FONTS, fontLoad } from './kit.js?v=9';   // 공통 조각 (white Log 도 같이 씀)
+import { monName, monthCards, roomCards, monthBar, tagHtml, sortBtn, listFlip } from './cards.js?v=4';   // 목록 카드(달 · 채팅방) = 공통 하나 · 모양은 거기서
+import { okG, gid, merge as mergeG, nameOf as gName, worth, edit as editG, KINDS, SEED as SEEDG, SEED_BANG } from './groups.js?v=5';
 import * as MV from './move.js?v=1';   // 턴 · 채팅방 옮기기 = 공통 하나 (러브로그 티팟 백업도 같이)   // 백업 묶음 (AU · 백업 카테고리)
 import { mount as noteEdit } from './note-edit.js?v=1';   // 클린룸 노트 글: 보이는 모양 그대로 고치기
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;

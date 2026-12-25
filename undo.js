@@ -16,7 +16,7 @@
        알림에 나오는 이름 = 커밋 메시지 (공개 커밋엔 safeMsg 로 줄어도 알림엔 원래 글)
    - 기록은 기기 메모리에만 (새로고침하면 비움 · 내용이 기기에 남지 않게)
    ========================================================================== */
-import { toast, update } from './glass-toast.js?v=2';
+import { toast, update } from './glass-toast.js?v=3';
 const MAX = 30, JOIN = [/^휴지통$/];   // 휴지통 맡기기는 바로 앞 행동(지우기)과 한 묶음
 const W = (() => { try { if (window.top !== window && window.top.location.origin === location.origin) return window.top; } catch (e) {} return window; })();
 const H = W.__bangUndo || (W.__bangUndo = { u: [], r: [], fns: [], skip: [/^(되돌리기|다시 하기)/, /자동/], busy: 0, refresh: null });

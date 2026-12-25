@@ -46,7 +46,7 @@ const put = (key, o) => d => { const i = d[key].findIndex(x => x.id === o.id); i
 async function del(key, o, name) {
     if (!confirm(`「${name}」 휴지통으로 옮길까요?`)) return;
     let extra = {};
-    try { const T = await import(new URL('trash.js?v=1', import.meta.url).href); extra = T.part([{ kind: key === 'tools' ? '장비' : '웨이퍼', title: name, text: o.memo || '', path: PATH, key, item: o, files: (o.img || []).map(x => x.u) }]); }
+    try { const T = await import(new URL('trash.js?v=2', import.meta.url).href); extra = T.part([{ kind: key === 'tools' ? '장비' : '웨이퍼', title: name, text: o.memo || '', path: PATH, key, item: o, files: (o.img || []).map(x => x.u) }]); }
     catch (e) { alert('휴지통을 못 불러와서 지우지 않았어요. 잠시 뒤 다시 해 주세요.'); return; }
     save('클린룸: 휴지통', d => { d[key] = d[key].filter(x => x.id !== o.id); }, extra);
 }
@@ -102,7 +102,7 @@ function paint(el) { el.querySelectorAll('img[data-u]').forEach(im => { const u 
 async function addPics(id, files) {
     if (!can()) return window.ghdb.askToken && window.ghdb.askToken();
     const w = D.wafers.find(x => x.id === id); if (!w || !files.length) return;
-    const T = await import(new URL('glass-toast.js?v=2', import.meta.url).href).catch(() => null), n = files.length, t = T && T.toast(`#${w.no} 사진 올리는 중… 0/${n}`, { ms: 0, spin: true });
+    const T = await import(new URL('glass-toast.js?v=3', import.meta.url).href).catch(() => null), n = files.length, t = T && T.toast(`#${w.no} 사진 올리는 중… 0/${n}`, { ms: 0, spin: true });
     try {
         const up = {}, add = [], r = repo();
         for (const f of files) {

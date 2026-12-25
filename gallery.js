@@ -12,7 +12,7 @@
                  w, h, sz, name, ai(1=AI 정보 있음), ll([위도,경도] 찍은 곳), pl(직접 쓴 장소), gx(1=원본에 위치 없음), fav, tags, memo, del(휴지통에 넣은 시각), add }
    ========================================================================== */
 const SP = window.BANG_SITE || {};   // white 처럼 다른 사이트가 불러 쓰면 그 사이트 계정 · 사진 저장소 (usagiarchiving/white-img-1 …)
-import { OWNER, REPO_MAX, tok, hex, wait, boxRepo as imgRepo, pickBox, fetchSealed as getSealed, listTree, squash } from './filebox.js?v=1';   // 사진 저장소 다루기 (브금 파일과 같이 쓰는 공통 조각)
+import { REPO_MAX, tok, hex, wait, boxRepo as imgRepo, pickBox, fetchSealed as getSealed, listTree, squash } from './filebox.js?v=1';   // 사진 저장소 다루기 (브금 파일과 같이 쓰는 공통 조각)
 const GIDX = 'data/gallery/index.json';
 const BATCH = 20, PAR = 3, TRASH_DAYS = 30, CACHE = 'bang-gal-1';
 const monthPath = (bid, m) => 'data/gallery/' + bid + '/' + m + '.json';
@@ -354,7 +354,7 @@ const feed = {
         const f = $('#gl-feed', ROOT); if (!f) return;
         const end = Math.min(this.list.length, upto != null ? Math.max(upto + 1, this.at + 120) : this.at + 120);
         if (this.at >= end) return;
-        const kind = KIND(); let html = '';
+        let html = '';
         let grid = f.lastElementChild && f.lastElementChild.classList.contains('gl-grid') ? f.lastElementChild : null;
         const flush = () => { if (!html) return; if (!grid) { grid = document.createElement('div'); grid.className = 'gl-grid'; f.appendChild(grid); } grid.insertAdjacentHTML('beforeend', html); html = ''; };
         for (let i = this.at; i < end; i++) {

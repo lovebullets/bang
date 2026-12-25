@@ -162,7 +162,7 @@ export function link(p) {
     const root = new URL('./', document.baseURI).href.replace('://xn--oi3b.love/', '://뱅.love/');
     return root + (C.pubPath || '') + '#' + C.slugOf(p);
 }
-async function toast(t, o) { try { (await import(window.BANG_ENGINE + 'glass-toast.js?v=2')).toast(t, o); } catch (e) { alert(t); } }
+async function toast(t, o) { try { (await import(window.BANG_ENGINE + 'glass-toast.js?v=3')).toast(t, o); } catch (e) { alert(t); } }
 
 // 공유 버튼
 export async function press(p, btn) {

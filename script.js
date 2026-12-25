@@ -49,7 +49,6 @@
     IC.image = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><circle cx="9" cy="10" r="1.6"/><path d="M4 17l4.5-4 3.5 3 3-2.5 5 4"/></svg>';
     /* 목록 모양 · 글쓰기 형식 = kinds.js 한 곳 (bang · white 같이 · 새 양식은 거기에) */
     var KINDS = window.BANG_KINDS || { list: [], styles: [] };
-    var STYLES = KINDS.styles;
     function isPhoto(b) { return !!(b && /^ph-/.test(b.style || '')); }
     function boardStyle(b) { return (b && b.style) || (b && SITE.listStyle[b.id]) || 'webzine'; }
     var GIDX = null;   // 갤러리 색인 (data/gallery/index.json) · 사이드바 장수
@@ -1062,7 +1061,7 @@
     }
 
     /* ---------------- 사진 갤러리 (gallery.js · 필요할 때만 불러옴) ---------------- */
-    var GAL_V = 17;
+    var GAL_V = 18;
     function gal() { return import(ENG + 'gallery.js?v=' + GAL_V); }
     function loadGidx() {
         gal().then(function (g) { return g.loadIndex(); }).then(function (x) { GIDX = x; renderSide(); markSide(parseHash().route); }).catch(function (e) { console.warn('[gallery]', e); });
@@ -1130,7 +1129,7 @@
     /* ---------------- 길 찾기 ---------------- */
     /* ---------------- 케덕 백업 (white category/caveduck 복사본 · caveduck/) ---------------- */
     var CVK = [['event', 'EVENT', 'star'], ['ooc', 'OOC', 'chat'], ['au', 'AU', 'box']];   // 케덕 백업 큰 칸 셋 (groups.js KINDS 와 같게 · 아이콘)
-    var CAVE_V = 66, caveFrag = null, CIDX = null;
+    var CAVE_V = 67, caveFrag = null, CIDX = null;
     function loadCidx() {
         if (!window.ghdb) return;
         return window.ghdb.repo().readJSON('data/caveduck/index.json', { rooms: {} }).then(function (x) { CIDX = x || { rooms: {} }; renderSide(); markSide(parseHash().route); }).catch(function () {});
@@ -1157,7 +1156,7 @@
     }
     // 공개글 공유 (공통 엔진 share.js · 공개 화면 share-view.js): 글 화면 보기 설정 옆 버튼
     //   bang → 뱅.love/#카테고리/고유번호 · 다른 사이트(white) → 그 사이트 s/#카테고리/고유번호 (BANG_SITE.share.path 로 바꿈)
-    var SHARE_V = 3, SHARE = null;
+    var SHARE_V = 4, SHARE = null;
     function shareMod() {
         return SHARE || (SHARE = import(ENG + 'share.js?v=' + SHARE_V).then(function (S) {
             var BV = window.BANG_V || {};
@@ -1308,7 +1307,7 @@
     function tbClose() { if (TB.sheet) { TB.sheet.remove(); TB.sheet = null; } }
     function tbDraw() {
         if (!TB.sheet) return;
-        import(ENG + 'caveduck/kit.js?v=8').then(function (K) {
+        import(ENG + 'caveduck/kit.js?v=9').then(function (K) {
             if (!TB.sheet) return;
             TB.sheet.querySelector('.emb-shc').innerHTML = K.hlBox({ all: TB.hl, f: TB.f, open: true, rowOpen: TB.row, go: '그 글로', hint: (TB.b ? TB.b.name + ' · ' : '') + '글에서 드래그해서 칠한 부분', empty: '글에서 드래그 → 민트/핑크 형광',
                 sub: function (h) { var p = postBy(String(h.room).slice(2)); return esc((p && p.title) || h.char || '') + (p && p.date ? ' · ' + esc(fmtDate(p.date)) : ''); } });
@@ -1321,7 +1320,7 @@
         document.body.appendChild(sh);
         sh.addEventListener('click', async function (e) {
             if (e.target === sh || e.target.closest('.emb-shx')) return tbClose();
-            var K = await import(ENG + 'caveduck/kit.js?v=8');
+            var K = await import(ENG + 'caveduck/kit.js?v=9');
             var r = K.rowTap(sh, e); if (r) { TB.row = r.on ? r.id : null; return; }
             var b = e.target.closest('[data-act]'); if (!b) return;
             e.preventDefault();

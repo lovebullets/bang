@@ -333,10 +333,10 @@ function bodyHtml() {
 }
 function aiHtml() {
     const a = S.ai; if (!a) return '';
-    if (a.wait) return `<div class="oc-ib">${ic('ai')}<span>AI 가 분류하는 중… (1~3분)</span></div>`;
-    if (a.err) return `<div class="oc-ib err">${ic('ai')}<span>AI 분류 실패 · ${esc(a.err)}</span><button type="button" data-a="ai-x">닫기</button></div>`;
+    if (a.wait) return `<div class="oc-ai">${ic('ai')}<span>AI 가 분류하는 중… (1~3분)</span></div>`;
+    if (a.err) return `<div class="oc-ai err">${ic('ai')}<span>AI 분류 실패 · ${esc(a.err)}</span><button type="button" data-a="ai-x">닫기</button></div>`;
     const n = (a.cats || []).reduce((s, c) => s + (c.ids || []).length, 0);
-    return `<div class="oc-ib">${ic('ai')}<span>AI 제안 · 분류 ${(a.cats || []).length}개 (${n}개 글)${(a.junk || []).length ? ` · 삭제 후보 ${a.junk.length}개` : ''}<small>${(a.cats || []).map(c => S.db.cats.some(x => low(x.name) === low(c.name)) ? esc(c.name) : `<b class="oc-new">새</b>${esc(c.name)}`).join(' · ')}</small></span><button type="button" class="on" data-a="ai-ok">적용</button><button type="button" data-a="ai-x">버리기</button></div>`;
+    return `<div class="oc-ai">${ic('ai')}<span>${a.by === 'claude' ? 'Claude' : 'AI'} 제안 · 분류 ${(a.cats || []).length}개 (${n}개 글)${(a.junk || []).length ? ` · 삭제 후보 ${a.junk.length}개` : ''}<small>${(a.cats || []).map(c => S.db.cats.some(x => low(x.name) === low(c.name)) ? esc(c.name) : `<b class="oc-new">새</b>${esc(c.name)}`).join(' · ')}</small></span><button type="button" class="on" data-a="ai-ok">적용</button><button type="button" data-a="ai-x">버리기</button></div>`;
 }
 function render() {
     const el = S.el; if (!el || !el.isConnected) return;
@@ -664,13 +664,26 @@ async function aiPoll(at, t0) {
     if (Date.now() - t0 > 12 * 60e3) { S.ai = { err: '너무 오래 걸려요 · 나중에 다시' }; render(); return; }
     setTimeout(() => aiPoll(at, t0), 15000);
 }
+// Claude 가 다리(.ooc/README.md)로 넣어 둔 제안: 아직 바꿀 게 남아 있고 이 기기에서 닫은 적 없으면 보여 줌
+async function aiLook() {
+    const el = S.el, r = await repo().readJSON(AIOUT, null).catch(() => null);
+    if (!r || r.by !== 'claude' || r.err || S.ai || S.el !== el || !el.isConnected) return;
+    try { if (localStorage.getItem(LS + 'ooc_ai_x') === r.req) return; } catch (e) {}
+    const it = id => { const x = S.db.items[id]; return x && !x.m ? x : null; };
+    const cats = (r.cats || []).map(c => ({ name: c.name, ids: (c.ids || []).filter(id => it(id) && !catOf(it(id).c)) })).filter(c => c.ids.length);
+    const junk = (r.junk || []).filter(id => it(id) && !it(id).j && !it(id).keep);
+    if (!cats.length && !junk.length) return;
+    S.ai = { req: r.req, by: 'claude', cats, junk }; if (!S.edit) render();
+}
+const aiClose = a => { if (a && a.by === 'claude') try { localStorage.setItem(LS + 'ooc_ai_x', a.req); } catch (e) {} };   // 적용 · 버리기 → 이 기기에선 다시 안 보임
 function aiApply() {
     const a = S.ai; if (!a || a.wait) return;
-    act('AI 분류를 적용했어요', db => {
+    const done = act(a.by === 'claude' ? 'Claude 분류를 적용했어요' : 'AI 분류를 적용했어요', db => {
         (a.cats || []).forEach(c => { const got = (c.ids || []).map(id => db.items[id]).filter(it => it && !it.m && (a.all || !catOf(it.c))); if (!got.length) return; const cc = addCat(db, c.name); got.forEach(it => { it.c = cc.id; }); });
         (a.junk || []).forEach(id => { const it = db.items[id]; if (it && !it.keep && !it.m) it.j = 1; });
     });
-    S.ai = null; render();
+    if (!done && a.by === 'claude') return;   // 토큰 없는 기기: 제안은 그대로 둠
+    aiClose(a); S.ai = null; render();
 }
 
 /* ---------------- 모으기 ---------------- */
@@ -825,7 +838,7 @@ async function onAct(a, b, e) {
     if (a === 'add') return addOne();
     if (a === 'ai') return S.ai && S.ai.wait ? toast('AI 가 분류하는 중이에요') : aiAsk();
     if (a === 'ai-ok') return aiApply();
-    if (a === 'ai-x') { S.ai = null; try { localStorage.removeItem(LS + 'ooc_ai'); } catch (er) {} return render(); }
+    if (a === 'ai-x') { aiClose(S.ai); S.ai = null; try { localStorage.removeItem(LS + 'ooc_ai'); } catch (er) {} return render(); }
     if (a === 'lim') { S.lim += 300; return render(); }
     if (a === 'refs') { S.info.more = v; return redraw(v); }
     if (a === 'cats') return catsSheet();
@@ -921,5 +934,6 @@ export async function mount(el, opt) {
     if (!wired) { wired = true; window.addEventListener('scroll', () => { if (!pressed) unpress(); }, true); window.addEventListener('beforeunload', () => { if (S.dirty) flush(); }); }
     render();
     try { const p = JSON.parse(localStorage.getItem(LS + 'ooc_ai') || 'null'); if (p && p.req) { S.ai = { wait: true, req: p.req, all: p.all }; render(); aiPoll(p.req, Date.parse(p.req) || Date.now()); } } catch (e) {}
+    if (!S.ai) aiLook();
     collect(false);   // 바뀐 달만 훑어서 새 OOC (MAIN 포함)
 }

@@ -7,10 +7,10 @@
      luvlog/k/ = 밖에서 이 기기만 열 수 있게 잠가 올린 것: 처음 열 때 만드는 열쇠 쌍(luvlog/lock.json = 잠그는 열쇠 · data/luvlog/key.json = 여는 열쇠, 잠김) → k/in.json(봉투) 이 있으면 풀어서 목록에 넣음
    - 설정(카테고리 · 목록) · 메모 창 · 스레드 쓰는 칸 = settings.js (아래 A 를 넘김) · 시간 지정 글 = 비공개 쪽에 at 과 같이 두었다가 때가 되면 관리 기기에서 공개(due)
    - 형광펜 = data/luvlog/hl.json (나만 보임) · 굵게 · 밑줄 등 꾸미기 = p/<id>.json mk (모두 보임) · 자리 찾기 marks.js */
-import * as K from '../caveduck/kit.js?v=6';
+import * as K from '../caveduck/kit.js?v=7';
 import * as U from '../undo.js?v=3';
 import { part } from '../trash.js?v=1';
-import { grab, paint, put, wipe, isHl } from './marks.js?v=1';
+import { grab, paint, put, wipe, isHl, names, penSet, penOf, penVars } from './marks.js?v=2';
 import { sane, strip, excerpt, picsIn, secPics, clean, openLk } from './secret.js?v=3';
 
 const ROOT = new URL('../', import.meta.url), url = p => new URL(p, ROOT).href;
@@ -49,13 +49,13 @@ export async function start(V) {
   const { X, D, L, esc, ls, draw } = V, H = document.documentElement, $ = s => document.querySelector(s);
   if (H.classList.contains('lva')) return; H.classList.add('lva');
   const DIR = new URL(L.base, location.href.split('#')[0]).pathname.replace(/^\/(bang\/)?/, ''), PB = DIR + 'blog.json', PS = DIR + 'search.json', PU = DIR + 'use.json';
-  const SD = 'data/luvlog/', SJ = SD + L.key + '.json', SS = SD + L.key + '-s.json', HJ = SD + 'hl.json', KJ = SD + 'key.json', LOCK = 'luvlog/lock.json', INBOX = 'luvlog/k/in.json', INBOX2 = 'luvlog/k/in2.json';
+  const SD = 'data/luvlog/', SJ = SD + L.key + '.json', SS = SD + L.key + '-s.json', HJ = SD + 'hl.json', KJ = SD + 'key.json', LOCK = 'luvlog/lock.json', INBOX = 'luvlog/k/in.json', INBOX2 = 'luvlog/k/in2.json', INBOX3 = 'luvlog/k/in3.json';
   const st = document.createElement('style'); st.textContent = CSS; document.head.append(st);
-  await Promise.all([css('caveduck/base.css?v=1'), css('caveduck/caveduck.css?v=36')]);
+  await Promise.all([css('caveduck/base.css?v=1'), css('caveduck/caveduck.css?v=37')]);
   await js('vault-core.js?v=2'); await js('ghdb.js?v=20');
   if (V.hash() === 'login') { history.replaceState(null, '', location.pathname); if (!window.ghdb.hasToken()) window.ghdb.askToken(); draw(); }
   if (!window.ghdb.hasToken()) { H.classList.remove('lva'); return; }
-  const theme = () => { H.dataset.theme = V.LT() ? 'light' : 'dark'; };
+  const theme = () => { H.dataset.theme = V.LT() ? 'light' : 'dark'; penVars(H, !V.LT()); };
 
   /* ---------- 툴바 ---------- */
   const box = document.createElement('div'); box.className = 'cv'; box.id = 'lva';
@@ -73,7 +73,7 @@ export async function start(V) {
   await js('vault.js?v=6'); await window.vault.ready;
   if (!window.vault.unlocked()) { box.remove(); if (V.tp) V.tp.then(m => m && m.no('잠금이 안 풀려서 못 올렸어요', { b: '새로고침', f: () => location.reload() })); return; }
   const UR = KB('act', 'undo', K.IC_UNDO, '', ' aria-label="되돌리기"') + KB('act', 'redo', K.IC_REDO, '', ' aria-label="다시하기"');
-  box.innerHTML = K.penHtml([], { hint: '글을 드래그하면 글자 서식이 나와요 · 다 하면 ✓', more: '<i></i>' + KB('act', 'copy', K.KSVG.copy, '', ' aria-label="복사"') + KB('act', 'del', K.KSVG.trash, 'del', ' aria-label="칠한 것 지우기"') })
+  box.innerHTML = K.penHtml([], { names, hint: '글을 드래그하면 글자 서식이 나와요 · 다 하면 ✓', more: '<i></i>' + KB('act', 'copy', K.KSVG.copy, '', ' aria-label="복사"') + KB('act', 'del', K.KSVG.trash, 'del', ' aria-label="칠한 것 지우기"') })
     + `<div class="cv-sb" id="lva-mv" hidden><div class="cv-sbr"><span></span><i></i>${KB('t', 'off', '그만')}${KB('t', 'go', '옮기기', 'mi')}</div></div><div class="cv-sb" id="lva-ed" hidden><div class="cv-sbr">${UR}<i></i><span></span><i></i>${KB('e', 'all', '전체')}${KB('e', 'mv', '옮기기', 'mi')}${KB('e', 'del', K.KSVG.trash, 'del', ' aria-label="삭제"')}</div></div>`;
   const id = k => box.querySelector('#' + k), FAB = id('cv-fab'), FABX = id('cv-fabx'), MENU = id('cv-menu'), POP = id('cv-pop'), SB = id('cv-sb'), BAR = id('lva-ed'), MVB = id('lva-mv'); FAB.hidden = false;
   const bars = [POP, SB, BAR, MVB], fit = () => { const b = bars.find(x => !x.hidden); box.style.setProperty('--cv-sbh', (b ? b.offsetHeight : 0) + 'px'); box.classList.toggle('lva-bar', !!b); };
@@ -107,12 +107,13 @@ export async function start(V) {
 
   /* ---------- 비공개: 풀기 ---------- */
   const b64 = b => { let s = ''; b = new Uint8Array(b); for (let i = 0; i < b.length; i += 32768) s += String.fromCharCode(...b.subarray(i, i + 32768)); return btoa(s); }, un64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+  const KP = repo.readJSON(KJ, null).then(k => { if (k && !KEYS) KEYS = k; }); KP.catch(() => { });   // 여는 열쇠 (봉투 사진은 이게 와야 열림)
   const AES = {}, aes = kid => AES[kid] || (AES[kid] = crypto.subtle.importKey('raw', un64((KEYS.cks || {})[kid] || ''), 'AES-GCM', false, ['decrypt']));
   const openGcm = async (key, b) => new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b.subarray(0, 12) }, key, b.subarray(12)));
   async function secret(path) {
     if (path.startsWith('data/')) { const b = await repo.fetchRaw(path); if (!b) throw Error('없는 파일이에요'); return window.vault.open(b); }
     let b; const r = await fetch('/' + path).catch(() => null); b = r && r.ok ? new Uint8Array(await r.arrayBuffer()) : await repo.fetchRaw(path); if (!b) throw Error('없는 파일이에요');
-    return openGcm(await aes(path.split('/').pop().split('-')[0]), b);
+    await KP; return openGcm(await aes(path.split('/').pop().split('-')[0]), b);
   }
   const BLOB = {}, REV = {}, WAIT = {}; let busy = 0; const Q = [];
   const setBlob = (h, small, u) => { (BLOB[h] = BLOB[h] || [])[small ? 1 : 0] = u; REV[u] = h; };
@@ -201,7 +202,7 @@ export async function start(V) {
   // 형광펜 모음
   let sheet = null, hf = '', hrow = null;
   const allHl = () => Object.entries(HL[L.key] || {}).flatMap(([id, l]) => D.posts.some(p => p.id === id) ? l.filter(m => isHl(m.k)).map(m => ({ id: m.id, c: m.k.slice(2), text: m.t, vis: m.t, at: m.at, p: id })) : []);
-  const drawSheet = () => { sheet.querySelector('.emb-shc').innerHTML = K.hlBox({ all: allHl(), f: hf, open: true, rowOpen: hrow, go: '그 글로', empty: '글에서 드래그 → 민트/핑크', sub: h => { const p = D.posts.find(x => x.id === h.p); return esc(p.t) + ' · ' + esc(p.d); } }); };
+  const drawSheet = () => { sheet.querySelector('.emb-shc').innerHTML = K.hlBox({ names, all: allHl(), f: hf, open: true, rowOpen: hrow, go: '그 글로', empty: '글에서 드래그 → ' + (names || ['민트', '핑크']).join('/'), sub: h => { const p = D.posts.find(x => x.id === h.p); return esc(p.t) + ' · ' + esc(p.d); } }); };
   function hlSheet() {
     if (sheet) { sheet.remove(); sheet = null; return; }
     sheet = document.createElement('div'); sheet.className = 'emb-sheet'; sheet.innerHTML = `<div class="emb-sh" role="dialog" aria-label="형광펜 모음"><header><b>형광펜 모음</b><button type="button" class="emb-shx" aria-label="닫기">${S(I.x)}</button></header><div class="cv emb-shc"></div></div>`; document.body.append(sheet); drawSheet();
@@ -382,7 +383,7 @@ export async function start(V) {
   async function dups() { const m = await import('./dups.js?v=1'); while (!ready) await new Promise(r => setTimeout(r, 200)); await m.open({ D, DIR, repo, gk, pic, strip, remove, sea: X.sea }); }
 
   /* 티팟 백업 = tp.js (받기 #tp · 인물 · 이미지 키워드 설정) · pics: 올린 사진을 잠가서 넣고 SEC.keep 에 적음 (글을 지워도 안 지움) */
-  const TP = { A, K, repo, load, show, line: line1, get cfg() { return CFG; }, mod: () => import('./tp.js?v=7'), has: i => SEC.posts.some(p => p.id === i), at: () => { const h = V.hash(); return { h, p: D.posts.find(x => x.id === h), sub: h.startsWith('c=') ? V.part(h.slice(2))[1] : '' }; }, goto: g => { const c = D.cats.find(x => x.k === 'bk'); if (c) history.replaceState(null, '', '#c=' + encodeURIComponent(c.n) + (g ? '/' + g : '')); V.redo(); }, fresh: l => l.forEach(i => { delete FRESH[i]; touch(i); }), pics: async (label, hs, json) => { const files = {}, im = {}; await sendPics(hs, true, files, im); if (hs.length) json[SJ] = { fallback: { posts: [], gal: [], im: {} }, mutate: d => { d.im = Object.assign(d.im || {}, im); d.keep = [...new Set([...(d.keep || []), ...hs])]; return d; } }; await commit(label, files, json); hs.forEach(h => delete NEW[h]); await load(); } };
+  const TP = { A, K, repo, load, show, line: line1, get cfg() { return CFG; }, mod: () => import('./tp.js?v=8'), has: i => SEC.posts.some(p => p.id === i), at: () => { const h = V.hash(); return { h, p: D.posts.find(x => x.id === h), sub: h.startsWith('c=') ? V.part(h.slice(2))[1] : '' }; }, goto: g => { const c = D.cats.find(x => x.k === 'bk'); if (c) history.replaceState(null, '', '#c=' + encodeURIComponent(c.n) + (g ? '/' + g : '')); V.redo(); }, fresh: l => l.forEach(i => { delete FRESH[i]; touch(i); }), penOf, url: h => X.url(h), pics: async (label, hs, json, pen) => { const files = {}, im = {}; await sendPics(hs, true, files, im); if (hs.length || pen) json[SJ] = { fallback: { posts: [], gal: [], im: {} }, mutate: d => { if (pen) d.pen = pen; if (!hs.length) return d; d.im = Object.assign(d.im || {}, im); d.keep = [...new Set([...(d.keep || []), ...hs])]; return d; } }; await commit(label, files, json); hs.forEach(h => delete NEW[h]); await load(); } };
   const tp = async f => { const m = await TP.mod(); while (!ready) await new Promise(r => setTimeout(r, 200)); return m[f](TP); };
 
   /* 턴 골라 옮기기 (티팟 백업 글): 시작 턴 → 끝 턴 · 고르는 규칙과 갈 곳 창 = caveduck/move.js (드림홈 '카테고리 바꾸기'와 같이) */
@@ -422,8 +423,8 @@ export async function start(V) {
     load().then(show, say);
   });
   async function load() {
-    const jv = L.key === 'javier', [b, s, h, t, tl] = await Promise.all([repo.readJSON(PB, null), repo.readJSON(SJ, null), repo.readJSON(HJ, {}), jv ? repo.readJSON(SD + 'tp.json', null) : null, jv ? TL || import('./tp-list.js?v=1').catch(e => { console.warn('[luvlog] 목록', e); return null; }) : null]); if (jv) { TL = tl; if (!tl) delete X.bk; CFG = Object.assign({ v: 2, groups: [], rooms: {}, days: {} }, t || {}); }
-    if (b) PUB = { posts: b.posts, gal: b.gal, cats: b.cats, modes: b.modes }; SEC = Object.assign({ posts: [], gal: [], im: {} }, s || {}); HL = h || {};
+    const jv = L.key === 'javier', [b, s, h, t, tl] = await Promise.all([repo.readJSON(PB, null), repo.readJSON(SJ, null), repo.readJSON(HJ, {}), jv ? repo.readJSON(SD + 'tp.json', null) : null, jv ? TL || import('./tp-list.js?v=1').catch(e => { console.warn('[luvlog] 목록', e); return null; }) : null]); if (jv) { TL = tl; if (!tl) delete X.bk; CFG = Object.assign({ v: 2, covers: {}, groups: [], rooms: {}, days: {} }, t || {}); }
+    if (b) PUB = { posts: b.posts, gal: b.gal, cats: b.cats, modes: b.modes }; SEC = Object.assign({ posts: [], gal: [], im: {} }, s || {}); HL = h || {}; if (SEC.pen) { penSet(SEC.pen); theme(); }
   }
   /* 되살린 것 자리 잡기: 휴지통에서 돌아온 줄(b 본문 · nx 원래 자리) → p/ · 찾기 · 원래 순서로 */
   async function tidy() {
@@ -435,9 +436,9 @@ export async function start(V) {
   }
   /* 열쇠 쌍 (처음 한 번) · 봉투가 와 있으면 풀어서 비공개 목록에 */
   async function keys() {
-    KEYS = await repo.readJSON(KJ, null);
+    await KP;
     if (!KEYS || !KEYS.priv) { const kp = await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveBits']), j = k => crypto.subtle.exportKey('jwk', k), priv = await j(kp.privateKey), pub = await j(kp.publicKey); KEYS = { priv, cks: {} }; await commit('luvlog: 열쇠', null, { [KJ]: { fallback: null, mutate: c => c && c.priv ? (KEYS = c) : KEYS } }, { [LOCK]: JSON.stringify({ kty: pub.kty, crv: pub.crv, x: pub.x, y: pub.y }) }); }
-    let got = false; for (const f of [INBOX, INBOX2]) { const o = await unseal(f); if (!o) continue; await take(f, o); got = true; } if (got) SEC = Object.assign(SEC, await repo.readJSON(SJ, SEC));
+    let got = false; for (const f of [INBOX, INBOX2, INBOX3]) { const o = await unseal(f); if (!o) continue; await take(f, o); got = true; } if (got) await load(); return got;
   }
   async function unseal(file) {
     const box = await repo.readJSON(file, null).catch(() => null); if (!box) return null;
@@ -460,10 +461,11 @@ export async function start(V) {
       json[path] = { fallback: none, mutate: d => { d.posts = d.posts.filter(p => !out.has(p.id)); d.posts.forEach(p => { if (nb[p.id]) p.f = nb[p.id]; }); return d; } };
       json[SD + k + '-s.json'] = { fallback: {}, mutate: m => { out.forEach(i => delete m[i]); return m; } };
     }
+    if (o.covers) { const hs = Object.values(o.covers).map(x => x.h); json[SJ] = { fallback: none, mutate: c => { c.im = Object.assign(c.im || {}, o.im); c.keep = [...new Set([...(c.keep || []), ...hs])]; return c; } }; json[SD + 'tp.json'] = { fallback: {}, mutate: c => { c = c || {}; c.covers = Object.assign({}, o.covers, c.covers); return c; } }; }   // ♥ 표지 (in3.json)
     if (tr.length) Object.assign(json, part(tr)); await commit('luvlog: 열쇠', { [file]: null }, json);
   }
   X.sec = true; X.drawn(); await Promise.all([load(), sets().then(m => { TH = m.thread(A); }).catch(e => console.warn('[luvlog] 설정', e))]); ready = true; merge(); V.skin(); V.redo(); if (!V.tp && CFG && CFG.v < 2 && Object.keys(CFG.days).length) K.later(() => line1(async () => { const m = await TP.mod(); if (await m.tidy(TP)) { await load(); show(); } }));   // 예전 백업 글 → 채팅 속 날짜로 (처음 한 번)
   if (V.tp) tp('receive').catch(async e => { const m = await V.tp; if (m) m.no((e && e.message) || String(e)); });
-  await keys().then(() => { if (SEC.posts.length || SEC.gal.length) show(); }).catch(e => console.warn('[luvlog] 열쇠', e)); await tidy().then(() => {}, e => console.warn('[luvlog] 정리', e));
+  await keys().then(got => { if (got || SEC.posts.length || SEC.gal.length) show(); }).catch(e => console.warn('[luvlog] 열쇠', e)); await tidy().then(() => {}, e => console.warn('[luvlog] 정리', e));
   if (SEC.posts.some(p => p.at && new Date(p.at) <= Date.now())) K.later(due); else due();
 }

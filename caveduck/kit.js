@@ -27,22 +27,22 @@ export const penHtml = (m, o) => { const h = barsHtml(o); return `<button class=
     <button class="cv-fab" id="cv-fab" type="button" aria-label="고치기" hidden><svg class="pen" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg><svg class="ok" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button>
     <div class="cv-sb cv-pop" id="cv-pop" hidden>${h.pop}</div><div class="cv-menu" id="cv-menu" hidden>${menuHtml(m)}</div><div class="cv-sb" id="cv-sb" hidden>${h.sb}</div>`; };
 export function barsHtml(o) {
-    o = o || {};
+    o = o || {}; const N = o.names || ['민트', '핑크'], MP = o.names || ['M', 'P'];   // names = 두 색 이름 (러브로그 하비에르: 하비 · 이네스)
     // a: 'act' (드래그 바 · 바로 저장) / 's' (꾸미기 · ✓ 로 저장) · pre: 키 앞에 붙는 글자 (l = 이 줄 · t = 이 턴 대사 전부)
     const undo = a => B(a, a === 's' ? 'undo' : 'pundo', IC_UNDO, '', ' aria-label="되돌리기"') + B(a, a === 's' ? 'redo' : 'predo', IC_REDO, '', ' aria-label="다시하기"');
     const fmt = (pre, hl) => B('s', pre + 'b', '<b>B</b>') + B('s', pre + 'i', '<em>I</em>') + B('s', pre + 'u', '<u>U</u>') + B('s', pre + 's', '<s>S</s>') + '<i></i>' +
-        B('s', pre + 'm', 'M', 'mi', ' data-col="m"') + B('s', pre + 'p', 'P', 'pk', ' data-col="p"') + '<i></i>' +
-        B('s', hl + 'm', '민트 형광', 'mi', ' data-col="hm"') + B('s', hl + 'p', '핑크 형광', 'pk', ' data-col="hp"');
+        B('s', pre + 'm', MP[0], 'mi', ' data-col="m"') + B('s', pre + 'p', MP[1], 'pk', ' data-col="p"') + '<i></i>' +
+        B('s', hl + 'm', N[0] + ' 형광', 'mi', ' data-col="hm"') + B('s', hl + 'p', N[1] + ' 형광', 'pk', ' data-col="hp"');
     const pop = (o.mem ? `<div class="cv-sbr" data-ctx="mem">${B('act', 'selmem', '고른 글 시온 기억에 넣기')}</div>` : '') +
         `<div class="cv-sbr" data-ctx="turn">${undo('act')}<i></i>` +
         (o.clip ? B('act', 'clip', '기억 상자', '', ' data-v="mem"') + B('act', 'clip', '대사 예시', '', ' data-v="ex"') + '<i></i>' : '') +
-        B('act', 'pm', 'M', 'mi', ' data-col="m"') + B('act', 'pp', 'P', 'pk', ' data-col="p"') + '<i></i>' +
-        B('act', 'hlm', '민트 형광', 'mi', ' data-col="hm"') + B('act', 'hlp', '핑크 형광', 'pk', ' data-col="hp"') + (!o.turn ? (o.more || '') : '<i></i>' +
+        B('act', 'pm', MP[0], 'mi', ' data-col="m"') + B('act', 'pp', MP[1], 'pk', ' data-col="p"') + '<i></i>' +
+        B('act', 'hlm', N[0] + ' 형광', 'mi', ' data-col="hm"') + B('act', 'hlp', N[1] + ' 형광', 'pk', ' data-col="hp"') + (!o.turn ? (o.more || '') : '<i></i>' +
         B('act', 'tplain', IC_Q, 'plc plq', ' aria-label="따옴표 없어도 대사"') + B('act', 'tplainx', IC_Q + IC_UNDO, 'plc plq', ' aria-label="대사 따옴표 빼기"') + B('act', 'theart', '♥', 'hh', ' aria-label="이 턴 하트"')) + '</div>';
     const sb = `<div class="cv-sbr" data-for="none">${undo('s')}<span>${o.hint || '글을 드래그하거나 줄을 눌러요 · M P · 형광은 꾹 누르면 색 바꾸기'}</span></div>
         <div class="cv-sbr" data-for="sel">${undo('s')}<i></i>
             ${B('s', 'b', '<b>B</b>')}${B('s', 'i', '<em>I</em>')}${B('s', 'u', '<u>U</u>')}${B('s', 's', '<s>S</s>')}<i></i>
-            ${B('s', 'm', 'M', 'mi', ' data-col="m"')}${B('s', 'p', 'P', 'pk', ' data-col="p"')}${B('s', 'hl', '형광', 'hlb', ' data-col="hl"')}${B('s', 'hlm', '민트 형광', 'mi', ' data-col="hm"')}${B('s', 'hlp', '핑크 형광', 'pk', ' data-col="hp"')}<b class="cv-br"></b>
+            ${B('s', 'm', MP[0], 'mi', ' data-col="m"')}${B('s', 'p', MP[1], 'pk', ' data-col="p"')}${B('s', 'hl', '형광', 'hlb', ' data-col="hl"')}${B('s', 'hlm', N[0] + ' 형광', 'mi', ' data-col="hm"')}${B('s', 'hlp', N[1] + ' 형광', 'pk', ' data-col="hp"')}<b class="cv-br"></b>
             <span class="cv-sbt">색</span><label class="cv-col"><span class="a">A</span><input type="color" data-s="fg" value="#d04978"></label>
             <label class="cv-col"><span class="bgc"></span><input type="color" data-s="bg" value="#fff3a8"></label><i></i>${B('s', 'clear', '지우개')}
             ${o.clip ? `<b class="cv-br"></b><span class="cv-sbt">넣기</span>${B('s', 'clipmem', '기억 상자')}${B('s', 'clipex', '대사 예시')}` : ''}
@@ -139,13 +139,13 @@ window.addEventListener('beforeunload', e => { if (SV.n || SV.bad.length) { e.pr
 // 형광펜 모음 상자: 전체 · 민트 · 핑크 + 줄 (누르면 [가기] [색 바꾸기] [삭제]) — 줄 메뉴 data-act: hl-go · hl-swap · hl-del · 거르기 hlf
 // o = { all:[{id,c:'m'|'p',vis|text,…}], f:'' | 'm' | 'p', open, rowOpen, sub(h) → 줄 아래 작은 글, hint, empty, go:'턴으로' }
 export function hlBox(o) {
-    const all = (o.all || []).slice().sort((a, b) => (b.at || '') < (a.at || '') ? -1 : 1);
+    const N = o.names || ['민트', '핑크'], all = (o.all || []).slice().sort((a, b) => (b.at || '') < (a.at || '') ? -1 : 1);
     const f = o.f || '', hs = f ? all.filter(h => h.c === f) : all, n = c => all.filter(h => h.c === c).length;
     const cut = (s, k) => { s = String(s || '').replace(/\s+/g, ' ').trim(); return s.length > k ? s.slice(0, k) + '…' : s; };
     return `<details class="cv-box cv-hls"${o.open ? ' open' : ''}><summary>형광펜 <span class="cv-hint">· ${esc(o.hint || '턴 글을 드래그해서 칠한 좋았던 부분')}</span></summary>
-        <div class="cv-pills"><button class="${!f ? 'on' : ''}" data-act="hlf" data-v="">전체 ${all.length}</button><button class="${f === 'm' ? 'on' : ''} mi" data-act="hlf" data-v="m">민트 ${n('m')}</button><button class="${f === 'p' ? 'on' : ''} pk" data-act="hlf" data-v="p">핑크 ${n('p')}</button></div>
+        <div class="cv-pills"><button class="${!f ? 'on' : ''}" data-act="hlf" data-v="">전체 ${all.length}</button><button class="${f === 'm' ? 'on' : ''} mi" data-act="hlf" data-v="m">${esc(N[0])} ${n('m')}</button><button class="${f === 'p' ? 'on' : ''} pk" data-act="hlf" data-v="p">${esc(N[1])} ${n('p')}</button></div>
         ${hs.length ? hs.map(h => rowHtml('hl:' + h.id, `<p><span class="cv-hlx ${h.c === 'p' ? 'hp' : 'hm'}">${esc(cut(h.vis || h.text, 140))}</span>${o.sub ? `<br><small>${o.sub(h)}</small>` : ''}</p>`,
-            ICB('hl-go', h.id, KSVG.go, o.go || '턴으로') + ICB('hl-swap', h.id, KSVG.swap, h.c === 'p' ? '민트로' : '핑크로') + ICB('hl-del', h.id, KSVG.trash, '삭제', 'del'), '', o.rowOpen === 'hl:' + h.id)).join('') : `<p class="cv-hint">${esc(o.empty || '방에 들어가서 글을 꾹 눌러 드래그 → 민트/핑크 형광')}</p>`}
+            ICB('hl-go', h.id, KSVG.go, o.go || '턴으로') + ICB('hl-swap', h.id, KSVG.swap, (h.c === 'p' ? N[0] : N[1]) + (o.names ? ' 색으로' : '로')) + ICB('hl-del', h.id, KSVG.trash, '삭제', 'del'), '', o.rowOpen === 'hl:' + h.id)).join('') : `<p class="cv-hint">${esc(o.empty || '방에 들어가서 글을 꾹 눌러 드래그 → ' + N.join('/') + ' 형광')}</p>`}
     </details>`;
 }
 

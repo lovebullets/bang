@@ -1,6 +1,13 @@
 /* 러브로그 글에 칠한 곳 (형광 · 글자색 · 굵게 · 기울임 · 밑줄 · 취소선) — view.js(보기) · admin.js(칠하기) 가 같이 씀
    본문은 안 고치고 자리만 기억: { id, k, t 글, a 앞 24자, z 뒤 24자, n 자리 } → 그릴 때 그 글을 찾아 감쌈 (본문이 조금 바뀌어도 찾음)
    k: hlm · hlp = 민트 · 핑크 형광(나만 보임) · hl = 형광 · m · p = 민트 · 핑크 글자 · b i u s · fg:#색 · bg:#색 — 케덕 꾸미기 바(kit.js barsHtml)의 버튼 값 그대로 */
+/* 형광 · 글자 두 색: window.LUV.pen { m, p } 가 있으면 그 색 (하비에르 = 에디터의 하비 주황 · 이네스 하늘) · 없으면 민트 · 핑크 · 저장 값(hlm · hlp · m · p)은 어디나 같음
+   { n 이름, al 인물 이름, c 기본 색, bg 옅은 배경, fg 진한 글자 } · penSet = 티팟 백업 설정에서 바꾼 인물 색 따라가기 · penVars = 단추 · 모음 상자 색(caveduck.css --pen-*) */
+const DEF = (window.LUV && window.LUV.pen) || null, PEN = DEF && JSON.parse(JSON.stringify(DEF));
+export const names = PEN ? [PEN.m.n, PEN.p.n] : null;
+export function penSet(o) { if (PEN) ['m', 'p'].forEach(k => { const c = o && o[k]; Object.assign(PEN[k], !/^#[0-9a-f]{6}$/i.test(c || '') || c.toLowerCase() === DEF[k].c ? DEF[k] : { c, bg: `color-mix(in srgb,${c} 18%,#fff)`, fg: `color-mix(in srgb,${c} 70%,#000)` }); }); }
+export function penOf(people) { if (!PEN) return null; const o = {}; ['m', 'p'].forEach(k => { const x = (people || []).find(p => [p.n, ...(p.al || [])].some(a => String(a).toLowerCase() === PEN[k].al)); if (x && x.c) o[k] = x.c; }); return o; }
+export function penVars(e, dark) { if (PEN) ['m', 'p'].forEach(k => { const v = PEN[k]; e.style.setProperty(`--pen-${k}-bg`, v.bg); e.style.setProperty(`--pen-${k}-fg`, v.fg); e.style.setProperty(`--cv-h${k}`, dark ? v.c : v.bg); }); }
 const CTX = 24;
 const nodes = root => {
     const a = [], w = root.ownerDocument.createTreeWalker(root, 4, { acceptNode: n => /^(STYLE|SCRIPT|TITLE)$/.test(n.parentNode.nodeName) || !n.data ? 2 : 1 });
@@ -32,7 +39,7 @@ function seek(T, m) {
     }
     return best;
 }
-const CSS = (k, dark) => k.startsWith('fg:') ? 'color:' + k.slice(3) : k.startsWith('bg:') ? 'background:' + k.slice(3) + ';border-radius:3px' : ({
+const CSS = (k, dark) => PEN && /^(hl)?[mp]$/.test(k) ? (v => k[0] === 'h' ? dark ? `background:color-mix(in srgb,${v.c} 38%,transparent);border-radius:3px` : `background:${v.bg};box-shadow:0 0 0 1px ${v.bg};border-radius:3px` : `font-weight:700;color:${dark ? v.c : v.fg}`)(PEN[k.slice(-1)]) : k.startsWith('fg:') ? 'color:' + k.slice(3) : k.startsWith('bg:') ? 'background:' + k.slice(3) + ';border-radius:3px' : ({
     hlm: dark ? 'background:rgba(14,134,94,.4);border-radius:3px' : 'background:#E1F9F1;box-shadow:0 0 0 1px #E1F9F1;border-radius:3px',
     hlp: dark ? 'background:rgba(208,73,120,.4);border-radius:3px' : 'background:#FDEDF4;box-shadow:0 0 0 1px #FDEDF4;border-radius:3px',
     hl: dark ? 'background:rgba(196,240,233,.3);border-radius:3px' : 'background:#C4F0E9;border-radius:3px',

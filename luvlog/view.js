@@ -187,7 +187,7 @@
     $('#dock').innerHTML = `<a href="#"><b>⌂</b>홈</a><a href="${home}"><b>☰</b>목록</a><a data-k="aa"><b>Aa</b>읽기</a><a data-k="up"><b>↑</b>맨 위</a>${O ? `<a href="#${O.id}"><b>→</b>다음 글</a>` : ''}`; $('#dock').classList.add('on');
     let b, mk; try { const o = p.b != null ? p : await (X.body ? X.body(p) : js(`p/${p.id}.json`)); b = o.b; mk = o.mk; } catch (e) { b = '<p>글을 불러오지 못했어요.</p>'; } if (location.hash !== key) return;
     if (X.locked && X.locked(p, $('#pv-body'))) return dock(null);
-    const done = (root, doc) => { if (X.posted) X.posted(p, root, doc, mk); else if (mk) import(new URL('marks.js?v=1', ME)).then(m => m.paint(root, mk, !LT())); };
+    const done = (root, doc) => { if (X.posted) X.posted(p, root, doc, mk); else if (mk) import(new URL('marks.js?v=2', ME)).then(m => m.paint(root, mk, !LT())); };
     b = b.replace(/IMG\/(\w+)\.webp/g, (m, h) => img(h)); const box0 = $('#pv-body');
     const size = d => { const n = Math.max(-2, Math.min(6, d)); ls.set('lv_fz', n); H.style.setProperty('--fz', n + 'px'); const w = $('#pv-body iframe')?.contentDocument; if (w) { w.body.style.zoom = 1 + n * .06; fit(); } };
     let fit = () => { };
@@ -259,7 +259,7 @@
   }
   skin(); addEventListener('hashchange', () => draw()); PH.addEventListener('change', () => { extra(); draw(true); }); draw();
   /* 관리: 이 기기에 bang 토큰이 있을 때만 (#login = 토큰 넣기) */
-  const boss = () => import(new URL('admin.js?v=14', ME)).then(m => m.start({ X, tp: TP, D, L, at, js, esc, ls, draw, has, up, mine, cat, part, hash, skin, IC, LT, ava, hOf, get M() { return M; }, get last() { return lastList; }, redo: () => { sea = null; draw(true); } })).catch(e => { console.error('[luvlog]', e); if (TP) TP.then(m => m && m.no('러브로그를 못 열었어요 · ' + (e && e.message || e), { b: '새로고침', f: () => location.reload() })); });
+  const boss = () => import(new URL('admin.js?v=15', ME)).then(m => m.start({ X, tp: TP, D, L, at, js, esc, ls, draw, has, up, mine, cat, part, hash, skin, IC, LT, ava, hOf, get M() { return M; }, get last() { return lastList; }, redo: () => { sea = null; draw(true); } })).catch(e => { console.error('[luvlog]', e); if (TP) TP.then(m => m && m.no('러브로그를 못 열었어요 · ' + (e && e.message || e), { b: '새로고침', f: () => location.reload() })); });
   { const s = document.createElement('script'); s.src = new URL('../scroll-hide.js?v=2', ME); document.head.append(s); }   // 아래 줄(#dock)도 스크롤 내리면 숨김
   if (ls.get('bang_gh_token') || hash() === 'login') boss(); else { if (TP) TP.then(m => m && m.no('이 기기는 러브로그 로그인이 안 돼 있어요', { b: '로그인', f: () => { location.hash = 'login'; } })); addEventListener('hashchange', function f() { if (hash() === 'login') { removeEventListener('hashchange', f); boss(); } }); }
 })();

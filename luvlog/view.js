@@ -21,9 +21,10 @@
 <button id="mdr" aria-label="메뉴">${'<svg viewBox="0 0 24 24"><path d="M5 7h14M5 12h14M5 17h14"/></svg>'}</button><div id="back"></div><aside id="drawer"></aside><div id="dock"></div><button id="sw" aria-label="테마 전환"></button><div id="fade"></div><div id="stk"></div>`;
   const FONTS = ['https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@300;400;500;600&family=Noto+Sans+KR:wght@300;400;500;600;700&family=Noto+Serif+KR:wght@300;400;600;700&display=swap', 'https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css'].map(u => `<link rel="stylesheet" href="${u.replace(/&/g, '&amp;')}">`).join('');   // 글 틀(iframe) 안에도 view.css 와 같은 글꼴
   const LT = () => !!M.light, LS = () => !M.light && M.catShape === 'list', LM = () => LT() && (M.side || []).some(w => w.t === 'menu');   // 밝은 테마 · 옆 메뉴형 · 밝은 옆 메뉴형
+  const has = (c, p) => p.c === c.n || (c.of || []).includes(p.c), up = n => (D.cats.find(c => (c.of || []).includes(n)) || { n }).n;   // of = 그 안에 통째로 넣은 원래 카테고리 (sub:1 = 메뉴엔 안 나옴 · 글 줄엔 원래 이름)
   const mine = (x, m) => (x.m || '') === ((m || M).set || '');
-  const catsIn = m => D.cats.filter(c => mine(c, m) && !c.x && !(m.catHide || []).includes(c.n)), cats = () => catsIn(M), cat = n => D.cats.find(c => c.n === n);
-  const count = c => c.k === 'gal' ? D.gal.filter(g => g.c === c.n).length : D.posts.filter(p => p.c === c.n).length;
+  const catsIn = m => D.cats.filter(c => mine(c, m) && !c.x && !c.sub && !(m.catHide || []).includes(c.n)), cats = () => catsIn(M), cat = n => D.cats.find(c => c.n === n);
+  const count = c => c.k === 'gal' ? D.gal.filter(g => g.c === c.n).length : D.posts.filter(p => has(c, p)).length;
   const menu = () => `${LM() ? '' : '<p class="label">MENU</p>'}<a data-c="" href="#">${svg('home')}<span class="t">${esc(M.homeName || 'HOME')}</span></a>` + cats().map(c => `<a data-c="${esc(c.n)}" href="#c=${encodeURIComponent(c.n)}">${svg(c.k === 'gal' ? 'gal' : 'list')}<span class="t">${esc(c.n)}</span><span class="n">${count(c)}</span></a>`).join('') + (LM() && D.all ? `<a data-c="*" href="#c=*">${svg('all')}<span class="t">${esc(D.all)}</span><span class="n">${D.posts.filter(p => mine(p)).length}</span></a>` : '');
 
   function skin() {
@@ -129,7 +130,7 @@
     pg = P || 0; const pager = k => k > 1 ? `<nav class="pg">${Array.from({ length: k }, (_, i) => `<button class="${i === pg ? 'on' : ''}">${i + 1}</button>`).join('')}</nav>` : '', turn = () => document.querySelectorAll('.pg button').forEach((e, i) => e.onclick = () => board(n, i));
     const c = n === '*' ? { n: D.all, k: 'list' } : cat(n), end = () => { live(); if (P != null) scrollTo(0, $('#main').offsetTop - 20); }; lastList = '#c=' + encodeURIComponent(n);
     if (c.k === 'gal') { const g = D.gal.filter(x => c.x ? mine(x) : x.c === n), gp = +M.galRows ? M.galRows * (M.galCols || 3) : 1e9, gn = Math.ceil(g.length / gp); $('#view').innerHTML = shell(c.n, `<div class="gal">${g.slice(pg * gp, pg * gp + gp).map((x, i) => shot(x, pg * gp + i)).join('')}</div>${pager(gn)}`); turn(); shots(g); end(); return; }
-    const all = n === '*' ? D.posts.filter(p => mine(p)) : D.posts.filter(p => p.c === n);
+    const all = n === '*' ? D.posts.filter(p => mine(p)) : D.posts.filter(p => has(c, p));
     if (c.k === 'prof' && all.length === 1) { lastList = '#'; return post(all[0]); }
     const tg = [...new Set(all.flatMap(p => p.g || []))]; if (LT()) tg.sort(byTag); else tg.sort((a, b) => a.localeCompare(b, 'ko')); if (!tg.includes(tag)) tag = '';
     const fa = tag ? all.filter(p => (p.g || []).includes(tag)) : all, per = D.per || 1e9, np = Math.ceil(fa.length / per), a = fa.slice(pg * per, pg * per + per);
@@ -155,8 +156,8 @@
   /* 글 */
   async function post(p) {
     const key = location.hash, wd = p.h && !LT(), sl = LT() ? sideOf('l') : '', sr = LT() ? sideOf('r') : '', sd = sl || sr, sib = D.posts.filter(x => x.c === p.c), i = sib.indexOf(p), N = sib[i - 1], O = sib[i + 1];
-    $('#view').innerHTML = `${sd ? `<div id="board" class="${sl && 'bl'} ${sr && 'br'}">${sl && `<div class="side-w">${sl}</div>`}<div id="main">` : `<div id="board" class="${wd ? 'full' : ''}" style="display:block;${wd ? 'max-width:none' : 'max-width:1000px'}">`}<a class="bk" href="${lastList || '#c=' + encodeURIComponent(p.c)}">‹ BACK</a><article class="${wd ? 'wide' : 'post'}">${wd ? '' : `<button class="aa" title="글자 크기">Aa</button><p id="pv-meta">${esc(p.c)} · ${esc(p.d)}</p>`}<h1 id="pv-title">${esc(p.t)}${lock(p)}</h1>${p.s && !wd ? `<p id="pv-subt">${esc(p.s)}</p>` : ''}<div id="pv-body"></div></article><div class="nav">${N ? `<a href="#${N.id}">‹ ${esc(N.t)}</a>` : '<i></i>'}${O ? `<a href="#${O.id}">${esc(O.t)} ›</a>` : ''}</div>${sd ? `</div>${sr && `<div class="side-w">${sr}</div>`}` : ''}</div>`; live();
-    $('#dock').innerHTML = `<a href="#"><b>⌂</b>홈</a><a href="${lastList || '#c=' + encodeURIComponent(p.c)}"><b>☰</b>목록</a><a data-k="aa"><b>Aa</b>읽기</a><a data-k="up"><b>↑</b>맨 위</a>${O ? `<a href="#${O.id}"><b>→</b>다음 글</a>` : ''}`; $('#dock').classList.add('on');
+    $('#view').innerHTML = `${sd ? `<div id="board" class="${sl && 'bl'} ${sr && 'br'}">${sl && `<div class="side-w">${sl}</div>`}<div id="main">` : `<div id="board" class="${wd ? 'full' : ''}" style="display:block;${wd ? 'max-width:none' : 'max-width:1000px'}">`}<a class="bk" href="${lastList || '#c=' + encodeURIComponent(up(p.c))}">‹ BACK</a><article class="${wd ? 'wide' : 'post'}">${wd ? '' : `<button class="aa" title="글자 크기">Aa</button><p id="pv-meta">${esc(p.c)} · ${esc(p.d)}</p>`}<h1 id="pv-title">${esc(p.t)}${lock(p)}</h1>${p.s && !wd ? `<p id="pv-subt">${esc(p.s)}</p>` : ''}<div id="pv-body"></div></article><div class="nav">${N ? `<a href="#${N.id}">‹ ${esc(N.t)}</a>` : '<i></i>'}${O ? `<a href="#${O.id}">${esc(O.t)} ›</a>` : ''}</div>${sd ? `</div>${sr && `<div class="side-w">${sr}</div>`}` : ''}</div>`; live();
+    $('#dock').innerHTML = `<a href="#"><b>⌂</b>홈</a><a href="${lastList || '#c=' + encodeURIComponent(up(p.c))}"><b>☰</b>목록</a><a data-k="aa"><b>Aa</b>읽기</a><a data-k="up"><b>↑</b>맨 위</a>${O ? `<a href="#${O.id}"><b>→</b>다음 글</a>` : ''}`; $('#dock').classList.add('on');
     let b; try { b = p.b ?? (await js(`p/${p.id}.json`)).b; } catch (e) { b = '<p>글을 불러오지 못했어요.</p>'; } if (location.hash !== key) return;
     b = b.replace(/IMG\/(\w+)\.webp/g, (m, h) => img(h)); const box0 = $('#pv-body');
     const size = d => { const n = Math.max(-2, Math.min(6, d)); ls.set('lv_fz', n); H.style.setProperty('--fz', n + 'px'); const w = $('#pv-body iframe')?.contentDocument; if (w) { w.body.style.zoom = 1 + n * .06; fit(); } };
@@ -179,11 +180,11 @@
 
   /* 주소 */
   const hash = () => { try { return decodeURIComponent(location.hash.slice(1)); } catch (e) { return ''; } };
-  const here = () => { const h = hash(); return h.startsWith('c=') ? h.slice(2) : D.posts.find(p => p.id === h)?.c || ''; };
+  const here = () => { const h = hash(); return h.startsWith('c=') ? h.slice(2) : up(D.posts.find(p => p.id === h)?.c || ''); };
   function draw(keep) {
     timers.forEach(clearInterval); timers = []; document.querySelector('#lb') && box.off && box.off(); $('#dock').classList.remove('on'); H.classList.remove('dr');
     const h = hash(), c = here(), p = D.posts.find(x => x.id === h), C = h.startsWith('c=') && cat(c);
-    const ok = m => p ? mine(p, m) : !C || (C.x ? mine(C, m) : catsIn(m).includes(C)); if (!ok(M)) { const o = ORD.find(k => ok(D.modes[k])); if (o) setMode(o); }   // 다른 모드 글 · 카테고리 주소로 오면 그 모드로
+    const ok = m => p ? mine(p, m) : !C || (C.x || C.sub ? mine(C, m) : catsIn(m).includes(C)); if (!ok(M)) { const o = ORD.find(k => ok(D.modes[k])); if (o) setMode(o); }   // 다른 모드 글 · 카테고리 주소로 오면 그 모드로
     const all = D.all && h === 'c=*'; H.classList.toggle('in-home', !p && !cat(c) && !all && h !== 'search');
     if (p) post(p); else if (h.startsWith('c=') && (cat(c) || all)) board(c); else if (h === 'search') find(); else { lastList = ''; home(); }
     document.querySelectorAll('[data-c]').forEach(a => a.classList.toggle('on', a.dataset.c === (h === 'search' ? '\u0000' : c)));

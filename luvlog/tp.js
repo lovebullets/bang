@@ -124,7 +124,7 @@ export async function setSheet(T) {
     T.K.later(() => T.line(async () => {
       const keep = hs.filter(h => Object.values(c.imgs).some(v => v.h === h)), bk = A.D.cats.find(x => x.k === 'bk');
       const set = x => { const now = Object.assign(none(), x); return Object.assign(now, { people: cl(c.people), imgs: cl(c.imgs), z: c.z, nc: c.nc }); };
-      await T.pics('luvlog: 티팟 설정', keep, { [CF]: { fallback: none(), mutate: set } });
+      await T.pics('luvlog: 티팟 설정', keep, { [CF]: { fallback: none(), mutate: set } }, JSON.stringify(pw[0]) !== JSON.stringify(c.people) ? T.penOf(c.people) : null);   // 하비 · 이네스 색 = 형광펜 색도 따라감
       // 이미 백업한 글 다시 그리기: 손 안 댄 글 = 원문에서 전부 · 고친 글 = 그림 자리만
       const jobs = []; for (const [id, day] of Object.entries(c.days)) {
         if (!P && !(day.w || []).some(k => ks.has(k))) continue; const p = A.D.posts.find(x => x.id === id && x.k && bk && x.c === bk.n); if (!p) continue; const o = await A.body(p); if (o.lk) continue; let b, d2 = Object.assign({}, day);

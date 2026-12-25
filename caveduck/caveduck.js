@@ -15,7 +15,7 @@ let CB = LOCAL, IDX = LIDX;   // MAIN 이면 white 의 minjung/caveduck/ (setSrc
 const roomPath = uuid => `${CB}${uuid}.json`;
 import { white } from './white.js?v=3';
 import { saved as whiteAus, keep as keepAus } from './white-au.js?v=1';   // 토끼굴 AU → 드림홈 AU 하위 (#wau/묶음)
-import { ask, penHtml, IC_Q, ICB, rowHtml as kRow, rowTap, IC_UNDO, IC_REDO, makeHist, undoBar, hlBox, later, FONTS, fontLoad } from './kit.js?v=10';   // 공통 조각 (white Log 도 같이 씀)
+import { ask, penHtml, glassBar, IC_Q, ICB, rowHtml as kRow, rowTap, IC_UNDO, IC_REDO, makeHist, undoBar, hlBox, later, FONTS, fontLoad } from './kit.js?v=11';   // 공통 조각 (white Log 도 같이 씀)
 import { monName, monthCards, roomCards, monthBar, tagHtml, sortBtn, listFlip } from './cards.js?v=4';   // 목록 카드(달 · 채팅방) = 공통 하나 · 모양은 거기서
 import { okG, gid, merge as mergeG, nameOf as gName, worth, edit as editG, KINDS, SEED as SEEDG, SEED_BANG } from './groups.js?v=5';
 import * as MV from './move.js?v=1';   // 턴 · 채팅방 옮기기 = 공통 하나 (러브로그 티팟 백업도 같이)   // 백업 묶음 (AU · 백업 카테고리)
@@ -995,7 +995,7 @@ async function render() {
         back.hidden = true; root.querySelector('#cv-fab').hidden = true;
         title.textContent = { view: '보기 설정', hl: '형광펜 · 하트', hearts: '형광펜 · 하트' }[ONLY] || '상태창';
         main.innerHTML = '<p class="cv-empty">불러오는 중…</p>';
-        if (/^(hl|hearts)$/.test(ONLY) && !window.BANG_SITE) { const M = await import('./mark-all.js?v=1'), at = main; applyCols(); applyView(); if (ONLY && at.isConnected) await M.open(at, { only: ONLY, note, forget }); return; }   // 글 · 케덕 · MAIN · 러브로그 · Log 한 목록
+        if (/^(hl|hearts)$/.test(ONLY) && !window.BANG_SITE) { const M = await import('./mark-all.js?v=2'), at = main; applyCols(); applyView(); if (ONLY && at.isConnected) await M.open(at, { only: ONLY, note, forget }); return; }   // 글 · 케덕 · MAIN · 러브로그 · Log 한 목록
         st.idx = await (await R()).readJSON(IDX, { rooms: {} }).catch(() => ({ rooms: {} }));
         if (ONLY === 'view') { const S = window.BANG_SITE, two = S && S.listMode; VK = two === 'b' ? 'b' : ''; VIEW = vRead(st.idx, VK) || VIEW; viewLoaded = Promise.resolve(); applyView.mine = true; applyView(); main.innerHTML = ''; viewSheet(two ? { page: main, title: '보기 설정 · ' + two.toUpperCase(), sub: 'A · B 따로 저장돼요 · 클린룸 노트는 그 카테고리의 조절 아이콘에서' } : { page: main }); return; }
         if (ONLY === 'hl' || ONLY === 'hearts') { st.hlOpen = true; main.innerHTML = homeHl(); applyCols(); applyView(); return; }
@@ -2858,9 +2858,9 @@ function kbDo(k) {
 function kbPlace() {
     const kb = root && root.querySelector('#cv-kb'); if (!kb || kb.hidden) return;
     const vv = window.visualViewport;
-    if (!vv) { kb.style.top = ''; kb.style.bottom = '0px'; return; }
+    if (!vv) { kb.style.top = ''; kb.style.bottom = '6px'; return; }
     kb.style.bottom = 'auto';
-    kb.style.top = Math.round(vv.offsetTop + vv.height - kb.offsetHeight) + 'px';
+    kb.style.top = Math.round(vv.offsetTop + vv.height - kb.offsetHeight - 6) + 'px';
 }
 function kbShow(on) {
     const kb = root && root.querySelector('#cv-kb'); if (!kb) return;
@@ -2959,7 +2959,7 @@ function applyCols() {
     WRAP.hl = h.bg.toLowerCase() === COLDEF.hl.bg.toLowerCase() ? ['==', '=='] : [`<span style="background-color:${h.bg};padding:0 2px;border-radius:2px">`, '</span>'];
     if (!root) return;
     root.style.setProperty('--cv-hm', colOf('hm').bg); root.style.setProperty('--cv-hp', colOf('hp').bg);
-    root.querySelectorAll('[data-col]').forEach(b => { const c = colOf(b.dataset.col); b.style.background = c.bg; if (c.fg) b.style.color = c.fg; });
+    root.querySelectorAll('[data-col]').forEach(b => { const k = b.dataset.col, c = colOf(k); if (b.closest('.cv-sb')) { if (COLS[k]) { if (k[0] === 'h') b.style.setProperty('--hu', c.bg); else if (c.fg) b.style.color = c.fg; } else { b.style.removeProperty('--hu'); b.style.color = ''; } return; } b.style.background = c.bg; if (c.fg) b.style.color = c.fg; });
 }
 function colorSheet(k) {
     document.querySelectorAll('.cv-cs').forEach(x => x.remove());
@@ -3607,7 +3607,7 @@ const BAR = { clip: !!HOST, mem: !!HOST };   // 이 사이트 툴바에 있는 �
 // 툴바(✎ · 메뉴 · 드래그 바 · 꾸미기 바)는 공통 조각 kit.js penHtml
 const PEN = [['style', '꾸미기', '드래그 → 색·형광 · 줄 → 민트/핑크'], ['edit', '글 고치기', '키보드로 직접'], ['ep', '에피소드 만들기', '시작 턴 → 끝 턴'], ['view', '보기 설정', '글자 · 행간 · 대사 모양 · 미리보기']];
 function sbInit() {
-    const sb = root.querySelector('#cv-sb');
+    const sb = root.querySelector('#cv-sb'); glassBar(sb); glassBar(root.querySelector('#cv-pop'));
     if (window.ResizeObserver) { const r0 = root; new ResizeObserver(() => r0.style.setProperty('--cv-sbh', (sb.hidden ? 0 : sb.offsetHeight) + 'px')).observe(sb); const pb = root.querySelector('#cv-pop'); new ResizeObserver(() => { if (!pb.hidden) r0.style.setProperty('--cv-pbh', pb.offsetHeight + 'px'); }).observe(pb); }
     ['pointerdown', 'mousedown'].forEach(ev => sb.addEventListener(ev, e => { if (e.target.closest('button')) e.preventDefault(); }));   // 드래그한 글 안 풀리게 (색 고르기 칸은 그대로)
     sb.addEventListener('click', e => {

@@ -28,34 +28,67 @@ export const penHtml = (m, o) => { const h = barsHtml(o); return `<button class=
     <div class="cv-sb cv-pop" id="cv-pop" hidden>${h.pop}</div><div class="cv-menu" id="cv-menu" hidden>${menuHtml(m)}</div><div class="cv-sb" id="cv-sb" hidden>${h.sb}</div>`; };
 // 드래그 바의 글자 서식 (케덕 · 글 · 러브로그 · Log 다 같이): 누르면 바로 저장 · fb fi fu fs = 굵게 기울임 밑줄 취소선 · erase = 고른 곳의 서식 · 색 · 형광 지우기
 export const fmtBtns = () => [['b', '<b>B</b>', '굵게'], ['i', '<em>I</em>', '기울임'], ['u', '<u>U</u>', '밑줄'], ['s', '<s>S</s>', '취소선']].map(x => B('act', 'f' + x[0], x[1], '', ` aria-label="${x[2]}"`)).join('');
-export const eraseBtn = () => B('act', 'erase', '지우개');
+// 바 모양 = 유리 알약 묶음 (모양은 caveduck.css .cv-g · 진짜 유리는 glassBar) · G(버튼들) = 한 묶음 · 아이콘만, 이름은 aria-label
+const V = d => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
+export const IC_HL = V('<path d="M14.5 4.5l5 5-7.5 7.5H7v-5z"/><path class="hu" d="M5 20.5h14"/>');
+export const IC_ERASE = V('<path d="M9 19h10M5.5 14.500l8-8a1.500 1.500 0 0 1 2 0l3 3a1.500 1.500 0 0 1 0 2L12 18.500H9.500z"/><path d="M10 10l5 5"/>');
+const IC_BOX = V('<path d="M4 8h16v11H4zM4 8l2-3h12l2 3M9.500 12h5"/>'), IC_EX = V('<path d="M4 5h16v11H11l-4 3.500V16H4z"/><path d="M8 9h8M8 12h5"/>');
+const IC_QX = IC_Q.replace('</svg>', '<path class="x" d="M3.500 20.500l17-17"/></svg>');
+export const G = (x, cls) => `<span class="cv-g${cls ? ' ' + cls : ''}">${x}</span>`;
+export const eraseBtn = a => B(a || 'act', a === 's' ? 'clear' : 'erase', IC_ERASE, '', ' aria-label="지우개"');
+export const hlBtn = (a, k, name, cls, col) => B(a, k, IC_HL, cls, ` data-col="${col}" aria-label="${esc(name)} 형광"`);
 export function barsHtml(o) {
-    o = o || {}; const N = o.names || ['민트', '핑크'], MP = o.names || ['M', 'P'];   // names = 두 색 이름 (러브로그 하비에르: 하비 · 이네스)
+    o = o || {}; const N = o.names || ['민트', '핑크'], MP = o.names || ['M', 'P'], tx = n => n.length > 1 ? ' tx' : '';   // names = 두 색 이름 (러브로그 하비에르: 하비 · 이네스)
     // a: 'act' (드래그 바 · 바로 저장) / 's' (꾸미기 · ✓ 로 저장) · pre: 키 앞에 붙는 글자 (l = 이 줄 · t = 이 턴 대사 전부)
-    const undo = a => B(a, a === 's' ? 'undo' : 'pundo', IC_UNDO, '', ' aria-label="되돌리기"') + B(a, a === 's' ? 'redo' : 'predo', IC_REDO, '', ' aria-label="다시하기"');
-    const fmt = (pre, hl) => B('s', pre + 'b', '<b>B</b>') + B('s', pre + 'i', '<em>I</em>') + B('s', pre + 'u', '<u>U</u>') + B('s', pre + 's', '<s>S</s>') + '<i></i>' +
-        B('s', pre + 'm', MP[0], 'mi', ' data-col="m"') + B('s', pre + 'p', MP[1], 'pk', ' data-col="p"') + '<i></i>' +
-        B('s', hl + 'm', N[0] + ' 형광', 'mi', ' data-col="hm"') + B('s', hl + 'p', N[1] + ' 형광', 'pk', ' data-col="hp"');
-    const pop = (o.mem ? `<div class="cv-sbr" data-ctx="mem">${B('act', 'selmem', '고른 글 시온 기억에 넣기')}</div>` : '') +
-        `<div class="cv-sbr" data-ctx="turn">${undo('act')}<i></i>${fmtBtns()}<i></i>` +
-        B('act', 'pm', MP[0], 'mi', ' data-col="m"') + B('act', 'pp', MP[1], 'pk', ' data-col="p"') + '<i></i>' +
-        B('act', 'hlm', N[0] + ' 형광', 'mi', ' data-col="hm"') + B('act', 'hlp', N[1] + ' 형광', 'pk', ' data-col="hp"') + '<i></i>' + eraseBtn() + (o.clip ? '<i class="clp"></i>' + B('act', 'clip', '기억 상자', '', ' data-v="mem"') + B('act', 'clip', '대사 예시', '', ' data-v="ex"') : '') + (!o.turn ? (o.more || '') : '<i></i>' +
-        B('act', 'tplain', IC_Q, 'plc plq', ' aria-label="따옴표 없어도 대사"') + B('act', 'tplainx', IC_Q + IC_UNDO, 'plc plq', ' aria-label="대사 따옴표 빼기"') + B('act', 'theart', '♥', 'hh', ' aria-label="이 턴 하트"')) + '</div>';
-    const sb = `<div class="cv-sbr" data-for="none">${undo('s')}<span>${o.hint || '글을 드래그하거나 줄을 눌러요 · M P · 형광은 꾹 누르면 색 바꾸기'}</span></div>
-        <div class="cv-sbr" data-for="sel">${undo('s')}<i></i>
-            ${B('s', 'b', '<b>B</b>')}${B('s', 'i', '<em>I</em>')}${B('s', 'u', '<u>U</u>')}${B('s', 's', '<s>S</s>')}<i></i>
-            ${B('s', 'm', MP[0], 'mi', ' data-col="m"')}${B('s', 'p', MP[1], 'pk', ' data-col="p"')}${B('s', 'hl', '형광', 'hlb', ' data-col="hl"')}${B('s', 'hlm', N[0] + ' 형광', 'mi', ' data-col="hm"')}${B('s', 'hlp', N[1] + ' 형광', 'pk', ' data-col="hp"')}<b class="cv-br"></b>
-            <span class="cv-sbt">색</span><label class="cv-col"><span class="a">A</span><input type="color" data-s="fg" value="#d04978"></label>
-            <label class="cv-col"><span class="bgc"></span><input type="color" data-s="bg" value="#fff3a8"></label><i></i>${B('s', 'clear', '지우개')}
-            ${o.clip ? `<b class="cv-br"></b><span class="cv-sbt">넣기</span>${B('s', 'clipmem', '기억 상자')}${B('s', 'clipex', '대사 예시')}` : ''}
+    const undo = a => G(B(a, a === 's' ? 'undo' : 'pundo', IC_UNDO, '', ' aria-label="되돌리기"') + B(a, a === 's' ? 'redo' : 'predo', IC_REDO, '', ' aria-label="다시하기"'));
+    const sf = pre => [['b', '<b>B</b>', '굵게'], ['i', '<em>I</em>', '기울임'], ['u', '<u>U</u>', '밑줄'], ['s', '<s>S</s>', '취소선']].map(x => B('s', pre + x[0], x[1], '', ` aria-label="${x[2]}"`)).join('');
+    const mp = (a, m, p) => B(a, m, MP[0], 'mi' + tx(MP[0]), ` data-col="m" aria-label="${esc(N[0])} 글자"`) + B(a, p, MP[1], 'pk' + tx(MP[1]), ` data-col="p" aria-label="${esc(N[1])} 글자"`);
+    const hl = (a, pre) => hlBtn(a, pre + 'm', N[0], 'mi', 'hm') + hlBtn(a, pre + 'p', N[1], 'pk', 'hp');
+    const T = (k, t, cls) => B('s', k, t, 'tx' + (cls ? ' ' + cls : '')), BR = '<b class="cv-br"></b>', L = t => `<span class="cv-sbt">${t}</span>`;
+    const q = B('act', 'tplain', IC_Q, 'plc plq', ' aria-label="따옴표 없어도 대사"') + B('act', 'tplainx', IC_QX, 'plc plq', ' aria-label="대사 따옴표 빼기"');
+    const pop = (o.mem ? `<div class="cv-sbr" data-ctx="mem">${G(B('act', 'selmem', '고른 글 시온 기억에 넣기', 'tx'))}</div>` : '') +
+        `<div class="cv-sbr" data-ctx="turn">${undo('act')}${G(fmtBtns())}${G(eraseBtn())}${BR}${G(mp('act', 'pm', 'pp') + hl('act', 'hl'))}` +
+        (o.clip ? G(B('act', 'clip', IC_BOX, '', ' data-v="mem" aria-label="기억 상자"') + B('act', 'clip', IC_EX, '', ' data-v="ex" aria-label="대사 예시"'), 'clp') : '') +
+        (o.turn ? G(q + B('act', 'theart', '♥', 'hh', ' aria-label="이 턴 하트"')) : o.more ? G(o.more) : '') + '</div>';
+    const sb = `<div class="cv-sbr" data-for="none">${undo('s')}${G(`<span>${o.hint || '글을 드래그하거나 줄을 눌러요 · M P · 형광은 꾹 누르면 색 바꾸기'}</span>`)}</div>
+        <div class="cv-sbr" data-for="sel">${undo('s')}${G(sf(''))}${G(eraseBtn('s'))}${BR}
+            ${G(mp('s', 'm', 'p') + B('s', 'hl', '<span class="cv-hb">가</span>', 'hlb', ' data-col="hl" aria-label="형광"') + hl('s', 'hl'))}
+            ${G(`<label class="cv-col" aria-label="글자 색"><span class="a">A</span><input type="color" data-s="fg" value="#d04978"></label><label class="cv-col" aria-label="배경 색"><span class="bgc"></span><input type="color" data-s="bg" value="#fff3a8"></label>`)}
+            ${o.clip ? G(B('s', 'clipmem', IC_BOX, '', ' aria-label="기억 상자"') + B('s', 'clipex', IC_EX, '', ' aria-label="대사 예시"'), 'clp') : ''}
         </div>
-${o.turn ? `<div class="cv-sbr" data-for="line">${undo('s')}<i></i>
-            ${B('s', 'nar', '나레')}${B('s', 'mint', '민트', 'mi')}${B('s', 'pink', '핑크', 'pk')}${B('s', 'mob', '모브')}${B('s', 'talk', '대사')}${B('s', 'msg', '메시지')}${B('s', 'plain', '보통')}
-            ${B('s', 'del', KSVG.trash, 'del', ' aria-label="이 줄 지우기"')}
-            <b class="cv-br"></b><span class="cv-sbt">이 줄</span>${fmt('l', 'hl')}
-            <b class="cv-br"></b><span class="cv-sbt">이 턴 대사 전부</span>${B('s', 'allmint', '민트로', 'mi')}${B('s', 'allpink', '핑크로', 'pk')}<i></i>${fmt('t', 'thl')}<i></i>${B('act', 'tplain', IC_Q, 'plc plq', ' aria-label="따옴표 없어도 대사"') + B('act', 'tplainx', IC_Q + IC_UNDO, 'plc plq', ' aria-label="대사 따옴표 빼기"')}
+${o.turn ? `<div class="cv-sbr" data-for="line">${undo('s')}${G(T('nar', '나레') + T('mint', '민트', 'mi') + T('pink', '핑크', 'pk') + T('mob', '모브') + T('talk', '대사') + T('msg', '메시지') + T('plain', '보통'))}
+            ${BR}${G(L('이 줄') + sf('l') + mp('s', 'lm', 'lp') + hl('s', 'hl'))}${G(B('s', 'del', KSVG.trash, 'del', ' aria-label="이 줄 지우기"'))}
+            ${BR}${G(L('이 턴 대사 전부') + T('allmint', '민트로', 'mi') + T('allpink', '핑크로', 'pk'))}${G(q)}${G(sf('t') + mp('s', 'tm', 'tp') + hl('s', 'thl'))}
         </div>` : ''}`;
     return { pop, sb };
+}
+/* 진짜 유리 (vendor/liquid-glass · MIT): 바가 처음 뜰 때 엔진을 받아서 보이는 묶음(.cv-g)만 유리로 · 못 받거나 WebGL2 가 없으면 css 알약 그대로
+   바를 만들고 한 번 glassBar(바) — 숨기고 보이기 · 안을 새로 그리기는 알아서 따라감 */
+let GL = null, THEME = '', THT = 0; const BARS = new Set();
+const SLOW = 'cv_glass_slow', slow = () => { try { return Date.now() - (+localStorage.getItem(SLOW) || 0) < 12096e5; } catch (e) { return false; } };
+let wt = 0;   // 유리가 뜬 채로 스크롤이 버벅이는 기기 → 그 자리에서 css 알약으로 (2주 뒤 다시 해 봄)
+function watchSlow(L) {
+    if (wt) return; wt = 1; let busy = false;
+    addEventListener('scroll', () => {
+        if (busy || slow() || !document.querySelector('.cv-g[data-glass-ready]')) return; busy = true; const T = []; let last = 0, end = 0;
+        const f = t => { if (last) T.push(t - last); last = t; if (T.length < 14 && t - (end = end || t) < 1500) return requestAnimationFrame(f);
+            busy = false; T.sort((a, b) => a - b); if (T.length > 6 && T[T.length >> 1] > 30 && document.visibilityState === 'visible') { try { localStorage.setItem(SLOW, Date.now()); } catch (e) {} L.sweep(true); } };
+        requestAnimationFrame(f);
+    }, { capture: true, passive: true });
+}
+const glassLib = () => GL || (GL = import(new URL('../vendor/liquid-glass/glass4.js?v=1', import.meta.url).href).catch(() => { setTimeout(() => { GL = null; }, 3e4); return null; }));
+export function glassBar(el) {
+    if (!el || el.cvGlass || !window.ResizeObserver) return; el.cvGlass = 1;
+    const go = () => {
+        if (!el.isConnected) { BARS.delete(go); if (GL) GL.then(L => L && L.sweep()); return; }
+        if (el.offsetHeight && !slow()) glassLib().then(L => { if (!L || !L.ok || slow()) return; watchSlow(L); L.sweep(); el.querySelectorAll('.cv-g').forEach(g => { if (g.offsetWidth) L.mount(g); }); });
+    };
+    new ResizeObserver(go).observe(el);
+    BARS.add(go); if (!THEME) {   // 밝게 ↔ 어둡게: 떼었다가 새로 붙임 (떠 있는 채로 두면 예전 밝기로 남음)
+        const dk = () => { const h = document.documentElement; return h.dataset.theme + '/' + /(^| )(theme-)?dark( |$)/.test(h.className); }; THEME = dk();
+        new MutationObserver(() => { const d = dk(); if (d === THEME) return; THEME = d; if (GL) GL.then(L => { if (!L) return; L.sweep(true); clearTimeout(THT); THT = setTimeout(() => BARS.forEach(f => f()), 450); }); }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'class'] });
+    }
+    new MutationObserver(m => { if (m.some(x => x.type === 'attributes' || [...x.addedNodes].some(n => n.nodeType === 1 && n.nodeName !== 'CANVAS'))) go(); }).observe(el, { subtree: true, childList: true, attributes: true, attributeFilter: ['hidden'] });
 }
 // 줄 (누르면 아래 메뉴 열림) · 메뉴 버튼
 export const ICB = (act, v, svg, lbl, cls) => `<button class="cv-ab${cls ? ' ' + cls : ''}" data-act="${act}" data-v="${esc(v)}">${svg}<span>${lbl}</span></button>`;

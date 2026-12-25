@@ -7,7 +7,7 @@
      luvlog/k/ = 밖에서 이 기기만 열 수 있게 잠가 올린 것: 처음 열 때 만드는 열쇠 쌍(luvlog/lock.json = 잠그는 열쇠 · data/luvlog/key.json = 여는 열쇠, 잠김) → k/in.json(봉투) 이 있으면 풀어서 목록에 넣음
    - 설정(카테고리 · 목록) · 메모 창 · 스레드 쓰는 칸 = settings.js (아래 A 를 넘김) · 시간 지정 글 = 비공개 쪽에 at 과 같이 두었다가 때가 되면 관리 기기에서 공개(due)
    - 형광펜 = data/luvlog/hl.json (나만 보임) · 굵게 · 밑줄 등 꾸미기 = p/<id>.json mk (모두 보임) · 자리 찾기 marks.js */
-import * as K from '../caveduck/kit.js?v=10';
+import * as K from '../caveduck/kit.js?v=11';
 import * as U from '../undo.js?v=4';
 import { part } from '../trash.js?v=3';
 import { grab, paint, put, wipe, isHl, names, penSet, penOf, penVars } from './marks.js?v=2';
@@ -24,7 +24,7 @@ const CSS = `html.lva.vault-wait:not(.vault-locked) body>*:not(.vl-bg){visibilit
 #lva{height:0;min-height:0;padding:0;margin:0;max-width:none}
 #lva{--cv-sbh:0px}
 #lva .cv-fab{right:var(--tbr,16px);bottom:var(--tbb,16px)}#lva .cv-fabx{right:calc(var(--tbr,16px) + 4px);bottom:calc(var(--tbb,16px) + 52px)}#lva .cv-menu{bottom:calc(var(--tbb,16px) + 52px)}
-#lva.lva-bar .cv-fab{bottom:calc(var(--cv-sbh) + 12px)}#lva.lva-bar .cv-fabx{bottom:calc(var(--cv-sbh) + 64px)}
+#lva.lva-bar .cv-fab{bottom:calc(var(--cv-sbh) + 20px + env(safe-area-inset-bottom))}#lva.lva-bar .cv-fabx{bottom:calc(var(--cv-sbh) + 72px + env(safe-area-inset-bottom))}
 html:has(#lva.lva-bar) :is(#sw,#dock){visibility:hidden}
 html:has(#lb) #lva,html.gated #lva,html.dr #lva{visibility:hidden}
 html[data-theme=dark] .emb-sh{--color-bg:#1f1e1e;--color-font:#f0f0f0;--color-font-sub:#b5b3b3;color:#f0f0f0}
@@ -51,7 +51,7 @@ export async function start(V) {
   const DIR = new URL(L.base, location.href.split('#')[0]).pathname.replace(/^\/(bang\/)?/, ''), PB = DIR + 'blog.json', PS = DIR + 'search.json', PU = DIR + 'use.json';
   const SD = 'data/luvlog/', SJ = SD + L.key + '.json', SS = SD + L.key + '-s.json', HJ = SD + 'hl.json', KJ = SD + 'key.json', LOCK = 'luvlog/lock.json', INBOX = 'luvlog/k/in.json', INBOX2 = 'luvlog/k/in2.json', INBOX3 = 'luvlog/k/in3.json';
   const st = document.createElement('style'); st.textContent = CSS; document.head.append(st);
-  await Promise.all([css('caveduck/base.css?v=1'), css('caveduck/caveduck.css?v=42')]);
+  await Promise.all([css('caveduck/base.css?v=1'), css('caveduck/caveduck.css?v=43')]);
   await js('vault-core.js?v=5'); await js('ghdb.js?v=23');
   if (V.hash() === 'login') { history.replaceState(null, '', location.pathname); if (!window.ghdb.hasToken()) window.ghdb.askToken(); draw(); }
   if (!window.ghdb.hasToken()) { H.classList.remove('lva'); return; }
@@ -73,10 +73,10 @@ export async function start(V) {
   await js('vault.js?v=7'); await window.vault.ready;
   if (!window.vault.unlocked()) { box.remove(); if (V.tp) V.tp.then(m => m && m.no('잠금이 안 풀려서 못 올렸어요', { b: '새로고침', f: () => location.reload() })); return; }
   const UR = KB('act', 'undo', K.IC_UNDO, '', ' aria-label="되돌리기"') + KB('act', 'redo', K.IC_REDO, '', ' aria-label="다시하기"');
-  box.innerHTML = K.penHtml([], { names, hint: '글을 드래그하면 글자 서식이 나와요 · 다 하면 ✓', more: '<i></i>' + KB('act', 'copy', K.KSVG.copy, '', ' aria-label="복사"') })
-    + `<div class="cv-sb" id="lva-mv" hidden><div class="cv-sbr"><span></span><i></i>${KB('t', 'off', '그만')}${KB('t', 'go', '옮기기', 'mi')}</div></div><div class="cv-sb" id="lva-ed" hidden><div class="cv-sbr">${UR}<i></i><span></span><i></i>${KB('e', 'all', '전체')}${KB('e', 'mv', '옮기기', 'mi')}${KB('e', 'del', K.KSVG.trash, 'del', ' aria-label="삭제"')}</div></div>`;
+  box.innerHTML = K.penHtml([], { names, hint: '글을 드래그하면 글자 서식이 나와요 · 다 하면 ✓', more: KB('act', 'copy', K.KSVG.copy, '', ' aria-label="복사"') })
+    + `<div class="cv-sb" id="lva-mv" hidden><div class="cv-sbr">${K.G(`<span></span>${KB('t', 'off', '그만', 'tx')}${KB('t', 'go', '옮기기', 'mi tx')}`)}</div></div><div class="cv-sb" id="lva-ed" hidden><div class="cv-sbr">${K.G(UR)}${K.G(`<span></span>${KB('e', 'all', '전체', 'tx')}${KB('e', 'mv', '옮기기', 'mi tx')}`)}${K.G(KB('e', 'del', K.KSVG.trash, 'del', ' aria-label="삭제"'))}</div></div>`;
   const id = k => box.querySelector('#' + k), FAB = id('cv-fab'), FABX = id('cv-fabx'), MENU = id('cv-menu'), POP = id('cv-pop'), SB = id('cv-sb'), BAR = id('lva-ed'), MVB = id('lva-mv'); FAB.hidden = false;
-  const bars = [POP, SB, BAR, MVB], fit = () => { const b = bars.find(x => !x.hidden); box.style.setProperty('--cv-sbh', (b ? b.offsetHeight : 0) + 'px'); box.classList.toggle('lva-bar', !!b); };
+  const bars = [POP, SB, BAR, MVB]; bars.forEach(K.glassBar); const fit = () => { const b = bars.find(x => !x.hidden); box.style.setProperty('--cv-sbh', (b ? b.offsetHeight : 0) + 'px'); box.classList.toggle('lva-bar', !!b); };
   bars.forEach(b => { new ResizeObserver(fit).observe(b); new MutationObserver(fit).observe(b, { attributes: true, attributeFilter: ['hidden'] }); ['pointerdown', 'mousedown'].forEach(n => b.addEventListener(n, e => { if (e.target.closest('button')) e.preventDefault(); })); });
   document.addEventListener('sc-hide', e => box.classList.toggle('cv-sdown', e.detail.off && !box.classList.contains('lva-bar')));
 
@@ -223,7 +223,7 @@ export async function start(V) {
   function paintEd() {
     H.classList.toggle('lva-ed', ED.on); BAR.hidden = !ED.on; if (!ST) on(ED.on);
     const it = items(), n = ED.sel.size; it.forEach(e => e.classList.toggle('lva-on', ED.on && ED.sel.has(keyOf(e))));
-    BAR.querySelector('span').textContent = n ? n + '개' : '꾹 눌러 고르기'; BAR.querySelector('[data-e=all]').textContent = n && n >= it.length ? '해제' : '전체'; BAR.querySelectorAll('[data-e=mv],[data-e=del]').forEach(b => { b.disabled = !n; });
+    BAR.querySelector('.cv-g > span').textContent = n ? n + '개' : '꾹 눌러 고르기'; BAR.querySelector('[data-e=all]').textContent = n && n >= it.length ? '해제' : '전체'; BAR.querySelectorAll('[data-e=mv],[data-e=del]').forEach(b => { b.disabled = !n; });
   }
   const edit = v => { ED.on = v; ED.sel.clear(); paintEd(); };
   const pick = (e, on) => { const k = keyOf(e); (on == null ? !ED.sel.has(k) : on) ? ED.sel.add(k) : ED.sel.delete(k); paintEd(); };
@@ -390,7 +390,7 @@ export async function start(V) {
 
   /* 턴 골라 옮기기 (티팟 백업 글): 시작 턴 → 끝 턴 · 고르는 규칙과 갈 곳 창 = caveduck/move.js (드림홈 '카테고리 바꾸기'와 같이) */
   let TM = null, MV = null; const tps = () => CUR && CUR.root.isConnected ? [...CUR.root.querySelectorAll('.tp-t[data-tp]')] : [];
-  const paintTm = () => { const l = tps(); l.forEach(e => e.classList.toggle('lva-tk', !!TM && TM.ids.has(e.dataset.tp))); H.classList.toggle('lva-tm', !!TM); MVB.hidden = !TM; FAB.classList.toggle('on', !!TM); if (TM) { MVB.querySelector('span').textContent = MV.label(TM); MVB.querySelector('[data-t=go]').disabled = !MV.ready(TM); } };
+  const paintTm = () => { const l = tps(); l.forEach(e => e.classList.toggle('lva-tk', !!TM && TM.ids.has(e.dataset.tp))); H.classList.toggle('lva-tm', !!TM); MVB.hidden = !TM; FAB.classList.toggle('on', !!TM); if (TM) { MVB.querySelector('.cv-g > span').textContent = MV.label(TM); MVB.querySelector('[data-t=go]').disabled = !MV.ready(TM); } };
   async function turns(v) { if (v) { MV = MV || await import('../caveduck/move.js?v=1'); if (!tps().length) return say('턴 표시가 없는 글이라 통째로만 옮길 수 있어요'); POP.hidden = true; TM = MV.start(); } else TM = null; paintTm(); }
   document.addEventListener('click', e => { if (!TM || e.target.closest('#lva,.cv-ask')) return; const t = e.target.closest('.tp-t[data-tp]'); if (!t) return; e.preventDefault(); e.stopPropagation(); MV.tap(TM, t.dataset.tp, tps().map(x => x.dataset.tp)); paintTm(); }, true);
   MVB.addEventListener('click', async e => { const b = e.target.closest('[data-t]'); if (!b || !TM) return; if (b.dataset.t === 'off') return turns(false); const p = CUR.p; if (await TL.movePick(TP, p, new Set(TM.ids))) turns(false); });

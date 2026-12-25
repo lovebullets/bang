@@ -206,7 +206,7 @@ li.cate-sub--fold > .cate-fold { transform: rotate(-90deg); }
 .bang-embed:has(#emb-tb:not([hidden])) #cv.cv-pm .cv-fab:not(.on) { display: none; }   /* 글 화면: 케덕 ✎ 는 툴바 연필 하나로 (고치는 동안의 ✓ ✕ 만 따로) */
 .bang-embed:has(#cv.cv-pm .cv-fab.on) .emb-tb { display: none; }
 .bang-embed:has(#emb-tb:not([hidden])) #cv.cv-pm .cv-menu { right: calc(max(14px, env(safe-area-inset-right)) + 54px); bottom: max(18px, calc(env(safe-area-inset-bottom) + 12px)); }
-.bang-embed:has(.cv-sb:not([hidden])) .emb-tb { bottom: calc(122px + env(safe-area-inset-bottom)); }   /* 드래그 바 위 */
+.bang-embed:has(.cv-sb:not([hidden])) .emb-tb { bottom: calc(96px + env(safe-area-inset-bottom)); }   /* 드래그 바 위 */
 .bang-embed:has(#emb-tb:not([hidden])) .top-btn { display: none !important; }   /* 위로는 툴바에 */
 #page [data-h].emb-flash { animation: emb-flash 1.4s cubic-bezier(.22, 1, .36, 1); }
 @keyframes emb-flash { 0%, 60% { box-shadow: 0 0 0 3px color-mix(in srgb, currentColor 25%, transparent); } 100% { box-shadow: none; } }

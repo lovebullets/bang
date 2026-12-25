@@ -12,7 +12,7 @@
                  w, h, sz, name, ai(1=AI 정보 있음), ll([위도,경도] 찍은 곳), pl(직접 쓴 장소), gx(1=원본에 위치 없음), fav, tags, memo, del(휴지통에 넣은 시각), add }
    ========================================================================== */
 const SP = window.BANG_SITE || {};   // white 처럼 다른 사이트가 불러 쓰면 그 사이트 계정 · 사진 저장소 (usagiarchiving/white-img-1 …)
-const OWNER = SP.owner || 'lovebullets', IMG_PRE = SP.imgPre || 'bang-img-', REPO_MAX = 900 * 1024 * 1024;
+import { OWNER, REPO_MAX, tok, hex, wait, boxRepo as imgRepo, pickBox, fetchSealed as getSealed, listTree, squash } from './filebox.js?v=1';   // 사진 저장소 다루기 (브금 파일과 같이 쓰는 공통 조각)
 const GIDX = 'data/gallery/index.json';
 const BATCH = 20, PAR = 3, TRASH_DAYS = 30, CACHE = 'bang-gal-1';
 const monthPath = (bid, m) => 'data/gallery/' + bid + '/' + m + '.json';
@@ -20,12 +20,9 @@ const $ = (s, el) => (el || document).querySelector(s);
 const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const pad = n => String(n).padStart(2, '0');
-const wait = ms => new Promise(r => setTimeout(r, ms));
 const num = n => (n || 0).toLocaleString('ko-KR');
 const WEEK = ['일', '월', '화', '수', '목', '금', '토'];
 function localISO(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + 'T' + pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds()); }
-function hex(n) { return Array.from(crypto.getRandomValues(new Uint8Array(n)), v => pad(v.toString(16))).join(''); }
-function tok() { try { return localStorage.getItem(SP.tokenKey || 'bang_gh_token') || ''; } catch (e) { return ''; } }
 function lsGet(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : v; } catch (e) { return d; } }
 function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
 const ICON = {
@@ -57,14 +54,6 @@ const ic = (k, cls) => '<svg class="gl-i' + (cls ? ' ' + cls : '') + '" viewBox=
 
 /* ---------------- 저장소 ---------------- */
 const bang = () => window.ghdb.repo();
-const IMGR = {};
-function imgRepo(name) {
-    return IMGR[name] || (IMGR[name] = window.ghdb.makeRepo({
-        name, owner: OWNER, label: '사진 저장소(' + name + ')', token: tok,
-        sealBytes: (p, b) => b,   // 여기 오기 전에 이미 잠금 (아래 seal)
-        denyMsg: '이 토큰엔 사진 저장소(' + name + ') 쓰기 권한이 없어요. GitHub 토큰 설정에서 ' + name + ' 에 Contents 읽기/쓰기를 넣어 주세요.'
-    }));
-}
 function unlocked() { return !!(window.vault && window.vault.enabled() && window.vault.unlocked()); }
 // 사진은 무조건 암호화해서만 올림 (잠금이 안 풀려 있으면 아예 안 올림)
 async function seal(bytes) {
@@ -83,23 +72,7 @@ function limiter(n) {
 }
 const netLim = limiter(6);
 
-// 잠긴 파일 바이트: 기기 보관함(잠긴 그대로) → 원본 주소 → (토큰 있으면) API · 방금 올린 건 몇 번 기다렸다 다시
-async function fetchSealed(repo, path, noKeep) {
-    const url = 'https://raw.githubusercontent.com/' + OWNER + '/' + repo + '/main/' + path;
-    let box = null;
-    try { box = await caches.open(CACHE); const hit = await box.match(url); if (hit) return new Uint8Array(await hit.arrayBuffer()); } catch (e) {}
-    for (const w of [0, 2500, 6000, 12000]) {
-        if (w) await wait(w);
-        let b = null;
-        try { const r = await fetch(url, { cache: w ? 'no-store' : 'default' }); if (r.ok) b = new Uint8Array(await r.arrayBuffer()); } catch (e) {}
-        if (!b && tok()) { try { b = await imgRepo(repo).fetchRaw(path); } catch (e) {} }
-        if (b && window.vault.isSealed(b)) {
-            if (box && !noKeep) box.put(url, new Response(b)).catch(() => {});   // 잠긴 그대로만 기기에 둠
-            return b;
-        }
-    }
-    throw new Error('사진을 못 받았어요');
-}
+const fetchSealed = (repo, path, noKeep) => getSealed(repo, path, { cache: CACHE, keep: !noKeep });
 
 /* ---------------- 목록 읽고 쓰기 ---------------- */
 let IDX = null;
@@ -1143,14 +1116,6 @@ async function moveTo(ids, dest) {
     items.forEach(it => { delete BYID[it.id]; });
     ITEMS = ITEMS.filter(it => BYID[it.id]);
 }
-async function listTree(repo) {
-    const head = await repo.api('/git/ref/heads/main');
-    const c = await repo.api('/git/commits/' + head.object.sha);
-    const t = await repo.api('/git/trees/' + c.tree.sha + '?recursive=1');
-    const out = {}; (t.tree || []).forEach(e => { if (e.type === 'blob') out[e.path] = e.sha; });
-    Object.defineProperty(out, '_head', { value: head.object.sha });
-    return out;
-}
 
 /* ---------------- 진짜 지우기: 목록에서 빼고 → 사진 저장소를 '지금 남은 것만' 한 장으로 접기 ---------------- */
 let PURGING = false;
@@ -1174,22 +1139,6 @@ async function purge(ids, ask) {
     } catch (e) { console.error(e); toast(''); alert('다 못 지웠어요: ' + e.message); }
     PURGING = false;
     redraw();
-}
-// 기록 없이 한 장으로: 지울 파일을 뺀 지금 상태로 부모 없는 커밋 → 가지를 그걸로 (지운 사진은 어디에도 안 남음)
-async function squash(repo, shouldDel) {
-    for (let k = 0; k < 3; k++) {
-        const tree = await listTree(repo), head = tree._head;
-        const del = Object.keys(tree).filter(shouldDel);
-        const commit = await repo.api('/git/commits/' + head);
-        const body = del.length ? { base_tree: commit.tree.sha, tree: del.map(p => ({ path: p, mode: '100644', type: 'blob', sha: null })) } : null;
-        const nt = body ? await repo.api('/git/trees', { method: 'POST', body }) : { sha: commit.tree.sha };
-        const nc = await repo.api('/git/commits', { method: 'POST', body: { message: '사진: 정리', tree: nt.sha, parents: [] } });
-        const now = await repo.api('/git/ref/heads/main');
-        if (now.object.sha !== head) continue;   // 그사이 다른 기기가 올렸으면 처음부터 다시
-        await repo.api('/git/refs/heads/main', { method: 'PATCH', body: { sha: nc.sha, force: true } });
-        return;
-    }
-    throw new Error('사진 저장소가 계속 바뀌어서 정리를 못 했어요 · 잠시 뒤 다시');
 }
 // 휴지통 30일 지난 것: 들어올 때 조용히
 function autoPurge() {
@@ -1797,15 +1746,7 @@ async function runUpload(rows, opt, b) {
 // 쓸 사진 저장소: 900MB 넘으면 다음 번호 (만들어 둬야 함)
 async function pickRepo() {
     if (!IDX) await loadIndex();
-    for (let i = 1; i < 100; i++) {
-        const name = IMG_PRE + i;
-        if ((IDX.repos[name] || 0) < REPO_MAX) {
-            const ok = await imgRepo(name).api('', { allow404: true });
-            if (!ok) throw new Error('사진 저장소 ' + name + ' 이 없어요. GitHub(' + OWNER + ')에서 공개 저장소 ' + name + ' 을 README 넣어서 만들어 주세요');
-            return name;
-        }
-    }
-    throw new Error('사진 저장소가 다 찼어요');
+    return pickBox(IDX.repos);
 }
 function drawUp() {
     const txt = () => {

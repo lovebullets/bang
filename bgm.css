@@ -4,9 +4,9 @@
    - 사이트가 정할 수 있는 것: --bgm-b (처음 자리 아래 여백) · --font / --font-family · --color-* · 어두운 화면 = .theme-dark 또는 [data-theme=dark]
    ========================================================================== */
 /* ---- 브금 · 누를 때마다 큰 카드 → 줄 → 원 ---- */
-#bgm-yt-host { position: fixed; left: -9999px; top: 0; width: 200px; height: 200px; opacity: 0; pointer-events: none; overflow: hidden; }
+:is(#bgm-yt-host, #bgm-md-host) { position: fixed; left: -9999px; top: 0; width: 200px; height: 200px; opacity: 0; pointer-events: none; overflow: hidden; }
 #bgm-yt-host iframe { display: block; width: 100%; height: 100%; border: 0; }
-#bgm-yt-host.show { opacity: 1; z-index: 99990; border-radius: 18px; }   /* 영상 고정: 브금 창 위에 겹침 (bgm.js screen) */
+:is(#bgm-yt-host, #bgm-md-host).show { opacity: 1; z-index: 99990; border-radius: 18px; }   /* 영상 고정: 브금 창 위에 겹침 (bgm.js screen) */
 .bgm, .bgm *, .bgm-pick, .bgm-pick *, .bgm-ed, .bgm-ed * { font-family: var(--font, var(--font-family)) !important; letter-spacing: -.01em; }   /* 게임 화면(명조)에서도 사이트 기본 글꼴 */
 .bgm {
     --bgm-bg: #fff; --bgm-fg: #111; --bgm-sub: #8a8a8e; --bgm-btn: #111; --bgm-btn-fg: #fff; --bgm-ease: cubic-bezier(.23, 1, .32, 1);
@@ -261,3 +261,31 @@
 /* 사이트 기본 모양(svg 색 · 버튼 줄어듦)이 브금 창에 안 섞이게 */
 :is(.bgm, .bgm-pick, .bgm-ed) :where(button, span, i) > svg { color: inherit; }
 .bgm .ctl { min-width: 0; } .bgm .ctl button { flex: none; }
+#bgm-md-host.show { background: #000; } #bgm-md-host video { display: block; width: 100%; height: 100%; object-fit: contain; }
+/* 파일 (MP3 · 영상): 표지 없는 칸 = 음표 · 올리기 줄 · 공유 목록 */
+.bgm-no { display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; color: var(--bgm-sub, var(--gp-sub)); font-style: normal; }
+.bgm-no svg { width: 46% !important; height: 46% !important; max-width: 30px; max-height: 30px; }
+.bgm.f-vid .bgm-no { color: rgba(255, 255, 255, .6); }
+.bgm.f-big .yt.vd svg rect { fill: none; } .bgm.f-big .yt.vd svg path { fill: currentColor; }
+.bgm.busy .pp { animation: bgmWait 1s ease-in-out infinite alternate; }
+@keyframes bgmWait { to { opacity: .45; } }
+.bgm-up { position: relative; overflow: hidden; }
+.bgm-pick .bgm-up { display: flex; align-items: center; gap: 8px; height: 38px; margin-top: -4px; padding: 0 14px 0 10px; border-radius: 18px; background: var(--gp-fill); box-shadow: inset 0 0 0 1px var(--gp-line); text-align: left; }
+.bgm-up::before { content: ''; position: absolute; inset: 0 auto 0 0; width: var(--p, 0%); background: var(--gp-line); transition: width .3s ease; }
+.bgm-up > * { position: relative; }
+.bgm-pick .bgm-up .li { flex: none; width: 16px; height: 16px; } .bgm-pick .bgm-up .li svg { width: 100%; height: 100%; display: block; }
+.bgm-pick .bgm-up b { flex: none; font-size: 12.5px; font-weight: 500; }
+.bgm-up small { flex: 1; min-width: 0; font-size: 10.5px; color: var(--gp-sub); text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bgm-pick .bgm-up.err { height: auto; min-height: 38px; } .bgm-up.err small { padding: 6px 0; color: #d9475a; white-space: normal; text-align: left; }
+.bgm-ed .bgm-up.mini { display: flex; flex-shrink: 0; min-height: 28px; align-items: center; padding: 0 12px; border-radius: 12px; background: var(--gp-fill); } .bgm-ed .bgm-up.mini[hidden] { display: none; }
+.bgm-ed .bgm-up.mini small { text-align: left; }
+:is(.bgm-pick, .bgm-ed .ec).over { box-shadow: 0 0 0 2px var(--gp-ink), 0 18px 44px -12px rgba(0, 0, 0, .25); } .bgm-ed.over .ec { box-shadow: 0 0 0 2px var(--gp-ink), 0 24px 60px -16px rgba(0, 0, 0, .3); }
+.shi { flex: none; display: inline-block; width: 15px; height: 15px; font-style: normal; color: var(--gp-sub); } .shi svg { width: 100% !important; height: 100% !important; display: block; color: inherit; }
+.bgm-ed .esh { flex-shrink: 0; display: flex; align-items: center; gap: 9px; min-height: 42px; padding: 4px 10px; border-radius: 14px; background: var(--gp-fill); box-shadow: inset 0 0 0 1px var(--gp-line); text-align: left; }
+.bgm-ed .esh .shi { width: 18px; height: 18px; } .bgm-ed .esh span { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.bgm-ed .esh b { font-size: 12px; font-weight: 600; } .bgm-ed .esh small { font-size: 10px; color: var(--gp-sub); }
+.bgm-ed .sw2 { flex: none; position: relative; width: 34px; height: 20px; border-radius: 999px; background: rgba(127, 127, 127, .28); transition: background-color .2s ease; }
+.bgm-ed .sw2::after { content: ''; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, .25); transition: transform .22s var(--gp-ease); }
+.bgm-ed .esh[aria-checked="true"] .sw2 { background: var(--gp-ink); } .bgm-ed .esh[aria-checked="true"] .sw2::after { transform: translateX(14px); }
+:is(.theme-dark, [data-theme="dark"]) .bgm-ed .esh[aria-checked="true"] .sw2::after { background: #222; }
+.bgm-ed .efn { width: 100%; min-width: 0; margin: 0; padding: 0; border: 0; outline: 0; background: none; color: inherit; font-size: 11.5px; font-weight: 600; line-height: 1.5; text-overflow: ellipsis; -webkit-user-select: text; user-select: text; } .bgm-ed .efn:focus { box-shadow: 0 1px 0 var(--gp-ink); }

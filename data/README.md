@@ -65,7 +65,9 @@
 - 가져오기 파일: `{ memo, wafers(steps 는 글도 됨), tools, posts:[{ date, title, body }] }` → 있는 웨이퍼 번호 · 글은 건너뜀, 장비는 빈 칸만 채움 · 글은 비공개로
 
 ## bgm.json — 브금 노래 목록 (공통 엔진 bgm.js · bang 전용 목록 · white 는 자기 minjung/minjung.json)
-- `{ library: [{ id, type: 'youtube', title, url, creator, date, time, at }], bgm: { lists: [{ id, name, ids: [library id 재생 순서] }] } }` · '전체' 는 저장 안 하고 library 전부
+- `{ library: [{ id, type: 'youtube', title, url, creator, date, time, at }], bgm: { lists: [{ id, name, ids: [library id 재생 순서] }], files: [올린 파일] } }` · '전체' 는 저장 안 하고 library + files 전부
+- 올린 파일(MP3 · 영상) 줄 = `{ id:'bf…', type:'file', kind:'audio'|'video', title, creator, date, time, at, mime, sz, du(초), f:{ o 계정, r 저장소, d 폴더, n 조각 수, k 열쇠, t 표지 } }` · 파일 자체는 사진 저장소에 잠긴 조각으로
+- 공유 목록(두 사이트 같이) = white 저장소 `data/bgm-share.json` `{ lists: [{ id, name, ids }], songs: [노래 줄 그대로], refs: { 폴더: [계정] } }`
 
 ## caveduck/index.json — log (작업 타임라인 · caveduck.js tlBox)
 - `log: [{ t, u, f?, v, n, a, c, d, k1?, k2?, tot?, nm?, z? }]` 백업 저장 한 번에 한 줄 · 최근 100줄만 · 방 정보 커밋에 같이 (따로 커밋 없음)

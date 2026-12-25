@@ -4,7 +4,7 @@
    - 30일 지나면(휴지통 열 때 · 맡길 때) 또는 비우기 = 기록 · 같이 맡긴 파일(본문 등)까지 지움
    - 데이터: 그 사이트 저장소 data/trash.json { items: [ 항목 ] } (잠김) · 형식은 bang data/README.md
      항목 { id, del(지운 시각), kind('글' · '메시지' · '메모' · '장보기' …), title, text,
-            path(되살릴 파일) · key(그 안 배열 'posts' · 'chat' · 'a.b'), item(지운 줄 그대로), files[완전히 지울 때 같이 지울 파일], href(보기 주소) }
+            path(되살릴 파일) · key(그 안 배열 'posts' · 'chat' · 'a.b'), item(지운 줄 그대로), files[완전히 지울 때 같이 지울 파일], box(브금 파일 자리 { o, r, d } · bgm-file.js drop), href(보기 주소) }
    - 쓰는 법: import('https://xn--oi3b.love/trash.js') → keep([{ kind, title, text, path, key, item }])
              지우는 커밋에 같이 넣으려면 part([...]) 를 json 조각으로 · 화면은 bang 엔진 #trash (white 는 board/?b=trash)
    ========================================================================== */
@@ -53,6 +53,8 @@ export async function purge(ids, r, msg) {
     const all = await load(r), del = all.filter(e => ids.includes(e.id)), files = {};
     del.forEach(e => (e.files || []).forEach(f => { if (f) files[f] = null; }));
     await R(r).commit(msg || '휴지통 비움', files, { [PATH]: { fallback: { items: [] }, mutate(cur) { cur = fresh(cur); cur.items = cur.items.filter(x => !ids.includes(x.id)); return cur; } } });
+    const box = del.map(e => e.box).filter(Boolean);   // 브금 파일: 사진 저장소에 있는 조각까지
+    if (box.length) try { await (await import('./bgm-file.js?v=1')).drop(box); } catch (e) { console.warn('[trash]', e); }
     window.dispatchEvent(new Event('bang-trash'));
 }
 export async function autoPurge(r) {

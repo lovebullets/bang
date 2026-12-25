@@ -7,7 +7,7 @@
      luvlog/k/ = 밖에서 이 기기만 열 수 있게 잠가 올린 것: 처음 열 때 만드는 열쇠 쌍(luvlog/lock.json = 잠그는 열쇠 · data/luvlog/key.json = 여는 열쇠, 잠김) → k/in.json(봉투) 이 있으면 풀어서 목록에 넣음
    - 설정(카테고리 · 목록) · 메모 창 · 스레드 쓰는 칸 = settings.js (아래 A 를 넘김) · 시간 지정 글 = 비공개 쪽에 at 과 같이 두었다가 때가 되면 관리 기기에서 공개(due)
    - 형광펜 = data/luvlog/hl.json (나만 보임) · 굵게 · 밑줄 등 꾸미기 = p/<id>.json mk (모두 보임) · 자리 찾기 marks.js */
-import * as K from '../caveduck/kit.js?v=7';
+import * as K from '../caveduck/kit.js?v=8';
 import * as U from '../undo.js?v=3';
 import { part } from '../trash.js?v=1';
 import { grab, paint, put, wipe, isHl, names, penSet, penOf, penVars } from './marks.js?v=2';
@@ -51,7 +51,7 @@ export async function start(V) {
   const DIR = new URL(L.base, location.href.split('#')[0]).pathname.replace(/^\/(bang\/)?/, ''), PB = DIR + 'blog.json', PS = DIR + 'search.json', PU = DIR + 'use.json';
   const SD = 'data/luvlog/', SJ = SD + L.key + '.json', SS = SD + L.key + '-s.json', HJ = SD + 'hl.json', KJ = SD + 'key.json', LOCK = 'luvlog/lock.json', INBOX = 'luvlog/k/in.json', INBOX2 = 'luvlog/k/in2.json', INBOX3 = 'luvlog/k/in3.json';
   const st = document.createElement('style'); st.textContent = CSS; document.head.append(st);
-  await Promise.all([css('caveduck/base.css?v=1'), css('caveduck/caveduck.css?v=37')]);
+  await Promise.all([css('caveduck/base.css?v=1'), css('caveduck/caveduck.css?v=41')]);
   await js('vault-core.js?v=2'); await js('ghdb.js?v=21');
   if (V.hash() === 'login') { history.replaceState(null, '', location.pathname); if (!window.ghdb.hasToken()) window.ghdb.askToken(); draw(); }
   if (!window.ghdb.hasToken()) { H.classList.remove('lva'); return; }
@@ -73,7 +73,7 @@ export async function start(V) {
   await js('vault.js?v=6'); await window.vault.ready;
   if (!window.vault.unlocked()) { box.remove(); if (V.tp) V.tp.then(m => m && m.no('잠금이 안 풀려서 못 올렸어요', { b: '새로고침', f: () => location.reload() })); return; }
   const UR = KB('act', 'undo', K.IC_UNDO, '', ' aria-label="되돌리기"') + KB('act', 'redo', K.IC_REDO, '', ' aria-label="다시하기"');
-  box.innerHTML = K.penHtml([], { names, hint: '글을 드래그하면 글자 서식이 나와요 · 다 하면 ✓', more: '<i></i>' + KB('act', 'copy', K.KSVG.copy, '', ' aria-label="복사"') + KB('act', 'del', K.KSVG.trash, 'del', ' aria-label="칠한 것 지우기"') })
+  box.innerHTML = K.penHtml([], { names, hint: '글을 드래그하면 글자 서식이 나와요 · 다 하면 ✓', more: '<i></i>' + KB('act', 'copy', K.KSVG.copy, '', ' aria-label="복사"') })
     + `<div class="cv-sb" id="lva-mv" hidden><div class="cv-sbr"><span></span><i></i>${KB('t', 'off', '그만')}${KB('t', 'go', '옮기기', 'mi')}</div></div><div class="cv-sb" id="lva-ed" hidden><div class="cv-sbr">${UR}<i></i><span></span><i></i>${KB('e', 'all', '전체')}${KB('e', 'mv', '옮기기', 'mi')}${KB('e', 'del', K.KSVG.trash, 'del', ' aria-label="삭제"')}</div></div>`;
   const id = k => box.querySelector('#' + k), FAB = id('cv-fab'), FABX = id('cv-fabx'), MENU = id('cv-menu'), POP = id('cv-pop'), SB = id('cv-sb'), BAR = id('lva-ed'), MVB = id('lva-mv'); FAB.hidden = false;
   const bars = [POP, SB, BAR, MVB], fit = () => { const b = bars.find(x => !x.hidden); box.style.setProperty('--cv-sbh', (b ? b.offsetHeight : 0) + 'px'); box.classList.toggle('lva-bar', !!b); };
@@ -177,7 +177,7 @@ export async function start(V) {
   const unsel = () => { try { CUR.doc.getSelection().removeAllRanges(); } catch (x) {} SEL = null; POP.hidden = true; if (ST) sbMode('none'); };
   // 드래그 바: 바로 저장
   POP.addEventListener('click', e => {
-    const b = e.target.closest('[data-act]'); if (!b) return; const k = { pm: 'm', pp: 'p', pundo: 'undo', predo: 'redo' }[b.dataset.act] || b.dataset.act;
+    const b = e.target.closest('[data-act]'); if (!b) return; const k = { pm: 'm', pp: 'p', fb: 'b', fi: 'i', fu: 'u', fs: 's', erase: 'del', pundo: 'undo', predo: 'redo' }[b.dataset.act] || b.dataset.act;
     if (k === 'undo') return U.undo(); if (k === 'redo') return U.redo(); if (!SEL || !CUR) return; const s = SEL, p = CUR.p;
     if (k === 'copy') navigator.clipboard.writeText(s.t);
     else if (k === 'del') { const own = l => l.some(x => wipe([x], s).length === 0); save1(p, own(p.k ? hls(p.id) : CUR.mk) ? l => wipe(l, s) : null, own(hls(p.id)) ? l => wipe(l, s) : null); }

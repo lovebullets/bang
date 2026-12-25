@@ -15,7 +15,7 @@ let CB = LOCAL, IDX = LIDX;   // MAIN 이면 white 의 minjung/caveduck/ (setSrc
 const roomPath = uuid => `${CB}${uuid}.json`;
 import { white } from './white.js?v=3';
 import { saved as whiteAus, keep as keepAus } from './white-au.js?v=1';   // 토끼굴 AU → 드림홈 AU 하위 (#wau/묶음)
-import { ask, B as KB, penHtml, IC_Q, ICB, rowHtml as kRow, rowTap, IC_UNDO, IC_REDO, KSVG, makeHist, undoBar, hlBox, later, FONTS, fontLoad } from './kit.js?v=6';   // 공통 조각 (white Log 도 같이 씀)
+import { ask, B as KB, penHtml, IC_Q, ICB, rowHtml as kRow, rowTap, IC_UNDO, IC_REDO, KSVG, makeHist, undoBar, hlBox, later, FONTS, fontLoad } from './kit.js?v=8';   // 공통 조각 (white Log 도 같이 씀)
 import { card, monName, monthCards, roomCards, monthBar, tagHtml, sortBtn, listFlip } from './cards.js?v=3';   // 목록 카드(달 · 채팅방) = 공통 하나 · 모양은 거기서
 import { okG, gid, merge as mergeG, nameOf as gName, worth, edit as editG, order as orderG, isRoot, KINDS, SEED as SEEDG, SEED_BANG } from './groups.js?v=5';
 import * as MV from './move.js?v=1';   // 턴 · 채팅방 옮기기 = 공통 하나 (러브로그 티팟 백업도 같이)   // 백업 묶음 (AU · 백업 카테고리)
@@ -1578,12 +1578,24 @@ function ltmLine(t) {
 }
 const turnTitle = t => { const x = view(t); return ltmLine(t) || snip(x.a || x.q, 24); };
 // 형광펜 (첫 화면 모음 · index.json hl) → 이 턴 글에서 위치 찾기 (저장한 자리에서 가장 가까운 같은 글)
+function plainOf(raw) {   // 서식 기호 뺀 글 · 글자마다 원래 자리
+    const at = []; let t = '', p = 0;
+    const add = e => { for (; p < e; p++) { t += raw[p]; at.push(p); } };
+    for (const m of String(raw).matchAll(MARKUP)) { add(m.index); p = m.index + m[0].length; }
+    add(raw.length); return { t, at };
+}
 function marksFor(t, part, raw) {
     const hs = ((st.idx && st.idx.hl) || []).filter(h => h.room === st.room && h.tid === String(t.id) && h.part === part && h.text);
     const out = [];
     for (const h of hs) {
         let best = -1, j = raw.indexOf(h.text);
         while (j >= 0) { if (best < 0 || Math.abs(j - (h.a || 0)) < Math.abs(best - (h.a || 0))) best = j; j = raw.indexOf(h.text, j + 1); }
+        if (best < 0) {   // 칠한 뒤에 굵게 · 색 등을 넣어서 기호가 끼었으면 기호 빼고 찾음
+            const P = plainOf(raw), q = plainOf(h.text).t; let k = q ? P.t.indexOf(q) : -1, bk = -1;
+            while (k >= 0) { if (bk < 0 || Math.abs(P.at[k] - (h.a || 0)) < Math.abs(P.at[bk] - (h.a || 0))) bk = k; k = P.t.indexOf(q, k + 1); }
+            if (bk >= 0) out.push({ a: P.at[bk], b: P.at[bk + q.length - 1] + 1, c: h.c === 'p' ? 'hp' : 'hm', id: h.id });
+            continue;
+        }
         if (best >= 0) out.push({ a: best, b: best + h.text.length, c: h.c === 'p' ? 'hp' : 'hm', id: h.id });
     }
     return out;
@@ -2091,18 +2103,21 @@ const rowHtml = (id, body, menu, badge) => kRow(id, body, menu, badge, st.rowOpe
 // 드래그 팝업: 턴 글 → [민트 형광] [핑크 형광] [♥]
 // 드래그 팝업 되돌리기 · 다시하기 (형광 · ♥ · M P · 상자) — 바로 저장되는 것들이라 반대로 한 번 더 저장
 const POPH = makeHist({ note: t => note(t), toast: l => { undoToast(l); window.dispatchEvent(new CustomEvent('bang-hist')); } }), popRec = POPH.rec, popHist = POPH.step;
-// 드래그 팝업 M · P: 고른 글에 색 (글이 바뀌니까 바로 저장 · 되돌리기 됨)
+// 드래그 팝업 B I U S · M P · 지우개(형광도 같이): 고른 글에 서식 (글이 바뀌니까 바로 저장 · 되돌리기 됨)
 async function popMP(k) {
     const x = st.tsel; if (!x) return;
     const [id, part] = x.key.split('|'), before = rawKey(x.key), after = wrapSel(before, x.a, x.b, k);
-    if (after === before) return popDone();
+    const t = k === 'clear' && st.data.turns.find(y => String(y.id) === id), ids = t ? marksFor(t, part, before).filter(m => m.a < x.b && m.b > x.a).map(m => m.id) : [];
+    const hs = ids.length ? st.idx.hl.filter(h => ids.includes(h.id)) : [];
+    if (after === before && !hs.length) { if (k === 'clear') note('지울 서식이 없어요'); return popDone(); }
     const put = async v => {
         if (POST) savePost(v);   // 글 하나: 본문 파일 통째로
         else await saveTexts([{ id, part, val: v }], '케덕 백업: 글 꾸밈');
         redrawX(x.key);
     };
-    await put(after);
-    popRec(k.toUpperCase(), () => put(before), () => put(after));
+    const run = async (v, on) => { if (after !== before) await put(v); if (hs.length) await (on ? addHls(null, null, hs) : delHls(ids)); };
+    await run(after, false);
+    popRec({ b: '굵게', i: '기울임', u: '밑줄', s: '취소선', clear: '지우개' }[k] || k.toUpperCase(), () => run(before, true), () => run(after, false));
     popDone();
 }
 function popShow(ctx) {
@@ -3507,6 +3522,18 @@ function wrapSpans(raw, spans, w) {   // 뒤에서부터 (위치 안 꼬이게)
     for (const [x, y] of spans.slice().sort((a, b) => b[0] - a[0])) raw = wrapOnce(raw, raw.lastIndexOf('\n', x - 1) + 1, x, y, w);
     return raw;
 }
+// 지우개: 고른 곳(x~y)에 걸친 서식만 벗김 (기호 짝 단위 · 같은 줄의 다른 서식은 그대로)
+function unwrapIn(raw, i, e, x, y) {
+    const open = [], cut = [];
+    for (const m of raw.slice(i, e).matchAll(MARKUP)) {
+        const s = m[0].toLowerCase(), tag = (/^<\/?([a-z]+)/.exec(s) || [])[1], a = i + m.index, end = a + m[0].length, id = tag || s;
+        let k = -1; if (!tag || s[1] === '/') for (k = open.length - 1; k >= 0 && open[k].id !== id; k--);
+        if (k < 0) { if (!tag || s[1] !== '/') open.push({ id, a, end }); continue; }
+        const o = open.splice(k, 1)[0]; if (o.end < y && a > x) cut.push([o.a, o.end], [a, end]);
+    }
+    cut.sort((p, q) => q[0] - p[0]).forEach(([a, b]) => { raw = raw.slice(0, a) + raw.slice(b); });
+    return raw;
+}
 // 드래그한 범위에 서식 (줄마다 · 숨는 기호 밖으로 안 나감) — 꾸미기 · 드래그 팝업 같이 씀
 function wrapSel(before, a, b, k, val) {
     const w = k === 'fg' ? [`<span style="color:${val}">`, '</span>'] : k === 'bg' ? [`<span style="background-color:${val};padding:0 2px;border-radius:2px">`, '</span>'] : WRAP[k];
@@ -3516,7 +3543,7 @@ function wrapSel(before, a, b, k, val) {
         while (x < y && /\s/.test(raw[x])) x++;
         while (y > x && /\s/.test(raw[y - 1])) y--;
         if (x >= y) return raw;
-        if (k === 'clear') { const L = lineParts(raw, ls, le); return raw.slice(0, L.i) + raw.slice(L.i, L.e).replace(MARKUP, '') + raw.slice(L.e); }
+        if (k === 'clear') return unwrapIn(raw, p.i, p.e, x, y);
         return wrapOnce(raw, ls, x, y, w);
     });
 }
@@ -3592,7 +3619,7 @@ const BAR = { clip: !!HOST, mem: !!HOST };   // 이 사이트 툴바에 있는 �
 const PEN = [['style', '꾸미기', '드래그 → 색·형광 · 줄 → 민트/핑크'], ['edit', '글 고치기', '키보드로 직접'], ['ep', '에피소드 만들기', '시작 턴 → 끝 턴'], ['view', '보기 설정', '글자 · 행간 · 대사 모양 · 미리보기']];
 function sbInit() {
     const sb = root.querySelector('#cv-sb');
-    if (window.ResizeObserver) { const r0 = root; new ResizeObserver(() => r0.style.setProperty('--cv-sbh', (sb.hidden ? 0 : sb.offsetHeight) + 'px')).observe(sb); }
+    if (window.ResizeObserver) { const r0 = root; new ResizeObserver(() => r0.style.setProperty('--cv-sbh', (sb.hidden ? 0 : sb.offsetHeight) + 'px')).observe(sb); const pb = root.querySelector('#cv-pop'); new ResizeObserver(() => { if (!pb.hidden) r0.style.setProperty('--cv-pbh', pb.offsetHeight + 'px'); }).observe(pb); }
     ['pointerdown', 'mousedown'].forEach(ev => sb.addEventListener(ev, e => { if (e.target.closest('button')) e.preventDefault(); }));   // 드래그한 글 안 풀리게 (색 고르기 칸은 그대로)
     sb.addEventListener('click', e => {
         const b = e.target.closest('button[data-s]'); if (!b) return;
@@ -3785,7 +3812,7 @@ export function init(opt) {
         if (a === 'hlm' || a === 'hlp') return quick(b, async () => { const hs = await addHl(a === 'hlm' ? 'm' : 'p'); if (hs.length) popRec(a === 'hlm' ? '민트 형광' : '핑크 형광', () => delHls(hs.map(h => h.id)), () => addHls(null, null, hs)); });
         if (a === 'undo-x') { b.closest('#cv-undo').hidden = true; return; }
         if (a === 'pundo' || a === 'predo') return quick(b, () => popHist(a === 'predo'));
-        if (a === 'pm' || a === 'pp') return quick(b, () => popMP(a === 'pm' ? 'm' : 'p'));
+        if (/^(p[mp]|f[bius]|erase)$/.test(a)) return quick(b, () => popMP(a === 'erase' ? 'clear' : a[1]));
         if (a === 'hgo') { const v = b.dataset.v, i = v.indexOf('|'); return jumpTo(v.slice(0, i), v.slice(i + 1)); }
         if (BAR.mem && a === 'msel') {
             if (st.msel) { st.msel = null; markSel(); return redrawMem(); }

@@ -26,6 +26,9 @@ export const menuHtml = m => m.map(([k, t, s]) => `<button type="button" data-mo
 export const penHtml = (m, o) => { const h = barsHtml(o); return `<button class="cv-fabx" id="cv-fabx" type="button" aria-label="고치기 취소" hidden><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
     <button class="cv-fab" id="cv-fab" type="button" aria-label="고치기" hidden><svg class="pen" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg><svg class="ok" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button>
     <div class="cv-sb cv-pop" id="cv-pop" hidden>${h.pop}</div><div class="cv-menu" id="cv-menu" hidden>${menuHtml(m)}</div><div class="cv-sb" id="cv-sb" hidden>${h.sb}</div>`; };
+// 드래그 바의 글자 서식 (케덕 · 글 · 러브로그 · Log 다 같이): 누르면 바로 저장 · fb fi fu fs = 굵게 기울임 밑줄 취소선 · erase = 고른 곳의 서식 · 색 · 형광 지우기
+export const fmtBtns = () => [['b', '<b>B</b>', '굵게'], ['i', '<em>I</em>', '기울임'], ['u', '<u>U</u>', '밑줄'], ['s', '<s>S</s>', '취소선']].map(x => B('act', 'f' + x[0], x[1], '', ` aria-label="${x[2]}"`)).join('');
+export const eraseBtn = () => B('act', 'erase', '지우개');
 export function barsHtml(o) {
     o = o || {}; const N = o.names || ['민트', '핑크'], MP = o.names || ['M', 'P'];   // names = 두 색 이름 (러브로그 하비에르: 하비 · 이네스)
     // a: 'act' (드래그 바 · 바로 저장) / 's' (꾸미기 · ✓ 로 저장) · pre: 키 앞에 붙는 글자 (l = 이 줄 · t = 이 턴 대사 전부)
@@ -34,10 +37,9 @@ export function barsHtml(o) {
         B('s', pre + 'm', MP[0], 'mi', ' data-col="m"') + B('s', pre + 'p', MP[1], 'pk', ' data-col="p"') + '<i></i>' +
         B('s', hl + 'm', N[0] + ' 형광', 'mi', ' data-col="hm"') + B('s', hl + 'p', N[1] + ' 형광', 'pk', ' data-col="hp"');
     const pop = (o.mem ? `<div class="cv-sbr" data-ctx="mem">${B('act', 'selmem', '고른 글 시온 기억에 넣기')}</div>` : '') +
-        `<div class="cv-sbr" data-ctx="turn">${undo('act')}<i></i>` +
-        (o.clip ? B('act', 'clip', '기억 상자', '', ' data-v="mem"') + B('act', 'clip', '대사 예시', '', ' data-v="ex"') + '<i></i>' : '') +
+        `<div class="cv-sbr" data-ctx="turn">${undo('act')}<i></i>${fmtBtns()}<i></i>` +
         B('act', 'pm', MP[0], 'mi', ' data-col="m"') + B('act', 'pp', MP[1], 'pk', ' data-col="p"') + '<i></i>' +
-        B('act', 'hlm', N[0] + ' 형광', 'mi', ' data-col="hm"') + B('act', 'hlp', N[1] + ' 형광', 'pk', ' data-col="hp"') + (!o.turn ? (o.more || '') : '<i></i>' +
+        B('act', 'hlm', N[0] + ' 형광', 'mi', ' data-col="hm"') + B('act', 'hlp', N[1] + ' 형광', 'pk', ' data-col="hp"') + '<i></i>' + eraseBtn() + (o.clip ? '<i class="clp"></i>' + B('act', 'clip', '기억 상자', '', ' data-v="mem"') + B('act', 'clip', '대사 예시', '', ' data-v="ex"') : '') + (!o.turn ? (o.more || '') : '<i></i>' +
         B('act', 'tplain', IC_Q, 'plc plq', ' aria-label="따옴표 없어도 대사"') + B('act', 'tplainx', IC_Q + IC_UNDO, 'plc plq', ' aria-label="대사 따옴표 빼기"') + B('act', 'theart', '♥', 'hh', ' aria-label="이 턴 하트"')) + '</div>';
     const sb = `<div class="cv-sbr" data-for="none">${undo('s')}<span>${o.hint || '글을 드래그하거나 줄을 눌러요 · M P · 형광은 꾹 누르면 색 바꾸기'}</span></div>
         <div class="cv-sbr" data-for="sel">${undo('s')}<i></i>

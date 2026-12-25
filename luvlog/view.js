@@ -1,8 +1,9 @@
-/* 러브로그 화면 — 공통 엔진 (javier/luvlog · luvlog · luvlogAU 가 같이 씀 · 복사본 만들지 말 것)
+/* 러브로그 화면 — 공통 엔진 (javier/luvlog · luvlog 가 같이 씀 · 복사본 만들지 말 것)
    부르는 쪽: window.LUV = { key:'javier', base:'./', home:'/javier/' } 다음에 이 파일
    base 안: blog.json(설정 · 글 목록 · 갤러리) · p/<id>.json(본문) · search.json(찾기 글) · img/<해시>.webp · .t.webp(작은 것) · user.css(꾸미기 CSS)
    주소: # 첫 화면 · #c=<카테고리> · #<글 id> · #search
    밝은 테마(modes.*.light) = 큰 사진(heroImgs) · 스티커(stk) · 카테고리 그림(catImgs) · 달력 · 들어오는 화면(gate) · 색은 modes.*.v (원래 화면을 재서 넣은 값)
+   모드는 몇 개든: D.order 순서로 버튼이 넘어감 · modes.*.set 이 있으면 그 모드는 m 이 같은 글 · 카테고리 · 사진만 (예: 뱅 a · b + 하시온 h)
    글 줄의 k:1 = 비공개 → 작은 잠금 아이콘 (비공개 글은 이 폴더에 두지 않음) */
 (async () => {
   const L = window.LUV, $ = s => document.querySelector(s), H = document.documentElement;
@@ -11,30 +12,32 @@
   const ls = { get: k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) { } } };
   const js = async p => { const r = await fetch(at(p), { cache: 'no-cache' }); if (!r.ok) throw Error(r.status); return r.json(); };
   const D = await js('blog.json'), MK = 'lv_mode_' + L.key, PH = matchMedia('(max-width:820px)');
-  let mode = D.modes[ls.get(MK)] ? ls.get(MK) : D.start || 'a', M, sea, lastList = '', tag = '';
+  let ORD = D.order || Object.keys(D.modes), next = m => ORD[(ORD.indexOf(m) + 1) % ORD.length], mode = D.modes[ls.get(MK)] ? ls.get(MK) : D.start || 'a', M, sea, lastList = '', tag = '';
   const LOCK = '<svg class="lk" viewBox="0 0 24 24" aria-label="비공개"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>', lock = p => p.k ? LOCK : '';
-  const IC = { home: '<path d="M4 11l8-6.5 8 6.5"/><path d="M6.5 9.5V19h11V9.5"/>', gal: '<rect x="4" y="5" width="16" height="14" rx="2.5"/><path d="M4 16l4.5-4.5 4 4 2.5-2.5L20 18"/><circle cx="15.5" cy="9.5" r="1.4"/>', list: '<rect x="5" y="5" width="14" height="14" rx="2.5"/><path d="M9 10h6M9 14h4"/>', find: '<circle cx="11" cy="11" r="6"/><path d="M15.5 15.5L20 20"/>' };
+  const IC = { home: '<path d="M4 11l8-6.5 8 6.5"/><path d="M6.5 9.5V19h11V9.5"/>', gal: '<rect x="4" y="5" width="16" height="14" rx="2.5"/><path d="M4 16l4.5-4.5 4 4 2.5-2.5L20 18"/><circle cx="15.5" cy="9.5" r="1.4"/>', list: '<rect x="5" y="5" width="14" height="14" rx="2.5"/><path d="M9 10h6M9 14h4"/>', all: '<path d="M5 7h14M5 12h14M5 17h9"/>', find: '<circle cx="11" cy="11" r="6"/><path d="M15.5 15.5L20 20"/>' };
   const svg = k => `<svg viewBox="0 0 24 24">${IC[k]}</svg>`;
 
   document.body.innerHTML = `<div id="bgphoto"></div><div id="seal"><a href="${esc(L.home)}">LUVLOG</a><a href="#search">SEARCH</a></div><div id="hero"></div><nav id="catbar"></nav><div id="view"></div><footer><a href="${esc(L.home)}">LUVLOG</a></footer>
 <button id="mdr" aria-label="메뉴">${'<svg viewBox="0 0 24 24"><path d="M5 7h14M5 12h14M5 17h14"/></svg>'}</button><div id="back"></div><aside id="drawer"></aside><div id="dock"></div><button id="sw" aria-label="테마 전환"></button><div id="fade"></div><div id="stk"></div>`;
-  const LT = () => !!M.light, LS = () => !M.light && M.catShape === 'list';   // 밝은 테마 · 옆 메뉴형
-  const cats = () => D.cats.filter(c => !(M.catHide || []).includes(c.n)), cat = n => D.cats.find(c => c.n === n);
+  const FONTS = ['https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@300;400;500;600&family=Noto+Sans+KR:wght@300;400;500;600;700&family=Noto+Serif+KR:wght@300;400;600;700&display=swap', 'https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css'].map(u => `<link rel="stylesheet" href="${u.replace(/&/g, '&amp;')}">`).join('');   // 글 틀(iframe) 안에도 view.css 와 같은 글꼴
+  const LT = () => !!M.light, LS = () => !M.light && M.catShape === 'list', LM = () => LT() && (M.side || []).some(w => w.t === 'menu');   // 밝은 테마 · 옆 메뉴형 · 밝은 옆 메뉴형
+  const mine = (x, m) => (x.m || '') === ((m || M).set || '');
+  const catsIn = m => D.cats.filter(c => mine(c, m) && !c.x && !(m.catHide || []).includes(c.n)), cats = () => catsIn(M), cat = n => D.cats.find(c => c.n === n);
   const count = c => c.k === 'gal' ? D.gal.filter(g => g.c === c.n).length : D.posts.filter(p => p.c === c.n).length;
-  const menu = () => `<p class="label">MENU</p><a data-c="" href="#">${svg('home')}<span class="t">${esc(M.homeName || 'HOME')}</span></a>` + cats().map(c => `<a data-c="${esc(c.n)}" href="#c=${encodeURIComponent(c.n)}">${svg(c.k === 'gal' ? 'gal' : 'list')}<span class="t">${esc(c.n)}</span><span class="n">${count(c)}</span></a>`).join('');
+  const menu = () => `${LM() ? '' : '<p class="label">MENU</p>'}<a data-c="" href="#">${svg('home')}<span class="t">${esc(M.homeName || 'HOME')}</span></a>` + cats().map(c => `<a data-c="${esc(c.n)}" href="#c=${encodeURIComponent(c.n)}">${svg(c.k === 'gal' ? 'gal' : 'list')}<span class="t">${esc(c.n)}</span><span class="n">${count(c)}</span></a>`).join('') + (LM() && D.all ? `<a data-c="*" href="#c=*">${svg('all')}<span class="t">${esc(D.all)}</span><span class="n">${D.posts.filter(p => mine(p)).length}</span></a>` : '');
 
   function skin() {
-    M = D.modes[mode]; const OT = D.modes[mode === 'a' ? 'b' : 'a'] || {}; H.classList.toggle('vhs', M.theme === 'vhs'); H.classList.toggle('mb', LS()); H.classList.toggle('lt', LT()); H.classList.toggle('nolab', M.cardSkin === 'nolab'); H.classList.toggle('noth', M.rowThumb === false);
+    M = D.modes[mode]; H.classList.toggle('vhs', M.theme === 'vhs'); H.classList.toggle('mb', LS()); H.classList.toggle('lt', LT()); H.classList.toggle('lm', LM()); H.classList.toggle('bx', LT() && M.tagShape === 'box'); H.classList.toggle('nolab', M.cardSkin === 'nolab'); H.classList.toggle('noth', M.rowThumb === false);
     const S = H.style, set = (k, v) => v ? S.setProperty(k, v) : S.removeProperty(k);
     set('--pri', M.priColor); set('--tc', M.pvTitleC); set('--bc', M.pvBodyC); set('--lcc', M.listCc); set('--ldc', M.listDc); set('--lda', M.listDc && '50%'); set('--gc', M.galCols); set('--mc', M.memoCols);
-    set('--veil', M.bgImg ? `rgba(${LT() ? '245,245,245' : '24,22,22'},${(M.bgDim || 0) / 100})` : ''); set('--btn', M.pvBtnC); set('--pfs', LT() && (M.postFs || 13) + 'px'); set('--sww', D.swW && D.swW + 'px');
+    set('--veil', M.bgImg ? `rgba(${(M.v || {}).vc || (LT() ? '245,245,245' : '24,22,22')},${(M.bgDim || 0) / 100})` : ''); set('--btn', M.pvBtnC); set('--li', LT() && JSON.stringify((M.labelIcon || '♡') + ' ')); set('--pfs', LT() && (M.postFs || 13) + 'px'); set('--sww', D.swW && D.swW + 'px');
     ['ink', 'hi', 'dim', 'dimm', 'line', 'rl', 'bg', 'card', 'card2', 'ft', 'g1', 'lf', 'font', 'gap', 'gapm', 'cy', 'cp'].forEach(k => set('--' + k, (M.v || {})[k]));
     set('cursor', M.curImg && `url("${img(M.curImg)}") 2 2, auto`); extra(); $('#bgphoto').style.backgroundImage = M.bgImg ? `url("${img(M.bgImg)}")` : '';
-    $('#catbar').classList.toggle('hidden', LS());
+    $('#catbar').classList.toggle('hidden', LS() || LM());
     const ci = M.catImgs || {}, cn = (k, n) => ci[k] ? `<img src="${img(ci[k])}" alt="${esc(n)}">` : esc(n);
     $('#catbar').innerHTML = `<a data-c="" href="#">${cn('home', M.homeName || 'HOME')}</a>` + cats().map(c => `<a data-c="${esc(c.n)}" href="#c=${encodeURIComponent(c.n)}">${cn(c.n, c.n)}</a>`).join('') + (D.all ? `<a data-c="*" class="all" href="#c=*">${esc(D.all)}</a>` : '');
     $('#drawer').innerHTML = `<button class="x">✕</button>` + menu();
-    $('#sw').innerHTML = OT.sw ? `<img src="${img(OT.sw)}" alt="">` : ''; $('#sw').classList.toggle('hidden', !D.modes.b);
+    $('#sw').innerHTML = M.sw ? `<img src="${img(M.sw)}" alt="">` : ''; $('#sw').classList.toggle('hidden', ORD.length < 2);
     const u = $('#user-css'); if (u) u.disabled = mode !== (D.cssMode || 'a') && !D.cssAll;
   }
   /* 밝은 테마에 있는 것: 큰 사진 + D-day · 스티커 · 걸어 다니는 그림 · 마우스 하트 */
@@ -54,7 +57,7 @@
   function heart(x, y) { const s = document.createElement('i'); s.className = 'ht'; s.textContent = '♥'; s.style.cssText = `left:${x + Math.random() * 14 - 7}px;top:${y - 4}px;font-size:${9 + Math.random() * 7}px;--dx:${Math.random() * 26 - 13}px;--dy:${-34 - Math.random() * 26}px`; document.body.append(s); setTimeout(() => s.remove(), 940); }
   let ht = 0; addEventListener('mousemove', e => { if (M.fx !== 'heart' || e.timeStamp - ht < 48) return; ht = e.timeStamp; heart(e.clientX, e.clientY); });
   const setMode = m => { mode = m; ls.set(MK, m); skin(); };
-  $('#sw').onclick = () => { const f = $('#fade'); f.classList.add('on'); setTimeout(() => { setMode(mode === 'a' ? 'b' : 'a'); const c = here(); if (c && !cats().some(x => x.n === c)) history.replaceState(null, '', location.pathname); draw(true); f.classList.remove('on'); }, 290); };
+  $('#sw').onclick = () => { const f = $('#fade'); f.classList.add('on'); setTimeout(() => { setMode(next(mode)); const c = here(); if (c && c !== '*' && !cats().some(x => x.n === c)) history.replaceState(null, '', location.pathname); draw(true); f.classList.remove('on'); }, 290); };
   $('#mdr').onclick = () => H.classList.add('dr'); $('#back').onclick = () => H.classList.remove('dr'); $('#drawer').onclick = () => H.classList.remove('dr');
   document.addEventListener('contextmenu', e => { if (e.target.tagName === 'IMG') e.preventDefault(); });
 
@@ -63,17 +66,17 @@
   const W = {
     ticker: w => `<div class="tk" style="--s:${+w.spd || 52}s"><div>${`<span>${esc(w.text)} ✦ </span>`.repeat(2)}</div></div>`,
     img: w => { const a = (w.imgs && w.imgs.length ? w.imgs : [w.img]).filter(Boolean); return a.length < 2 ? `<img src="${img(a[0])}" alt="">` : `<span class="sl">${a.map((h, i) => `<img src="${img(h)}" alt="" class="${i ? '' : 'on'}">`).join('')}<button class="pv" aria-label="이전">‹</button><button class="nx" aria-label="다음">›</button><span class="dots">${a.map((h, i) => `<i class="${i ? '' : 'on'}"></i>`).join('')}</span></span>`; },
-    text: w => `<p class="tx" style="${w.tsz ? `--ts:${+w.tsz}px` : ''}" data-ty="${w.anim ? 1 : ''}">${esc(w.text)}</p>`,
+    text: w => `<p class="tx" style="${w.tsz ? `--ts:${+w.tsz}px;` : ''}${w.tc ? `color:${esc(w.tc)}` : ''}" data-ty="${w.anim ? 1 : ''}">${esc(w.text)}</p>`,
     bgm: w => { const t = [{ title: w.title, url: w.url }, ...(w.tracks || [])].filter(x => yid(x.url)); return `<div class="bgm"><span class="cov"><img src="https://i.ytimg.com/vi/${yid(t[0].url)}/mqdefault.jpg" alt="" onerror="this.remove()"></span><span class="m"><b>${esc(t[0].title)}</b><span class="eq"><i></i><i></i><i></i><i></i><i></i></span></span><button class="pb" aria-label="재생">▶</button></div><div class="trk">${t.map((x, i) => `<button data-y="${yid(x.url)}" class="${i ? '' : 'sel'}"><span class="n">${i + 1}</span><span class="t">${esc(x.title)}</span></button>`).join('')}</div>`; },
     menu: () => menu(),
-    cnt: w => `<div class="cg" style="--ac:${esc(w.ac || 'var(--pri)')}"><div>${String(D.posts.length).padStart(6, '0').split('').map(n => `<span>${n}</span>`).join('')}</div><p>POSTS &nbsp;·&nbsp; PHOTOS <b>${D.gal.length}</b></p></div>`,
+    cnt: w => `<div class="cg" style="--ac:${esc(w.ac || 'var(--pri)')}"><div>${String(D.posts.filter(p => mine(p)).length).padStart(6, '0').split('').map(n => `<span>${n}</span>`).join('')}</div><p>POSTS &nbsp;·&nbsp; PHOTOS <b>${D.gal.filter(g => mine(g)).length}</b></p></div>`,
     search: () => `<form class="cap">⌕ <input name="q" autocomplete="off" placeholder="search" aria-label="찾기"><button aria-label="찾기">→</button></form>`,
     cal: () => `<div class="cal"></div>`
   };
   function calendar(e) {
     const p2 = n => String(n).padStart(2, '0'), n0 = new Date(), td = `${n0.getFullYear()}.${p2(n0.getMonth() + 1)}.${p2(n0.getDate())}`; let y = n0.getFullYear(), m = n0.getMonth();
     const go = pick => {
-      const f = new Date(y, m, 1).getDay(), l = new Date(y, m + 1, 0).getDate(), on = d => D.posts.filter(p => p.d === d); let g = '<span></span>'.repeat(f);
+      const f = new Date(y, m, 1).getDay(), l = new Date(y, m + 1, 0).getDate(), on = d => D.posts.filter(p => p.d === d && mine(p)); let g = '<span></span>'.repeat(f);
       for (let i = 1; i <= l; i++) { const d = `${y}.${p2(m + 1)}.${p2(i)}`; g += `<span data-d="${d}" class="${d === td ? 'td' : ''}${on(d).length ? ' has' : ''}"><i>${i}</i></span>`; }
       e.innerHTML = `<div class="ch"><button data-n="-1" aria-label="이전 달">◀</button><b>${y}. ${p2(m + 1)}</b><button data-n="1" aria-label="다음 달">▶</button></div><div class="cw">${[...'SMTWTFS'].map(x => `<span>${x}</span>`).join('')}</div><div class="cd">${g}</div><div class="ct">${pick ? on(pick).map(p => `<a href="#${p.id}"><b>${pick.slice(5)}</b>${esc(p.t)}</a>`).join('') : '<p>— 표시일 없음 —</p>'}</div>`;
       e.querySelectorAll('[data-n]').forEach(b => b.onclick = () => { m += +b.dataset.n; if (m < 0) { m = 11; y--; } if (m > 11) { m = 0; y++; } go(); }); e.querySelectorAll('.has').forEach(b => b.onclick = () => go(b.dataset.d));
@@ -85,13 +88,18 @@
     if (!W[w.t]) return '';
     if (w.t === 'menu') return `<div class="menu">${menu()}</div>`;
     const l = w.label || (w.t === 'bgm' ? LB.bgm : w.t === 'text' ? w.title : '');
-    return `<div class="w w-${w.t}${w.mhide ? ' mh' : ''}">${l ? `<p class="label">${esc(l)}</p>` : ''}${W[w.t](w)}</div>`;
+    const go = w.go && w.go.k === 'url' && /^https:/.test(w.go.v) ? w.go.v : '', tag = go ? 'a' : 'div';
+    return `<${tag}${go ? ` href="${esc(go)}" target="_blank" rel="noopener"` : ''} class="w w-${w.t}${w.mhide ? ' mh' : ''}">${l ? `<p class="label">${esc(l)}</p>` : ''}${W[w.t](w)}</${tag}>`;
   }
+  /* 첫 화면 맨 아래 사진 줄 (M.strip = 몇 장) · MORE = 이 모드 사진 전부 */
+  const strip = () => { const x = M.strip && D.cats.find(c => c.x && mine(c)); return x ? `<div class="stp"><div class="sh"><h2>${esc(x.n)}</h2><a href="#c=${encodeURIComponent(x.n)}">MORE</a></div><div class="gal" style="--gc:${+M.strip}">${D.gal.filter(g => mine(g)).slice(0, M.strip).map(shot).join('')}</div></div>` : ''; };
+  const shot = (x, i) => `<a data-i="${i}"><img src="${th(x.i)}" alt="${esc(x.t)}" loading="lazy"></a>`, shots = g => document.querySelectorAll('.gal a').forEach(a => a.onclick = () => box(g.map(x => x.i), +a.dataset.i));
+  const flo = w => `<div class="wfl" style="left:${+w.fx}%;top:${(LT() ? 44 : 48) + +w.fy}px">${widget(w)}</div>`;
   let timers = [];
   function home() {
     const ph = PH.matches, list = LS(), s = LT() && ph ? [...(M.side || [])].sort((a, b) => (a.mo || 0) - (b.mo || 0)) : M.side || [], col = { l: '', c: '', r: '' }; let fl = '';
-    s.forEach(w => { if (w.t === 'menu') { if (!ph) col.r += widget(w); } else if (ph) col.c += widget(w); else if (w.float) fl += `<div class="wfl" style="left:${+w.fx}%;top:${48 + +w.fy}px">${widget(w)}</div>`; else col[list ? 'c' : w.col || 'c'] += widget(w); });
-    $('#view').innerHTML = `<div id="home" class="${col.l ? '' : 'nl'} ${col.r ? '' : 'nr'}"><div class="hcol" id="hcol-l">${col.l}</div><div class="hcol" id="hcol-c">${col.c}</div><div class="hcol" id="hcol-r">${col.r}</div></div>${fl}`; live();
+    s.forEach(w => { if (w.t === 'menu') { if (!ph) col[LM() ? w.col || 'l' : 'r'] += widget(w); } else if (ph) col.c += widget(w); else if (w.float) fl += flo(w); else col[list ? 'c' : w.col || 'c'] += widget(w); });
+    $('#view').innerHTML = `<div id="home" class="${col.l ? '' : 'nl'} ${col.r ? '' : 'nr'}"><div class="hcol" id="hcol-l">${col.l}</div><div class="hcol" id="hcol-c">${col.c}</div><div class="hcol" id="hcol-r">${col.r}</div></div>${fl}${strip()}`; live(); shots(D.gal.filter(g => mine(g)));
     document.querySelectorAll('.sl').forEach(e => { let i = 0; const g = n => { const a = e.querySelectorAll('img'), d = e.querySelectorAll('i'); i = (n + a.length) % a.length; a.forEach((x, k) => x.classList.toggle('on', k === i)); d.forEach((x, k) => x.classList.toggle('on', k === i)); }; e.querySelector('.pv').onclick = () => g(i - 1); e.querySelector('.nx').onclick = () => g(i + 1); let x0; e.addEventListener('touchstart', t => x0 = t.touches[0].clientX, { passive: true }); e.addEventListener('touchend', t => { const d = t.changedTouches[0].clientX - x0; if (Math.abs(d) > 40) g(i + (d < 0 ? 1 : -1)); }); });
     if (!matchMedia('(prefers-reduced-motion:reduce)').matches) document.querySelectorAll('[data-ty="1"]').forEach(e => { const t = e.textContent; let n = 0; e.style.minHeight = e.offsetHeight + 'px'; e.classList.add('ty'); e.textContent = ''; const k = setInterval(() => { e.textContent = t.slice(0, ++n); if (n >= t.length) { clearInterval(k); setTimeout(() => e.classList.remove('ty'), 1600); } }, 62); timers.push(k); });
     document.querySelectorAll('.w-bgm').forEach(bgm);
@@ -113,15 +121,15 @@
   const row = (p, hit) => `<li class="row" data-id="${p.id}"><span class="d">${md(p.d)}</span><span class="t">${esc(p.t)}${lock(p)}</span><span class="c">${(p.g || []).slice(0, 1).map(t => `<span class="g">${esc(t)}</span>`).join('')}${M.rowCat === false ? '' : esc(p.c)}</span>${p.th && M.rowThumb !== false ? `<img class="th" src="${th(p.th)}" alt="" loading="lazy">` : ''}${hit || ''}</li>`;
   const prof = p => `<a class="pf-it" data-id="${p.id}"><span class="pf-th">${p.th ? `<img class="pf-img" src="${th(p.th)}" alt="" loading="lazy">` : ''}</span><span class="pf-mt"><b>${esc(p.t)}${lock(p)}</b>${p.s ? `<span class="pf-ln">${esc(p.s)}</span>` : ''}<span class="pf-tg">${tags(p)}</span></span></a>`;
   const memo = p => `<a class="memo-card" data-id="${p.id}"><b class="mt">${esc(p.t)}${lock(p)}</b><span class="mk"></span><p class="mx">${esc(p.x)}</p><span class="mf"><i>${esc(p.d.slice(2))}</i><span>전체 보기 →</span></span></a>`;
-  const sideOf = c => (M.side || []).filter(w => !w.home && !w.hid && w.t !== 'menu' && (!c || (w.col || 'c') === c)).map(widget).join('');
-  const shell = (t, body) => `<div id="board" class="${LT() ? `${sideOf('l') ? 'bl' : ''} ${sideOf('r') ? 'br' : ''}` : ''}">${LT() && sideOf('l') ? `<div class="side-w">${sideOf('l')}</div>` : ''}<div id="main"><div class="sh"><h2>${esc(t)}</h2><a href="#">‹ ${esc(M.homeName || 'HOME')}</a></div>${body}</div>${LT() && sideOf('r') ? `<div class="side-w">${sideOf('r')}</div>` : ''}${LS() ? `<div class="side-w">${(M.side || []).filter(w => !w.home && !w.mhide).map(widget).join('')}</div>` : ''}</div>`;
+  const sideOf = c => (M.side || []).filter(w => !w.home && !w.hid && !(LM() && w.float) && (w.t !== 'menu' || LM()) && (!c || (w.col || 'c') === c || LM() && c === 'r' && (w.col || 'c') === 'c')).map(widget).join('');
+  const shell = (t, body) => `<div id="board" class="${LT() ? `${sideOf('l') ? 'bl' : ''} ${sideOf('r') ? 'br' : ''}` : ''}">${LT() && sideOf('l') ? `<div class="side-w">${sideOf('l')}</div>` : ''}<div id="main"><div class="sh"><h2>${esc(t)}</h2><a href="#">‹ ${esc(M.homeName || 'HOME')}</a></div>${body}</div>${LT() && sideOf('r') ? `<div class="side-w">${sideOf('r')}</div>` : ''}${LS() ? `<div class="side-w">${(M.side || []).filter(w => !w.home && !w.mhide).map(widget).join('')}</div>` : ''}</div>${LM() && !PH.matches ? (M.side || []).filter(w => w.float).map(flo).join('') : ''}`;
   const wire = () => document.querySelectorAll('[data-id]').forEach(e => e.onclick = () => { location.hash = e.dataset.id; });
   let pg = 0;
   function board(n, P) {
     pg = P || 0; const pager = k => k > 1 ? `<nav class="pg">${Array.from({ length: k }, (_, i) => `<button class="${i === pg ? 'on' : ''}">${i + 1}</button>`).join('')}</nav>` : '', turn = () => document.querySelectorAll('.pg button').forEach((e, i) => e.onclick = () => board(n, i));
     const c = n === '*' ? { n: D.all, k: 'list' } : cat(n), end = () => { live(); if (P != null) scrollTo(0, $('#main').offsetTop - 20); }; lastList = '#c=' + encodeURIComponent(n);
-    if (c.k === 'gal') { const g = D.gal.filter(x => x.c === n), gp = +M.galRows ? M.galRows * (M.galCols || 3) : 1e9, gn = Math.ceil(g.length / gp); $('#view').innerHTML = shell(c.n, `<div class="gal">${g.slice(pg * gp, pg * gp + gp).map((x, i) => `<a data-i="${pg * gp + i}"><img src="${th(x.i)}" alt="${esc(x.t)}" loading="lazy"></a>`).join('')}</div>${pager(gn)}`); turn(); document.querySelectorAll('.gal a').forEach(a => a.onclick = () => box(g.map(x => x.i), +a.dataset.i)); end(); return; }
-    const all = n === '*' ? D.posts : D.posts.filter(p => p.c === n);
+    if (c.k === 'gal') { const g = D.gal.filter(x => c.x ? mine(x) : x.c === n), gp = +M.galRows ? M.galRows * (M.galCols || 3) : 1e9, gn = Math.ceil(g.length / gp); $('#view').innerHTML = shell(c.n, `<div class="gal">${g.slice(pg * gp, pg * gp + gp).map((x, i) => shot(x, pg * gp + i)).join('')}</div>${pager(gn)}`); turn(); shots(g); end(); return; }
+    const all = n === '*' ? D.posts.filter(p => mine(p)) : D.posts.filter(p => p.c === n);
     if (c.k === 'prof' && all.length === 1) { lastList = '#'; return post(all[0]); }
     const tg = [...new Set(all.flatMap(p => p.g || []))]; if (LT()) tg.sort(byTag); else tg.sort((a, b) => a.localeCompare(b, 'ko')); if (!tg.includes(tag)) tag = '';
     const fa = tag ? all.filter(p => (p.g || []).includes(tag)) : all, per = D.per || 1e9, np = Math.ceil(fa.length / per), a = fa.slice(pg * per, pg * per + per);
@@ -155,8 +163,8 @@
     let fit = () => { };
     if (p.h) {
       const f = document.createElement('iframe'); f.title = p.t; f.setAttribute('sandbox', 'allow-same-origin allow-popups allow-popups-to-escape-sandbox'); f.scrolling = 'no';
-      f.srcdoc = `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><base target="_blank"><style>body{margin:0;color:${LT() ? M.pvBodyC || '#48484a' : '#d6d6d6'};font:300 ${LT() ? (PH.matches ? '15px/2.05' : '13px/2.05') : '14px/1.9'} ${M.font === 'serif' ? '"Noto Serif KR",' : ''}Pretendard,"Noto Sans KR",sans-serif;word-break:keep-all;overflow-wrap:anywhere}img{max-width:100%;height:auto${LT() ? ';border-radius:10px;margin:8px 0' : ''}}</style>${b}<style>html,body{height:auto!important;min-height:0!important}body{display:flow-root!important}</style>`;
-      fit = () => { const w = f.contentDocument; if (!w || !w.body) return; const B = w.body, m = getComputedStyle(B), h = Math.ceil(Math.max(B.getBoundingClientRect().height, B.scrollHeight) + (parseFloat(m.marginTop) || 0) + (parseFloat(m.marginBottom) || 0)); if (Math.abs(h - f.offsetHeight) > 1) f.style.height = Math.max(120, h) + 'px'; };
+      f.srcdoc = `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><base target="_blank">${FONTS}<style>body{margin:0;color:${LT() ? M.pvBodyC || '#48484a' : '#d6d6d6'};font:300 ${LT() ? (PH.matches ? '15px/2.05' : (M.postFs || 13) + 'px/2.05') : '14px/1.9'} ${M.font === 'serif' ? '"Noto Serif KR",' : ''}"Pretendard Variable",Pretendard,"Noto Sans KR",sans-serif;word-break:keep-all;overflow-wrap:anywhere}img{max-width:100%;height:auto${LT() ? ';border-radius:10px;margin:8px 0' : ''}}</style>${b}<style>html,body{height:auto!important;min-height:0!important}body{display:flow-root!important}</style>`;
+      fit = () => { const w = f.contentDocument; if (!w || !w.body) return; const B = w.body, m = getComputedStyle(B), h = Math.ceil(Math.max(B.getBoundingClientRect().height, B.scrollHeight) + (parseFloat(m.marginTop) || 0) + (parseFloat(m.marginBottom) || 0)); if (Math.abs(h - f.offsetHeight) > 1) f.style.height = Math.max(20, h) + 'px'; };
       f.onload = () => { const w = f.contentDocument; new ResizeObserver(fit).observe(w.body); w.addEventListener('load', fit, true); w.fonts && w.fonts.ready.then(fit); size(+ls.get('lv_fz') || 0); fit(); w.addEventListener('click', e => pics(e, w)); }; box0.append(f); const wait = setInterval(fit, 120); timers.push(wait); f.addEventListener('load', () => clearInterval(wait));
     } else { box0.innerHTML = b; box0.addEventListener('click', e => pics(e, box0)); box0.querySelectorAll('a[href]').forEach(a => { a.target = '_blank'; a.rel = 'noopener'; }); }
     const step = () => { const v = (+ls.get('lv_fz') || 0) + 1; size(v > 4 ? -1 : v); }; const aa = $('.post .aa'); if (aa) aa.onclick = step; $('#dock [data-k=aa]').onclick = step; $('#dock [data-k=up]').onclick = () => scrollTo({ top: 0, behavior: 'smooth' });
@@ -174,16 +182,17 @@
   const here = () => { const h = hash(); return h.startsWith('c=') ? h.slice(2) : D.posts.find(p => p.id === h)?.c || ''; };
   function draw(keep) {
     timers.forEach(clearInterval); timers = []; document.querySelector('#lb') && box.off && box.off(); $('#dock').classList.remove('on'); H.classList.remove('dr');
-    const h = hash(), c = here(); if (h.startsWith('c=') && cat(c) && !cats().some(x => x.n === c)) { const o = mode === 'a' ? 'b' : 'a'; if (D.modes[o] && !(D.modes[o].catHide || []).includes(c)) setMode(o); }
-    const p = D.posts.find(x => x.id === h), all = D.all && h === 'c=*'; H.classList.toggle('in-home', !p && !cat(c) && !all && h !== 'search');
+    const h = hash(), c = here(), p = D.posts.find(x => x.id === h), C = h.startsWith('c=') && cat(c);
+    const ok = m => p ? mine(p, m) : !C || (C.x ? mine(C, m) : catsIn(m).includes(C)); if (!ok(M)) { const o = ORD.find(k => ok(D.modes[k])); if (o) setMode(o); }   // 다른 모드 글 · 카테고리 주소로 오면 그 모드로
+    const all = D.all && h === 'c=*'; H.classList.toggle('in-home', !p && !cat(c) && !all && h !== 'search');
     if (p) post(p); else if (h.startsWith('c=') && (cat(c) || all)) board(c); else if (h === 'search') find(); else { lastList = ''; home(); }
     document.querySelectorAll('[data-c]').forEach(a => a.classList.toggle('on', a.dataset.c === (h === 'search' ? '\u0000' : c)));
-    document.title = p ? `${p.t} · ${D.name}` : D.name; if (!keep) scrollTo(0, 0);
+    document.title = p ? `${p.t} · ${M.name || D.name}` : M.name || D.name; if (!keep) scrollTo(0, 0);
   }
   if (D.css) { const s = document.createElement('style'); s.id = 'user-css'; s.textContent = await (await fetch(at('user.css'))).text(); document.head.append(s); }
   /* 들어오는 화면 (글 주소로 바로 오면 건너뜀 · 이 창에서 한 번만) */
   const GK = 'lv_in_' + L.key; let seen; try { seen = sessionStorage.getItem(GK); } catch (e) { }
-  if (D.gate && !seen && !hash()) {
+  if (D.gate && !seen && !hash() && D.modes[mode].enterImg) {
     M = D.modes[mode]; const g = document.createElement('div'); g.id = 'gate';
     g.innerHTML = `<div class="gc" style="background-image:url('${img(M.enterImg)}')"></div><div class="gb"><p class="go">[SYS] ${esc(D.gate.over)} — ACCESS CONTROL</p><h1>${esc(D.name)}</h1><p class="gt">${esc(M.enterText)}</p><button>[ ${esc(D.gate.go)} ]</button></div>`;
     document.body.append(g); H.classList.add('gated'); g.querySelector('button').onclick = () => { try { sessionStorage.setItem(GK, 1); } catch (e) { } g.classList.add('off'); H.classList.remove('gated'); setTimeout(() => g.remove(), 420); if (!hash()) { timers.forEach(clearInterval); timers = []; home(); } };

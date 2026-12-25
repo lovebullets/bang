@@ -5,6 +5,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
     <meta name="referrer" content="no-referrer" />
     <title>BANG</title>
+    <link rel="icon" type="image/png" href="favicon.png">
+    <link rel="apple-touch-icon" href="bunny/icon.png">
+    <meta name="apple-mobile-web-app-title" content="BANG">
     <!-- 뱅.love 첫 화면 = 누구나 보는 공개 전시 (비밀번호 · 토큰 없음) · 뱅냥이가 돌아다님 (nyang/) · 디자인은 나중에
          #카테고리/고유번호 = 공유한 공개글 하나 → 공통 엔진 share-view.js (white 는 hasion.love/s/ 에서 같은 것)
            share.js 가 올린 평문 사본 pub/<번호>.json 만 읽음 · 잠긴 data/ 는 안 읽음
@@ -35,7 +38,7 @@
     <main id="home"><span class="soon"><span>B</span><span>A</span><span>N</span><span>G</span></span></main>
     <div id="yard"></div>
     <script type="module">
-        if (!window.__pubN) import('./nyang/nyang.js?v=1').then(({ Nyang }) => {
+        if (!window.__pubN) import('./nyang/nyang.js?v=2').then(({ Nyang }) => {
             // 지나가면 글자가 살짝 밀림
             const letters = [...document.querySelectorAll('.soon span')].map(el => ({ el, x: 0, v: 0 }));
             new Nyang({ parent: document.getElementById('yard'), onMove(c) {

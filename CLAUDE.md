@@ -67,6 +67,7 @@ GitHub Pages 정적 사이트 (lovebullets.github.io/bang). 빌드·테스트 �
   - 분류 cats[].out = '전체'에서 빼기 (분류 편집 눈 아이콘 · 그 분류 탭에서만 보임)
   - 턴으로 가기 = caveduck.js `jump` (가운데로 · 0.7초 뒤 한 번 더 맞춤 · 3초 깜빡)
   - 분류(AI = cave-ai.yml `kind:'ooc'` · 있는 분류 + 예시를 보내서 비슷하면 거기 먼저, 없을 때만 새 분류 · 이름 거의 같으면 있는 걸로 · 미분류 · 편집) · 키워드(여러 낱말 = 한 키워드 · 대소문자 무시 · 글에 들어 있으면 자동) · 시리즈 · 비슷한 것(띄어쓰기만 다른 같은 글 · 또는 같은 글이 opt.sim 자(기본 20) 넘게 이어서 겹침 · 설정에서 바꿈) · 삭제 후보(30자 아래 · 날짜 · AI) · 지운 것 · 되돌리기/다시
+  - Claude 가 채팅에서 읽고 분류 제안 = OOC 다리 `.ooc/` (`ooc-bridge.yml` · `ooc_bridge.py` · 읽기 + 제안만 · 순서는 `.ooc/README.md` · 사용자가 시킬 때만) → 서랍 열 때 `aiLook` 이 제안 줄로 보여 줌 · '적용' 눌러야 바뀜
 - `text.js` — 본문 글(.txt) 그리기 · 글쓰기/수정/삭제는 `script.js` (#write · #edit=)
 - `vault-core.js` `vault.js` `sw.js` — 잠금(암호화) · `ghdb.js` — GitHub 토큰으로 커밋 (저장소 틀 `Repo` 하나 · MAIN 의 `caveduck/white.js` 도 `ghdb.makeRepo` 로 같은 틀 씀 · 데이터 JSON 은 들여쓰기 없이 저장)
 - `data/posts.json` — 글 목록 (형식은 `data/README.md`) · `data/post/<게시판>/<id>.txt` — 본문 (글 기호, 형식은 README) · `data/images/` — 사진

@@ -1,0 +1,48 @@
+# OOC 서랍 다리 — Claude 가 OOC 서랍을 읽고 분류를 제안 (설명 · 없애는 법 .ooc/README.md · 코드 .github/scripts/ooc_bridge.py)
+#   .ooc/in/<이름>.json 이 main 에 올라올 때만 = 이 저장소에 쓸 수 있는 사람만 켤 수 있음 (포크 PR 로는 안 켜짐)
+#   읽은 내용은 요청한 세션의 일회용 키로 잠가서만 나감 · 서랍은 안 바꿈 (제안만) · 로그에는 개수만 (공개 저장소)
+name: ooc-bridge
+
+on:
+  push:
+    branches: [main]
+    paths: ['.ooc/in/**']
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ooc-bridge
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      VAULT_KEY: ${{ secrets.VAULT_KEY }}
+      DATA_TOKEN: ${{ secrets.DATA_TOKEN }}   # 데이터 저장소 bang-ooc-N 읽기
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install --quiet cryptography
+      - name: 읽기 · 제안
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          printf '\n_data/\n' >> .git/info/exclude
+          # 밀리면 최신으로 받아서 처음부터 다시
+          for i in 1 2 3 4 5; do
+            git fetch -q origin main && git reset -q --hard FETCH_HEAD && git clean -fdq .ooc data/caveduck/ai
+            python .github/scripts/ooc_bridge.py run
+            git add -A -- .ooc
+            [ -d data/caveduck/ai ] && git add -A -- data/caveduck/ai
+            git diff --cached --name-only --diff-filter=AM -z -- data | xargs -0 -r python .github/scripts/vault.py assert-sealed
+            if git diff --cached --quiet; then exit 0; fi
+            git commit -q -m 'OOC 다리'
+            git push -q origin HEAD:main && exit 0
+            sleep $((i * 3))
+          done
+          exit 1

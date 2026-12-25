@@ -809,3 +809,16 @@ html[data-theme="dark"] .cv-vd-color .cv-x .t-p { color: #f3a5c3; }
 .cv-tli b u { text-decoration: none; font-size: .72em; font-weight: 600; color: var(--tl); vertical-align: 1px; margin-left: 4px; }
 .cv-tli span { display: block; padding: 1px 0 1px 11px; border-left: 2px solid var(--line); border-left-color: color-mix(in srgb, var(--tl) 30%, transparent); font-size: .86em; color: var(--ink-2); line-height: 1.55; }
 .cv .cv-tlm { display: block; width: 100%; padding: 4px 0 12px; font-size: .85em; color: var(--ink-2); }
+/* 아래에서 올라오는 상자 (형광펜 모음 · script.js tbSheet · luvlog/admin.js) */
+.emb-sheet { position: fixed; inset: 0; z-index: 9600; display: flex; align-items: flex-end; justify-content: center; background: rgba(0, 0, 0, .22); animation: emb-fade 200ms; }
+.emb-sh { width: min(560px, 100%); max-height: 78vh; display: flex; flex-direction: column; background: var(--color-bg, #fff); border-radius: 18px 18px 0 0; padding: 12px 16px max(14px, env(safe-area-inset-bottom)); box-sizing: border-box; box-shadow: 0 -8px 30px rgba(0, 0, 0, .12); animation: emb-up 320ms cubic-bezier(.22, 1, .36, 1); }
+@media (min-width: 720px) { .emb-sheet { align-items: center; } .emb-sh { border-radius: 18px; } }
+.emb-sh header { display: flex; align-items: center; gap: 4px; padding: 0 0 4px; }
+.emb-sh header b { font-size: 15px; font-weight: 600; margin-right: auto; }
+.emb-shx { width: 32px; height: 32px; border-radius: 99px; display: inline-flex; align-items: center; justify-content: center; color: var(--color-font-sub, #777); background: transparent; border: 0; cursor: pointer; }
+.emb-sh .emb-shc { max-width: none; margin: 0; padding: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+.emb-sh .emb-shc .cv-hls { border-top: 0; padding-top: 0; }
+.emb-sh .emb-shc .cv-hls > summary { display: none; }
+@keyframes emb-fade { from { opacity: 0; } }
+@keyframes emb-up { from { transform: translateY(24px); opacity: 0; } }
+.emb-shx svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }

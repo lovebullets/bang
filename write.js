@@ -55,7 +55,7 @@
             html: !!(old && old.file && /\.html$/.test(old.file)), newBoard: null
         };
         var newFiles = {}, dirty = false, saving = false, live = false, phone = false;
-        var draftKey = 'bang_draft_' + (old ? old.id : 'new');
+        var draftKey = 'bang_draft_' + (C.draft || '') + (old ? old.id : 'new');   // C.draft: 다른 곳(러브로그)에서 부를 때 임시 저장이 안 섞이게
 
         if (W) W.remove();
         W = document.createElement('div');

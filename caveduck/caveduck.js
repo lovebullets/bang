@@ -1041,7 +1041,7 @@ async function render() {
                 </ol>
                 <div class="cv-bmv"><b>1 · 최근 턴</b><span>기본 10턴 · 케덕에서 위로 올려 불러온 만큼 · +10 더보기 (평소엔 이걸로)</span><div class="cv-btns"><button data-act="loader" data-v="">북마크 1 복사</button><button data-act="full" data-v="" class="sub">전체 코드 1</button></div></div>
                 <div class="cv-bmv"><b>2 · 대화 전부</b><span>처음 백업 · 빠진 거 채울 때 (턴이 많으면 나눠서 저장 · 몇 분)</span><div class="cv-btns"><button data-act="loader" data-v="all">북마크 2 복사</button><button data-act="full" data-v="all" class="sub">전체 코드 2</button></div></div>
-                <div class="cv-bmv"><b>3 · 새 턴만</b><span>이미 있는 글이 3턴 연속 나오면 그 위는 안 읽어요 · 방이 아니라 글로 봐서 분기 방 · 메인방 · 다른 기기에서 보낸 것도 같은 글에서 멈춤 (보낼 때 사이트에서 이미 있는 턴을 받아 와요)</span><div class="cv-btns"><button data-act="loader" data-v="new">북마크 3 복사</button><button data-act="full" data-v="new" class="sub">전체 코드 3</button></div></div>
+                <div class="cv-bmv"><b>3 · 새 턴만</b><span>이미 있는 글이 5턴 연속 나오면 그 위는 안 읽어요 · 방이 아니라 글로 봐서 분기 방 · 메인방 · 다른 기기에서 보낸 것도 같은 글에서 멈춤 (보낼 때 사이트에서 이미 있는 턴을 받아 와요)</span><div class="cv-btns"><button data-act="loader" data-v="new">북마크 3 복사</button><button data-act="full" data-v="new" class="sub">전체 코드 3</button></div></div>
                 <p class="cv-hint">북마크 코드는 늘 최신 버전을 불러와요. 케덕이 막으면 전체 코드로 (고칠 때마다 다시 붙여넣기). 둘 다 만들어 두고 이름을 '케덕 백업 1' · '2' · '3'으로.${HOST ? '<br>AU 방은 북마클릿 맨 위 [백업할 곳]에서 골라요 (방마다 기억) · AU 추가 · 이름 · 지우기는 거기나 카테고리 편집에서 (목록은 하나)' : ''}</p>
             </details>
             <details class="cv-box"><summary>붙여넣기로 넣기</summary>

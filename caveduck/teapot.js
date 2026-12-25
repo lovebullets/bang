@@ -9,7 +9,7 @@
     'use strict';
     var old = document.getElementById('cvd-grab'); if (old) { if (old._off) old._off(); old.remove(); }
     if (!window.__cvdPick) { alert('북마클릿이 예전 것이에요 · 이 화면을 새로고침하고 다시 눌러 주세요'); return; }
-    var MODE = window.__cvdMode === 'all' ? 'all' : window.__cvdMode === 'new' ? 'new' : 'recent', WANT = 10, STOP_RUN = 3, LOAD_CAP = 60, END = false; window.__cvdMode = undefined;
+    var MODE = window.__cvdMode === 'all' ? 'all' : window.__cvdMode === 'new' ? 'new' : 'recent', WANT = 10, STOP_RUN = 5, LOAD_CAP = 20, END = false; window.__cvdMode = undefined;
     var SITE = 'https://xn--oi3b.love', PAGE = SITE + '/javier/luvlog/';
     /* ---------- 읽기 ---------- */
     var TXT = /^(content|contents|text|message|body|msg|value|response|output|answer|markdown|raw|rawContent|originalContent)$/i, BAD = /token|cookie|secret|password|auth|email|phone|session|credential/i;
@@ -138,13 +138,16 @@
     var base = function (i) { return i.replace(/-q$/, ''); }, key = function (i) { return hash(base(i)).slice(0, 9); };
     function turns() { var o = [], m = {}; list().forEach(function (x) { var b = base(x.i); if (!m[b]) o.push(m[b] = { i: b, k: key(b), ms: [] }); m[b].ms.push(x); }); if (o.length && (o[0].i === 'intro' || END && SIG && SIG.rows && !o[0].ms.some(function (x) { return /-q$/.test(x.i); }))) o[0].g = 1; return o; }   // g = 도입부 (턴으로 안 셈)
     var cnt = function (t) { return t.filter(function (x) { return !x.g; }).length; };
-    var LS = 'cvd_tp_sent', mem = function () { try { return JSON.parse(localStorage.getItem(LS)) || {}; } catch (e) { return {}; } }, SENT = new Set(mem()[ROOM] || []);
+    var LS = 'cvd_tp_sent', LP = 'cvd_tp_pend', mem = function (k) { try { return JSON.parse(localStorage.getItem(k || LS)) || {}; } catch (e) { return {}; } }, SENT = new Set(mem()[ROOM] || []);
+    /* 넘겼지만 '저장됐어요' 답을 못 받은 턴 (티팟이 새로고침되면 답을 못 들음): 보낸 걸로 치지는 않고 다시 같이 보냄(러브로그가 중복은 뺌) · 어디까지 읽을지만 이걸로 앎 */
+    var PEND = new Set(mem(LP)[ROOM] || []); function pend(ks) { ks.forEach(function (k) { PEND.add(k); }); var m = mem(LP); if (ks.length) m[ROOM] = Array.from(PEND); else { PEND.clear(); delete m[ROOM]; } try { localStorage.setItem(LP, JSON.stringify(m)); } catch (e) {} }
     function remember(ks) { ks.forEach(function (k) { SENT.add(k); }); var m = mem(); m[ROOM] = Array.from(SENT); try { localStorage.setItem(LS, JSON.stringify(m)); } catch (e) {} }
-    function fresh() {   // 새 턴만: 최근부터 보다가 보낸 턴이 3턴 연속이면 거기서 멈춤
+    function fresh() {   // 새 턴만: 최근부터 보다가 보낸 턴이 5턴 연속이면 거기서 멈춤
         var t = turns(), run = 0, out = [], stop = false; for (var i = t.length - 1; i >= 0 && !stop; i--) { if (t[i].g) { if (!SENT.has(t[i].k)) out.unshift(t[i]); } else if (SENT.has(t[i].k)) { if (++run >= STOP_RUN) stop = true; } else { run = 0; out.unshift(t[i]); } } return { t: out, stop: stop, all: cnt(t) };
     }
     function pickT() { return MODE === 'all' ? turns() : MODE === 'new' ? fresh().t : (function (t) { return cnt(t) > WANT ? t.slice(-WANT) : t; })(turns()); }
-    var enough = function () { if (MODE === 'all') return false; if (MODE === 'new') { var f = fresh(); return f.stop || f.all >= LOAD_CAP && !SENT.size; } return cnt(turns()) > WANT; };
+    function seenP() { var h = new Set(turns().map(function (x) { return x.k; })); return Array.from(PEND).every(function (k) { return h.has(k); }); }
+    var enough = function () { if (MODE === 'all') return false; if (MODE === 'new') { var f = fresh(); return f.stop || !SENT.size && (PEND.size ? seenP() || f.all >= PEND.size + 60 : f.all >= LOAD_CAP); } return cnt(turns()) > WANT; };
     /* 예전 턴: 위로 올리면 티팟이 불러옴 → 더 안 늘 때까지 */
     function scroller() { var lp = listProps(); if (lp && lp.customScrollParent && lp.customScrollParent.scrollHeight) return lp.customScrollParent; var e = boxes()[0]; while (e && e !== document.body) { var s = getComputedStyle(e); if (/auto|scroll/.test(s.overflowY) && e.scrollHeight > e.clientHeight + 40) return e; e = e.parentElement; } return document.scrollingElement; }
     /* 지금 모양: 새 턴이 보이는 순간 바로 다음 것 (30ms 마다 봄) · 부르기 = 맨 위로 올리기 + 티팟의 onStartReached · 첫 턴까지 왔으면 오래 안 기다림 */
@@ -255,7 +258,7 @@
     var LABEL = { recent: '최근 턴', all: '대화 전부', 'new': '새 턴만' }[MODE];
     function draw(msg) {
         var t = pickT(), n = cnt(t), g = t.length > n, l = t.length ? t[0].ms.concat(t.length > 1 ? t[t.length - 1].ms : []) : [], dom = l.length && l[0].h, a = l[0], z = l[l.length - 1], f = MODE === 'new' ? fresh() : null;
-        var how = STUCK ? '티팟이 여기서 더 안 불러와요 · 이어서 불러오기를 누르면 이 위부터 다시 해요' : MODE === 'recent' ? '최근 ' + n + '턴' : MODE === 'all' ? (END ? '대화 전부' : STOP ? '여기까지만 불러왔어요' : '지금까지 불러온 만큼') : f.stop ? '새 턴만 · 보낸 데서 멈췄어요' : END ? '새 턴만 · 처음까지 봤어요' : '새 턴만 · 이 기기에 보낸 기억이 없어서 최근 ' + f.all + '턴까지만 봤어요 · 처음이면 북마크 2로 해 주세요';
+        var how = STUCK ? '티팟이 여기서 더 안 불러와요 · 이어서 불러오기를 누르면 이 위부터 다시 해요' : MODE === 'recent' ? '최근 ' + n + '턴' : MODE === 'all' ? (END ? '대화 전부' : STOP ? '여기까지만 불러왔어요' : '지금까지 불러온 만큼') : f.stop ? '새 턴만 · 보낸 데서 멈췄어요' : END ? '새 턴만 · 처음까지 봤어요' : PEND.size && !SENT.size && seenP() ? '새 턴 + 지난번에 넘긴 턴 · 이미 저장된 건 러브로그에서 빠져요' : '새 턴만 · 이 기기에 보낸 기억이 없어서 최근 ' + f.all + '턴까지만 봤어요 · 처음이면 북마크 2로 해 주세요';
         say(msg || (t.length ? '<b style="color:#111">' + (g ? '도입부' + (n ? ' + ' : '') : '') + (n ? n + '턴' : '') + '</b>' + (a.at ? ' · ' + day(a.at) + (day(a.at) === day(z.at) ? '' : ' ~ ' + day(z.at)) : '') + '<br>' + (dom ? '화면에 보이는 글만 읽혔어요 · 보내기 전에 구조 복사도 Claude 한테 주세요' : how) : MS.size ? '보낼 새 턴이 없어요 · 이미 다 보냈어요' : '대화 글을 못 찾았어요. 대화방을 연 채로 구조 복사를 눌러서 Claude 한테 붙여넣어 주세요.'));
         $('v').hidden = !t.length; if (t.length) $('v').innerHTML = [a].concat(l.length > 1 ? [z] : []).map(function (m) { return '<div><i>' + (g && t[0].ms[0] === m ? '도입부' : { me: '나', ai: '상대' }[rOf(m)] || '?') + '</i><span>' + esc(plain(m.t).slice(0, 80) || '(그림 · 상태창)') + '</span></div>'; }).join('');
         $('n').hidden = MODE !== 'recent' || !n; $('n').innerHTML = '<span>최근 ' + n + '턴</span>' + (n > 10 ? '<button data-a="less">−10</button>' : '') + (STUCK ? '<button data-a="old">이어서</button>' : END && n <= WANT ? '<span>여기가 처음이에요</span>' : '<button data-a="more">+10 더보기</button>');
@@ -283,10 +286,11 @@
         if (PACK.k !== k) { say('보낼 준비 하는 중…'); return pack(k).then(send); }
         var rid = Date.now().toString(36) + Math.random().toString(36).slice(2, 8), to = meta(), all = load1(to), big = PACK.z.length > HMAX, pk = Object.assign({ type: 'tp-data', rid: rid }, gd.o, to);
         var w = window.open(PAGE + '?tp=' + rid + '#tp' + (big ? '' : '=' + all), 'tp:' + rid + ':' + all); if (!w) return say('준비 다 됐어요 · 보내기를 한 번 더 눌러 주세요');
+        pend(l.map(function (m) { return key(m.i); }));
         busy = true; B('go').hidden = B('old').hidden = true; B('cx').hidden = false; $('b').hidden = false; $('b').firstChild.style.width = '4%'; say('글을 다 넘겼어요 · 이제 러브로그에서 올라가요 (이 탭은 닫아도 돼요)'); var sent = 1, n = 0;
         var end = function (h) { clearInterval(iv); window.removeEventListener('message', on); off = cut = null; busy = false; B('cx').hidden = true; $('b').hidden = true; draw(h); };
         cut = function () { try { w.postMessage({ type: 'tp-stop', rid: rid }, SITE); } catch (e) {} end('취소했어요 · 그 전에 올라간 글은 그대로 있어요'); };
-        var on = function (e) { if (e.origin !== SITE || !e.data || e.data.rid !== rid) return; var d = e.data; n = 0; if (d.type === 'tp-ready' && !(d.cap >= 2)) { try { w.close(); } catch (er) {} return end('러브로그가 아직 예전 화면이라 안 보냈어요 · 러브로그를 새로고침하고 다시 눌러 주세요'); } if (d.type === 'tp-ready' && Date.now() - sent > 4000) { sent = Date.now(); e.source.postMessage(pk, SITE); say('보내는 중…'); } if (d.type === 'tp-say') { say(esc(d.msg)); if (d.p) $('b').firstChild.style.width = d.p * 100 + '%'; } if (d.type === 'tp-ok') { remember(l.map(function (m) { return key(m.i); }).concat(d.known || [])); if (d.dest) { if (Array.isArray(d.dest.groups)) setGroups(d.dest.groups); if (d.dest.g) setDest(d.dest.g, d.dest.at); destRow(); } } if (d.type === 'tp-ok') end('<b style="color:#111">' + esc(d.msg) + '</b>'); if (d.type === 'tp-no') end((/^취소/.test(d.msg) ? '' : '저장이 안 됐어요: ') + esc(d.msg)); };
+        var on = function (e) { if (e.origin !== SITE || !e.data || e.data.rid !== rid) return; var d = e.data; n = 0; if (d.type === 'tp-ready' && !(d.cap >= 2)) { try { w.close(); } catch (er) {} return end('러브로그가 아직 예전 화면이라 안 보냈어요 · 러브로그를 새로고침하고 다시 눌러 주세요'); } if (d.type === 'tp-ready' && Date.now() - sent > 4000) { sent = Date.now(); e.source.postMessage(pk, SITE); say('보내는 중…'); } if (d.type === 'tp-say') { say(esc(d.msg)); if (d.p) $('b').firstChild.style.width = d.p * 100 + '%'; } if (d.type === 'tp-ok') { pend([]); remember(l.map(function (m) { return key(m.i); }).concat(d.known || [])); if (d.dest) { if (Array.isArray(d.dest.groups)) setGroups(d.dest.groups); if (d.dest.g) setDest(d.dest.g, d.dest.at); destRow(); } } if (d.type === 'tp-ok') end('<b style="color:#111">' + esc(d.msg) + '</b>'); if (d.type === 'tp-no') end((/^취소/.test(d.msg) ? '' : '저장이 안 됐어요: ') + esc(d.msg)); };
         var iv = setInterval(function () { if (w.closed) return end(sent ? '러브로그 창이 닫혔어요 · 저장됐는지 거기서 확인해 주세요' : '러브로그 창이 닫혔어요 · 다시 눌러 주세요'); try { w.postMessage({ type: 'tp-hello', rid: rid }, SITE); } catch (e) {} if (++n === 90) say('러브로그 창에서 답이 없어요 · 그 창을 열어 잠금을 풀어 주세요'); }, 800);
         window.addEventListener('message', on); off = function () { clearInterval(iv); window.removeEventListener('message', on); };
     }

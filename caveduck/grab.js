@@ -3,9 +3,9 @@
    white 예전 북마크(hasion.love/category/caveduck/grab.js)는 __cvdSite='white' 붙여서 이 파일을 불러옴
    케이브덕 대화방에서 북마크를 누르면 오른쪽 위에 패널이 뜸.
    - 범위: 북마크 1 = 최근 턴 (기본 10턴 · 케덕 화면에서 위로 올려 불러온 만큼은 그만큼 · [+10 더보기] 누를 때마다 더) / 북마크 2 = 대화 전부 (window.__cvdMode='all')
-     / 북마크 3 = 새 턴만 (window.__cvdMode='new'): 이미 있는 글이 3턴 연속 나오면 그 위(옛날)는 안 읽음
+     / 북마크 3 = 새 턴만 (window.__cvdMode='new'): 이미 있는 글이 5턴 연속 나오면 그 위(옛날)는 안 읽음
        · '이미 있는 글' = 글 지문(내 말 + 답)으로만 봄 · 방(uuid)은 안 봄 → 분기 방 · 메인방 · 다른 기기에서 보낸 것도 같은 글이면 멈춤
-       · 열 때는 이 기기 기억으로 최근 60턴까지만 읽어 둠 → 보내기 누르면 사이트를 열어 '이미 있는 턴' 지문(그 방 + 드림홈은 메인 · 다른 방 전부)을 먼저 받고 거기서 멈춤
+       · 열 때는 이 기기 기억으로 최근 20턴까지만 읽어 둠 → 보내기 누르면 사이트를 열어 '이미 있는 턴' 지문(그 방 + 드림홈은 메인 · 다른 방 전부)을 먼저 받고 거기서 멈춤
    - 복사 · 드림홈 보내기 · 파일 내보내기 · 구조 확인
    - 백업할 곳 (PICK): 기본 말고 따로 모으는 묶음 (white = 현대물AU … 추가 · 이름 · 삭제) · 패널 '백업할 곳' 줄 → 고르는 창
      · 방마다 기억(이 기기) → 처음 보는 방은 [보내기] 누를 때 한 번 물어봄 · 보낸 기억 · 이미 있는 턴도 묶음마다 따로 → 기본과 겹치는 턴도 묶음에는 전부 감
@@ -87,7 +87,7 @@
     // 북마크 1: 최근 턴만 (기본 10턴 · 화면에 불러온 만큼 · 더보기) / 북마크 2: 대화 전부
     var MODE = window.__cvdMode === 'all' ? 'all' : window.__cvdMode === 'new' ? 'new' : 'recent'; window.__cvdMode = undefined;
     // 보낸 턴 기억 (케이브덕 이 기기 localStorage · 글 지문 = 내 말 + 답 · 방(uuid)이 달라도 글이 같으면 같은 턴)
-    var SIG_BASE = WH ? 'cvd_sent_sigs' : 'cvd_sent_sigs_bang', SIG_KEY = SIG_BASE, STOP_RUN = 3, LOAD_CAP = 60;
+    var SIG_BASE = WH ? 'cvd_sent_sigs' : 'cvd_sent_sigs_bang', SIG_KEY = SIG_BASE, STOP_RUN = 5, LOAD_CAP = 20;
     /* ---------- 백업할 곳 (묶음) ---------- */
     var PICK = true, GCAP = WH ? 1 : 2;   // 고르기 켬 · 사이트가 묶음을 이만큼 알아야 보냄 (ready 의 g)
     var LSG = 'cvd_groups_' + (WH ? 'white' : 'bang'), LSD = 'cvd_dest_' + (WH ? 'white' : 'bang');
@@ -294,7 +294,7 @@
         }, function () { return '새 턴 찾는 중… ' + out.length + '턴 (읽은 ' + S.pool.length + ')'; });
         S.chats = out.reverse();
         S.part = !stop && !full && !!(S.page.has_next && S.page.chats.length);
-        S.how = S.halt ? '새 턴만 · 취소해서 여기까지만' : stop ? '새 턴만 (이미 있는 데서 멈춤)' : S.part ? '새 턴만 · 보낼 때 ' + NAME + '에 있는 턴을 받아 와서 거기서 멈춰요' : '새 턴만 (끝까지 읽음)';
+        S.how = S.halt ? '새 턴만 · 취소해서 여기까지만' : stop ? '새 턴만 (이미 있는 ' + STOP_RUN + '턴이 이어져서 멈춤)' : S.part ? '우선 최근 ' + S.pool.length + '턴만 봤어요 · 보내기를 누르면 ' + NAME + '에 이미 있는 글이 ' + STOP_RUN + '턴 이어지는 데까지만 찾아서 새 턴만 보내요' : '새 턴만 (끝까지 읽음)';
         S.end = true;
     }
     async function fillAll() {   // 2: 대화 전부

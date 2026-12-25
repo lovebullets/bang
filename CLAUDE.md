@@ -3,8 +3,9 @@
 GitHub Pages 정적 사이트 (lovebullets.github.io/bang). 빌드·테스트 없음. 공개 저장소라서 **data/ 는 모두 암호화**.
 
 ## 지도
-- **두 화면**: `index.html` = 뱅.love 첫 화면 (누구나 보는 공개 전시 · 비밀번호/토큰 없음 · 아직 빈 자리, 디자인은 나중) · `bunny/index.html` = 뱅.love/bunny 관리 화면 (비밀번호 → 전부 보기 · 토큰 있으면 쓰기)
+- **두 화면**: `index.html` = 뱅.love 첫 화면 (누구나 보는 공개 전시 · 비밀번호/토큰 없음 · 뱅냥이만 돌아다님, 디자인은 나중) · `bunny/index.html` = 뱅.love/bunny 관리 화면 (비밀번호 → 전부 보기 · 토큰 있으면 쓰기)
   - bunny 는 `<base href="../">` 로 루트 파일(`script.js` 등)을 그대로 씀 · `href="#…"` 은 bunny 안 해시로 바꿔 주는 코드가 bunny/index.html 머리에 · 예전 주소 뱅.love/#… 는 bunny/#… 로 넘김
+  - **뱅냥이 = `nyang/`** (라이브러리 없음 · WebGL): `nyang.js` = 생김새 `LOOK`(색 · 눈 · 몸통 · 팔다리 · 키 = 폰 기준, PC 는 최대 1.8배) · 자세 · 돌아다니기(`new Nyang({parent}).roam()`) · `paw.js` = PawCursor(MIT) 동작 옮긴 것 (머리의 라이선스 글은 지우지 말 것) · 공유 글(html.pub)에선 안 뜸
   - `prompt/index.html` = 뱅.love/prompt 캐릭터 프롬프트 페이지 (공개 · 파일 하나로 다 됨 · 엔진 안 씀 · 사진 `prompt/img/` = 메타데이터 없는 webp · 고치는 법은 파일 안 주석)
   - `javier/index.html` = 뱅.love/javier 하비에르 대문 (공개 · luvlinks 백업 뷰어 · 엔진 안 씀 · 기본 내용 = `javier/viewer/data.js` · 글씨 = `javier/text.json` (평문 · `javier/edit.js` 연필 = bang 토큰 있는 기기만) · 가운데 카드만 `javier/luvlog/` 로, 양옆은 링크 없음 · 사진 `javier/files/` = 메타데이터 없는 jpg · 주소는 `https://xn--oi3b.love/javier/files/…` 로 적어야 뜸)
   - **러브로그 블로그 = 공통 엔진 `luvlog/view.js` · `view.css`** (복사본 금지 · 부르는 쪽은 `window.LUV={key,base,home}` 만): `/javier/luvlog` (하비에르 · 다 됨) · `/luvlog` (bang · 다 됨 · 들어오는 화면 gate · 기본 모드 b(초록) · 밝은 테마 = view.css 아래쪽 + blog.json modes.*.v 색) · **하시온(AU) = 같은 `/luvlog` 의 세 번째 모드 h** (주소 따로 없음 · 버튼 b → a → h · blog.json `order` · `modes.h.set` = 글 · 카테고리 · 사진의 `m:'h'` 것만 · 글 id 앞 `au` · 메뉴 찢어진 · 海圖 · 조각 = 원래 카테고리를 통째로 담음(cats[].of · 원래 것은 sub:1 · 글 줄엔 원래 이름) · 옆 메뉴 lm · 첫 화면 맨 아래 GALLERY) · bunny 찾기에도 나옴(script.js `LUVS` · 하비에르는 빼고) · 폴더마다 `blog.json`(설정 · 모드 a/b · 카테고리 k = prof 카드 / memo / gal / list · 글 목록) · `p/<id>.json` 본문 · `search.json` · `img/<해시>.webp` + `.t.webp` · `user.css` (사용자가 러브로그에 쓰던 CSS 그대로) · 전부 평문 공개라 **비공개 글은 평문으로 넣지 말 것** (잠근 봉투 `luvlog/k/` 만 · 글 줄 `k:1` = 작은 잠금 아이콘) · 이웃홈 · 배너 없음 · 찾기는 그 블로그 안에서만

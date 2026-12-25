@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
     <meta name="referrer" content="no-referrer" />
     <title>BANG</title>
-    <!-- 뱅.love 첫 화면 = 누구나 보는 공개 전시 (비밀번호 · 토큰 없음) · 디자인은 나중에
+    <!-- 뱅.love 첫 화면 = 누구나 보는 공개 전시 (비밀번호 · 토큰 없음) · 뱅냥이가 돌아다님 (nyang/) · 디자인은 나중에
          #카테고리/고유번호 = 공유한 공개글 하나 → 공통 엔진 share-view.js (white 는 hasion.love/s/ 에서 같은 것)
            share.js 가 올린 평문 사본 pub/<번호>.json 만 읽음 · 잠긴 data/ 는 안 읽음
          관리 화면은 뱅.love/bunny (비밀번호) · 예전 주소(뱅.love/#카테고리/날짜-번호 · #p= …)로 들어오면 그리로 넘김 -->
@@ -24,14 +24,32 @@
         html, body { margin: 0; height: 100%; background: #fff; color: #222; }
         html:not(.pub) body { display: flex; align-items: center; justify-content: center; font: 500 12px/1.6 'Inter', 'Pretendard Variable', sans-serif; letter-spacing: .3em; }
         .soon { opacity: .18; }
-        html.pub .soon { display: none; }
+        .soon span { display: inline-block; }
+        #yard { position: fixed; inset: 0; overflow: hidden; pointer-events: none; }
+        html:not(.pub) body { touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+        html.pub .soon, html.pub #yard { display: none; }
         @media (prefers-color-scheme: dark) { html:not(.pub), html:not(.pub) body { background: #111; color: #eee; } }
     </style>
 </head>
 <body>
-    <main id="home"><span class="soon">BANG</span></main>
+    <main id="home"><span class="soon"><span>B</span><span>A</span><span>N</span><span>G</span></span></main>
+    <div id="yard"></div>
     <script type="module">
-        if (window.__pubN) import('./share-view.js?v=1').then(m => m.show({ n: window.__pubN, base: './', raw: 'https://raw.githubusercontent.com/lovebullets/bang/main/' }));
+        if (!window.__pubN) import('./nyang/nyang.js?v=1').then(({ Nyang }) => {
+            // 지나가면 글자가 살짝 밀림
+            const letters = [...document.querySelectorAll('.soon span')].map(el => ({ el, x: 0, v: 0 }));
+            new Nyang({ parent: document.getElementById('yard'), onMove(c) {
+                let left = -1e4;
+                for (const l of letters) {
+                    const r = l.el.getBoundingClientRect(), x = r.left + r.width / 2 - l.x, dx = x - c.x, dy = r.top + r.height / 2 - c.y + 8, reach = c.S * 2.4;
+                    const go = Math.abs(dy) < c.S * 1.6 && Math.abs(dx) < reach ? (Math.sign(dx) || 1) * (reach - Math.abs(dx)) * .4 : 0;
+                    l.v = (l.v + (go - l.x) * .06) * .78; l.x += l.v;
+                    if (x + l.x < left + 10) { l.x = left + 10 - x; l.v = 0; }   // 글자끼리 안 겹치게
+                    left = x + l.x; l.el.style.transform = `translateX(${l.x.toFixed(2)}px) rotate(${(l.x * .5).toFixed(2)}deg)`;
+                }
+            } }).roam();
+        });
+        else import('./share-view.js?v=1').then(m => m.show({ n: window.__pubN, base: './', raw: 'https://raw.githubusercontent.com/lovebullets/bang/main/' }));
     </script>
 </body>
 </html>

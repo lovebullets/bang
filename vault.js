@@ -14,6 +14,7 @@
     var kst = function () { return new Date(Date.now() + 324e5).toISOString().slice(0, 23) + '+09:00'; };   // 저장 시각은 한국 시간
     var root = document.documentElement;
     root.classList.add('vault-wait');
+    var ME = document.currentScript ? document.currentScript.src : location.href;
     var SCOPE = S.scope || (document.currentScript ? new URL('./', document.currentScript.src) : new URL('./', location.href)).pathname;   // sw.js 범위와 같음 · 하위 화면에서도 같은 키
     var TITLE = S.title || 'BANG', USER = S.user || 'bang';
     var CFG_CACHE = S.cfgCache || 'bang_vault_cfg';
@@ -31,6 +32,13 @@
     function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
     function $(id) { return document.getElementById(id); }
     function onBody(fn) { if (document.body) fn(); else document.addEventListener('DOMContentLoaded', fn); }
+    // 확인 · 알림 창 (공통 엔진 ask.js · 못 받으면 기본 창)
+    function box() {
+        return import(new URL('ask.js?v=1', ME).href).then(function () { return window.bangAsk; }).catch(function () {
+            return { yes: async function (t) { return confirm(t); }, say: async function (t) { alert(t); } };
+        });
+    }
+    function say(t) { box().then(function (B) { B.say(t); }); }
     function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
     function token() { return !!(window.ghdb && window.ghdb.hasToken()); }
 
@@ -285,7 +293,7 @@
     }
 
     async function lockNow() {
-        if (!confirm('이 기기를 잠글까요?\n다시 열려면 비밀번호가 필요해요.')) return;
+        if (!await (await box()).yes('이 기기를 잠글까요?\n다시 열려면 비밀번호가 필요해요.')) return;
         try { await V.forgetKey(SCOPE); } catch (e) {}
         try { if (navigator.serviceWorker && navigator.serviceWorker.controller) navigator.serviceWorker.controller.postMessage({ vault: 'locked' }); } catch (e) {}
         // 화면이 기억해 둔 내용(캐시)도 지움 — 테마와 글쓰기 토큰만 남김
@@ -318,7 +326,7 @@
 
     /* ---------------- 처음 설정 ---------------- */
     function setup() {
-        if (!token()) return alert('잠금 설정은 글쓰기가 켜진 기기에서 할 수 있어요.\n자물쇠 버튼에 GitHub 토큰을 먼저 넣어 주세요.');
+        if (!token()) return say('잠금 설정은 글쓰기가 켜진 기기에서 할 수 있어요.\n자물쇠 버튼에 GitHub 토큰을 먼저 넣어 주세요.');
         var bg = screen(
             '<form>' +
             '<div class="vl-title">잠금 설정</div>' +
@@ -428,7 +436,7 @@
     function changePassword(raw) {
         if (!token()) {
             if (raw) raw.fill(0);
-            return alert(raw ? '복구 키로 열었어요.\n비밀번호를 바꾸려면 자물쇠에 GitHub 토큰을 넣은 뒤 방패 → 비밀번호 바꾸기를 눌러 주세요.'
+            return say(raw ? '복구 키로 열었어요.\n비밀번호를 바꾸려면 자물쇠에 GitHub 토큰을 넣은 뒤 방패 → 비밀번호 바꾸기를 눌러 주세요.'
                 : '비밀번호를 바꾸려면 자물쇠 버튼에 GitHub 토큰을 먼저 넣어 주세요.');
         }
         var bg = screen(

@@ -162,13 +162,13 @@ export function link(p) {
     const root = new URL('./', document.baseURI).href.replace('://xn--oi3b.love/', '://뱅.love/');
     return root + (C.pubPath || '') + '#' + C.slugOf(p);
 }
-async function toast(t, o) { try { (await import(window.BANG_ENGINE + 'glass-toast.js?v=3')).toast(t, o); } catch (e) { alert(t); } }
+async function toast(t, o) { try { (await import(window.BANG_ENGINE + 'glass-toast.js?v=3')).toast(t, o); } catch (e) { bangAsk.say(t); } }
 
 // 공유 버튼
 export async function press(p, btn) {
-    if (!shareable(p)) return alert('공개글만 공유할 수 있어요');
-    const r = C.needRepo(); if (!r) return;
-    if (!canWrite()) return alert('잠금을 먼저 풀어 주세요 (방패)');
+    if (!shareable(p)) return bangAsk.say('공개글만 공유할 수 있어요');
+    const r = await C.needRepo(); if (!r) return;
+    if (!canWrite()) return bangAsk.say('잠금을 먼저 풀어 주세요 (방패)');
     if (btn.classList.contains('busy')) return;
     btn.classList.add('busy');
     try {
@@ -179,15 +179,15 @@ export async function press(p, btn) {
         if (navigator.share && matchMedia('(pointer: coarse)').matches) {
             try { await navigator.share({ title: p.title || '', url }); shown = true; } catch (e) { if (e && e.name === 'AbortError') shown = true; }
         }
-        if (!shown) { try { await navigator.clipboard.writeText(url); } catch (e) { prompt('공유 링크', url); } }
+        if (!shown) { try { await navigator.clipboard.writeText(url); } catch (e) { await bangAsk.get('공유 링크', url, { raw: 1 }); } }
         toast(shown ? '공유 링크 준비됐어요' : '공유 링크를 복사했어요', { description: url + ' · 사이트 반영까지 1~2분', ms: 8000,
             action: { label: '공유 끄기', onClick: () => unshare(p) } });
-    } catch (e) { console.error('[share]', e); alert('공유하지 못했어요: ' + (e.message || e)); }
+    } catch (e) { console.error('[share]', e); bangAsk.say('공유하지 못했어요: ' + (e.message || e)); }
     btn.classList.remove('busy');
 }
 export async function unshare(p) {
-    if (!confirm('「' + (p.title || '') + '」 공유를 끌까요?\n링크로 들어와도 글이 안 보여요 (다시 공유하면 같은 링크가 살아나요)')) return;
-    try { await drop([String(p.n)]); toast('공유를 껐어요'); } catch (e) { alert('못 했어요: ' + (e.message || e)); }
+    if (!await bangAsk.yes('「' + (p.title || '') + '」 공유를 끌까요?\n링크로 들어와도 글이 안 보여요 (다시 공유하면 같은 링크가 살아나요)')) return;
+    try { await drop([String(p.n)]); toast('공유를 껐어요'); } catch (e) { bangAsk.say('못 했어요: ' + (e.message || e)); }
 }
 
 export function boot(ctx) {

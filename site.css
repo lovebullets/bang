@@ -268,3 +268,11 @@ div.tr-main { cursor: pointer; }
 /* 브금 (bgm.js · bgm.css): ♪ 메뉴 버튼 · 처음 자리 = 떠 있는 ✎ · 맨 위로 버튼 위 */
 :root { --bgm-b: 70px; }
 :is(.menu-item, .nav-item).bgm-btn.playing :is(i, span) { color: var(--color-primary); }
+
+/* 화면 넘어가기 (script.js go): 화면 전체 스르르 + 누른 제목이 글 제목 자리로 · 넘어가는 동안에도 눌림 */
+::view-transition { pointer-events: none; }
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: .26s; animation-timing-function: cubic-bezier(.4,0,.2,1); }
+::view-transition-group(bang-title) { animation-duration: .38s; animation-timing-function: cubic-bezier(.22,1,.36,1); }
+::view-transition-old(bang-title), ::view-transition-new(bang-title) { width: 100%; height: 100%; object-fit: none; object-position: 0 50%; overflow: clip; animation-duration: .24s; }   /* 글자가 늘어나지 않게 */
+html.pg-late .post-body > :not(.post-loading) { animation: pgIn .26s ease-out; }
+@keyframes pgIn { from { opacity: 0; } }

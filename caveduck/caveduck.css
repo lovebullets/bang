@@ -391,32 +391,7 @@ html[data-theme="dark"] .cv-x .r.hp, html[data-theme="dark"] .cv-hlx.hp { backgr
 .cv-mhead { display: flex; justify-content: space-between; align-items: baseline; border-top: 1px solid var(--line); padding: 12px 0 8px; margin-top: 8px; }
 .cv-mhead b { font-size: 1.05em; }
 .cv-mhead span { font-size: .78em; color: var(--ink-2); }
-/* 확인 · 입력 창 (기본 팝업 대신) */
-.cv-ask { position: fixed; inset: 0; z-index: 10000; display: flex; align-items: center; justify-content: center; padding: 20px; background: rgba(0,0,0,.18); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); animation: cvAskIn .18s ease; }
-.cv-ask.out { animation: cvAskOut .18s ease forwards; pointer-events: none; }
-@keyframes cvAskIn { from { opacity: 0; } }
-@keyframes cvAskOut { to { opacity: 0; } }
-.cv-askc { width: min(320px, 100%); max-height: calc(100vh - 40px); overflow: auto; padding: 15px 14px 11px; border-radius: 18px; background: rgba(255,255,255,.86); -webkit-backdrop-filter: blur(22px) saturate(1.6); backdrop-filter: blur(22px) saturate(1.6);
-    box-shadow: 0 0 0 1px rgba(0,0,0,.06), 0 14px 40px rgba(0,0,0,.18); color: #111; font-size: 13px; animation: cvPop .2s cubic-bezier(.23,1,.32,1); }
-.cv-askc > b { display: block; font-size: 13.5px; margin: 0 2px 6px; }
-.cv-askc > p { margin: 0 2px 12px; white-space: pre-line; line-height: 1.5; color: #3a3a3c; font-size: 12.5px; }
-.cv-askc label { display: block; margin: 0 0 10px; }
-.cv-askc label span { display: block; font-size: 11px; color: #6b6b70; margin: 0 2px 4px; }
-.cv-askc input { width: calc(100% / .8125); box-sizing: border-box; padding: 9px 12px; border: 0; border-radius: 13px; background: rgba(120,120,128,.12); color: inherit; font: inherit; font-size: 16px; outline: none; transform: scale(.8125); transform-origin: 0 0; margin-bottom: -7px; }   /* 16px 아래면 아이폰이 확대해서 · 보이는 크기만 13px */
-.cv-askc input:focus { box-shadow: 0 0 0 2px rgba(120,120,128,.35); }
-.cv-askc textarea { display: block; width: 100%; box-sizing: border-box; padding: 9px 12px; border: 0; border-radius: 13px; background: rgba(120,120,128,.12); color: inherit; font: inherit; font-size: 13px; line-height: 1.55; outline: none; resize: none; -webkit-appearance: none; }
-.cv-askc textarea:focus { box-shadow: 0 0 0 2px rgba(120,120,128,.35); }
-.cv-askc small { display: block; font-size: 10.5px; color: #8e8e93; margin: 4px 2px 0; line-height: 1.4; }
-.cv-askb { display: flex; gap: 6px; margin-top: 4px; }
-.cv-askb button { flex: 1; padding: 8px 0; border: 0; border-radius: 11px; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; background: rgba(120,120,128,.14); color: #111; }
-.cv-askb .ok { background: #111; color: #fff; }
-.cv-askb .ok.danger { background: #e5484d; }
-.cv-askb button:active { transform: scale(.97); }
-.cv-ask.dark .cv-askc { background: rgba(36,36,38,.88); color: #f4f4f5; box-shadow: 0 0 0 1px rgba(255,255,255,.08), 0 14px 40px rgba(0,0,0,.5); }
-.cv-ask.dark .cv-askc > p { color: #d1d1d6; }
-.cv-ask.dark .cv-askb button { color: #f4f4f5; }
-.cv-ask.dark .cv-askb .ok { background: #f4f4f5; color: #111; }
-.cv-ask.dark .cv-askb .ok.danger { background: #e5484d; color: #fff; }
+/* 확인 · 입력 창(.cv-ask) 모양은 공통 엔진 ask.js 에 */
 /* 북마크 1 · 2 */
 .cv-bmv { padding: 10px 12px; border-radius: 12px; background: var(--fill); margin: 8px 0; }
 .cv-bmv > b { font-size: 13px; }
@@ -668,9 +643,6 @@ html[data-theme="dark"] .cv-vd-color .cv-x .t-p { color: #f3a5c3; }
 .cv.cv-ti-tap #cv-main .cv-t[data-tid] { touch-action: manipulation; }   /* 두 번 눌러도 화면 확대 안 되게 */
 
 /* 미분류함 · 화로 묶기 · AI 제안 */
-.cv-askc label[hidden] { display: none; }
-.cv-askc select { width: calc(100% / .8125); box-sizing: border-box; padding: 9px 12px; border: 0; border-radius: 13px; background: rgba(120,120,128,.12); color: inherit; font: inherit; font-size: 16px; outline: none; transform: scale(.8125); transform-origin: 0 0; margin-bottom: -7px; -webkit-appearance: none; appearance: none; }
-.cv-ask.dark .cv-askc select option { color: #111; }
 .cv-ibh { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 0 0 12px; font-size: .85em; color: var(--ink-2); }
 .cv-ibh > span { flex: 1; min-width: 0; }
 .cv-ibh button, .cv-ais button { padding: 5px 10px; border: 1px solid var(--line); border-radius: 999px; font: inherit; font-size: .92em; color: var(--ink); background: transparent; cursor: pointer; white-space: nowrap; }
@@ -691,8 +663,6 @@ html[data-theme="dark"] .cv-vd-color .cv-x .t-p { color: #f3a5c3; }
 .cv-epinfo i { font-style: normal; margin: 0 6px; opacity: .6; }
 
 /* 화로 묶기 카드: 빈칸이면 빨갛게 */
-.cv-askc label.bad span { color: #e5484d; }
-.cv-askc label.bad input, .cv-askc label.bad select { box-shadow: 0 0 0 2px #e5484d; animation: cvShake .3s; }
 @keyframes cvShake { 25% { translate: -4px 0; } 75% { translate: 4px 0; } }
 
 /* 화 글: 턴 정보(두 번 누르면) = 글 머리 날짜 · 카테고리와 같은 크기 */
@@ -719,8 +689,6 @@ html[data-theme="dark"] .cv-vd-color .cv-x .t-p { color: #f3a5c3; }
 .cv-eponly button { flex: 0 0 auto; padding: 4px 12px; border: 0; border-radius: 99px; font: inherit; font-size: 12px; font-weight: 600; background: #111; color: #fff; cursor: pointer; }
 .cv-ep .cv-hit { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
 /* 고르기 창 · 되돌리기 알림 */
-.cv-askch { display: flex; flex-direction: column; gap: 6px; margin: 4px 0 8px; }
-.cv-askch button { padding: 10px 12px; border: 0; border-radius: 10px; font: inherit; font-size: 13.5px; text-align: left; background: rgba(120,120,128,.12); color: inherit; cursor: pointer; }
 #cv-undo { position: fixed; left: 50%; bottom: calc(84px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 69; display: flex; align-items: center; gap: 4px; width: max-content; max-width: calc(100vw - 24px); box-sizing: border-box; padding: 5px 5px 5px 15px; border-radius: 999px; }
 #cv-undo[hidden] { display: none; }
 #cv-undo span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-right: 4px; }

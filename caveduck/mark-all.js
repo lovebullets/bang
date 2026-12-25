@@ -7,7 +7,7 @@
      Log      갠홈 minjung/loghl.json (형광만 · 굵게 등 제외)
    갠홈 것은 갠홈 잠금을 푼 기기에서만 (MAIN 과 같은 열쇠 · white.js)
    상자 · 줄 모양 = kit.js hlBox · 지난번 목록은 peek.js(잠김)로 바로 그리고 뒤에서 새로 읽음 */
-import { hlBox, rowTap, later } from './kit.js?v=11';
+import { hlBox, rowTap, later } from './kit.js?v=12';
 import { esc } from './common.js?v=2';
 import { white } from './white.js?v=3';
 import { merge, nameOf, SEED } from './groups.js?v=5';

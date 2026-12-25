@@ -40,14 +40,14 @@ async function save(msg, fn, extra, files) {
         const r = await repo().commit(msg, files || {}, Object.assign({ [PATH]: { fallback: {}, mutate: cur => { cur = norm(cur); fn(cur); return cur; } } }, extra || {}));
         D = norm(r[PATH]); if (al() && !edit) draw();
         return true;
-    } catch (e) { console.error('[lab]', e); D = JSON.parse(was); if (al()) draw(); alert('저장하지 못했어요: ' + (e.message || e)); return false; }
+    } catch (e) { console.error('[lab]', e); D = JSON.parse(was); if (al()) draw(); bangAsk.say('저장하지 못했어요: ' + (e.message || e)); return false; }
 }
 const put = (key, o) => d => { const i = d[key].findIndex(x => x.id === o.id); if (i < 0) d[key].push(o); else d[key][i] = o; };
 async function del(key, o, name) {
-    if (!confirm(`「${name}」 휴지통으로 옮길까요?`)) return;
+    if (!await bangAsk.yes(`「${name}」 휴지통으로 옮길까요?`)) return;
     let extra = {};
     try { const T = await import(new URL('trash.js?v=3', import.meta.url).href); extra = T.part([{ kind: key === 'tools' ? '장비' : '웨이퍼', title: name, text: o.memo || '', path: PATH, key, item: o, files: (o.img || []).map(x => x.u) }]); }
-    catch (e) { alert('휴지통을 못 불러와서 지우지 않았어요. 잠시 뒤 다시 해 주세요.'); return; }
+    catch (e) { bangAsk.say('휴지통을 못 불러와서 지우지 않았어요. 잠시 뒤 다시 해 주세요.'); return; }
     save('클린룸: 휴지통', d => { d[key] = d[key].filter(x => x.id !== o.id); }, extra);
 }
 
@@ -111,7 +111,7 @@ async function addPics(id, files) {
         }
         const ok = await save(`클린룸: #${w.no} 사진`, d => { const x = d.wafers.find(y => y.id === id); if (x) x.img = (x.img || []).concat(add); }, null, up);
         if (T) { T.dismiss(t); if (ok) T.toast(`#${w.no} 사진 ${n}장 넣었어요`); }
-    } catch (e) { console.error('[lab]', e); if (T) T.dismiss(t); alert('사진을 못 올렸어요: ' + (e.message || e)); }
+    } catch (e) { console.error('[lab]', e); if (T) T.dismiss(t); bangAsk.say('사진을 못 올렸어요: ' + (e.message || e)); }
 }
 function big(id, at) {
     const w = D.wafers.find(x => x.id === id); if (!w) return;
@@ -121,9 +121,9 @@ function big(id, at) {
     const bin = el.querySelector('.lb-bin'), see = () => { const x = L[Math.round(s.scrollLeft / s.clientWidth)]; if (bin) bin.hidden = !(x && x.own); };   // 노트 사진은 노트에서 뺌
     document.body.appendChild(el); paint(el); s.scrollLeft = at * s.clientWidth; see(); s.addEventListener('scroll', see, { passive: true });
     document.addEventListener('keydown', key); window.addEventListener('hashchange', shut);
-    el.addEventListener('click', e => {
+    el.addEventListener('click', async e => {
         if (!e.target.closest('.lb-bin')) return shut();
-        const x = L[Math.round(s.scrollLeft / s.clientWidth)]; if (!x || !confirm('이 사진을 뺄까요?')) return;
+        const x = L[Math.round(s.scrollLeft / s.clientWidth)]; if (!x || !await bangAsk.yes('이 사진을 뺄까요?')) return;
         shut();
         save(`클린룸: #${w.no} 사진 빼기`, d => { const y = d.wafers.find(z => z.id === id); if (y) { y.img = (y.img || []).filter(z => z.u !== x.u); if (!y.img.length) delete y.img; } }, null, { [x.u]: null });
     });
@@ -185,7 +185,7 @@ function draw() {
 
 /* ---------- 가져오기 ---------- */
 async function bring(file) {
-    let j; try { j = JSON.parse(await file.text()); } catch (e) { return alert('JSON 파일이 아니에요'); }
+    let j; try { j = JSON.parse(await file.text()); } catch (e) { return bangAsk.say('JSON 파일이 아니에요'); }
     const W = (Array.isArray(j.wafers) ? j.wafers : []).filter(w => w && w.no != null).map(w => ({ id: uid('w'), no: String(w.no), kind: KIND[w.kind] ? w.kind : '', st: STAT[w.st] ? w.st : '', steps: Array.isArray(w.steps) ? w.steps.map(s => ({ d: String(s.d || ''), t: String(s.t || '') })) : parseSteps(w.steps), memo: String(w.memo || '') }));
     const TK = ['group', 'model', 'maker', 'loc', 'use', 'spec', 'memo', 'url'];
     const T = (Array.isArray(j.tools) ? j.tools : []).filter(t => t && t.name).map(t => { const o = { id: uid('t'), name: String(t.name) }; TK.forEach(k => { if (t[k]) o[k] = String(t[k]); }); return o; });
@@ -195,8 +195,8 @@ async function bring(file) {
         return { e: { id, board: C.board.id, title: String(p.title), date: p.date, file: 'data/post/' + id + '.txt', hidden: true }, body: String(p.body).trim() + '\n' };
     });
     const nw = W.filter(w => !D.wafers.some(x => String(x.no) === w.no)).length, nt = T.filter(t => !D.tools.some(x => x.name === t.name)).length;
-    if (!W.length && !T.length && !N.length) return alert('가져올 게 없어요 (노트는 이미 있는 것)');
-    if (!confirm(`가져올까요?\n웨이퍼 ${nw} · 장비 ${nt} · 노트 ${N.length} 새로\n이미 있는 웨이퍼는 그대로, 장비는 빈 칸만 채워요`)) return;
+    if (!W.length && !T.length && !N.length) return bangAsk.say('가져올 게 없어요 (노트는 이미 있는 것)');
+    if (!await bangAsk.yes(`가져올까요?\n웨이퍼 ${nw} · 장비 ${nt} · 노트 ${N.length} 새로\n이미 있는 웨이퍼는 그대로, 장비는 빈 칸만 채워요`)) return;
     const extra = {}, text = {};
     if (N.length) { N.forEach(n => { text[n.e.file] = n.body; }); extra[POSTS] = { fallback: { boards: [], posts: [] }, mutate: db => { N.forEach(n => { if (!db.posts.some(x => x.id === n.e.id)) db.posts.unshift(n.e); }); return C.number(db); } }; }
     const fn = d => {
@@ -207,7 +207,7 @@ async function bring(file) {
     try {
         const r = await repo().commit('클린룸: 가져오기', {}, Object.assign({ [PATH]: { fallback: {}, mutate: cur => { cur = norm(cur); fn(cur); return cur; } } }, extra), null, text);
         D = norm(r[PATH]); if (r[POSTS]) C.setDb(r[POSTS], text); draw();
-    } catch (e) { console.error('[lab]', e); alert('가져오지 못했어요: ' + (e.message || e)); }
+    } catch (e) { console.error('[lab]', e); bangAsk.say('가져오지 못했어요: ' + (e.message || e)); }
 }
 
 /* ---------- 누르기 ---------- */
@@ -237,7 +237,7 @@ function onSubmit(e) {
     const old = D[k].find(x => x.id === id), o = Object.assign({}, old || { id: uid(k[0]) });
     if (k === 'wafers') {
         o.no = val('no').replace(/^#/, ''); if (!o.no) return f.elements.no.focus();
-        if (D.wafers.some(x => x.id !== o.id && String(x.no) === o.no)) return alert('#' + o.no + ' 은 이미 있어요');
+        if (D.wafers.some(x => x.id !== o.id && String(x.no) === o.no)) return bangAsk.say('#' + o.no + ' 은 이미 있어요');
         o.kind = val('kind'); o.st = val('st'); o.steps = parseSteps(val('steps')); o.memo = val('memo'); o.old = val('old'); if (!o.old) delete o.old;
     } else {
         ['name', 'group', 'model', 'maker', 'loc', 'use', 'spec', 'memo', 'url'].forEach(n => { o[n] = val(n); if (!o[n]) delete o[n]; });

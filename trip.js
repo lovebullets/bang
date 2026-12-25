@@ -127,9 +127,9 @@ export function close() { seq++; G = null; O.pin = O.card = null; dropMap(); ful
 const norm = d => { d = d || {}; ['names', 'cut', 'join', 'geo'].forEach(k => { d[k] = d[k] || {}; }); return d; };
 const saveData = (msg, fn) => G.repo().commit(msg, {}, { [DP]: { fallback: {}, mutate: cur => { cur = norm(cur); fn(cur); return cur; } } });
 function change(fn) {   // 화면 먼저 · 저장은 뒤에서
-    if (!G.tok()) return alert('먼저 자물쇠를 눌러 GitHub 토큰을 넣어 주세요');
+    if (!G.tok()) return bangAsk.say('먼저 자물쇠를 눌러 GitHub 토큰을 넣어 주세요');
     fn(D); G.reset();
-    saveData('갤러리: 여행', fn).then(() => G && G.toast('저장했어요', 1200)).catch(e => { console.error('[trip]', e); alert('저장 못 했어요: ' + e.message); });
+    saveData('갤러리: 여행', fn).then(() => G && G.toast('저장했어요', 1200)).catch(e => { console.error('[trip]', e); bangAsk.say('저장 못 했어요: ' + e.message); });
 }
 function css() {
     [['trip-css', at('trip.css?v=' + CSS_V)]].forEach(([id, h]) => { if (!document.getElementById(id)) { const l = document.createElement('link'); l.id = id; l.rel = 'stylesheet'; l.href = h; document.head.appendChild(l); } });
@@ -340,7 +340,7 @@ function drawScan(msg) {
         : '<span>위치 정보가 없는 사진 ' + G.num(none.length) + '장 · 위치가 든 원본을 다시 고르면 위치만 채워져요 · 직접은 고르기 → 장소</span>';
 }
 async function scan() {
-    if (scanning) return; if (!G.tok()) return alert('먼저 자물쇠를 눌러 GitHub 토큰을 넣어 주세요');
+    if (scanning) return; if (!G.tok()) return bangAsk.say('먼저 자물쇠를 눌러 GitHub 토큰을 넣어 주세요');
     const list = needScan(), me = seq; let i = 0, hit = 0, bad = 0; scanning = true; scanStop = false; drawScan();
     const one = async () => {
         while (list.length && !scanStop && me === seq) {

@@ -1,6 +1,7 @@
 /* 케덕 엔진 공통 조각 — caveduck.js(케덕 백업 · 글 · MAIN · white 케덕 백업)와 white Log 툴바가 같이 씀
    여기 하나 고치면 다 같이 바뀜: 확인 창(ask) · 줄 메뉴(rowHtml · ICB) · 드래그 바 버튼(B) · 되돌리기/다시(makeHist · undoBar) · 먼저 보이고 뒤에서 저장(later) · 형광펜 모음(hlBox) · 보기 설정 카드(viewCard) · 글꼴
    모양은 caveduck.css (.cv-ask · .cv-row · .cv-ab · .cv-sb · #cv-undo · .cv-hls · .cv-pills · .cv-hlx) */
+import '../ask.js?v=1';
 import { esc } from './common.js?v=2';
 
 export const IC_UNDO = '<svg viewBox="0 0 24 24"><path d="M9 7L5 11l4 4"/><path d="M5 11h9a5 5 0 0 1 0 10h-2"/></svg>';
@@ -11,7 +12,7 @@ export const KSVG = {
     trash: '<svg viewBox="0 0 24 24"><path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 12.5h9l1-12.5M10.2 10.5v6M13.8 10.5v6"/></svg>',
     copy: '<svg viewBox="0 0 24 24"><rect x="8.5" y="8.5" width="11" height="11" rx="2"/><path d="M15.5 8.5V6a1.5 1.5 0 0 0-1.5-1.5H6A1.5 1.5 0 0 0 4.5 6v8A1.5 1.5 0 0 0 6 15.5h2.5"/></svg>'
 };
-export const isDark = () => document.documentElement.getAttribute('data-theme') === 'dark' || document.documentElement.classList.contains('theme-dark') || (document.body && document.body.classList.contains('theme-dark'));
+export const isDark = () => window.bangAsk.isDark();
 
 // 드래그 바 · 꾸미기 툴바 버튼 (a: 'act' 바로 저장 · 's' 꾸미기)
 export const B = (a, k, lbl, cls, extra) => `<button type="button" data-${a}="${k}"${cls ? ` class="${cls}"` : ''}${extra || ''}>${lbl}</button>`;
@@ -103,27 +104,7 @@ export function rowTap(scope, e) {
 }
 
 // 예쁜 확인 · 입력 창 (기본 confirm/prompt 대신 · fields[].area = 여러 줄 칸 줄 수 · extra [[값, 글자]] = 옆 버튼 → 그 값) → 확인 true / 입력칸 있으면 [값…] · 취소 null
-export function ask(o, msg) {
-    if (typeof o === 'string') o = { msg: o };
-    if (msg) o = Object.assign({}, o, { msg });
-    if (document.querySelector('.cv-ask:not(.out)')) return Promise.resolve(null);   // 여러 번 눌러도 창 하나
-    const f = o.fields || [], m = /(지울|뺄|버릴)까요/.exec(o.msg || ''), danger = o.danger != null ? o.danger : !!m;
-    const ok = o.ok || (m ? { 지울: '지우기', 뺄: '빼기', 버릴: '버리기' }[m[1]] : '확인');
-    return new Promise(res => {
-        const w = document.createElement('div'); w.className = 'cv-ask' + (isDark() ? ' dark' : '');
-        w.innerHTML = `<div class="cv-askc" role="dialog" aria-modal="true">${o.title ? `<b>${esc(o.title)}</b>` : ''}${o.msg ? `<p>${esc(o.msg)}</p>` : ''}`
-            + f.map(x => `<label>${x.label ? `<span>${esc(x.label)}</span>` : ''}${x.area ? `<textarea rows="${x.area}" placeholder="${esc(x.ph || '')}">${esc(x.value || '')}</textarea>` : `<input value="${esc(x.value || '')}" placeholder="${esc(x.ph || '')}">`}${x.hint ? `<small>${esc(x.hint)}</small>` : ''}</label>`).join('')
-            + (o.choices ? `<div class="cv-askch">${o.choices.map(([v, l]) => `<button type="button" data-ch="${esc(v)}">${esc(l)}</button>`).join('')}</div>` : '')   // 고르기: 누른 것의 값으로 끝
-            + `<div class="cv-askb"><button type="button" class="no">${esc(o.no || '취소')}</button>${(o.extra || []).map(([v, l]) => `<button type="button" class="no" data-ch="${esc(v)}">${esc(l)}</button>`).join('')}${o.choices ? '' : `<button type="button" class="ok${danger ? ' danger' : ''}">${esc(ok)}</button>`}</div></div>`;
-        document.body.appendChild(w);
-        const val = () => f.length ? [...w.querySelectorAll('input, textarea')].map(i => i.value) : true;
-        const key = e => { if (e.key === 'Escape') { e.preventDefault(); done(null); } else if (e.key === 'Enter' && !e.isComposing && !o.choices && e.target.tagName !== 'TEXTAREA') { e.preventDefault(); done(val()); } };
-        const done = v => { document.removeEventListener('keydown', key, true); w.classList.add('out'); setTimeout(() => w.remove(), 180); res(v); };
-        document.addEventListener('keydown', key, true);
-        w.addEventListener('click', e => { const c = e.target.closest('[data-ch]'); if (c) done(c.dataset.ch); else if (e.target === w || e.target.closest('.no')) done(null); else if (e.target.closest('.ok')) done(val()); });
-        const first = w.querySelector('input, textarea'); if (first) setTimeout(() => { first.focus(); if (first.select && first.tagName === 'INPUT') first.select(); }, 60);
-    });
-}
+export const ask = (o, msg) => window.bangAsk.ask(o, msg);   // 공통 엔진 ask.js (모양 · 글쇠 · 차례 전부 거기)
 
 // 되돌리기 · 다시하기 (바로 저장되는 것들: 반대로 한 번 더 저장) · o.note(글) · o.toast(이름표)
 // H.on = [함수] 바뀔 때마다 부름 (사이드바 되돌리기 undo.js attach) · rec(…, quiet) = 아래 줄 안 띄움

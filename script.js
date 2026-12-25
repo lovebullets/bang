@@ -415,7 +415,7 @@
     var viewSeq = 0;
     async function renderPost(id, tr) {
         var seq = ++viewSeq;
-        var p = tr || postBy(id);
+        var p = tr || postBy(id); HERE = p && !tr ? p.id : null;
         if (!tr && p && slugOf(p) !== id || p && /^p=/.test(location.hash.slice(1))) { try { history.replaceState(null, '', location.pathname + location.search + '#' + slugOf(p)); } catch (e) {} }   // 예전 주소 · id 로 들어와도 새 주소로
         var sec = $('.section-container');
         sec.id = 'article';
@@ -451,14 +451,14 @@
         $('.act-del').addEventListener('click', function (e) { e.preventDefault(); delPost(p); });
         $('.act-view').addEventListener('click', function (e) { e.preventDefault(); postView(p); });
         if (isLab(p) && !tr) $('.act-edit').addEventListener('click', function (e) { e.preventDefault(); cave().then(function (m) { m.editNow(); }); });   // 클린룸 노트 ✎ = 그 자리에서 (제목 · 날짜 · 태그는 ✎ 메뉴)
-        if ($('.act-share')) $('.act-share').addEventListener('click', function (e) { e.preventDefault(); var b = e.currentTarget; shareMod().then(function (S) { return S.press(p, b); }).catch(function (er) { alert('공유를 못 불러왔어요: ' + (er.message || er)); }); });
+        if ($('.act-share')) $('.act-share').addEventListener('click', function (e) { e.preventDefault(); var b = e.currentTarget; shareMod().then(function (S) { return S.press(p, b); }).catch(function (er) { bangAsk.say('공유를 못 불러왔어요: ' + (er.message || er)); }); });
         if (tr) {   // 휴지통 글: 되살리기 · 완전히 지우기만
             var acts = $('.article-admin-actions'); [].forEach.call(acts.children, function (x) { x.style.display = 'none'; });
             acts.insertAdjacentHTML('beforeend', '<span class="tr-note">휴지통</span><a href="#" class="tr-act" data-t="restore" title="되살리기" aria-label="되살리기">' + icon('back') + '</a><a href="#" class="tr-act del" data-t="purge" title="완전히 지우기" aria-label="완전히 지우기">' + icon('trash') + '</a>');
             acts.addEventListener('click', async function (e) {
                 var a = e.target.closest('.tr-act'); if (!a) return; e.preventDefault();
-                if (a.dataset.t === 'purge' && !confirm('「' + (tr.title || '') + '」 완전히 지울까요? (되살릴 수 없어요)')) return;
-                try { var T = await trashMod(); if (a.dataset.t === 'restore') { await T.restore(tr._tr); DB = await window.ghdb.repo().readJSON('data/posts.json', DB); TR = await T.load(); renderSide(); location.hash = slugOf(postBy(tr.id) || tr); } else { await T.purge([tr._tr.id], null, '휴지통: 완전히 지움'); TR = await T.load(); renderSide(); location.hash = 'trash'; } } catch (er) { alert('못 했어요: ' + er.message); }
+                if (a.dataset.t === 'purge' && !await bangAsk.yes('「' + (tr.title || '') + '」 완전히 지울까요? (되살릴 수 없어요)')) return;
+                try { var T = await trashMod(); if (a.dataset.t === 'restore') { await T.restore(tr._tr); DB = await window.ghdb.repo().readJSON('data/posts.json', DB); TR = await T.load(); renderSide(); location.hash = slugOf(postBy(tr.id) || tr); } else { await T.purge([tr._tr.id], null, '휴지통: 완전히 지움'); TR = await T.load(); renderSide(); location.hash = 'trash'; } } catch (er) { bangAsk.say('못 했어요: ' + er.message); }
             });
             var nav = $('.post-nav'); if (nav) nav.style.display = 'none';
         }
@@ -468,7 +468,7 @@
             $('.act-edit').addEventListener('click', async function (e) {
                 e.preventDefault(); var a = e.currentTarget; if (a.classList.contains('busy')) return;
                 a.classList.add('busy');
-                try { if (await (await cave()).epEdit(p, DB)) renderPost(p.id); } catch (er) { alert(er.message || er); }
+                try { if (await (await cave()).epEdit(p, DB)) renderPost(p.id); } catch (er) { bangAsk.say(er.message || er); }
                 a.classList.remove('busy');
             });
             try {
@@ -545,7 +545,7 @@
             wait: function () { return NEWER; },   // 고치기 전에: 최신 확인이 끝날 때까지
             fresh: function (val) { FRESH[p.file] = val; peekPut('t:' + p.file, val); },   // 저장 전에도 다시 열면 고친 글로
             save: async function (val) {
-                var repo = needRepo(); if (!repo) throw new Error('글쓰기를 켜 주세요');
+                var repo = await needRepo(); if (!repo) throw new Error('글쓰기를 켜 주세요');
                 if (NEWER && await NEWER !== text) throw new Error('그 사이 글이 바뀌어 있어서 저장하지 않았어요 · 새 글에서 다시 해 주세요');   // 지난번 글 위에 덮어쓰지 않게
                 var t = {}; t[p.file] = val;
                 await repo.commit('글: 꾸미기', {}, {}, null, t);
@@ -571,7 +571,7 @@
         if (isLab(p)) return labView(boardOf(p.board));
         var m = await cave();
         m.postViewSheet(Object.assign({}, p, { chars: charsOf(p), vk: vkOf(p) }), async function (diff) {
-            var repo = needRepo(); if (!repo) throw new Error('글쓰기를 켜 주세요 (자물쇠)');
+            var repo = await needRepo(); if (!repo) throw new Error('글쓰기를 켜 주세요 (자물쇠)');
             var res = await repo.commit('글: 보기 설정', {}, { 'data/posts.json': { fallback: { boards: [], posts: [] }, mutate: function (db) {
                 db.posts.forEach(function (x) { if (x.id === p.id) { if (Object.keys(diff).length) x.view = diff; else delete x.view; } });
                 return db;
@@ -679,9 +679,9 @@
     /* ---------------- 글쓰기 · 수정 · 삭제 (ghdb · 토큰) ---------------- */
     var LOCAL = {};   // 방금 올린 사진: 저장소 경로 → 이 기기 미리보기 주소
     function today() { var d = new Date(), z = function (n) { return (n < 10 ? '0' : '') + n; }; return d.getFullYear() + '-' + z(d.getMonth() + 1) + '-' + z(d.getDate()); }
-    function needRepo() {
+    async function needRepo() {
         if (!window.ghdb) throw new Error('ghdb 없음');
-        if (!window.ghdb.hasToken() && !window.ghdb.askToken()) return null;
+        if (!window.ghdb.hasToken() && !await window.ghdb.askToken()) return null;
         return window.ghdb.repo();
     }
     // 글쓰기 · 수정 화면은 write.js (화면 통째 · 흰 바탕) — 여기서는 필요한 기능만 넘겨 줌
@@ -865,16 +865,16 @@
                 k = pb + block(pb); R.splice(k, 0, { t: 'b', id: nid, name: r.name, fold: false, x: {} });
                 return draw();
             }
-            if (a === 'del') { if (r.name && !confirm('\'' + r.name + '\' 지울까요?' + (r.x && r.x.bye ? '\n' + r.x.bye : ''))) return; if (pageR(r)) { if (!r.fresh) GONE.push(r.id); if (START === r.id) START = 'home'; } R.splice(i, 1); return draw(); }
+            if (a === 'del') { if (r.name && !await bangAsk.yes('\'' + r.name + '\' 지울까요?' + (r.x && r.x.bye ? '\n' + r.x.bye : ''))) return; if (pageR(r)) { if (!r.fresh) GONE.push(r.id); if (START === r.id) START = 'home'; } R.splice(i, 1); return draw(); }
             if (a === 'save') {
-                if (R.some(function (y) { return !String(y.name || '').trim(); })) return alert('이름이 빈 줄이 있어요');
-                var dd = Object.keys(dups()); if (dd.length) { markDup(); return alert('카테고리 이름이 겹쳐요: ' + dd.join(', ').replace(/cv\|/g, '') + '\n겹치지 않게 바꿔 주세요'); }
+                if (R.some(function (y) { return !String(y.name || '').trim(); })) return bangAsk.say('이름이 빈 줄이 있어요');
+                var dd = Object.keys(dups()); if (dd.length) { markDup(); return bangAsk.say('카테고리 이름이 겹쳐요: ' + dd.join(', ').replace(/cv\|/g, '') + '\n겹치지 않게 바꿔 주세요'); }
                 R.forEach(function (y) {   // 사진 갤러리: 사진 저장소 폴더 이름 (무작위 · 카테고리 이름이 공개 저장소에 안 드러나게)
                     if (!photo(y) || y.x.gdir) return;
                     var a = crypto.getRandomValues(new Uint8Array(5)); y.x.gdir = Array.prototype.map.call(a, function (v) { return ('0' + v.toString(16)).slice(-2); }).join('');
                 });
-                var repo; try { repo = needRepo(); } catch (er) { return alert(er.message); }
-                if (!repo) return;
+                var repo; try { repo = await needRepo(); } catch (er) { return bangAsk.say(er.message); }
+                if (!repo || btn.disabled) return;
                 btn.classList.add('busy'); btn.disabled = true; btn.textContent = '저장 중…';
                 var FILES = {};
                 try {   // 카테고리 웹앱 사진: bang 은 여기서 bunny/icons/ 에 (공개 파일 · 메타데이터 없이 새로 그린 것) · 다른 사이트는 그 사이트가 올림 (onCats)
@@ -885,7 +885,7 @@
                         if (ya.file) { var ip = 'bunny/icons/' + R[ui].id + '-' + Date.now().toString(36) + '.jpg'; FILES[ip] = await repo.putBlob(ya.file.bytes, null, ip); ya.icon = ip; delete ya.file; }
                         if (oldI && oldI !== ya.icon && /^bunny\/icons\//.test(oldI)) FILES[oldI] = null;
                     }
-                } catch (er) { alert('사진을 못 올렸어요: ' + (er.message || er)); btn.classList.remove('busy'); btn.disabled = false; btn.textContent = '저장'; return; }
+                } catch (er) { bangAsk.say('사진을 못 올렸어요: ' + (er.message || er)); btn.classList.remove('busy'); btn.disabled = false; btn.textContent = '저장'; return; }
                 var B = [];
                 R.forEach(function (y) {
                     if (y.t === 'b' && y.x.page) { B.push(null); return; }   // 고정 페이지 줄은 그 사이트 메뉴 설정에만 (posts.json 엔 안 넣음)
@@ -926,14 +926,14 @@
                     renderSide();
                     renderCats();   // 저장해도 이 화면 그대로
                     var ok = $('.cats-save'); if (ok) { ok.textContent = '저장됨 ✓'; setTimeout(function () { if (ok.isConnected) ok.textContent = '저장'; }, 1500); }
-                } catch (er) { alert('저장 실패: ' + (er.message || er)); btn.classList.remove('busy'); btn.disabled = false; btn.textContent = '저장'; }
+                } catch (er) { bangAsk.say('저장 실패: ' + (er.message || er)); btn.classList.remove('busy'); btn.disabled = false; btn.textContent = '저장'; }
             }
         };
     }
 
     // 웹앱 아이콘 (bang): 고른 사진을 512 정사각형 PNG 로 새로 그려서 (메타데이터 없음) bunny/icon.png 에 · 공개 파일이라 data/ 밖
-    function pickIcon(btn) {
-        var repo; try { repo = needRepo(); } catch (er) { return alert(er.message); }
+    async function pickIcon(btn) {
+        var repo; try { repo = await needRepo(); } catch (er) { return bangAsk.say(er.message); }
         if (!repo) return;
         var inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*';
         inp.onchange = async function () {
@@ -947,7 +947,7 @@
                 await repo.commit('사이트: 웹앱 아이콘', { 'bunny/icon.png': sha }, {}, null, {});
                 var im = $('#cats-icon-img'); if (im) { im.src = URL.createObjectURL(blob); im.style.visibility = ''; }
                 btn.textContent = '바꿨어요 ✓';
-            } catch (er) { alert('아이콘을 못 올렸어요: ' + (er.message || er)); btn.textContent = '바꾸기'; }
+            } catch (er) { bangAsk.say('아이콘을 못 올렸어요: ' + (er.message || er)); btn.textContent = '바꾸기'; }
             btn.disabled = false; setTimeout(function () { if (btn.isConnected) btn.textContent = '바꾸기'; }, 1800);
         };
         inp.click();
@@ -964,7 +964,7 @@
                 cx.drawImage(bmp, (bmp.width - z) / 2, (bmp.height - z) / 2, z, z, 0, 0, 512, 512);
                 var blob = await new Promise(function (ok) { c.toBlob(ok, 'image/jpeg', 0.9); });
                 done({ bytes: new Uint8Array(await blob.arrayBuffer()), url: URL.createObjectURL(blob) });
-            } catch (er) { alert('사진을 못 읽었어요'); }
+            } catch (er) { bangAsk.say('사진을 못 읽었어요'); }
         };
         inp.click();
     }
@@ -979,8 +979,8 @@
     }
 
     async function delPost(p) {
-        if (!confirm('「' + (p.title || '') + '」 휴지통으로 옮길까요?\n30일 지나면 본문까지 완전히 지워져요 (그 전엔 휴지통에서 되살리기)' + (p.cave ? '\n(턴은 미분류함으로 돌아가요)' : ''))) return;
-        var repo; try { repo = needRepo(); } catch (er) { alert(er.message); return; }
+        if (!await bangAsk.yes('「' + (p.title || '') + '」 휴지통으로 옮길까요?\n30일 지나면 본문까지 완전히 지워져요 (그 전엔 휴지통에서 되살리기)' + (p.cave ? '\n(턴은 미분류함으로 돌아가요)' : ''))) return;
+        var repo; try { repo = await needRepo(); } catch (er) { bangAsk.say(er.message); return; }
         if (!repo) return;
         try {
             var T = await trashMod(), tid = 't' + Date.now().toString(36);
@@ -993,7 +993,7 @@
             DB = res['data/posts.json']; if (p.file) delete FRESH[p.file];
             loadTrash();
             location.hash = p.cave ? (p.cave.src ? 'main' : 'inbox/' + p.cave.room) : p.board;
-        } catch (er) { console.error('[del]', er); alert('지우지 못했어요: ' + er.message); }
+        } catch (er) { console.error('[del]', er); bangAsk.say('지우지 못했어요: ' + er.message); }
     }
 
     /* ---------------- 휴지통 = 공통 엔진 trash.js (bang · white 같이 · 데이터 그 사이트 data/trash.json) ---------------- */
@@ -1046,22 +1046,22 @@
                 var item = id && TR.find(function (x) { return x.id === id; });
                 if (t === 'f') { renderTrash.f = btn.dataset.v; return renderTrash(); }
                 if (t === 'open') { row.classList.toggle('open'); return; }
-                if (t === 'empty' && !confirm('휴지통 ' + TR.length + '개를 완전히 지울까요? (되살릴 수 없어요)')) return;
-                if (t === 'purge' && !confirm('「' + ((item && item.title) || '') + '」 완전히 지울까요? (되살릴 수 없어요)')) return;
+                if (t === 'empty' && !await bangAsk.yes('휴지통 ' + TR.length + '개를 완전히 지울까요? (되살릴 수 없어요)')) return;
+                if (t === 'purge' && !await bangAsk.yes('「' + ((item && item.title) || '') + '」 완전히 지울까요? (되살릴 수 없어요)')) return;
                 btn.disabled = true;
                 try {
                     if (t === 'restore') await T.restore(item);
                     else if (t === 'purge') await T.purge([id], null, '휴지통: 완전히 지움');
                     else if (t === 'empty') await T.purge(TR.map(function (x) { return x.id; }));
                     TR = await T.load();
-                } catch (er) { alert('못 했어요: ' + er.message); }
+                } catch (er) { bangAsk.say('못 했어요: ' + er.message); }
                 renderSide(); tbSync(); renderTrash();
             });
         });
     }
 
     /* ---------------- 사진 갤러리 (gallery.js · 필요할 때만 불러옴) ---------------- */
-    var GAL_V = 19;
+    var GAL_V = 20;
     function gal() { return import(ENG + 'gallery.js?v=' + GAL_V); }
     function loadGidx() {
         gal().then(function (g) { return g.loadIndex(); }).then(function (x) { GIDX = x; renderSide(); markSide(parseHash().route); }).catch(function (e) { console.warn('[gallery]', e); });
@@ -1129,7 +1129,7 @@
     /* ---------------- 길 찾기 ---------------- */
     /* ---------------- 케덕 백업 (white category/caveduck 복사본 · caveduck/) ---------------- */
     var CVK = [['event', 'EVENT', 'star'], ['ooc', 'OOC', 'chat'], ['au', 'AU', 'box']];   // 케덕 백업 큰 칸 셋 (groups.js KINDS 와 같게 · 아이콘)
-    var CAVE_V = 71, caveFrag = null, CIDX = null;
+    var CAVE_V = 72, caveFrag = null, CIDX = null;
     function loadCidx() {
         if (!window.ghdb) return;
         return window.ghdb.repo().readJSON('data/caveduck/index.json', { rooms: {} }).then(function (x) { CIDX = x || { rooms: {} }; renderSide(); markSide(parseHash().route); }).catch(function () {});
@@ -1156,7 +1156,7 @@
     }
     // 공개글 공유 (공통 엔진 share.js · 공개 화면 share-view.js): 글 화면 보기 설정 옆 버튼
     //   bang → 뱅.love/#카테고리/고유번호 · 다른 사이트(white) → 그 사이트 s/#카테고리/고유번호 (BANG_SITE.share.path 로 바꿈)
-    var SHARE_V = 4, SHARE = null;
+    var SHARE_V = 5, SHARE = null;
     function shareMod() {
         return SHARE || (SHARE = import(ENG + 'share.js?v=' + SHARE_V).then(function (S) {
             var BV = window.BANG_V || {};
@@ -1228,6 +1228,43 @@
         if (o.page > 1 || o.route) window.scrollTo(0, 0);
     }
 
+    /* ---------------- 화면 넘어가기 (목록 ↔ 글 · 카테고리) ----------------
+       앞 화면에서 다음 화면으로 스르르 · 누른 글 제목은 그 자리에서 글 제목 자리로 이어짐 (모양은 site.css '화면 넘어가기')
+       화면 통째로(보이는 만큼만) 찍어서 넘기니 떠 있는 버튼 · 브금 창은 제자리 · 안 되는 기기는 그냥 옅게 나타남
+       본문이 금방 오면(한 번 본 글) 다 그린 다음에 넘기고, 늦으면 0.16초만 기다렸다 넘긴 뒤 본문이 옅게 나타남 */
+    var SWIPED = false, MOVE = 0, HERE = null;   // SWIPED = 옆으로 밀어 뒤로 가기 (기기가 이미 넘겨 줌) · HERE = 지금 글 id (renderPost)
+    function inView(el) { if (!el) return null; var r = el.getBoundingClientRect(); return r.width && r.bottom > 42 && r.top < innerHeight ? el : null; }
+    function titleOf(p) {   // 그 글 제목: 글 화면이면 큰 제목 · 목록이면 그 줄
+        if (!p) return null;
+        var a = $('#page .section-article .article-title'); if (a) return HERE === p.id ? inView(a) : null;
+        var l = $$('#page .article-container a').filter(function (x) { return x.getAttribute('href') === '#' + slugOf(p) && x.querySelector('.line-clamp'); })[0];
+        return inView(l && l.querySelector('.line-clamp'));
+    }
+    function go() {
+        var swiped = SWIPED, r = parseHash().route, p = postRoute(r), was = HERE && postBy(HERE), mine = ++MOVE, root = document.documentElement;
+        SWIPED = false;
+        var show = function () { HERE = null; return route(); };
+        if (swiped || document.hidden || (window.bangWrite && window.bangWrite.isOpen()) || /^(write$|edit=)/.test(r) || matchMedia('(prefers-reduced-motion: reduce)').matches) return show();
+        if (!document.startViewTransition) { var d0 = show(), pg = $('#page'); if (pg.animate) pg.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200, easing: 'ease-out' }); return d0; }
+        var name = function (el) { if (el) el.style.viewTransitionName = 'bang-title'; return el; }, from = name(titleOf(p || was)), to = null, t;
+        try {
+            t = document.startViewTransition(function () {
+                if (from) from.style.viewTransitionName = '';
+                if (mine !== MOVE) return;   // 그 사이 또 눌렀음 → 마지막 것만
+                var late = true, d = Promise.resolve(show()).catch(function (e) { console.error('[route]', e); }).then(function () { late = false; });
+                return Promise.race([d, new Promise(function (ok) { setTimeout(ok, 160); })]).then(function () {
+                    if (mine !== MOVE) return;
+                    if (from) to = name(titleOf(p || was));
+                    root.classList.toggle('pg-late', late);
+                    if (late) d.then(function () { setTimeout(function () { if (mine === MOVE) root.classList.remove('pg-late'); }, 320); });
+                });
+            });
+        } catch (e) { if (from) from.style.viewTransitionName = ''; return show(); }
+        t.ready.catch(function () {});   // 또 눌러서 건너뛴 것
+        var end = function () { if (to) to.style.viewTransitionName = ''; };
+        t.finished.then(end, end);
+    }
+
     /* ---------------- 스킨 동작 (테마 · 사이드바 · 맨 위로) ---------------- */
     function wire() {
         fillIcons(document);
@@ -1268,7 +1305,8 @@
             window.addEventListener('hashchange', tell);
             var rs0 = history.replaceState; history.replaceState = function () { var r = rs0.apply(history, arguments); tell(); return r; };
         }
-        window.addEventListener('hashchange', route);
+        window.addEventListener('popstate', function (e) { SWIPED = !!e.hasUAVisualTransition; });
+        window.addEventListener('hashchange', go);
     }
 
     /* ---------------- 다른 사이트(white) 안 글 카테고리 툴바 ----------------
@@ -1307,7 +1345,7 @@
     function tbClose() { if (TB.sheet) { TB.sheet.remove(); TB.sheet = null; } }
     function tbDraw() {
         if (!TB.sheet) return;
-        import(ENG + 'caveduck/kit.js?v=11').then(function (K) {
+        import(ENG + 'caveduck/kit.js?v=12').then(function (K) {
             if (!TB.sheet) return;
             TB.sheet.querySelector('.emb-shc').innerHTML = K.hlBox({ all: TB.hl, f: TB.f, open: true, rowOpen: TB.row, go: '그 글로', hint: (TB.b ? TB.b.name + ' · ' : '') + '글에서 드래그해서 칠한 부분', empty: '글에서 드래그 → 민트/핑크 형광',
                 sub: function (h) { var p = postBy(String(h.room).slice(2)); return esc((p && p.title) || h.char || '') + (p && p.date ? ' · ' + esc(fmtDate(p.date)) : ''); } });
@@ -1320,7 +1358,7 @@
         document.body.appendChild(sh);
         sh.addEventListener('click', async function (e) {
             if (e.target === sh || e.target.closest('.emb-shx')) return tbClose();
-            var K = await import(ENG + 'caveduck/kit.js?v=11');
+            var K = await import(ENG + 'caveduck/kit.js?v=12');
             var r = K.rowTap(sh, e); if (r) { TB.row = r.on ? r.id : null; return; }
             var b = e.target.closest('[data-act]'); if (!b) return;
             e.preventDefault();
@@ -1329,7 +1367,7 @@
             if (a === 'hl-go' && h) { tbClose(); return tbGo(h); }
             if ((a === 'hl-swap' || a === 'hl-del') && h) {
                 if (a === 'hl-del') TB.row = null;
-                try { await (await tbMod()).tbHlAct(a, id); } catch (er) { alert(er.message || er); }
+                try { await (await tbMod()).tbHlAct(a, id); } catch (er) { bangAsk.say(er.message || er); }
                 tbSync();
             }
         });
@@ -1355,7 +1393,7 @@
             if (t === 'write' && TB.p && $('#cv.cv-pm #cv-fab:not([hidden])')) $('#cv-fab').click();
             else if (t === 'write') { TB.w = TB.b ? TB.b.id : null; location.hash = 'write'; }
             else if (t === 'hl') tbSheet();
-            else if (t === 'undo' || t === 'redo') tbMod().then(function (m) { return m.tbStep(t === 'redo'); }).catch(function (er) { alert(er.message || er); }).then(tbSync);
+            else if (t === 'undo' || t === 'redo') tbMod().then(function (m) { return m.tbStep(t === 'redo'); }).catch(function (er) { bangAsk.say(er.message || er); }).then(tbSync);
             else if (t === 'top') window.scrollTo({ top: 0, behavior: 'smooth' });
             else if (t === 'trash') location.hash = 'trash';
         });

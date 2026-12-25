@@ -211,7 +211,7 @@
         var lastColor = COLORS[0];
         function pickFiles(accept, multi, cb) { var inp = document.createElement('input'); inp.type = 'file'; inp.accept = accept; inp.multiple = !!multi; inp.onchange = function () { cb([].slice.call(inp.files)); }; inp.click(); }
         async function upload(files) {
-            var repo = C.repo(); if (!repo) return [];
+            var repo = await C.repo(); if (!repo) return [];
             var out = [];
             for (var i = 0; i < files.length; i++) {
                 state('사진 정리해서 올리는 중… (' + (i + 1) + '/' + files.length + ')', 'busy');
@@ -238,7 +238,7 @@
         /* ---------- 갤러리 ---------- */
         async function gallery() {
             var g = $('.wr-gal'); g.innerHTML = '<p class="wr-mute">불러오는 중…</p>';
-            var repo = C.repo(); if (!repo) { g.innerHTML = '<p class="wr-mute">글쓰기(자물쇠)를 켜면 보여요</p>'; return; }
+            var repo = await C.repo(); if (!repo) { g.innerHTML = '<p class="wr-mute">글쓰기(자물쇠)를 켜면 보여요</p>'; return; }
             try {
                 var list = await repo.api('/contents/data/images', { allow404: true }) || [];
                 var used = {}; C.db().posts.forEach(function (x) { if (x.img) used[x.img] = 1; });
@@ -255,8 +255,9 @@
         }
 
         /* ---------- 닫기 · 발행 ---------- */
-        function close(force) {
-            if (!force && dirty && !confirm('쓰던 글을 닫을까요?\n(이 기기에 임시 저장돼 있어서 다음에 열면 이어 쓸 수 있어요)')) return;
+        async function close(force) {
+            if (!force && dirty && !await bangAsk.yes('쓰던 글을 닫을까요?\n(이 기기에 임시 저장돼 있어서 다음에 열면 이어 쓸 수 있어요)')) return;
+            if (!W) return;
             W.remove(); W = null; document.documentElement.classList.remove('wr-open');
             window.removeEventListener('beforeunload', guard);
             C.back(old ? '#p=' + old.id : '#');
@@ -265,8 +266,8 @@
         window.addEventListener('beforeunload', guard);
         async function publish() {
             if (saving) return;
-            var repo; try { repo = C.repo(); } catch (er) { return alert(er.message); }
-            if (!repo) return;
+            var repo; try { repo = await C.repo(); } catch (er) { return bangAsk.say(er.message); }
+            if (!repo || saving || !W) return;
             saving = true; W.classList.add('busy'); state('발행 중…', 'busy');
             try {
                 var title = $('.wr-title').value.trim() || '(제목 없음)', board = S.board, date = S.date || C.today();
@@ -309,11 +310,11 @@
         }
 
         /* ---------- 눌렀을 때 ---------- */
-        W.addEventListener('click', function (e) {
+        W.addEventListener('click', async function (e) {
             if (!e.target.closest('.wr-pop') && !e.target.closest('[data-a="size"],[data-a="color"],[data-a="hl"],[data-a="talk"],[data-a="align"],[data-a="deco"],[data-a="help"]')) closePop();
             var t = e.target.closest('[data-tab]');
             if (t && t.getAttribute('data-tab') === 'galup') {   // 갤러리 = 사진 갤러리에 올리기 화면 (쓰던 글은 이 기기에 임시 저장)
-                if (dirty && !confirm('갤러리 올리기로 갈까요?\n(쓰던 글은 이 기기에 임시 저장돼서 다음에 이어 쓸 수 있어요)')) return;
+                if (dirty && !await bangAsk.yes('갤러리 올리기로 갈까요?\n(쓰던 글은 이 기기에 임시 저장돼서 다음에 이어 쓸 수 있어요)')) return;
                 close(true); location.hash = 'upload'; return;
             }
             if (t) return tab(t.getAttribute('data-tab'));
@@ -330,9 +331,9 @@
             if (a === 'tagadd') { var tn = b.getAttribute('data-t'); $('.wr-tagin').value = ''; if (S.tags.indexOf(tn) < 0) S.tags.push(tn); setPanel(); line(); changed(); $('.wr-tagin').focus(); return; }
             if (a === 'ns') { S.ns = !S.ns; setPanel(); return changed(); }
             if (a === 'newboard') {
-                var nm = prompt('새 게시판 이름'); if (!nm || !nm.trim()) return;
-                var idv = prompt('주소에 쓸 영어 이름 (예: au, ooc)', '') || ''; idv = idv.trim().toLowerCase().replace(/[^a-z0-9_-]/g, '');
-                if (!idv || boards().some(function (y) { return y.id === idv; })) return alert('영어 이름이 없거나 이미 있어요');
+                var nb = await bangAsk.ask({ title: '새 게시판', fields: [{ label: '이름' }, { label: '주소에 쓸 영어 이름', ph: '예: au, ooc', raw: 1 }], ok: '만들기' }); if (!nb || !nb[0].trim()) return;
+                var nm = nb[0], idv = nb[1].trim().toLowerCase().replace(/[^a-z0-9_-]/g, '');
+                if (!idv || boards().some(function (y) { return y.id === idv; })) return bangAsk.say('영어 이름이 없거나 이미 있어요');
                 S.newBoard = { id: idv, name: nm.trim() }; S.board = idv; S.category = ''; setPanel(); line(); return changed();
             }
             if (a === 'chadd') { var k = '이름표' + (Object.keys(S.chars).length + 1); S.chars[k] = {}; setPanel(); return changed(); }
@@ -359,9 +360,9 @@
             if (a === 'quote') return eachLine(function (l) { return /^>\s?/.test(l) ? l.replace(/^>\s?/, '') : '> ' + l; });
             if (a === 'list') return eachLine(function (l) { return /^[-•]\s+/.test(l) ? l.replace(/^[-•]\s+/, '') : (l.trim() ? '- ' + l : l); });
             if (a === 'img') return pickFiles('image/*', true, function (fs) { upload(fs).then(function (ps) { if (ps.length) block(ps.map(function (y) { return '![](' + y + ')'; }).join('\n')); }).catch(function (er) { state('사진 실패: ' + er.message, 'err'); }); });
-            if (a === 'bgm') { var u = prompt('노래 · 영상 주소 (유튜브 등)'); if (!u || !/^https?:\/\//.test(u.trim())) return; var tt = prompt('제목', '') || 'BGM'; return block('♪ ' + tt + ' | ' + u.trim()); }
-            if (a === 'fold') { x = sel(); var inner = x.v.slice(x.a, x.b) || '접힌 글'; var ttl = prompt('접기 제목', '더 보기'); if (ttl == null) return; return put('+++ ' + (ttl || '더 보기') + '\n' + inner + '\n+++', x.a, x.b); }
-            if (a === 'link') { var lu = prompt('링크 주소'); if (!lu || !/^https?:\/\//.test(lu.trim())) return; x = sel(); return put((x.v.slice(x.a, x.b) ? x.v.slice(x.a, x.b) + ' ' : '') + lu.trim(), x.a, x.b); }
+            if (a === 'bgm') { var bg = await bangAsk.ask({ title: '노래 · 영상 넣기', fields: [{ label: '주소 (유튜브 등)', ph: 'https://', raw: 1 }, { label: '제목', ph: 'BGM' }], ok: '넣기' }), u = bg && bg[0]; if (!u || !/^https?:\/\//.test(u.trim())) return; var tt = bg[1].trim() || 'BGM'; return block('♪ ' + tt + ' | ' + u.trim()); }
+            if (a === 'fold') { x = sel(); var inner = x.v.slice(x.a, x.b) || '접힌 글'; var ttl = await bangAsk.get('접기 제목', '더 보기', { ok: '넣기' }); if (ttl == null) return; return put('+++ ' + (ttl || '더 보기') + '\n' + inner + '\n+++', x.a, x.b); }
+            if (a === 'link') { var lu = await bangAsk.get('링크 주소', '', { ph: 'https://', raw: 1, ok: '넣기' }); if (!lu || !/^https?:\/\//.test(lu.trim())) return; x = sel(); return put((x.v.slice(x.a, x.b) ? x.v.slice(x.a, x.b) + ' ' : '') + lu.trim(), x.a, x.b); }
             if (a === 'msg') {
                 var names = ['민트', '핑크'].map(function (k) { return (S.chars[k] && S.chars[k].name) || ({ 민트: '하시온', 핑크: '김민정' })[k]; });
                 return pop(b, '<div class="wr-menu">' + names.map(function (n) { return '<button type="button" data-v="' + esc(n) + '">[' + esc(n) + ': …]</button>'; }).join('') + '</div>', function (n) {
@@ -443,12 +444,13 @@
         W.classList.toggle('html', S.html);
         if (window.matchMedia('(min-width: 900px)').matches) W.classList.add('tb2');
         (async function () {
-            var body = '';
+            var body = '', me = W;
             if (old && old.file) { try { body = await C.loadText(old.file); } catch (e) { state('본문을 불러오지 못했어요', 'err'); } }
             var dr = null; try { dr = JSON.parse(localStorage.getItem(draftKey) || 'null'); } catch (e) {}
-            if (dr && dr.b != null && dr.b !== body && confirm('이 기기에 임시 저장된 글이 있어요 (' + new Date(dr.at).toLocaleString() + ').\n이어서 쓸까요?')) {
+            if (dr && dr.b != null && dr.b !== body && await bangAsk.yes('이 기기에 임시 저장된 글이 있어요 (' + new Date(dr.at).toLocaleString() + ').\n이어서 쓸까요?', { must: 1, ok: '이어 쓰기', no: '새로 쓰기' })) {
                 body = dr.b; $('.wr-title').value = dr.t || ''; $('.wr-sum').value = dr.s || ''; if (dr.S) Object.assign(S, dr.S); line(); W.classList.toggle('html', S.html); dirty = true; state('임시 저장한 글 불러옴', 'draft');
             } else if (dr) { try { localStorage.removeItem(draftKey); } catch (e) {} }
+            if (W !== me) return;   // 그 사이 닫음
             ta.value = body; ta.placeholder = '본문 — 그냥 쓰면 나레이션 · 민트: 대사 · **굵게** ++밑줄++ ~~취소~~ ==형광== (? 에 다 있어요)';
             grow(); $('.wr-cnt').textContent = ta.value.replace(/\s/g, '').length.toLocaleString() + '자';
             if (!old) $('.wr-title').focus();

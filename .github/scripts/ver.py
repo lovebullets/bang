@@ -11,7 +11,7 @@ SKIP = re.compile(r'^(data|vendor|pub|editor|\.claude|\.github|minjung|diary|myh
 VER = re.compile(r'\?v=(lv)?(\d+)')
 PATH = re.compile(r'(?:https?://[\w.-]+/)?[\w./-]*\.(?:js|css|html)$')
 # ?v= 숫자를 글자로 바로 안 적고 이름으로 둔 곳: (파일, 정규식, 가리키는 파일들)
-SHELL = {'style': 'style.css', 'site': 'site.css', 'cvbase': 'caveduck/base.css', 'cv': 'caveduck/caveduck.css', 'write': 'write.css', 'gallery': 'gallery.css', 'ghdb': 'ghdb.js',
+SHELL = {'style': 'style.css', 'site': 'site.css', 'cvbase': 'caveduck/base.css', 'cv': 'caveduck/caveduck.css', 'write': 'write.css', 'gallery': 'gallery.css', 'ghdb': 'ghdb.js', 'ask': 'ask.js',
          'text': 'text.js', 'writeJs': 'write.js', 'script': 'script.js', 'kinds': 'kinds.js', 'lab': 'lab.js lab.css', 'ooc': 'ooc.js', 'oocCss': 'ooc.css', 'undo': 'undo.js', 'hide': 'scroll-hide.js', 'bgm': 'bgm.js'}
 NAMED = [('bang', 'shell.js', r'(?<=[{ ])%s: (\d+)' % k, v.split()) for k, v in SHELL.items()] + [
     ('bang', 'script.js', r'\bCAVE_V = (\d+)', ['caveduck/caveduck.js', 'caveduck/index.html']), ('bang', 'script.js', r'\bGAL_V = (\d+)', ['gallery.js']),
@@ -61,7 +61,7 @@ def refs_in(r, f, s):
     return SEEN[k][1]
 
 
-def scan(text):
+def scan(text, old=False):
     """{ 가리키는 파일: [(파일, 시작, 끝, 숫자)] }"""
     out = {}
     for (r, f), s in text.items():
@@ -70,6 +70,8 @@ def scan(text):
     for r, f, rx, ts in NAMED:
         if (r, f) in text:
             m = re.search(rx, text[(r, f)])
+            if not m and old:   # 이번에 새로 생긴 이름표
+                continue
             if not m:
                 sys.exit('이름표를 못 찾음: %s %s' % (f, rx))
             for t in ts:
@@ -84,7 +86,7 @@ def main(check):
         for f in git(r, '-c', 'core.quotepath=off', 'diff', '--name-only', 'origin/main').split('\n') + git(r, 'ls-files', '-o', '--exclude-standard').split('\n'):
             if (r, f) in base:
                 base[(r, f)] = git(r, 'show', 'origin/main:' + f)
-    was, orig = scan({k: v for k, v in base.items() if v}), dict(text)
+    was, orig = scan({k: v for k, v in base.items() if v}, True), dict(text)
     SEEN.clear()
     changed = {k for k in text if text[k] != base[k]}
     link = lambda a, b: any({a, b} <= {(r, t) for t in ts} for r, f, x, ts in NAMED)   # 이름표 하나를 같이 쓰는 파일

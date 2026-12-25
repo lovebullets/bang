@@ -10,7 +10,7 @@
 (function () {
     var ENG = new URL('./', document.currentScript.src).href;
     var SP = window.BANG_SITE || null;
-    var V = { style: 2, site: 31, cvbase: 1, cv: 44, write: 8, gallery: 18, ghdb: 23, text: 3, writeJs: 9, script: 107, kinds: 3, lab: 12, ooc: 27, oocCss: 16, undo: 4, hide: 2, bgm: 4 };
+    var V = { style: 2, site: 32, cvbase: 1, cv: 45, write: 8, gallery: 18, ghdb: 24, ask: 1, text: 3, writeJs: 10, script: 108, kinds: 3, lab: 13, ooc: 27, oocCss: 16, undo: 4, hide: 2, bgm: 5 };
     var css = [['style.css', V.style], ['site.css', V.site], ['caveduck/base.css', V.cvbase], ['caveduck/caveduck.css', V.cv], ['write.css', V.write], ['gallery.css', V.gallery], ['ooc.css', V.oocCss], ['lab.css', V.lab]];
     var de = document.documentElement, left = css.length, show = function () { if (--left <= 0) de.style.visibility = ''; };
     de.style.visibility = 'hidden'; setTimeout(function () { left = 0; show(); }, 4000);   // CSS 다 받기 전엔 안 보이게 (깜빡임)
@@ -52,6 +52,7 @@
         '</div>');
     // 스크립트: 순서대로 (ghdb 는 부르는 쪽에 없을 때만 · 다른 사이트면 그 사이트 프로필로)
     var js = [];
+    js.push(['ask.js', V.ask]);   // 확인 · 입력 · 알림 창 (맨 먼저)
     if (!window.ghdb) js.push(['ghdb.js', V.ghdb]);
     js.push(['scroll-hide.js', V.hide], ['kinds.js', V.kinds], ['text.js', V.text], ['write.js', V.writeJs], ['script.js', V.script]);
     if (!(SP && SP.embed)) js.push(['bgm.js', V.bgm]);   // 브금 (다른 사이트 안에선 그 사이트 것 · 노래 목록 data/bgm.json)

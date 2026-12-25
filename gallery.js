@@ -144,7 +144,7 @@ export async function mount(root, ctx) {
     if (DIRTY.size && B) { clearTimeout(flushT); flush(); }   // 다른 카테고리로 넘어가기 전에 아직 안 올린 고침부터
     if (TR) TR.close();
     ROOT = root; CTX = ctx; B = ctx.board;
-    if (KIND() === 'trip') { TR = await import(new URL('./trip.js?v=2', import.meta.url).href); if (!ctx.alive()) return; }
+    if (KIND() === 'trip') { TR = await import(new URL('./trip.js?v=3', import.meta.url).href); if (!ctx.alive()) return; }
     S.trash = false; S.fav = false; S.tag = null; S.sel.clear(); S.selecting = false; S.q = ''; S.mon = null; S.search = false;
     S.view = lsGet('gl-v-' + B.id, B.style === 'ph-cap' ? 'fold' : KIND() === 'trip' ? 'trip' : 'all'); if (!viewsOf()[S.view]) S.view = KIND() === 'trip' ? 'trip' : 'all';
     S.openM = null; S.openD = new Set(); S.calSel = null;
@@ -440,7 +440,7 @@ async function infoAct(li, e) {
             if (busy) return; busy = true;
             const v = inp.value; const at = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(v) ? (v.length === 16 ? v + ':00' : v.slice(0, 19)) : it.at;
             if (at === it.at) return reInfo(id);
-            try { await restructure([id], y => { y.at = at; y.ds = 'manual'; }); toast('날짜를 바꿨어요'); } catch (er) { alert('못 바꿨어요: ' + er.message); }
+            try { await restructure([id], y => { y.at = at; y.ds = 'manual'; }); toast('날짜를 바꿨어요'); } catch (er) { bangAsk.say('못 바꿨어요: ' + er.message); }
             redraw();
         };
         inp.addEventListener('blur', done); inp.addEventListener('change', () => { if (!/iP(hone|ad)/.test(navigator.userAgent)) done(); });
@@ -694,7 +694,7 @@ function ex(ids) {
     ids.forEach(id => { const it = BYID[id]; if (!it) return; (it.al ? by[it.al].filter(x => !x.del === !it.del) : [it]).forEach(x => { if (!seen.has(x.id)) { seen.add(x.id); out.push(x.id); } }); });
     return out;
 }
-function selAct(a) {
+async function selAct(a) {
     let ids = Array.from(S.sel).filter(id => BYID[id]);
     if (a === 'done') return setSelecting(false);
     if (a === 'all') { feed.list.forEach(i => S.sel.add(i.id)); return refreshSel(); }
@@ -721,7 +721,7 @@ function selAct(a) {
     if (a === 'move') return moveSheet(ids);
     if (a === 'del') { patch(ids, it => { it.del = localISO(new Date()); }); S.sel.clear(); toast(ids.length + '장 휴지통으로 · 휴지통에서 되살릴 수 있어요'); return redraw(); }
     if (a === 'restore') { patch(ids, it => { delete it.del; }); S.sel.clear(); toast(ids.length + '장 되살렸어요'); return redraw(); }
-    if (a === 'kill') { if (confirm(ids.length + '장을 지금 진짜로 지울까요? (되살릴 수 없어요)')) purge(ids, true); }
+    if (a === 'kill') { if (await bangAsk.yes(ids.length + '장을 지금 진짜로 지울까요? (되살릴 수 없어요)')) purge(ids, true); }
 }
 function redraw() { const y = window.scrollY; draw(); if (S.selecting) setSelecting(true); window.scrollTo(0, y); }
 
@@ -1010,13 +1010,13 @@ function editSheet(ids) {
         });
         if (!one && /^\d{4}-\d{2}-\d{2}$/.test($('#gl-ed', bg).value)) {
             const d = $('#gl-ed', bg).value; bg.dataset.busy = 1; b.textContent = '저장 중…';
-            try { await restructure(ids, y => { y.at = d + y.at.slice(10); y.ds = 'manual'; }); } catch (er) { delete bg.dataset.busy; b.textContent = '저장'; return alert('날짜를 못 바꿨어요: ' + er.message); }
+            try { await restructure(ids, y => { y.at = d + y.at.slice(10); y.ds = 'manual'; }); } catch (er) { delete bg.dataset.busy; b.textContent = '저장'; return bangAsk.say('날짜를 못 바꿨어요: ' + er.message); }
             delete bg.dataset.busy;
         }
         const ec = $('#gl-ec', bg), dest = ec && ec.value !== B.id ? photoBoards().find(x => x.id === ec.value) : null;
         if (dest) {
             bg.dataset.busy = 1; b.textContent = '옮기는 중…';
-            try { await moveTo(ids, dest); } catch (er) { delete bg.dataset.busy; b.textContent = '저장'; return alert('못 옮겼어요: ' + er.message); }
+            try { await moveTo(ids, dest); } catch (er) { delete bg.dataset.busy; b.textContent = '저장'; return bangAsk.say('못 옮겼어요: ' + er.message); }
             delete bg.dataset.busy; closeSheet(); toast(num(ids.length) + '장을 ' + dest.name + '(으)로 옮겼어요'); if (VIEW) closeView(); if (ALBV) closeAlb(); S.sel.clear(); return redraw();
         }
         if (one) {
@@ -1025,7 +1025,7 @@ function editSheet(ids) {
             if (at !== one.at) {
                 bg.dataset.busy = 1; b.textContent = '저장 중…';
                 try { await restructure([one.id], y => { y.at = at; y.ds = 'manual'; }); }
-                catch (er) { delete bg.dataset.busy; b.textContent = '저장'; return alert('날짜를 못 바꿨어요: ' + er.message); }
+                catch (er) { delete bg.dataset.busy; b.textContent = '저장'; return bangAsk.say('날짜를 못 바꿨어요: ' + er.message); }
                 delete bg.dataset.busy;
             }
         }
@@ -1045,7 +1045,7 @@ function dateSheet(ids) {
         const d = $('#gl-din').value, tm = $('#gl-tim') && $('#gl-tim').value; if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return;
         bg.dataset.busy = 1; b.textContent = '저장 중…';
         try { await restructure(ids, it => { it.at = d + 'T' + (tm ? (tm.length === 5 ? tm + ':00' : tm) : it.at.slice(11)); it.ds = 'manual'; }); delete bg.dataset.busy; closeSheet(); toast('날짜를 바꿨어요'); S.sel.clear(); redraw(); }
-        catch (er) { delete bg.dataset.busy; b.textContent = '바꾸기'; alert('못 바꿨어요: ' + er.message); }
+        catch (er) { delete bg.dataset.busy; b.textContent = '바꾸기'; bangAsk.say('못 바꿨어요: ' + er.message); }
     });
 }
 // 달이 바뀌는 고침 (날짜): 원래 달에서 빼고 새 달에 넣기
@@ -1070,7 +1070,7 @@ function moveSheet(ids) {
         const dest = others.find(o => o.id === b.dataset.b);
         bg.dataset.busy = 1; $$('button', bg).forEach(y => { y.disabled = true; }); b.innerHTML = '옮기는 중…';
         try { await moveTo(ids, dest); delete bg.dataset.busy; closeSheet(); toast(num(ids.length) + '장을 ' + dest.name + '(으)로 옮겼어요'); S.sel.clear(); redraw(); }
-        catch (er) { delete bg.dataset.busy; closeSheet(); alert('못 옮겼어요: ' + er.message); }
+        catch (er) { delete bg.dataset.busy; closeSheet(); bangAsk.say('못 옮겼어요: ' + er.message); }
     });
 }
 async function ensureDir(b) {
@@ -1121,8 +1121,8 @@ async function moveTo(ids, dest) {
 let PURGING = false;
 async function purge(ids, ask) {
     if (PURGING || !ids.length) return;
-    if (ask && !confirm(num(ids.length) + '장을 진짜로 지울까요?\n사진 저장소에서도 지워져서 용량이 돌아와요 (되살릴 수 없어요)')) return;
-    if (!tok()) return alert('지우려면 토큰이 필요해요 (자물쇠)');
+    if (ask && !await bangAsk.yes(num(ids.length) + '장을 진짜로 지울까요?\n사진 저장소에서도 지워져서 용량이 돌아와요 (되살릴 수 없어요)')) return;
+    if (!tok()) return bangAsk.say('지우려면 토큰이 필요해요 (자물쇠)');
     PURGING = true; toast('지우는 중…', 0);
     try {
         await flush();
@@ -1136,7 +1136,7 @@ async function purge(ids, ask) {
         const repos = new Set(gone.map(i => i.r)); ITEMS.forEach(i => repos.add(i.r));
         for (const r of repos) await squash(imgRepo(r), p => B.gdir && p.indexOf(B.gdir + '/') === 0 && !used.has(r + '/' + p));
         toast(num(gone.length) + '장을 지웠어요 · 용량은 GitHub 이 정리하면서 며칠 안에 돌아와요');
-    } catch (e) { console.error(e); toast(''); alert('다 못 지웠어요: ' + e.message); }
+    } catch (e) { console.error(e); toast(''); bangAsk.say('다 못 지웠어요: ' + e.message); }
     PURGING = false;
     redraw();
 }
@@ -1317,7 +1317,7 @@ async function saveOrig(it) {
         if (navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file] }); return; } catch (e) { if (e.name === 'AbortError') return; } }
         const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = name; document.body.appendChild(a); a.click(); a.remove();
         setTimeout(() => URL.revokeObjectURL(a.href), 4000);
-    } catch (e) { alert('저장 못 했어요: ' + e.message); }
+    } catch (e) { bangAsk.say('저장 못 했어요: ' + e.message); }
 }
 async function copyImg(it) {
     try {
@@ -1467,9 +1467,9 @@ function hiBr(t) {
 let UP = null;   // { bid, total, done, added[], running, err, t0, msg }
 function photoBoards() { const l = ((CTX && CTX.db().boards) || []).filter(x => /^ph-/.test(x.style || '')); return B && !l.some(x => x.id === B.id) ? [B].concat(l) : l; }
 function startPick() {
-    if (!tok()) return alert('먼저 자물쇠를 눌러 GitHub 토큰을 넣어 주세요');
-    if (!unlocked()) return alert('잠금이 풀린 상태에서만 올릴 수 있어요 (사진은 항상 암호화돼서 올라가요)');
-    if (UP && UP.running) return alert('앞에 올리던 게 끝나면 다시 해 주세요 (' + num(UP.done) + ' / ' + num(UP.total) + ')');
+    if (!tok()) return bangAsk.say('먼저 자물쇠를 눌러 GitHub 토큰을 넣어 주세요');
+    if (!unlocked()) return bangAsk.say('잠금이 풀린 상태에서만 올릴 수 있어요 (사진은 항상 암호화돼서 올라가요)');
+    if (UP && UP.running) return bangAsk.say('앞에 올리던 게 끝나면 다시 해 주세요 (' + num(UP.done) + ' / ' + num(UP.total) + ')');
     openUploader();
 }
 let UPS = null;   // 올리기 화면 상태 { files, rows, bid, stop }

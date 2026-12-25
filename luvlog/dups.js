@@ -76,7 +76,7 @@ async function home(repo, G, strip, miss) {
 /* ---------- 찾기 ---------- */
 export async function scan(A, say) {
   const { D, repo } = A, miss = { pic: 0, post: 0, mine: 0 }; say('갠홈 글 · 사진 목록 읽는 중…', .02);
-  const G = await import('../gallery.js?v=19'), [H, S, U] = await Promise.all([home(repo, G, A.strip, miss), repo.readJSON(A.DIR + 'search.json', {}).then(s => A.sea(s)), repo.readJSON(A.DIR + 'use.json', {})]);
+  const G = await import('../gallery.js?v=20'), [H, S, U] = await Promise.all([home(repo, G, A.strip, miss), repo.readJSON(A.DIR + 'search.json', {}).then(s => A.sea(s)), repo.readJSON(A.DIR + 'use.json', {})]);
   const mine = {}, my = h => mine[h] || (mine[h] = { k: 'l:' + h, h, url: () => A.pic(h) });
   D.gal.forEach(g => my(g.i)); const picsOf = p => [...new Set([p.th, ...((p.k ? p.im : U[p.id]) || [])].filter(Boolean))]; D.posts.forEach(p => picsOf(p).forEach(my));
   // 재기: 지난번에 잰 것은 그대로

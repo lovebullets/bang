@@ -7,7 +7,7 @@
      luvlog/k/ = 밖에서 이 기기만 열 수 있게 잠가 올린 것: 처음 열 때 만드는 열쇠 쌍(luvlog/lock.json = 잠그는 열쇠 · data/luvlog/key.json = 여는 열쇠, 잠김) → k/in.json(봉투) 이 있으면 풀어서 목록에 넣음
    - 설정(카테고리 · 목록) · 메모 창 · 스레드 쓰는 칸 = settings.js (아래 A 를 넘김) · 시간 지정 글 = 비공개 쪽에 at 과 같이 두었다가 때가 되면 관리 기기에서 공개(due)
    - 형광펜 = data/luvlog/hl.json (나만 보임) · 굵게 · 밑줄 등 꾸미기 = p/<id>.json mk (모두 보임) · 자리 찾기 marks.js */
-import * as K from '../caveduck/kit.js?v=11';
+import * as K from '../caveduck/kit.js?v=12';
 import * as U from '../undo.js?v=4';
 import { part } from '../trash.js?v=3';
 import { grab, paint, put, wipe, isHl, names, penSet, penOf, penVars } from './marks.js?v=2';
@@ -51,9 +51,9 @@ export async function start(V) {
   const DIR = new URL(L.base, location.href.split('#')[0]).pathname.replace(/^\/(bang\/)?/, ''), PB = DIR + 'blog.json', PS = DIR + 'search.json', PU = DIR + 'use.json';
   const SD = 'data/luvlog/', SJ = SD + L.key + '.json', SS = SD + L.key + '-s.json', HJ = SD + 'hl.json', KJ = SD + 'key.json', LOCK = 'luvlog/lock.json', INBOX = 'luvlog/k/in.json', INBOX2 = 'luvlog/k/in2.json', INBOX3 = 'luvlog/k/in3.json';
   const st = document.createElement('style'); st.textContent = CSS; document.head.append(st);
-  await Promise.all([css('caveduck/base.css?v=1'), css('caveduck/caveduck.css?v=44')]);
-  await js('vault-core.js?v=5'); await js('ghdb.js?v=23');
-  if (V.hash() === 'login') { history.replaceState(null, '', location.pathname); if (!window.ghdb.hasToken()) window.ghdb.askToken(); draw(); }
+  await Promise.all([css('caveduck/base.css?v=1'), css('caveduck/caveduck.css?v=45')]);
+  await js('vault-core.js?v=5'); await js('ghdb.js?v=24');
+  if (V.hash() === 'login') { history.replaceState(null, '', location.pathname); if (!window.ghdb.hasToken()) await window.ghdb.askToken(); draw(); }
   if (!window.ghdb.hasToken()) { H.classList.remove('lva'); return; }
   const theme = () => { H.dataset.theme = V.LT() ? 'light' : 'dark'; penVars(H, !V.LT()); };
 
@@ -70,7 +70,7 @@ export async function start(V) {
     box.innerHTML = `<button class="cv-fab" type="button" aria-label="비밀번호로 열기">${S(I.lock)}</button>`; X.drawn = () => { theme(); place(); };
     if (V.tp) V.tp.then(m => m && m.say('잠금을 풀면 이어서 올려요', .1)); else await new Promise(ok => box.firstChild.onclick = ok);   // 티팟 백업이면 바로 비밀번호 화면
   }
-  await js('vault.js?v=7'); await window.vault.ready;
+  await js('vault.js?v=8'); await window.vault.ready;
   if (!window.vault.unlocked()) { box.remove(); if (V.tp) V.tp.then(m => m && m.no('잠금이 안 풀려서 못 올렸어요', { b: '새로고침', f: () => location.reload() })); return; }
   const UR = KB('act', 'undo', K.IC_UNDO, '', ' aria-label="되돌리기"') + KB('act', 'redo', K.IC_REDO, '', ' aria-label="다시하기"');
   box.innerHTML = K.penHtml([], { names, hint: '글을 드래그하면 글자 서식이 나와요 · 다 하면 ✓', more: KB('act', 'copy', K.KSVG.copy, '', ' aria-label="복사"') })
@@ -324,7 +324,7 @@ export async function start(V) {
   }
   { const v = document.querySelector('meta[name=viewport]'); if (v && !/maximum-scale/.test(v.content)) v.content += ',maximum-scale=1'; }   // 관리 기기만: 글 넣는 칸 누를 때 아이폰이 확대하지 않게
   let tx0 = null; const textJs = () => tx0 || (tx0 = js('text.js?v=3'));   // 본문 그리기만 (예약 공개 · 비공개/공개 바꾸기)
-  let wr = null; const writer = () => wr || (wr = Promise.all([css('write.css?v=8'), textJs(), js('write.js?v=9')]));
+  let wr = null; const writer = () => wr || (wr = Promise.all([css('write.css?v=8'), textJs(), js('write.js?v=10')]));
   async function write(old) {
     await writer(); H.classList.add('lva-w'); let gone = '';
     const im = h => h ? 'data/images/lv-' + h + W : '', today = () => { const d = new Date(), z = n => String(n).padStart(2, '0'); return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}`; };
@@ -382,7 +382,7 @@ export async function start(V) {
 
   /* 중복 지우기 = dups.js (갠홈 것은 읽기만 · 지우기는 위 remove) */
   const PIC = {}, pic = h => SEC.im && SEC.im[h] ? pull(h, true) : PIC[h] || (PIC[h] = (async () => { const u = V.at('img/' + h + T); let r = await fetch(u).catch(() => null); if (!r || !r.ok) r = await fetch(repo.rawUrl(DIR + 'img/' + h + T)); if (!r.ok) throw Error('404'); return URL.createObjectURL(await r.blob()); })().catch(e => { delete PIC[h]; throw e; }));
-  async function dups() { const m = await import('./dups.js?v=4'); while (!ready) await new Promise(r => setTimeout(r, 200)); await m.open({ D, DIR, repo, gk, pic, strip, remove, sea: X.sea }); }
+  async function dups() { const m = await import('./dups.js?v=5'); while (!ready) await new Promise(r => setTimeout(r, 200)); await m.open({ D, DIR, repo, gk, pic, strip, remove, sea: X.sea }); }
 
   /* 티팟 백업 = tp.js (받기 #tp · 인물 · 이미지 키워드 설정) · pics: 올린 사진을 잠가서 넣고 SEC.keep 에 적음 (글을 지워도 안 지움) */
   const TP = { A, K, repo, load, show, line: line1, get cfg() { return CFG; }, mod: () => import('./tp.js?v=9'), has: i => SEC.posts.some(p => p.id === i), at: () => { const h = V.hash(); return { h, p: D.posts.find(x => x.id === h), sub: h.startsWith('c=') ? V.part(h.slice(2))[1] : '' }; }, goto: g => { const c = D.cats.find(x => x.k === 'bk'); if (c) history.replaceState(null, '', '#c=' + encodeURIComponent(c.n) + (g ? '/' + g : '')); V.redo(); }, fresh: l => l.forEach(i => { delete FRESH[i]; touch(i); }), penOf, url: h => X.url(h), pics: async (label, hs, json, pen) => { const files = {}, im = {}; await sendPics(hs, true, files, im); if (hs.length || pen) json[SJ] = { fallback: { posts: [], gal: [], im: {} }, mutate: d => { if (pen) d.pen = pen; if (!hs.length) return d; d.im = Object.assign(d.im || {}, im); d.keep = [...new Set([...(d.keep || []), ...hs])]; return d; } }; await commit(label, files, json); hs.forEach(h => delete NEW[h]); await load(); } };

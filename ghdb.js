@@ -23,6 +23,7 @@
     var TOKEN_KEY = 'bang_gh_token';   // 같은 주소(lovebullets.github.io)의 다른 저장소와 안 섞이게 bang_ 으로
     var SITE_P = window.BANG_SITE || window.GHDB_SITE || null;   // 다른 사이트(white)가 이 엔진을 불러 쓸 때
     if (SITE_P) { OWNER = SITE_P.owner || OWNER; REPO = SITE_P.repo || REPO; TOKEN_KEY = SITE_P.tokenKey || TOKEN_KEY; }
+    var ME = document.currentScript ? document.currentScript.src : location.href;
     var SELF = document.currentScript ? new URL('./', document.currentScript.src).pathname : '/' + REPO + '/';
     if (SITE_P) SELF = SITE_P.root || new URL('./', document.baseURI).pathname;   // 데이터는 부른 사이트 쪽
 
@@ -55,14 +56,23 @@
     function getToken() { try { return localStorage.getItem(TOKEN_KEY) || ''; } catch (e) { return ''; } }
     function setToken(t) { try { t ? localStorage.setItem(TOKEN_KEY, t) : localStorage.removeItem(TOKEN_KEY); } catch (e) {} }
 
+    // 확인 · 입력 창 (공통 엔진 ask.js · 못 받으면 기본 창)
+    function box() {
+        return import(new URL('ask.js?v=1', ME).href).then(function () { return window.bangAsk; }).catch(function () {
+            return { yes: async function (t) { return confirm(t); }, get: async function (t) { return prompt(t); } };
+        });
+    }
+    var asking = null;   // 여러 저장이 같이 물어도 창 하나
     function askToken() {
-        var t = prompt(
-            '이 기기에서 글을 쓰려면 GitHub 토큰이 필요해요. (처음 한 번만)\n\n' +
+        return asking = asking || askTok().finally(function () { asking = null; });
+    }
+    async function askTok() {
+        var t = await (await box()).get(
+            '이 기기에서 글을 쓰려면 GitHub 토큰이 필요해요\n처음 한 번만 넣으면 돼요.\n\n' +
             'GitHub → Settings → Developer settings → Fine-grained tokens\n' +
             '→ Repository access: ' + OWNER + '/' + REPO + ' 만 선택\n' +
             '→ Permissions: Contents = Read and write, Actions = Read and write\n\n' +
-            '만든 토큰을 붙여 넣어 주세요.'
-        );
+            '만든 토큰을 붙여 넣어 주세요.', '', { ph: '토큰 붙여넣기', raw: 1, ok: '켜기' });
         if (t && t.trim()) {
             setToken(t.trim()); updateKeyIcon();
             if (window.vault && window.vault.afterToken) window.vault.afterToken();   // 방패 바로 보이기
@@ -70,8 +80,8 @@
         }
         return '';
     }
-    function requireToken() {
-        var t = getToken() || askToken();
+    async function requireToken() {
+        var t = getToken() || await askToken();
         if (!t) throw new Error('GitHub 토큰이 없어 저장하지 못했습니다.');
         return t;
     }
@@ -146,7 +156,7 @@
               '</div>' +
             '</div>';
         document.body.appendChild(bg);
-        bg.addEventListener('click', function (e) {
+        bg.addEventListener('click', async function (e) {
             var b = e.target.closest ? e.target.closest('[data-k]') : null, k = b && b.getAttribute('data-k');
             if (e.target === bg || k === 'close') return bg.remove();
             if (k === 'save-bang' || k === 'save-white') {
@@ -156,8 +166,8 @@
                 b.querySelector('span').textContent = '저장됨';
                 setTimeout(tokPanel, 500);
             }
-            if (k === 'off-bang' && confirm('드림홈 토큰을 이 기기에서 지울까요?')) { setToken(''); updateKeyIcon(); tokPanel(); }
-            if (k === 'off-white' && confirm('갠홈 토큰을 이 기기에서 지울까요?')) { setWTok(''); tokPanel(); }
+            if (k === 'off-bang' && await (await box()).yes('드림홈 토큰을 이 기기에서 지울까요?')) { setToken(''); updateKeyIcon(); tokPanel(); }
+            if (k === 'off-white' && await (await box()).yes('갠홈 토큰을 이 기기에서 지울까요?')) { setWTok(''); tokPanel(); }
         });
     }
     function onKeyClick() { if (SITE_P && SITE_P.onKey) SITE_P.onKey(); else tokPanel(); }
@@ -191,7 +201,7 @@
     };
     R.need = function () {
         if (this.c.guard) return this.c.guard();
-        if (!this.c.token) return requireToken();
+        if (!this.c.token) return getToken() ? null : requireToken();   // 물어봐야 할 때만 기다림
         if (!this.tok()) throw new Error(this.label + ' 토큰이 없어요');
     };
     R.err = async function (res, what) {
@@ -346,7 +356,7 @@
         if (rt) {   // 데이터 저장소로 옮긴 사진 · 거기 없으면 옛 자리
             try { return await rt.s.repo(rt.kind, rt.s.where(rt.kind, rt.file)).readBytes(rt.file); } catch (e) { if (e.status !== 404) throw e; }
         }
-        if (!this.c.token) requireToken();   // 사이트 주소로 받으면 잠금이 풀린 채 와서 꼭 API 로
+        if (!this.c.token) await requireToken();   // 사이트 주소로 받으면 잠금이 풀린 채 와서 꼭 API 로
         var b = await this.fetchRaw(path);
         if (b == null) throw Object.assign(new Error(path + ' 읽기 실패 (404)'), { status: 404 });
         return b;
@@ -354,7 +364,7 @@
     // 파일 바이트 → blob sha (커밋 전에 미리 올려둠) · 잠금이 켜져 있으면 암호화해서
     //   path: 그 경로 규칙대로 · 안 주면 늘 잠금 · true 면 안 잠금 (홈 화면 아이콘처럼 공개로 둘 것 · 이미 잠근 것)
     R.putBlob = async function (bytes, onWait, path) {
-        this.need();
+        var nd = this.need(); if (nd) await nd;
         if (path !== true) bytes = await this.sealB(path || null, bytes);
         var out = await this.api('/git/blobs', { method: 'POST', body: { content: bytesToB64(bytes), encoding: 'base64' }, onWait: onWait });
         return out.sha;
@@ -437,7 +447,7 @@
     R.commitFiles = function (message, build, onWait) {
         var self = this;
         return this._row(async function () {
-            self.need();
+            var nd = self.need(); if (nd) await nd;
             self.last = null;
             for (var attempt = 0; ; attempt++) {
                 try {
@@ -467,7 +477,7 @@
     /* last: 방금 이 창이 만든 커밋 { head, tree, json(그때 저장한 값), n, t } → 이어서 저장할 때 확인 요청 2~3번을 건너뜀
          1분 안 · 그 사이 다른 창이나 탭이 저장하지 않았을 때만 · 빗나가면(다른 기기 · 봇) 브랜치 옮기기가 거절돼서 최신으로 다시 (덮어쓰는 일 없음) */
     R._commit = async function (message, files, json, onWait, text, quiet) {
-        this.need();
+        var nd = this.need(); if (nd) await nd;
         files = files || {}; json = json || {}; text = text || {};
         var self = this, jks = Object.keys(json), tks = Object.keys(text);
         for (var attempt = 0; ; attempt++) {

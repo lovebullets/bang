@@ -4,7 +4,7 @@
 
 할 수 있는 것 두 가지뿐:
   read     OOC 서랍(data/caveduck/ooc.json)의 글 · 횟수 · 지금 분류만 → 요청한 세션의 일회용 공개키로 잠가서 돌려줌 (나온 턴 · 답 · 방 이름은 안 보냄)
-  propose  분류 제안을 data/caveduck/ai/ooc.json 에 (잠김 · AI 제안과 같은 자리) → 서랍은 사람이 '적용'을 눌러야 바뀜
+  propose  분류 제안을 data/caveduck/ai/ooc-claude.json 에 (잠김 · AI 버튼 결과 ooc.json 과 따로 → 서로 안 지움) → 서랍은 사람이 '적용'을 눌러야 바뀜
 서랍 자체 · 다른 글 · 다른 파일은 읽지도 쓰지도 않음. VAULT_KEY 는 이 실행 안에서만 쓰고 어디에도 안 내보냄.
 요청할 수 있는 사람 = bang main 에 올릴 수 있는 사람 (push 로만 켜짐 · 포크 PR 로는 안 켜짐).
 로그 · 커밋 · 결과의 평문 칸에는 개수와 짧은 이유만 (공개 저장소).
@@ -29,7 +29,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import vault as VLT  # noqa: E402
 
 IN, OUT = '.ooc/in', '.ooc/out'
-OOC, AIOUT = 'data/caveduck/ooc.json', 'data/caveduck/ai/ooc.json'
+OOC, AIOUT = 'data/caveduck/ooc.json', 'data/caveduck/ai/ooc-claude.json'
 NAME = re.compile(r'^[0-9a-f]{24}$')
 DAY = 86400
 KEEP = 3 * DAY          # 결과 파일 지우는 때

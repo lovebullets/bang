@@ -78,7 +78,7 @@
 - id = 'o' + 글 해시 (대소문자 · 띄어쓰기 · 괄호 · OOC: 빼고) · 고친 글 · 묶은 글은 원본 해시가 그대로 그 글을 가리킴 (alias) → 원본이 또 나오면 그 글 +1
 - opt: `{ min, words, sim, np:["id|id"] }` · np = '따로 두기' 한 {{char}} ↔ {{user}} 짝 (다시 안 물음)
 - gone = 지운 글 (다시 모아도 안 들어옴 · 지운 것 탭에서 되살리기)
-- AI 분류: `caveduck/ai/req.json {kind:'ooc', at, ids, cats}` → `caveduck/ai/ooc.json {req, at, cats:[{name, ids}], junk:[ids], err}` (사이트에서 '적용' 눌러야 바뀜)
+- AI 분류: `caveduck/ai/req.json {kind:'ooc', at, ids, cats}` → `caveduck/ai/ooc.json {req, at, cats:[{name, ids}], junk:[ids], err}` (사이트에서 '적용' 눌러야 바뀜) · Claude 제안(.ooc/README.md)은 같은 모양으로 `caveduck/ai/ooc-claude.json`
 
 ## gallery/ — 사진 갤러리 목록 (gallery.js)
 - `gallery/index.json` `{ "cats": { "<카테고리id>": { "n": 보이는 장수, "t": 휴지통 장수, "months": { "YYYY-MM": [보임, 휴지통] } } }, "repos": { "bang-img-1": 쓴 바이트 } }`

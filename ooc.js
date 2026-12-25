@@ -11,7 +11,7 @@
    - 되돌리기 · 다시 (이 화면에서 한 것) · 바꾸면 1.2초 모아서 한 번에 저장
    - 데이터 data/caveduck/ooc.json (잠김) · 형식은 data/README.md
    ========================================================================== */
-const PATH = 'data/caveduck/ooc.json', AIREQ = 'data/caveduck/ai/req.json', AIOUT = 'data/caveduck/ai/ooc.json';
+const PATH = 'data/caveduck/ooc.json', AIREQ = 'data/caveduck/ai/req.json', AIOUT = 'data/caveduck/ai/ooc.json', CLOUT = 'data/caveduck/ai/ooc-claude.json';
 const ENG = window.BANG_ENGINE || new URL('./', import.meta.url).href;
 const LS = ((window.BANG_SITE || {}).pre || 'bang_');
 const repo = () => window.ghdb.repo();
@@ -727,7 +727,7 @@ async function aiPoll(at, t0) {
 }
 // Claude 가 다리(.ooc/README.md)로 넣어 둔 제안: 아직 바꿀 게 남아 있고 이 기기에서 닫은 적 없으면 보여 줌
 async function aiLook() {
-    const el = S.el, r = await repo().readJSON(AIOUT, null).catch(() => null);
+    const el = S.el; if (S.ai) return; const r = await repo().readJSON(CLOUT, null).catch(() => null);
     if (!r || r.by !== 'claude' || r.err || S.ai || S.el !== el || !el.isConnected) return;
     try { if (localStorage.getItem(LS + 'ooc_ai_x') === r.req) return; } catch (e) {}
     const it = id => { const x = S.db.items[id]; return x && !x.m ? x : null; };
@@ -744,7 +744,7 @@ function aiApply() {
         (a.junk || []).forEach(id => { const it = db.items[id]; if (it && !it.keep && !it.m) it.j = 1; });
     });
     if (!done && a.by === 'claude') return;   // 토큰 없는 기기: 제안은 그대로 둠
-    aiClose(a); S.ai = null; render();
+    aiClose(a); S.ai = null; render(); if (a.by !== 'claude') aiLook();
 }
 
 /* ---------------- 모으기 ---------------- */
@@ -899,7 +899,7 @@ async function onAct(a, b, e) {
     if (a === 'add') return addOne();
     if (a === 'ai') return S.ai && S.ai.wait ? toast('AI 가 분류하는 중이에요') : aiAsk();
     if (a === 'ai-ok') return aiApply();
-    if (a === 'ai-x') { aiClose(S.ai); S.ai = null; try { localStorage.removeItem(LS + 'ooc_ai'); } catch (er) {} return render(); }
+    if (a === 'ai-x') { aiClose(S.ai); S.ai = null; try { localStorage.removeItem(LS + 'ooc_ai'); } catch (er) {} render(); return aiLook(); }
     if (a === 'lim') { S.lim += 300; return render(); }
     if (a === 'refs') { S.info.more = v; return redraw(v); }
     if (a === 'cats') return catsSheet();

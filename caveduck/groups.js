@@ -28,5 +28,15 @@ export function edit(list, x) {
     const o = all.find(y => y && y.id === x.id) || (x.fresh && all.find(y => y && nm(y.name) === nm(x.name))) || null;
     return clean({ id: o ? o.id : x.id, name: x.name || (o && o.name), at: Math.max(Date.now(), ((o && +o.at) || 0) + 1), del: x.del });
 }
+// 카테고리 편집에서 바뀐 것: rows [{hash: pre+id, name, was, fresh}] · gone [hash] → 넣을 줄(edits) · 지운 hash(gone) · 바뀐 게 없으면 edits 빈 칸 (줄의 hash 는 정해진 id 로 맞춰 줌)
+export function plan(list, rows, gone, pre) {
+    const by = {}, add = x => { const e = edit(list, x); by[e.id] = e; return e; };
+    (gone || []).forEach(h => add({ id: h.slice(pre.length), del: 1 }));
+    rows.forEach(r => { if (r.fresh || r.name !== r.was) r.hash = pre + add({ id: r.hash.slice(pre.length), name: r.name, fresh: r.fresh }).id; });
+    const edits = Object.values(by);
+    return { edits, gone: edits.filter(e => e.del).map(e => pre + e.id) };
+}
+// 목록 차례 바꾸기 (ids 에 있는 것만 그 순서로 앞에)
+export const order = (list, ids) => { const p = x => { const i = ids.indexOf(x.id); return i < 0 ? 1e6 : i; }; return list.map((x, i) => [p(x), i, x]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map(a => a[2]); };
 // 받은 것 중 저장할 것만: 손댄 적 있는 것(at) + 지금 쓰는 묶음
 export const worth = (list, g) => (Array.isArray(list) ? list : []).filter(x => x && (+x.at > 0 || x.id === g));

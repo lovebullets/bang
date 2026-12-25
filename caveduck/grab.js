@@ -9,6 +9,7 @@
    - 복사 · 드림홈 보내기 · 파일 내보내기 · 구조 확인
    - 백업할 곳 (PICK): 기본 말고 따로 모으는 묶음 (white = 현대물AU … 추가 · 이름 · 삭제) · 패널 '백업할 곳' 줄 → 고르는 창
      · 방마다 기억(이 기기) → 처음 보는 방은 [보내기] 누를 때 한 번 물어봄 · 보낸 기억 · 이미 있는 턴도 묶음마다 따로 → 기본과 겹치는 턴도 묶음에는 전부 감
+     · 드림홈: 기본 이름 = bang (보통 여기 · 처음부터 골라져 있음) · 추가한 곳 = bunny 사이드바 '백업' 아래 카테고리
      · 사이트가 묶음을 모르는 예전 화면이면(ready 에 g 없음) 안 보내고 새로 엶 — 묶음 턴이 기본에 섞이지 않게
    - 글은 고치지 않음: 드림홈으로는 케이브덕이 준 원본(content.data)을 그대로 보냄
    대화 API 참고: AI 채팅 txt 추출기 https://github.com/e-e1ght/text-extraction */
@@ -31,9 +32,9 @@
     // 보낸 턴 기억 (케이브덕 이 기기 localStorage · 글 지문 = 내 말 + 답 · 방(uuid)이 달라도 글이 같으면 같은 턴)
     var SIG_BASE = WH ? 'cvd_sent_sigs' : 'cvd_sent_sigs_bang', SIG_KEY = SIG_BASE, STOP_RUN = 3, LOAD_CAP = 60;
     /* ---------- 백업할 곳 (묶음) ---------- */
-    var PICK = WH;   // 고르기 켬
+    var PICK = true, GCAP = WH ? 1 : 2;   // 고르기 켬 · 사이트가 묶음을 이만큼 알아야 보냄 (ready 의 g)
     var LSG = 'cvd_groups_' + (WH ? 'white' : 'bang'), LSD = 'cvd_dest_' + (WH ? 'white' : 'bang');
-    var BASE = { name: '기본', hint: '지금 메인' }, SEED = [{ id: 'modern', name: '현대물AU', at: 0 }];
+    var BASE = WH ? { name: '기본', hint: '지금 메인' } : { name: 'bang', hint: '드림홈 케덕 백업' }, SEED = WH ? [{ id: 'modern', name: '현대물AU', at: 0 }] : [];
     var DEST = '', PICKED = false;   // DEST '' = 기본 · PICKED = 이 방은 고른 적 있음
     function lsJson(k, d) { try { return JSON.parse(localStorage.getItem(k) || '') || d; } catch (e) { return d; } }
     // 사이트 groups.js merge 와 같게 (같은 id 는 at 이 더 큰 것)
@@ -395,7 +396,7 @@
             if (d.type === 'cvd-error') { done = true; cleanup(); bar(-1); return say((phase === 'data' ? '저장 실패: ' : '확인 실패: ') + d.msg); }
             if (phase !== 'data') {
                 if (phase !== 'known') return;
-                if (d.type === 'cvd-progress' && d.kh && (d.g || '') !== DEST) return stale();
+                if (d.type === 'cvd-progress' && d.kh && ((d.g || '') !== DEST || (DEST && !WH && !(d.cap >= GCAP)))) return stale();
                 if (d.type === 'cvd-progress' && d.kh && d.groups) syncG(d.groups);
                 if (d.type === 'cvd-progress' && d.kh) return gotKnown(Array.isArray(d.h) ? d.h : [], e.source, e.origin, Array.isArray(d.ids) ? d.ids : []);
                 if (d.type === 'cvd-progress') { tries = 0; return say(d.msg); }
@@ -408,7 +409,7 @@
                 return;
             }
             // ready = 사이트가 이번 것을 모름 (처음 · 또는 잠금 풀리기 전에 보낸 게 사라짐) → 보냄 (사이트는 rid 로 한 번만 저장)
-            if (d.type === 'cvd-ready' && DEST && !d.g) return stale();
+            if (d.type === 'cvd-ready' && DEST && !(d.g >= GCAP)) return stale();
             if (d.type === 'cvd-ready' && Date.now() - lastSend > 3000) post(e.source, e.origin);
             if (d.type === 'cvd-progress') { tries = 0; say(d.msg); if (d.p != null) bar(d.p); }
             if (d.type === 'cvd-saved' && d.groups) syncG(d.groups);
@@ -518,13 +519,13 @@
     // 보내기 진행 막대 (사이트가 알려 주는 0~1 · -1 = 실패)
     function bar(p) { var g = $('pg'); g.hidden = false; g.classList.toggle('err', p < 0); g.firstChild.style.width = (p < 0 ? 100 : Math.round(Math.max(parseFloat(g.firstChild.style.width) / 100 || 0, Math.min(1, p)) * 100)) + '%'; }
     /* 백업할 곳 고르는 창 (기본 팝업 아님): 고르기 · 이름 바꾸기 · 삭제(목록에서만) · 추가 */
-    function destRow() { var b = $('ds'); if (b) b.innerHTML = '<span>백업할 곳</span><b>' + esc(PICKED ? destName(DEST) : '보낼 때 고르기') + '</b>' + I.down; }
+    function destRow() { var b = $('ds'); if (b) b.innerHTML = '<span>백업할 곳</span><b>' + esc(PICKED || !WH ? destName(DEST) : '보낼 때 고르기') + '</b>' + I.down; }
     function syncG(list) { setGroups(list); destRow(); }
     var PK = null;   // { then, edit: id | '+', del: id }
     function pkDraw() {
         var box = $('pk'); box.hidden = !PK; box.style.display = PK ? '' : 'none'; if (!PK) { box.innerHTML = ''; return; }
         var row = function (id, name, hint) {
-            var on = PICKED && DEST === id;
+            var on = (PICKED || !WH) && DEST === id;
             if (id && PK.edit === id) return '<div class="gr on"><input type="text" id="pkn" maxlength="20" value="' + esc(name) + '"><button class="no" data-g="off">취소</button><button class="ok" data-g="save" data-v="' + id + '">저장</button></div>';
             if (id && PK.del === id) return '<div class="gr on"><div class="dq"><p>「' + esc(name) + '」 목록에서 뺄까요?<br>' + NAME + '에 이미 백업한 턴은 그대로 있어요.</p><div><button class="no" data-g="off">취소</button><button class="ok red" data-g="rm" data-v="' + id + '">빼기</button></div></div></div>';
             return '<div class="gr' + (on ? ' on' : '') + '"><button class="go" data-g="go" data-v="' + id + '"><b>' + esc(name) + '</b>' + (hint ? '<small>' + esc(hint) + '</small>' : '') + (on ? I.ok : '') + '</button>' +

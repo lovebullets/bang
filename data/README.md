@@ -73,6 +73,7 @@
 - `{ v:1, items:{ <id>: 글 }, alias:{ <id>: 묶인 id }, gone:{ <id>: {t, d} 또는 1 }, rooms:{ "b:<방>" | "w:<MAIN 방>": 이름 }, cats:[{id, name}], kws:[{id, name, w:[같이 볼 낱말]}], sers:[{id, name, ids:[순서]}], scan:{ "b:<방>": {<YYYY-MM>: 달 요약} } }`
 - 글: `{ t(지금 글 · 괄호 · OOC: 포함), o(고치기 전 원본), v:[같이 묶은 글], n(나온 수), a(처음) , z(마지막), src:[[ "b|w:<방>:<턴>", 시각, 답 앞부분 ]], c(분류 id · 없으면 미분류), kw:[직접 붙인 키워드 id], se(시리즈 id), j(1 = AI 가 일회성이라고 봄), keep(1 = 삭제 후보에서 뺌), add }`
 - id = 'o' + 글 해시 (대소문자 · 띄어쓰기 · 괄호 · OOC: 빼고) · 고친 글 · 묶은 글은 원본 해시가 그대로 그 글을 가리킴 (alias) → 원본이 또 나오면 그 글 +1
+- opt: `{ min, words, sim, np:["id|id"] }` · np = '따로 두기' 한 {{char}} ↔ {{user}} 짝 (다시 안 물음)
 - gone = 지운 글 (다시 모아도 안 들어옴 · 지운 것 탭에서 되살리기)
 - AI 분류: `caveduck/ai/req.json {kind:'ooc', at, ids, cats}` → `caveduck/ai/ooc.json {req, at, cats:[{name, ids}], junk:[ids], err}` (사이트에서 '적용' 눌러야 바뀜)
 

@@ -3,6 +3,7 @@
    - 모으기: 케덕 백업 저장할 때 자동 (caveduck.js saveIn → addTurns) · 서랍 열 때 바뀐 달만 훑기 (드림홈 방 + MAIN)
              '다시 모으기' = 전부 다시 훑기 · [OOC: …] (OOC: …) 괄호 안 / 줄 첫머리 OOC: … (대소문자 무시)
    - 같은 글(대소문자 · 띄어쓰기 무시) = 한 줄 (몇 번 · 어느 턴) · 고친 글은 원본이 또 나와도 고친 쪽 +1
+     {{char}} ↔ {{user}} (NPC ↔ PC) 자리만 바뀌고 거의 같은 글(pairSim)도 한 세트 · 이미 있던 짝은 목록 위 줄에서 '묶기' 눌러야 묶임
      묶은 글(하나로 묶기)도 묶인 쪽 +1 · 지운 건 다시 안 들어옴 (지운 것 탭에서 되살리기)
    - 분류(AI 가 이름 짓기 · 미분류) · 키워드(여러 낱말 하나로 · 대소문자 무시 · 글에 들어 있으면 자동) · 시리즈
    - 삭제 후보: 짧음 · 날짜 · AI 가 일회성이라고 본 것 → 확인하고 지우기 · 남기기
@@ -52,6 +53,41 @@ export const swap = t => String(t || '').replace(SWAP, (m, p, c) => {
     return (up ? 'N' : 'n') + (up && p[1] === p[1].toLowerCase() ? p[0].toLowerCase() + p[1] : p);   // PC → NPC · Pc → Npc
 });
 const canSwap = t => { SWAP.lastIndex = 0; const r = SWAP.test(String(t || '')); SWAP.lastIndex = 0; return r; };
+/* 거의 같은 짝: 자리(NPC·{{char}} ↔ PC·{{user}})가 뒤집혔고 나머지가 거의 같은 두 글 (낱말 몇 개 달라도) → 비슷한 정도 0~1, 짝이 아니면 0
+   첫 자리가 서로 반대 + 뒤집힌 자리가 반 넘거나, 자리 수가 같거나, 뒤집어 봐도 그만큼 잘 맞을 것 → '이어서 PC와 NPC의 …' 같은 틀만 비슷한 글은 안 묶임 */
+const PAIR = .85, skC = new Map();
+function skel(t) {
+    let x = skC.get(t); if (x) return x;
+    const s = core(t).toLowerCase().replace(SWAP, m => /npc|char/.test(m) ? '\x01' : '\x02').replace(/\s+/g, '').replace(/[‘’]/g, "'").replace(/[“”]/g, '"');
+    const b = s.replace(/[\x01\x02]/g, '\x03'), g = new Set(); for (let i = 0; i + 4 <= b.length; i++) g.add(b.slice(i, i + 4));
+    skC.set(t, x = { s, b, r: s.replace(/[^\x01\x02]/g, ''), g }); return x;
+}
+function lcs(a, b) {   // 순서대로 이어 맞는 글자 수
+    let p = new Uint16Array(b.length + 1), c = new Uint16Array(b.length + 1);
+    for (let i = 0; i < a.length; i++) { for (let j = 0; j < b.length; j++) c[j + 1] = a[i] === b[j] ? p[j] + 1 : Math.max(p[j + 1], c[j]); [p, c] = [c, p]; }
+    return p[b.length];
+}
+export function pairSim(ta, tb) {
+    const x = skel(ta), y = skel(tb), n = x.b.length, m = y.b.length;
+    if (!x.r || !y.r || x.r[0] === y.r[0] || Math.min(n, m) < 15 || Math.min(n, m) < Math.max(n, m) * .74 || n * m > 2.5e7) return 0;
+    let c = 0; const [p, q] = x.g.size < y.g.size ? [x.g, y.g] : [y.g, x.g]; p.forEach(k => { if (q.has(k)) c++; });
+    if (2 * c < .5 * (p.size + q.size)) return 0;
+    const l = lcs(x.b, y.b), sim = 2 * l / (n + m); if (sim < PAIR) return 0;
+    const flip = l - lcs(x.s, y.s);   // 자리 이름까지 맞추면 덜 맞는 만큼 = 진짜로 뒤집힌 자리 수
+    if (flip <= 0) return 0;
+    if (x.r.length === y.r.length || 2 * flip >= Math.min(x.r.length, y.r.length)) return sim;
+    return l - lcs(x.s, y.s.replace(/[\x01\x02]/g, z => z === '\x01' ? '\x02' : '\x01')) <= flip ? sim : 0;   // 뒤집어 봐도 그만큼 잘 맞음
+}
+// 가장 비슷한 짝 (list 의 글 중) → [자리, 비슷한 정도]
+const bestPair = (t, list) => list.reduce((a, x, i) => { const v = pairSim(t, x); return v > a[1] ? [i, v] : a; }, [-1, 0]);
+const mate = it => { const l = (it.v || []).concat(it.o || []), i = bestPair(it.t, l)[0]; return i < 0 ? '' : l[i]; };   // 세트의 반대쪽 원래 글
+function pairs(db) {
+    const ids = Object.keys(db.items).filter(id => skel(db.items[id].t).r), par = {}, f = x => par[x] === x ? x : (par[x] = f(par[x]));
+    ids.forEach(id => { par[id] = id; });
+    ids.forEach((a, i) => { for (let j = i + 1; j < ids.length; j++) if (pairSim(db.items[a].t, db.items[ids[j]].t)) par[f(ids[j])] = f(a); });
+    const g = {}; ids.forEach(id => { (g[f(id)] = g[f(id)] || []).push(id); });
+    return Object.values(g).filter(l => l.length > 1).map(l => l.sort((x, y) => db.items[y].n - db.items[x].n));
+}
 const hid = t => { const a = key(t), b = canSwap(t) ? key(swap(t)) : a; return 'o' + hsh(a < b ? a : b); };
 
 // 턴 → 내 입력 · 답 (caveduck.js textOf 와 같게 · 드림홈에서 고친 글이면 고친 글)
@@ -83,6 +119,10 @@ function addHits(db, hits) {
         const k = hid(h.t); if (db.gone[k]) continue;
         const id = db.alias[k] || k; if (db.gone[id]) continue;
         let it = db.items[id];
+        if (!it) {   // 처음 보는 글인데 거의 같은 짝이 이미 있으면 새 줄 말고 그 세트로 (글은 '같이 묶은 글'에 그대로)
+            const all = Object.keys(db.items), i = bestPair(h.t, all.map(x => db.items[x].t))[0];
+            if (i >= 0) { it = db.items[all[i]]; it.v = (it.v || []).concat(h.t); db.alias[k] = all[i]; }
+        }
         if (!it) { it = db.items[id] = { t: h.t, n: 0, src: [], a: h.at || now, z: h.at || now, add: now }; n++; }
         if (it.src.some(x => x[0] === h.ref)) continue;
         it.src.push([h.ref, h.at || '', h.sn || '']);
@@ -148,7 +188,7 @@ function sets(db) {
 const kmon = s => { const n = Date.parse(s); return isFinite(n) ? new Date(n + 9 * 3600e3).toISOString().slice(0, 7) : ''; };
 
 /* ---------------- 화면 ---------------- */
-const S = { db: blank(), el: null, tab: 'all', kw: '', q: '', sort: 'z', lim: 200, open: new Set(), info: new Set(), sel: new Set(), selOrder: [], selecting: false, undo: [], redo: [], dirty: false, saveT: null, edit: null, sim: null, ai: null, busy: '', mainLocked: false };
+const S = { db: blank(), el: null, tab: 'all', kw: '', q: '', sort: 'z', lim: 200, open: new Set(), info: new Set(), sel: new Set(), selOrder: [], selecting: false, undo: [], redo: [], dirty: false, saveT: null, edit: null, sim: null, pair: [], ai: null, busy: '', mainLocked: false };
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const $ = (s, el) => (el || document).querySelector(s), $$ = (s, el) => [...(el || document).querySelectorAll(s)];
 const P = {
@@ -211,6 +251,7 @@ function ids() {
     const t = S.tab;
     if (t === 'all') a = a.filter(id => !outOf(db.items[id]));   // '전체에서 빼기' 분류는 그 탭에서만
     if (t === 'h' || t === 'b') a = a.filter(id => db.items[id][t]);   // 하트 · 북마크
+    if (t === 'pair') return pairNow().flat();
     if (t === 'cand') a = a.filter(id => why(db.items[id]));
     else if (/^c:/.test(t)) { const c = t.slice(2); a = a.filter(id => c ? db.items[id].c === c : !catOf(db.items[id].c)); }
     else if (/^s:/.test(t)) { const s = db.sers.find(x => x.id === t.slice(2)); return s ? s.ids.filter(id => db.items[id]) : []; }
@@ -227,6 +268,18 @@ function ids() {
         : (x, y) => (it(y).z > it(x).z ? 1 : it(y).z < it(x).z ? -1 : 0));
     const top = id => it(id).h ? 2 : it(id).b ? 1 : 0;   // 하트 → 북마크 → 나머지 (그 안에선 고른 정렬 그대로 · 시리즈는 정한 순서)
     return a.sort((x, y) => top(y) - top(x));
+}
+
+// 아직 안 묶은 짝 (S.pair 는 열 때 · 모은 뒤 한 번 찾음 · 묶거나 지운 것 · '따로 두기' 한 것은 빠짐)
+const pairKey = g => g.slice().sort().join('|');
+const pairNow = () => { const no = opt().np || []; return S.pair.filter(g => !no.includes(pairKey(g))).map(g => g.filter(id => S.db.items[id])).filter(g => g.length > 1); };
+function pairLook() {
+    const el = S.el;
+    setTimeout(() => { if (S.el !== el || !el.isConnected) return; const had = pairNow().length; S.pair = pairs(S.db); if ((had || S.pair.length) && !S.edit) render(); }, 60);
+}
+function pairHtml() {
+    const l = pairNow(); if (!l.length || S.tab === 'pair') return '';
+    return `<div class="oc-ai">${ic('swap')}<span>{{char}} ↔ {{user}} 짝 ${l.length}세트 (${l.flat().length}개 글)<small>자리만 바뀌고 거의 같은 글 · 묶어도 글은 둘 다 남아요</small></span><button type="button" data-a="tab" data-v="pair">보기</button><button type="button" class="on" data-a="pair-all">전부 묶기</button></div>`;
 }
 
 /* 비슷한 것: 띄어쓰기 빼고 같은 글 · 또는 같은 글자가 N자(설정 · 기본 20자) 넘게 이어서 겹치면 한 무리 */
@@ -324,6 +377,11 @@ function bodyHtml() {
         return '<p class="oc-hint">띄어쓰기만 다른 같은 글 · 같은 글이 ' + Math.max(4, opt().sim || SIM0) + '자 넘게 이어서 겹치는 것끼리 (설정에서 바꿈) · 하나로 묶으면 위(많이 쓴 것)가 남고 나머지는 그 아래 \'같이 묶은 글\'로 · 횟수는 합쳐요</p>' +
             S.sim.map((g, i) => `<section class="oc-sg"><header><b>비슷한 것 ${g.length}개</b><button type="button" data-a="sim-merge" data-v="${i}">${ic('merge')}하나로 묶기</button></header>${g.map(id => itemHtml(id)).join('')}</section>`).join('');
     }
+    if (t === 'pair') {
+        const l = pairNow(); if (!l.length) return '<p class="oc-empty">묶을 짝이 없어요</p>';
+        return `<p class="oc-hint">NPC · {{char}} ↔ PC · {{user}} 자리만 바뀌고 거의 같은 글끼리 · 묶으면 위(많이 쓴 것)가 남고 나머지는 '같이 묶은 글'로 그대로 · 횟수는 합쳐요 · 정보 줄 바꿔 복사 = 반대쪽 원래 글<br><button type="button" class="oc-selall" data-a="pair-all">${ic('merge')}${l.length}세트 전부 묶기</button></p>` +
+            l.map((g, i) => `<section class="oc-sg"><header><b>짝 ${g.length}개</b><span class="oc-pb"><button type="button" data-a="pair-no" data-v="${i}">따로 두기</button><button type="button" data-a="pair-ok" data-v="${i}">${ic('merge')}묶기</button></span></header>${g.map(id => itemHtml(id)).join('')}</section>`).join('');
+    }
     const a = ids();
     let head = '';
     if (/^s:/.test(t)) { const s = db.sers.find(x => x.id === t.slice(2)); if (s) head = `<div class="oc-sh"><b>${ic('stack')}${esc(s.name)}</b><button type="button" data-a="ser-ren" data-v="${s.id}">이름</button><button type="button" data-a="ser-un" data-v="${s.id}">풀기</button></div>`; }
@@ -361,7 +419,7 @@ function render() {
       <div class="oc-tabs oc-fav">${favHtml()}</div>
       <div class="oc-kws">${kwsHtml()}</div>
       <div class="oc-tabs">${tabsHtml()}</div>
-      ${aiHtml()}
+      ${aiHtml()}${pairHtml()}
       <div class="oc-list">${bodyHtml()}</div>
       <datalist id="oc-kwl">${S.db.kws.map(k => `<option value="${esc(k.name)}">`).join('')}</datalist>
     </div>
@@ -429,6 +487,7 @@ function kill(db, id) {
     db.sers.forEach(s => { s.ids = s.ids.filter(x => x !== id); });
     delete db.items[id]; S.sel.delete(id); S.info.delete(id); S.open.delete(id);
 }
+const serIn = (db, it) => it.se && db.sers.some(s => s.id === it.se);
 function merge(db, main, others) {
     const m = db.items[main]; if (!m) return;
     for (const id of others) {
@@ -438,7 +497,8 @@ function merge(db, main, others) {
         m.v = [...new Set((m.v || []).concat([b.o || b.t, b.o ? b.t : null], b.v || []).filter(Boolean))].filter(t => t !== m.t && key(t) !== key(m.t));   // 띄어쓰기만 다른 건 따로 안 남김
         m.kw = [...new Set((m.kw || []).concat(b.kw || []))]; if (!m.kw.length) delete m.kw;
         if (!m.c && b.c) m.c = b.c;
-        if (b.h) m.h = 1; if (b.b) m.b = 1;
+        if (b.h) m.h = 1; if (b.b) m.b = 1; if (b.keep) m.keep = 1;
+        if (b.se && !serIn(db, m)) { const s = db.sers.find(x => x.id === b.se); if (s && s.ids.includes(id)) { s.ids = s.ids.map(x => x === id ? main : x); m.se = s.id; } }   // 시리즈 자리도 이어받음
         if (b.a < m.a) m.a = b.a; if (b.z > m.z) m.z = b.z;
         db.alias[id] = main; Object.keys(db.alias).forEach(k => { if (db.alias[k] === id) db.alias[k] = main; });
         db.sers.forEach(s => { s.ids = s.ids.filter(x => x !== id); });
@@ -700,7 +760,7 @@ async function collect(force) {
         apply(S.db);
         if (changed && canW()) await repo().commit('OOC 서랍', {}, { [PATH]: { fallback: null, mutate(cur) { cur = fix(cur); apply(cur); return cur; } } });
         Object.keys(S.db.items).forEach(id => S.seen.add(id));
-        setBusy(''); S.sim = null; if (!S.edit) render();
+        setBusy(''); S.sim = null; if (!S.edit) render(); if (r.hits.length) pairLook();
         if (force || n) toast(n ? `새 OOC ${n}개 모았어요` : '새로 모을 OOC 가 없어요');
     } catch (e) { setBusy(''); toast('모으기 실패: ' + (e.message || e)); }
     S.collecting = false;
@@ -827,7 +887,7 @@ function redraw(id, anim) {
 }
 async function onAct(a, b, e) {
     const v = b.dataset.v, db = S.db;
-    if (a === 'copy-swap') { const it = db.items[v]; if (!it) return; const ok = await copy(swap(it.t)); b.classList.add(ok ? 'ok' : 'no'); setTimeout(() => b.classList.remove('ok', 'no'), 900); return toast(ok ? '자리 바꿔서 복사했어요 (NPC ↔ PC · {{char}} ↔ {{user}})' : '복사가 안 됐어요'); }
+    if (a === 'copy-swap') { const it = db.items[v]; if (!it) return; const m = mate(it), ok = await copy(m || swap(it.t)); b.classList.add(ok ? 'ok' : 'no'); setTimeout(() => b.classList.remove('ok', 'no'), 900); return toast(ok ? m ? '반대쪽 원래 글을 복사했어요 ({{char}} ↔ {{user}})' : '자리 바꿔서 복사했어요 (NPC ↔ PC · {{char}} ↔ {{user}})' : '복사가 안 됐어요'); }
     if (a === 'copy') { const it = db.items[v]; if (!it) return; const ok = await copy(it.t); b.classList.add(ok ? 'ok' : 'no'); setTimeout(() => b.classList.remove('ok', 'no'), 900); return toast(ok ? '복사했어요' : '복사가 안 됐어요'); }
     if (a === 'tab') { S.tab = v; S.lim = 200; S.info.clear(); if (S.selecting) setSelecting(false); render(); window.scrollTo(0, 0); return; }
     if (a === 'kwf') { S.kw = S.kw === v ? '' : v; return render(); }
@@ -861,6 +921,9 @@ async function onAct(a, b, e) {
     if (a === 'kwx') { const id = b.closest('.oc-info').dataset.id; return act('키워드 뺐어요', d => { const it = d.items[id]; it.kw = (it.kw || []).filter(x => x !== v); if (!it.kw.length) delete it.kw; }); }
     if (a === 'trash-empty') { const n = Object.values(db.gone).filter(g => g && g.t != null && !g.al).length; if (!Object.keys(db.gone).length || !await askOk('휴지통을 비울까요?', `${n}개 · 흔적 없이 지워요 (되살릴 수 없어요)`, '비우기', 1)) return; return act(`휴지통을 비웠어요 (${n}개)`, d => { purge(d, true); }); }
     if (a === 'restore') return act('되살렸어요 (다시 모을 때 들어와요)', d => { delete d.gone[v]; Object.keys(d.gone).forEach(k => { if (d.gone[k] && d.gone[k].al === v) delete d.gone[k]; }); });
+    if (a === 'pair-all') { const l = pairNow(); if (!l.length) return; if (S.tab === 'pair') S.tab = 'all'; return act(`${l.length}세트로 묶었어요`, d => l.forEach(g => merge(d, g[0], g.slice(1)))); }
+    if (a === 'pair-ok') { const g = pairNow()[+v]; if (!g) return; return act('한 세트로 묶었어요', d => merge(d, g[0], g.slice(1))); }
+    if (a === 'pair-no') { const g = pairNow()[+v]; if (!g) return; const k = pairKey(S.pair.find(x => g.every(id => x.includes(id)))); return act('따로 둘게요', d => { d.opt = Object.assign({}, d.opt, { np: ((d.opt || {}).np || []).concat(k).slice(-200) }); }); }
     if (a === 'sim-merge') { const g = S.sim && S.sim[+v]; if (!g) return; return act(`${g.length}개를 하나로 묶었어요`, d => merge(d, g[0], g.slice(1))); }
     if (a === 'ser-ren') { const s = db.sers.find(x => x.id === v); const n = s && await askName('시리즈 이름 바꾸기', '시리즈 이름', null, s.name); if (!n) return; return act('시리즈 이름 바꿨어요', d => { d.sers.find(x => x.id === v).name = n.trim(); }); }
     if (a === 'ser-un') { if (!await askOk('시리즈를 풀까요?', '글은 그대로 남아요', '풀기')) return; S.tab = 'ser'; return act('시리즈를 풀었어요', d => { const s = d.sers.find(x => x.id === v); if (s) s.ids.forEach(id => { if (d.items[id]) delete d.items[id].se; }); d.sers = d.sers.filter(x => x.id !== v); }); }
@@ -936,5 +999,6 @@ export async function mount(el, opt) {
     render();
     try { const p = JSON.parse(localStorage.getItem(LS + 'ooc_ai') || 'null'); if (p && p.req) { S.ai = { wait: true, req: p.req, all: p.all }; render(); aiPoll(p.req, Date.parse(p.req) || Date.now()); } } catch (e) {}
     if (!S.ai) aiLook();
+    S.pair = []; pairLook();
     collect(false);   // 바뀐 달만 훑어서 새 OOC (MAIN 포함)
 }

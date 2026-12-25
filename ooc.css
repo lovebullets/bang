@@ -115,6 +115,7 @@
 .oc-sg { margin: 14px 0; border: var(--border-solid); border-radius: 12px; padding: 0 10px; }
 .oc-sg header { display: flex; align-items: center; justify-content: space-between; padding: 10px 0; border-bottom: var(--border-solid); }
 .oc-sg .oc-it:last-child { border-bottom: 0; }
+.oc-pb { display: flex; gap: 6px; }
 .oc-gn { display: flex; align-items: center; gap: 8px; padding: 10px 2px; border-bottom: var(--border-solid); }
 .oc-gn p { flex: 1; min-width: 0; margin: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--color-font-sub); }
 .oc-gn i { font-style: normal; font-size: 11px; color: var(--color-font-sub); }

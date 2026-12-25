@@ -653,14 +653,14 @@ async function work(btn, label, fn) {
     if (BUSY) { note('앞에 것 저장 끝나면 바로 이어서 할게요'); while (BUSY) await new Promise(r => setTimeout(r, 120)); }   // 다른 버튼은 줄 서서 (안 버림)
     if (key && Date.now() - (DONE[key] || 0) < 1500) return;
     BUSY = true; work.k = key;
-    const on = root && root.isConnected, ld = on ? root.querySelector('#cv-load') : document.createElement('div');
-    if (!on) { ld.className = 'cv-load'; ld.innerHTML = '<i></i><span></span>'; document.body.appendChild(ld); }
-    ld.querySelector('span').textContent = label || '저장 중…'; ld.hidden = false;
+    const on = root && root.isConnected, ld = document.createElement('div');
+    ld.className = 'cv-load'; ld.setAttribute('role', 'status'); ld.innerHTML = '<i></i><span></span>'; document.body.appendChild(ld);   // 늘 body 에 (글 칸 안에 두면 화면 머리에 가려짐)
+    ld.querySelector('span').textContent = label || '저장 중…';
     if (on) root.classList.add('cv-busy');
     if (btn) btn.classList.add('busy');
     try { return await fn(); }
     catch (er) { note('실패: ' + (er && er.message || er)); }
-    finally { BUSY = false; if (key) DONE[key] = Date.now(); ld.hidden = true; if (!on) ld.remove(); if (on) root.classList.remove('cv-busy'); if (btn && btn.isConnected) btn.classList.remove('busy'); }
+    finally { BUSY = false; if (key) DONE[key] = Date.now(); ld.remove(); if (on) root.classList.remove('cv-busy'); if (btn && btn.isConnected) btn.classList.remove('busy'); }
 }
 
 // 화면이 먼저 바뀌는 것들 (형광펜 · 하트 · 색 · 글 꾸밈 · 되돌리기 …): 막지 않고 바로 하고, 저장은 뒤에서 (keep → 유리 알약 '저장 중…')

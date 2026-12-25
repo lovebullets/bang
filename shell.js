@@ -10,7 +10,7 @@
 (function () {
     var ENG = new URL('./', document.currentScript.src).href;
     var SP = window.BANG_SITE || null;
-    var V = { style: 2, site: 31, cvbase: 1, cv: 43, write: 8, gallery: 18, ghdb: 23, text: 3, writeJs: 9, script: 106, kinds: 3, lab: 12, ooc: 27, oocCss: 16, undo: 4, hide: 2, bgm: 4 };
+    var V = { style: 2, site: 31, cvbase: 1, cv: 44, write: 8, gallery: 18, ghdb: 23, text: 3, writeJs: 9, script: 107, kinds: 3, lab: 12, ooc: 27, oocCss: 16, undo: 4, hide: 2, bgm: 4 };
     var css = [['style.css', V.style], ['site.css', V.site], ['caveduck/base.css', V.cvbase], ['caveduck/caveduck.css', V.cv], ['write.css', V.write], ['gallery.css', V.gallery], ['ooc.css', V.oocCss], ['lab.css', V.lab]];
     var de = document.documentElement, left = css.length, show = function () { if (--left <= 0) de.style.visibility = ''; };
     de.style.visibility = 'hidden'; setTimeout(function () { left = 0; show(); }, 4000);   // CSS 다 받기 전엔 안 보이게 (깜빡임)

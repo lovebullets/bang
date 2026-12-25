@@ -198,12 +198,12 @@ html[data-theme="dark"] .cv .cv-fab, html[data-theme="dark"] .cv .cv-fabx { back
 .cv .cv-mb.diff { box-shadow: inset 0 0 0 1px var(--ink); }
 html[data-theme="dark"] .cv .cv-mb.on { background: #f4f4f5; color: #111; }
 
-/* 처리 중: 위에 떠 있는 알약 + 누른 버튼 동그라미 · 그동안 다른 버튼 막음 */
+/* 처리 중: 위에 떠 있는 알약 (화면 머리 999999 보다 위 · body 바로 밑에 붙임) + 누른 버튼 동그라미 · 그동안 다른 버튼 막음 */
 /* 알약 알림은 유리 (저장 중 · 되돌리기 · glass-toast.js 와 같은 모양) */
 .cv-load, #cv-undo { background: rgba(255,255,255,.58); color: #1d1d1f; -webkit-backdrop-filter: blur(20px) saturate(180%); backdrop-filter: blur(20px) saturate(180%); border: 1px solid rgba(255,255,255,.7);
     box-shadow: 0 12px 32px -10px rgba(0,0,0,.22), 0 2px 6px rgba(0,0,0,.06), inset 0 1px 0 rgba(255,255,255,.85), inset 0 -1px 0 rgba(255,255,255,.25); font-size: 12px; line-height: 1.45; }
 html[data-theme="dark"] .cv-load, html[data-theme="dark"] #cv-undo, .cv-load.dark, #cv-undo.dark { background: rgba(40,40,46,.55); color: #f2f2f5; border-color: rgba(255,255,255,.14); box-shadow: 0 12px 32px -10px rgba(0,0,0,.6), inset 0 1px 0 rgba(255,255,255,.12); }
-.cv-load { position: fixed; top: calc(14px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); z-index: 10010; display: flex; align-items: center; gap: 8px; box-sizing: border-box; max-width: calc(100vw - 24px);
+.cv-load { position: fixed; top: calc(14px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); z-index: 1000003; pointer-events: none; display: flex; align-items: center; gap: 8px; box-sizing: border-box; max-width: calc(100vw - 24px);
     padding: 8px 15px 8px 11px; border-radius: 999px; animation: cvIn .2s cubic-bezier(.23,1,.32,1); }
 .cv-load[hidden] { display: none; }
 .cv-load i, .cv button.busy::after { width: 13px; height: 13px; border-radius: 50%; border: 2px solid rgba(255,255,255,.35); border-top-color: #fff; animation: cvSpin .7s linear infinite; }

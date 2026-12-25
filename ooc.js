@@ -225,7 +225,8 @@ function ids() {
         : s === 'a' ? (x, y) => (it(x).a < it(y).a ? -1 : 1)
         : s === 'k' ? (x, y) => core(it(x).t).localeCompare(core(it(y).t), 'ko')
         : (x, y) => (it(y).z > it(x).z ? 1 : it(y).z < it(x).z ? -1 : 0));
-    return a;
+    const top = id => it(id).h ? 2 : it(id).b ? 1 : 0;   // 하트 → 북마크 → 나머지 (그 안에선 고른 정렬 그대로 · 시리즈는 정한 순서)
+    return a.sort((x, y) => top(y) - top(x));
 }
 
 /* 비슷한 것: 띄어쓰기 빼고 같은 글 · 또는 같은 글자가 N자(설정 · 기본 20자) 넘게 이어서 겹치면 한 무리 */

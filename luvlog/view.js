@@ -128,7 +128,7 @@
   const T = (p, c) => p.th && !p.ns ? `<img class="${c}" src="${th(p.th)}" alt="" loading="lazy"${p.tp ? ` style="object-position:${+p.tp[0]}% ${+p.tp[1]}%"` : ''}>` : '';
   const prof = (p, v) => { const pic = `<span class="pf-th">${T(p, 'pf-img')}</span>`, b = `<b>${esc(p.t)}${lock(p)}</b>`, tg = `<span class="pf-tg">${tags(p)}</span>`, d = `<i class="pf-dt">${md(p.d)}</i>`; return `<a class="pf-it" data-id="${p.id}">${v === 'circle' ? pic + b + tg : v === 'name' ? (T(p, 'pf-img') ? `<span class="pf-sw">${T(p, 'pf-img')}</span>` : '') + b + d : `${pic}<span class="pf-mt">${b}${p.s ? `<span class="pf-ln">${esc(p.s)}</span>` : ''}${tg}</span>${v === 'row' ? d : ''}`}</a>`; };
   /* 순서: 최신순(그대로) · 오래된순 · 카테고리에서 직접 정한 순서(ord · 새 글은 맨 위) */
-  const lay = (c, l) => { if (M.sort === 'old') l = l.slice().reverse(); if (c.ord) { const o = new Map(c.ord.map((x, i) => [x, i])); l = [...l.filter(p => !o.has(p.id)), ...l.filter(p => o.has(p.id)).sort((a, b) => o.get(a.id) - o.get(b.id))]; } return l; };
+  const lay = (c, l) => { if ((M.sort === 'old') !== (c.k === 'bk' && !!ls.get('lv_bko_' + L.key))) l = l.slice().reverse(); if (c.ord) { const o = new Map(c.ord.map((x, i) => [x, i])); l = [...l.filter(p => !o.has(p.id)), ...l.filter(p => o.has(p.id)).sort((a, b) => o.get(a.id) - o.get(b.id))]; } return l; };
   const pinned = p => `<a class="pin" data-id="${p.id}"><span class="tag">◈ PINNED</span><p class="t">${esc(p.t)}${lock(p)}</p>${p.x ? `<p class="ex">${esc(p.x.replace(/\s+/g, ' ').slice(0, 120))}</p>` : ''}<p class="meta">${esc(p.c)} · ${esc(p.d)}</p></a>`;
   /* 공지 (모양 s: box · line · pill · center · memo · led) */
   const line = t => esc(t).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/\[([^\]\n]+)\]\((https?:\/\/[^\s)]+|#[^\s)]*)\)/g, (m, a, u) => `<a href="${u}"${u[0] === '#' ? '' : ' target="_blank" rel="noopener"'}>${a}</a>`).split(/\n+/).map(x => `<p>${x}</p>`).join('');
@@ -149,7 +149,8 @@
   let pg = 0;
   function board(n, P) {
     pg = P || 0; const pager = k => k > 1 ? `<nav class="pg">${Array.from({ length: k }, (_, i) => `<button class="${i === pg ? 'on' : ''}">${i + 1}</button>`).join('')}</nav>` : '', turn = () => document.querySelectorAll('.pg button').forEach((e, i) => e.onclick = () => board(n, i));
-    const c = n === '*' ? { n: D.all, k: 'list' } : cat(n), hd = note(c) + subs(c), end = () => { live(); const x = $('.cn-x'); if (x) x.onclick = () => { ls.set(NK(c), c.nt.t); x.parentNode.remove(); }; if (X.board) X.board(c); if (P != null) scrollTo(0, $('#main').offsetTop - 20); }; lastList = '#c=' + encodeURIComponent(n);
+    const c = n === '*' ? { n: D.all, k: 'list' } : cat(n), hd = note(c) + subs(c), end = () => { live(); const x = $('.cn-x'); if (x) x.onclick = () => { ls.set(NK(c), c.nt.t); x.parentNode.remove(); }; if (c.k === 'bk' && X.sec) { const b = document.createElement('button'), h = $('#main .sh h2'), K = 'lv_bko_' + L.key, o = (M.sort === 'old') !== !!ls.get(K); b.className = 'bk-so'; b.title = o ? '날짜순' : '최신순'; b.setAttribute('aria-label', b.title + ' · 누르면 바꿈'); b.innerHTML = `<svg viewBox="0 0 24 24"><path d="M8 5v14M4.5 ${o ? '8.5L8 5l3.5 3.5' : '15.5L8 19l3.5-3.5'}M14 7h6M14 12h4.5M14 17h3"/></svg>`; b.onclick = () => { ls.set(K, ls.get(K) ? '' : 1); board(n); }; h.append(b); }   // 비밀 카테고리: 최신순 ↔ 날짜순 (이 기기)
+      if (X.board) X.board(c); if (P != null) scrollTo(0, $('#main').offsetTop - 20); }; lastList = '#c=' + encodeURIComponent(n);
     if (c.k === 'gal') { const g = D.gal.filter(x => c.x ? mine(x) : x.c === n), gp = +M.galRows ? M.galRows * (M.galCols || 3) : 1e9, gn = Math.ceil(g.length / gp); $('#view').innerHTML = shell(c.n, hd + `<div class="gal">${g.slice(pg * gp, pg * gp + gp).map((x, i) => shot(x, pg * gp + i)).join('')}</div>${pager(gn)}`); turn(); shots(g); end(); return; }
     let all = lay(c, n === '*' ? D.posts.filter(p => mine(p)) : D.posts.filter(p => has(c, p))); const top = all.filter(p => p.pin), per0 = +M.per || D.per || 1e9; if (top.length) all = [...top, ...all.filter(p => !p.pin)];
     if (c.k === 'bk' && !X.sec) { $('#view').innerHTML = shell(c.n, hd + `<div class="bk-lock">${LOCK}<b>${BK}</b><p>주인만 볼 수 있어요.</p></div>`); end(); return; }
@@ -242,7 +243,7 @@
   }
   skin(); addEventListener('hashchange', () => draw()); PH.addEventListener('change', () => { extra(); draw(true); }); draw();
   /* 관리: 이 기기에 bang 토큰이 있을 때만 (#login = 토큰 넣기) */
-  const boss = () => import(new URL('admin.js?v=6', ME)).then(m => m.start({ X, D, L, at, js, esc, ls, draw, has, up, mine, cat, hash, skin, IC, LT, ava, hOf, get M() { return M; }, get last() { return lastList; }, redo: () => { sea = null; draw(true); } })).catch(e => console.error('[luvlog]', e));
+  const boss = () => import(new URL('admin.js?v=7', ME)).then(m => m.start({ X, tp: L.key === 'javier' && /[?&]tp=\w/.test(location.search), D, L, at, js, esc, ls, draw, has, up, mine, cat, hash, skin, IC, LT, ava, hOf, get M() { return M; }, get last() { return lastList; }, redo: () => { sea = null; draw(true); } })).catch(e => console.error('[luvlog]', e));
   { const s = document.createElement('script'); s.src = new URL('../scroll-hide.js?v=2', ME); document.head.append(s); }   // 아래 줄(#dock)도 스크롤 내리면 숨김
   if (ls.get('bang_gh_token') || hash() === 'login') boss(); else addEventListener('hashchange', function f() { if (hash() === 'login') { removeEventListener('hashchange', f); boss(); } });
 })();

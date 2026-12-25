@@ -11,7 +11,7 @@ import * as K from '../caveduck/kit.js?v=6';
 import * as U from '../undo.js?v=3';
 import { part } from '../trash.js?v=1';
 import { grab, paint, put, wipe, isHl } from './marks.js?v=1';
-import { sane, strip, excerpt, picsIn, secPics, clean, openLk } from './secret.js?v=1';
+import { sane, strip, excerpt, picsIn, secPics, clean, openLk } from './secret.js?v=2';
 
 const ROOT = new URL('../', import.meta.url), url = p => new URL(p, ROOT).href;
 const css = p => new Promise(ok => { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = url(p); l.onload = l.onerror = ok; document.head.append(l); });
@@ -255,7 +255,7 @@ export async function start(V) {
     if (!sure && !await K.ask({ msg: `${ks.length}개 지울까요?${kid.length ? `\n이어 쓴 글 ${kid.length}개도 같이 지워져요.` : ''}\n휴지통에 30일 있어요.`, ok: '삭제', danger: true })) return false;
     const nxt = (l, x, id) => { const n = l[l.indexOf(x) + 1]; return n ? id(n) : ''; }, nxp = new Map(ps.map(p => [p.id, nxt(D.posts, p, x => x.id)])), nxg = new Map(gs.map(g => [gk(g), nxt(D.gal, g, x => x.i + '|' + x.c)]));
     const bodies = new Map(), im = cl(SEC.im), rows = new Map([...PUB.posts, ...SEC.posts].map(p => [p.id, cl(p)])), modes = JSON.stringify(D.modes), get = ps.map(p => p.k ? null : X.body(p).then(b => bodies.set(p.id, b)));
-    const json = plan(d => { d.posts = d.posts.filter(x => !S2.has('p:' + x.id)); d.gal = d.gal.filter(x => !S2.has(gk(x))); }, {}), left = JSON.stringify([PUB.gal, SEC.gal, PUB.posts.map(p => p.th), SEC.posts.map(p => [p.th, p.im])]);
+    const json = plan(d => { d.posts = d.posts.filter(x => !S2.has('p:' + x.id)); d.gal = d.gal.filter(x => !S2.has(gk(x))); }, {}), left = JSON.stringify([PUB.gal, SEC.gal, PUB.posts.map(p => p.th), SEC.posts.map(p => [p.th, p.im]), SEC.keep]);
     ED.sel.clear(); show();
     K.later(async () => {
       await Promise.all(get); const u = Object.assign({}, await uses()), files = {}; ps.forEach(p => delete u[p.id]); const rest = JSON.stringify(u), alone = h => h && !left.includes(h) && !rest.includes(h) && !modes.includes(h), paths = h => im[h] ? im[h] : [DIR + 'img/' + h + W, DIR + 'img/' + h + T];
@@ -352,7 +352,7 @@ export async function start(V) {
     put: (old, o) => K.later(() => line1(() => putPost(old, Object.assign({ chars: {}, soft: true, img: o.th ? 'lv-' + o.th + W : '', on: show }, old && old.at ? { at: '' } : {}, o)))),
     moved: (a, b) => { if (V.hash() !== 'c=' + a) return; history.replaceState(null, '', b ? '#c=' + encodeURIComponent(b) : location.pathname); V.redo(); },
     pick: (many, fn) => { const i = document.createElement('input'); i.type = 'file'; i.accept = 'image/*'; i.multiple = many; i.onchange = () => { const f = [...i.files]; if (f.length) Promise.resolve(fn(f)).catch(say); }; i.click(); } };
-  let SET = null, TH = null; const sets = () => SET || (SET = import('./settings.js?v=2'));
+  let SET = null, TH = null; const sets = () => SET || (SET = import('./settings.js?v=3'));
   // 메모 · 스레드로 쓸 수 있는 글인지 (꾸민 글 틀이 있으면 큰 글쓰기 화면으로)
   const plainB = b => { const d = new DOMParser().parseFromString(b, 'text/html').body; return ![...d.querySelectorAll('*')].some(n => !/^(P|BR|B|STRONG|I|EM|U|S|STRIKE|DEL|MARK|SPAN|A|DIV|BLOCKQUOTE|UL|OL|LI|HR|IMG)$/.test(n.tagName) || n.tagName !== 'SPAN' && n.tagName !== 'IMG' && [...n.style].some(k => !/^(text-align|color|background-color|font-weight|font-style|text-decoration.*)$/.test(k)) || n.className && !/^(tx|pgap|tx-\w+)$/.test(n.className)); };
   async function pen(old, c) {   // 글쓰기 · 고치기: 카테고리 종류에 맞는 창으로
@@ -376,6 +376,10 @@ export async function start(V) {
   const PIC = {}, pic = h => SEC.im && SEC.im[h] ? pull(h, true) : PIC[h] || (PIC[h] = (async () => { const u = V.at('img/' + h + T); let r = await fetch(u).catch(() => null); if (!r || !r.ok) r = await fetch(repo.rawUrl(DIR + 'img/' + h + T)); if (!r.ok) throw Error('404'); return URL.createObjectURL(await r.blob()); })().catch(e => { delete PIC[h]; throw e; }));
   async function dups() { const m = await import('./dups.js?v=1'); while (!ready) await new Promise(r => setTimeout(r, 200)); await m.open({ D, DIR, repo, gk, pic, strip, remove, sea: X.sea }); }
 
+  /* 티팟 백업 = tp.js (받기 #tp · 인물 · 이미지 키워드 설정) · pics: 올린 사진을 잠가서 넣고 SEC.keep 에 적음 (글을 지워도 안 지움) */
+  const TP = { A, K, repo, load, show, line: line1, fresh: l => l.forEach(i => { delete FRESH[i]; touch(i); }), pics: async (label, hs, json) => { const files = {}, im = {}; await sendPics(hs, true, files, im); if (hs.length) json[SJ] = { fallback: { posts: [], gal: [], im: {} }, mutate: d => { d.im = Object.assign(d.im || {}, im); d.keep = [...new Set([...(d.keep || []), ...hs])]; return d; } }; await commit(label, files, json); hs.forEach(h => delete NEW[h]); await load(); } };
+  const tp = async f => { const m = await import('./tp.js?v=1'); while (!ready) await new Promise(r => setTimeout(r, 200)); return m[f](TP); };
+
   /* ---------- 툴바 버튼 ---------- */
   const now = () => { const h = V.hash(), p = D.posts.find(x => x.id === h), c = !p && h.startsWith('c=') ? V.cat(h.slice(2)) : null; if (p) return { p }; const one = c && c.k === 'prof' && c.one !== 0 && D.posts.filter(x => V.has(c, x)); return one && one.length === 1 ? { p: one[0] } : { c, list: h === 'c=*' || h === 'search' || !!c }; };
   X.drawn = () => { const w = now(); theme(); MENU.hidden = true; if (!w.p) { CUR = null; POP.hidden = true; } if (ST) { ST = null; sbMode(''); on(false); } if (!w.list) { if (ED.on) edit(false); } else if (ED.on) [...ED.sel].forEach(k => { if (!items().some(e => keyOf(e) === k)) ED.sel.delete(k); }); paintEd(); requestAnimationFrame(place); setTimeout(place, 400); };
@@ -386,14 +390,14 @@ export async function start(V) {
     if (w.list) m.push(['ed', '목록 수정', '꾹 눌러서 옮기기 · 삭제']);
     if (w.c && w.c.k === 'gal') m.push(['pics', '사진 올리기', '이 갤러리에 · 여러 장']); m.push(['new', c && c.k === 'memo' ? '메모 쓰기' : c && c.k === 'th' && !p ? '스레드 쓰기' : '글쓰기', c && c.k !== 'gal' && !c.x ? esc(c.n) + '에' : '새 글']);
     if (!p && u.undo) m.push(['undo', '되돌리기', esc(u.label || '')]); if (!p && u.redo) m.push(['redo', '다시', esc(u.rlabel || '')]);
-    if (n) m.push(['hl', '형광펜 모음', n + '개']); if (!p) m.push(['cats', '카테고리 편집', '추가 · 이름 · 위치 · 하위 · 숨김'], ['lists', '목록 설정', '글 수 · 순서 · 칸 수'], ['dup', '중복 지우기', '갠홈에도 있는 사진 · 글'], ['trash', '휴지통', '되살리기']); return K.menuHtml(m);
+    if (n) m.push(['hl', '형광펜 모음', n + '개']); if (!p) m.push(['cats', '카테고리 편집', '추가 · 이름 · 위치 · 하위 · 숨김'], ['lists', '목록 설정', '글 수 · 순서 · 칸 수'], ...(L.key === 'javier' ? [['tp', '티팟 백업 설정', '인물 · 이미지 키워드']] : []), ['dup', '중복 지우기', '갠홈에도 있는 사진 · 글'], ['trash', '휴지통', '되살리기']); return K.menuHtml(m);
   }
   FAB.addEventListener('click', () => { if (ST) return endStyle(true); if (ED.on) return edit(false); if (MENU.hidden) MENU.innerHTML = menu(); MENU.hidden = !MENU.hidden; });
   FABX.addEventListener('click', () => endStyle(false));
   MENU.addEventListener('click', async e => {
     const b = e.target.closest('[data-mode]'), w = now(), p = w.p; if (!b) return; MENU.hidden = true; const k = b.dataset.mode, back = V.last || p && '#c=' + encodeURIComponent(V.up(p.c));
     if (k === 'style') startStyle(); const kc = V.cat(V.up(p ? p.c : (w.c || {}).n)), pc = p && V.cat(p.c); if (k === 'edit') pen(p, pc).catch(say); if (k === 'new') (p && kc && kc.k === 'th' ? write(null) : pen(null, kc)).catch(say); if (k === 'cats') sets().then(m => m.catSheet(A, w.c && w.c.n)).catch(say); if (k === 'lists') sets().then(m => m.listSheet(A)).catch(say); if (k === 'mv') move(['p:' + p.id]); if (k === 'flip') flip(p).catch(say); if (k === 'del' && await remove(['p:' + p.id])) location.hash = back;
-    if (k === 'ed') edit(true); if (k === 'pics') upload(w.c); if (k === 'hl') hlSheet(); if (k === 'undo') U.undo(); if (k === 'redo') U.redo(); if (k === 'trash') location.href = '/bunny/#trash'; if (k === 'dup') dups().catch(say);
+    if (k === 'ed') edit(true); if (k === 'pics') upload(w.c); if (k === 'hl') hlSheet(); if (k === 'undo') U.undo(); if (k === 'redo') U.redo(); if (k === 'trash') location.href = '/bunny/#trash'; if (k === 'dup') dups().catch(say); if (k === 'tp') tp('setSheet').catch(say);
   });
   document.addEventListener('click', e => { if (!MENU.hidden && !e.target.closest('#lva')) MENU.hidden = true; }, true);
   U.on(c => { box.querySelectorAll('[data-act$=undo]').forEach(b => { b.disabled = !c.undo; }); box.querySelectorAll('[data-act$=redo]').forEach(b => { b.disabled = !c.redo; }); });
@@ -438,14 +442,14 @@ export async function start(V) {
     });
     for (const k of new Set([...Object.keys(o.trash || {}), ...Object.keys(o.body || {})])) {
       const path = SD + k + '.json', c = await repo.readJSON(path, null), out = new Set((o.trash || {})[k] || []), nb = (o.body || {})[k] || {}; if (!c) continue;
-      const stay = JSON.stringify([c.posts.filter(p => !out.has(p.id)).map(p => [p.th, p.im]), c.gal]);
+      const stay = JSON.stringify([c.posts.filter(p => !out.has(p.id)).map(p => [p.th, p.im]), c.gal, c.keep]);
       c.posts.forEach((p, i) => { if (!out.has(p.id)) return; const hs = [...new Set([p.th, ...(p.im || [])])].filter(h => h && c.im[h] && !stay.includes(h)); tr.push({ kind: '러브로그 글', title: p.t, text: p.x, path, key: 'posts', item: Object.assign({}, p, { nx: (c.posts[i + 1] || {}).id || '' }), files: [p.f, ...hs.flatMap(h => c.im[h])] }); });
       json[path] = { fallback: none, mutate: d => { d.posts = d.posts.filter(p => !out.has(p.id)); d.posts.forEach(p => { if (nb[p.id]) p.f = nb[p.id]; }); return d; } };
       json[SD + k + '-s.json'] = { fallback: {}, mutate: m => { out.forEach(i => delete m[i]); return m; } };
     }
     if (tr.length) Object.assign(json, part(tr)); await commit('luvlog: 열쇠', { [file]: null }, json);
   }
-  X.sec = true; X.drawn(); await Promise.all([load(), sets().then(m => { TH = m.thread(A); }).catch(e => console.warn('[luvlog] 설정', e))]); ready = true; merge(); V.skin(); V.redo();
+  X.sec = true; X.drawn(); await Promise.all([load(), sets().then(m => { TH = m.thread(A); }).catch(e => console.warn('[luvlog] 설정', e))]); ready = true; merge(); V.skin(); V.redo(); if (V.tp) tp('receive').catch(say);
   await keys().then(() => { if (SEC.posts.length || SEC.gal.length) show(); }).catch(e => console.warn('[luvlog] 열쇠', e)); await tidy().then(() => {}, e => console.warn('[luvlog] 정리', e));
   if (SEC.posts.some(p => p.at && new Date(p.at) <= Date.now())) K.later(due); else due();
 }

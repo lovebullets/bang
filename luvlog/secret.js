@@ -5,6 +5,7 @@
        id   같은 글은 늘 같은 id (영문 · 숫자 · -_ 40자까지 · 다시 넣으면 그 글을 새것으로) · 없으면 날짜-번호
        t 제목 · d '2026.12.25' · s 부제목 · g [태그] · b 본문 html (script · on… 은 빠짐) · h 1 = 자기 <style> 있는 통 html 쪽 · x 목록에 보일 앞글(없으면 본문에서)
        pics { 이름: 바이트 또는 [원본, 작은 것] } · 이름 = 무작위 영문 · 숫자 · 본문에선 <img src="IMG/이름.webp"> · 넣기 전에 새로 그려서 메타데이터 뺄 것
+       mk 꾸미기 표시(같은 글을 다시 넣을 때 그대로) · o.label 커밋 이름 · o.text {길: 글} · o.json {길: {fallback, mutate}} = 같은 커밋에 같이 넣을 잠긴 파일 (tp.js)
      → 넣은 id 목록. 여러 개는 한 번에(커밋 하나) · 되돌리기는 ghdb 자동
    - openLk: 러브로그 비밀번호로 잠긴 덩어리 풀기 (PBKDF2 SHA-256 15만 번 → AES-GCM · {s,i,d} base64) · 비밀번호는 어디에도 안 남김 */
 export const sane = b => b.replace(/<script[\s\S]*?<\/script>/gi, '').replace(/\son\w+\s*=\s*("[^"]*"|'[^']*')/gi, '').replace(/javascript:/gi, '');
@@ -38,12 +39,13 @@ export async function putSec(o, say) {
     const b = clean(p.b || '', p.h), hs = picsIn(b), f = W[id] && W[id].f.startsWith('data/') ? W[id].f : 'data/luvlog/p/' + rnd(8) + '.json';
     for (const h of Object.keys(p.pics || {})) { if (!/^\w{6,40}$/.test(h)) no('사진 이름은 영문 · 숫자 6자 이상'); const v = [].concat(p.pics[h]), ps = secPics(h); if (say) say('사진 올리는 중…'); for (let i = 0; i < 2; i++) files[ps[i]] = await repo.putBlob(v[i] || v[0], say, ps[i]); im[h] = ps; }
     const miss = hs.find(h => !im[h] && !S.im[h]); if (miss) no('본문에 있는 사진이 없어요');
-    text[f] = JSON.stringify({ b }); sea[id] = strip(b).replace(/\s+/g, ' ').trim(); rows.push(Object.assign({ id, t: p.t || '(제목 없음)', c: c.n, d: p.d, g: p.g || [], s: p.s || '', h: p.h ? 1 : 0, x: p.x || excerpt(b), th: hs[0] || Object.keys(p.pics || {})[0] || '', f, im: [...new Set([...hs, ...Object.keys(p.pics || {})])] }, c.m ? { m: c.m } : {}));
+    text[f] = JSON.stringify(p.mk ? { b, mk: p.mk } : { b }); sea[id] = strip(b).replace(/\s+/g, ' ').trim(); rows.push(Object.assign({}, W[id], { id, t: p.t || '(제목 없음)', c: c.n, d: p.d, g: p.g || [], s: p.s || '', h: p.h ? 1 : 0, x: p.x || excerpt(b), th: hs[0] || Object.keys(p.pics || {})[0] || '', f, im: [...new Set([...hs, ...Object.keys(p.pics || {})])] }, c.m ? { m: c.m } : {}));
   }
   if (!rows.length) return []; const mine = new Set(rows.map(r => r.id));
-  await repo.commit('luvlog: 비밀 글', files, {
+  Object.assign(text, o.text || {});
+  await repo.commit(o.label || 'luvlog: 비밀 글', files, {
     [SJ]: { fallback: none, mutate: d => { d.posts = [...d.posts.filter(p => !mine.has(p.id)), ...JSON.parse(JSON.stringify(rows))].sort((a, b) => a.d < b.d ? 1 : a.d > b.d ? -1 : 0); d.im = Object.assign(d.im || {}, im); return d; } },
-    [SS]: { fallback: {}, mutate: m => Object.assign(m, sea) }
+    [SS]: { fallback: {}, mutate: m => Object.assign(m, sea) }, ...(o.json || {})
   }, say, text);
   return rows.map(r => r.id);
 }

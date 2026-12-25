@@ -57,7 +57,7 @@ function drag(box, done) {
   });
 }
 let open1 = null;
-function sheet(A, title, back) {
+export function sheet(A, title, back) {
   style(); open1 && open1.remove(); const e = open1 = document.createElement('div'); e.className = 'emb-sheet';
   e.innerHTML = `<div class="emb-sh" role="dialog" aria-label="${title}"><header>${back ? '<button type="button" class="emb-shx" data-back aria-label="뒤로"><svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button>' : ''}<b>${title}</b><button type="button" class="emb-shx" data-x aria-label="닫기"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header><div class="emb-shc lvs"></div></div>`;
   document.body.append(e); const off = () => { if (document.activeElement) document.activeElement.blur(); e.remove(); if (open1 === e) open1 = null; };

@@ -1,10 +1,115 @@
 /* 티팟(teapotchat.com) 대화방 — 북마클릿 (같은 북마크 · grab.js 가 티팟 주소면 이 파일을 불러옴)
-   지금은 '구조 확인'만: 대화방 화면이 글을 어떤 모양으로 들고 있는지 모양만 뽑아 복사 → Claude 한테 붙여넣기 → 그걸 보고 백업을 만듦
-   - 글은 안 나감: 한글 → 가 · 영문 → a · 숫자 → 0 으로 전부 바꾸고 60자까지만 (괄호 · 따옴표 · {{ }} 같은 기호만 그대로 = 글 모양을 보려고)
-   - 쿠키 · 토큰 · 요청 머리글 · 저장소(localStorage)는 아예 안 읽음 · 주소는 번호를 가리고 물음표 뒤 값은 뺌 · 어디로도 안 보냄 (복사만) */
+   하는 일: 화면이 이미 들고 있는 이 방의 대화만 읽음 → 하비에르 러브로그(♥ 비밀 카테고리)로 보냄 (받는 쪽 = luvlog/tp.js · 글 모양은 거기서)
+   - 티팟 서버에 따로 묻지 않음 · 쿠키 · 토큰 · 요청 머리글 · 저장소(localStorage)는 아예 안 읽음 · 예전 턴은 화면을 위로 올려서 티팟이 스스로 불러오게 함
+   - 찾는 법: 글 상자(aria-busy)를 그린 값에서 그 글이 든 메시지 하나를 찾고 → 같은 모양인 것 전부 (react 가 들고 있는 값 안에서) → 못 찾으면 화면에 보이는 글 그대로
+   - '구조 복사' = 모양만 (한글 → 가 · 영문 → a · 숫자 → 0 · 60자까지) · 어디로도 안 보냄 */
 (function () {
     'use strict';
-    var old = document.getElementById('cvd-grab'); if (old) old.remove();
+    var old = document.getElementById('cvd-grab'); if (old) { if (old._off) old._off(); old.remove(); }
+    var SITE = 'https://xn--oi3b.love', PAGE = SITE + '/javier/luvlog/';
+    /* ---------- 읽기 ---------- */
+    var TXT = /^(content|contents|text|message|body|msg|value|response|output|answer|markdown|raw|rawContent|originalContent)$/i, BAD = /token|cookie|secret|password|auth|email|phone|session|credential/i;
+    var plainObj = function (v) { if (!v || typeof v !== 'object' || v.nodeType || v.$$typeof || v === window) return false; try { return !('stateNode' in v && 'return' in v); } catch (e) { return false; } };
+    var norm = function (s) { return String(s || '').replace(/[^0-9A-Za-z가-힣]+/g, ''); };
+    var fiberOf = function (el) { var k = Object.keys(el).find(function (x) { return /^__react(Fiber|InternalInstance)\$/.test(x); }); return k ? el[k] : null; };
+    function boxes() { return [].filter.call(document.querySelectorAll('[aria-busy]'), function (e) { return !e.closest('#cvd-grab') && !(e.parentElement && e.parentElement.closest('[aria-busy]')) && norm(e.textContent).length >= 2; }); }
+    // 화면에서 글자만 (html 덩어리 말고 문단) → 이 글이 든 값을 찾는 열쇠
+    function snips(el) { var o = []; [].forEach.call(el.querySelectorAll('p,li,em,strong,div'), function (p) { [].forEach.call(p.childNodes, function (n) { if (n.nodeType === 3) { var t = norm(n.nodeValue); if (t.length >= 8) o.push(t.slice(0, 24)); } }); }); if (!o.length) { var a = norm(el.textContent); if (a.length >= 2) o.push(a.slice(0, 24)); } return o.sort(function (a, b) { return b.length - a.length; }).slice(0, 4); }
+    function vals(f) {   // 이 조각이 들고 있는 값들 (props · 상태)
+        var o = []; if (f.memoizedProps && typeof f.memoizedProps === 'object') o.push(f.memoizedProps);
+        for (var h = f.memoizedState, i = 0; h && typeof h === 'object' && i < 40; h = h.next, i++) { if (!('memoizedState' in h)) break; var v = h.memoizedState; if (v && typeof v === 'object') { o.push(v); if (v.current && typeof v.current === 'object') o.push(v.current); } if (!h.next) break; }
+        return o;
+    }
+    function strs(o, path, d, out) {   // [길, 글] · 메시지 하나 안에서만
+        out = out || []; Object.keys(o).slice(0, 60).forEach(function (k) { if (BAD.test(k)) return; var v; try { v = o[k]; } catch (e) { return; } if (typeof v === 'string') { if (v) out.push([path.concat(k), v]); } else if (d < 3 && plainObj(v)) strs(v, path.concat(Array.isArray(o) ? '*' : k), d + 1, out); }); return out;
+    }
+    var at = function (o, p) { for (var i = 0; i < p.length && o != null; i++) { if (p[i] === '*') { if (!Array.isArray(o)) return; var r = p.slice(i + 1); return o.map(function (x) { return at(x, r); }).filter(function (x) { return typeof x === 'string'; }).join('\n\n'); } o = o[p[i]]; } return o; };
+    var idOf = function (o) { var k = ['id', '_id', 'messageId', 'message_id', 'msgId', 'uid', 'uuid', 'key'].find(function (k) { return typeof o[k] === 'string' && o[k] || typeof o[k] === 'number'; }); return k ? String(o[k]) : ''; };
+    var W = { me: /^(user|human|me|player|persona|sender_user|customer)$/i, ai: /^(assistant|ai|bot|model|char|character|npc|agent)$/i, sys: /^(system|notice|tool)$/i };
+    function roleOf(o) {
+        var ks = ['role', 'senderType', 'sender_type', 'authorType', 'author_type', 'sender', 'author', 'from', 'speaker', 'type', 'messageType', 'kind'], i, v;
+        for (i = 0; i < ks.length; i++) { v = o[ks[i]]; if (v && typeof v === 'object') v = v.role || v.type || v.kind; if (typeof v === 'string') { if (W.me.test(v)) return 'me'; if (W.ai.test(v)) return 'ai'; if (W.sys.test(v)) return 'sys'; } }
+        var y = ['isUser', 'is_user', 'fromUser', 'isMine', 'isMe', 'mine'], n = ['isAI', 'isAi', 'isBot', 'isCharacter', 'isAssistant'];
+        for (i = 0; i < y.length; i++) if (typeof o[y[i]] === 'boolean') return o[y[i]] ? 'me' : 'ai';
+        for (i = 0; i < n.length; i++) if (typeof o[n[i]] === 'boolean') return o[n[i]] ? 'ai' : 'me';
+        return '';
+    }
+    function timeOf(o) {
+        var ks = ['createdAt', 'created_at', 'createTime', 'timestamp', 'sentAt', 'sent_at', 'createdDate', 'time', 'date', 'updatedAt', 'updated_at'];
+        for (var i = 0; i < ks.length; i++) { var v = o[ks[i]], n = 0; if (v == null || v === '') continue; if (typeof v === 'object') { if (v instanceof Date) n = +v; else if (typeof v.toMillis === 'function') try { n = v.toMillis(); } catch (e) {} else n = (v.seconds || v._seconds || 0) * 1000; } else if (typeof v === 'number' || /^\d{10,16}$/.test(v)) { n = +v; if (n < 1e11) n *= 1000; if (n > 1e14) n /= 1000; } else { var s = String(v); if (/^\d{4}-\d\d-\d\dT[\d:.]+$/.test(s)) s += 'Z'; n = Date.parse(s); } if (n > 1.5e12 && n < 4e12) return new Date(n).toISOString(); }
+        return '';
+    }
+    var roomKey = function (o) { return ['chatId', 'chat_id', 'roomId', 'room_id', 'conversationId', 'conversation_id', 'chatRoomId', 'threadId', 'thread_id'].find(function (k) { return typeof o[k] === 'string' || typeof o[k] === 'number'; }); };
+    // 글 상자 하나 → 그 글이 든 메시지 값과 글이 있는 길
+    function anchor(el) {
+        var sn = snips(el), f = fiberOf(el), best = null; if (!f || !sn.length) return null;
+        for (var i = 0; f && i < 60; i++, f = f.return) {
+            var vs = vals(f);
+            for (var j = 0; j < vs.length; j++) {
+                var c = []; if (plainObj(vs[j]) && !Array.isArray(vs[j])) { c.push(vs[j]); Object.keys(vs[j]).slice(0, 60).forEach(function (k) { if (k === 'node' || k === 'children' || BAD.test(k)) return; var v; try { v = vs[j][k]; } catch (e) { return; } if (plainObj(v) && !Array.isArray(v)) c.push(v); }); }
+                for (var q = 0; q < c.length; q++) {
+                    if (c[q].tagName && c[q].properties) continue;
+                    var hit = strs(c[q], [], 0).filter(function (x) { var t = norm(x[1]); return sn.some(function (s) { return t.indexOf(s) >= 0; }); }); if (!hit.length) continue;
+                    hit.sort(function (a, b) { return TXT.test(b[0][b[0].length - 1]) - TXT.test(a[0][a[0].length - 1]) || a[0].length - b[0].length || b[1].length - a[1].length; });
+                    var sc = (idOf(c[q]) ? 4 : 0) + (roleOf(c[q]) ? 3 : 0) + (timeOf(c[q]) ? 3 : 0) + (q ? 1 : 0); if (!best || sc > best.sc) best = { o: c[q], path: hit[0][0], sc: sc };
+                }
+            }
+            if (best && best.sc >= 10) break;
+        }
+        return best;
+    }
+    // react 가 들고 있는 값 전부 훑기 (한 번 본 값은 다시 안 봄 · 너무 크면 멈춤)
+    function walk(fn) {
+        var seen = new WeakSet(), left = 600000, roots = [];
+        [].forEach.call(document.querySelectorAll('body, body > *, #__next, #root'), function (e) { var k = Object.keys(e).find(function (x) { return /^__reactContainer\$/.test(x); }); if (k) roots.push(e[k]); var f = fiberOf(e); if (f) { while (f.return) f = f.return; roots.push(f); } }); { var dk = Object.keys(document).find(function (x) { return /^__reactContainer\$/.test(x); }); if (dk) roots.push(document[dk]); boxes().slice(0, 1).forEach(function (e) { var f = fiberOf(e); if (f) { while (f.return) f = f.return; roots.push(f); } }); }
+        function look(v, d) {
+            if (left-- < 0 || d > 9 || !v || typeof v !== 'object' || v.nodeType || v.$$typeof || v === window || seen.has(v)) return; seen.add(v); if ('stateNode' in v && 'return' in v) return;
+            if (typeof v.getQueryCache === 'function') { try { v.getQueryCache().getAll().forEach(function (q) { look(q.state && q.state.data, d + 1); }); } catch (e) {} return; }
+            if (typeof v.getState === 'function') { try { look(v.getState(), d + 1); } catch (e) {} }
+            if (v instanceof Map) { v.forEach(function (x) { look(x, d + 1); }); return; }
+            if (Array.isArray(v)) { for (var i = 0; i < v.length && i < 20000; i++) look(v[i], d + 1); return; }
+            if (v.tagName && v.properties) return; fn(v);
+            var ks; try { ks = Object.keys(v); } catch (e) { return; } for (var j = 0; j < ks.length && j < 200; j++) { if (BAD.test(ks[j]) || ks[j] === '_owner') continue; var x; try { x = v[ks[j]]; } catch (e) { continue; } if (x && typeof x === 'object') look(x, d + 1); }
+        }
+        var fs = new WeakSet(), st = roots.slice(), n = 0; while (st.length && n++ < 200000) { var f = st.pop(); if (!f || fs.has(f)) continue; fs.add(f); vals(f).forEach(function (v) { look(v, 0); }); if (f.child) st.push(f.child); if (f.sibling) st.push(f.sibling); if (f.current && f.current !== f) st.push(f.current); }
+    }
+    var hash = function (s) { var h = 5381, g = 52711; for (var i = 0; i < s.length; i++) { var c = s.charCodeAt(i); h = (h * 33 ^ c) >>> 0; g = (g * 31 + c) >>> 0; } return h.toString(36) + g.toString(36); };
+    var MS = new Map(), KWS = {}, SEQ = 0, ROOM = (location.pathname.match(/\/chat(?:s|room)?\/([^/?#]+)/) || [])[1] || location.pathname;
+    function add(o, path, role) {
+        if (o.isDeleted === true || o.deleted === true || o.deletedAt) return 0; var t = at(o, path); if (typeof t !== 'string' || !t.trim()) return 0; var r = role || roleOf(o); if (r === 'sys') return 0;
+        var i = (idOf(o) || 'h' + hash(t)) + (role === 'me' ? '-q' : ''), was = MS.get(i), num = ['order', 'index', 'seq', 'turn', 'sequence', 'number'].map(function (k) { return o[k]; }).find(function (x) { return typeof x === 'number'; });
+        if (was && was.t === t && was.at) return 0; MS.set(i, { i: i, r: r, t: t, at: timeOf(o) || (was && was.at) || '', n: num == null ? null : num, q: was ? was.q : SEQ++ }); return was ? 0 : 1;
+    }
+    var SIG = null, RAW = [];
+    function scan() {
+        var bs = boxes(), as = bs.map(anchor).filter(function (a) { return a && a.sc >= 4; }), before = MS.size;
+        if (as.length) {
+            var top = as.sort(function (a, b) { return b.sc - a.sc; })[0], rk = roomKey(top.o), rv = rk && top.o[rk], has = ['id', '_id', 'messageId', 'message_id', 'msgId', 'uid', 'uuid', 'key'].find(function (k) { return top.o[k] != null; }), rl = roleOf(top.o);
+            SIG = { path: top.path.join('.'), room: rk || '', id: has || '', role: rl, keys: Object.keys(top.o).slice(0, 40).join(',') }; RAW = as.map(function (a) { return a.o; });
+            var ask = Object.keys(top.o).find(function (k) { return /^(user|input|prompt|question|human)(Message|Input|Text|Content|Prompt)?$/i.test(k) && k !== top.path[0] && (typeof top.o[k] === 'string' || top.o[k] && typeof top.o[k].content === 'string'); });
+            var take = function (o) {
+                if (has && o[has] == null) return; if (rk && o[rk] !== rv) return; if (rl && !roleOf(o)) return; if (typeof at(o, top.path) !== 'string') return;
+                if (!rk && !timeOf(o) !== !timeOf(top.o)) return; if (ask) add(o, typeof o[ask] === 'string' ? [ask] : [ask, 'content'], 'me'); add(o, top.path, ask && !roleOf(o) ? 'ai' : '');
+            };
+            as.forEach(function (a) { if (a.path.join('.') === SIG.path) take(a.o); else add(a.o, a.path); }); walk(take);
+        }
+        // 글 상자 안 그림 ↔ {{img::키워드}} 짝 (그림 주소만)
+        bs.forEach(function (el) { var a = anchor(el); if (!a) return; var t = at(a.o, a.path) || '', ks = (t.match(/\{\{\s*img\s*::\s*[^{}]+?\s*\}\}/gi) || []).map(function (x) { return x.replace(/^\{\{\s*img\s*::\s*|\s*\}\}$/gi, '').toLowerCase(); }), im = [].map.call(el.querySelectorAll('img'), function (x) { return x.currentSrc || x.src; }).filter(function (x) { return /^https:/.test(x); }), other = (t.match(/<img\b|!\[[^\]]*\]\(/gi) || []).length; if (ks.length && im.length === ks.length + other && !other) ks.forEach(function (k, i) { KWS[k] = im[i]; }); });
+        // 값에서 못 찾으면: 화면에 보이는 글 그대로 (html)
+        if (!MS.size && bs.length) bs.forEach(function (el) { var h = el.innerHTML.replace(/<!--[\s\S]*?-->/g, '').replace(/\sclass="[^"]*"/g, ''), i = 'd' + hash(norm(el.textContent)); if (!MS.has(i)) MS.set(i, { i: i, r: '', t: h, h: 1, at: '', n: null, q: SEQ++ }); });
+        return MS.size - before;
+    }
+    function list() { return Array.from(MS.values()).sort(function (a, b) { return a.at && b.at && a.at !== b.at ? (a.at < b.at ? -1 : 1) : a.n != null && b.n != null && a.n !== b.n ? a.n - b.n : (/-q$/.test(b.i) && b.i === a.i + '-q') ? 1 : (/-q$/.test(a.i) && a.i === b.i + '-q') ? -1 : a.q - b.q; }); }
+    function title() { var t = document.title.replace(/\s*[|·\-–—]\s*(teapot|티팟)[^|]*$/i, '').replace(/^(teapot|티팟)[^|·\-–—]*[|·\-–—]\s*/i, '').trim(); return /^(teapot|티팟)/i.test(t) ? '' : t.slice(0, 60); }
+    /* 예전 턴: 위로 올리면 티팟이 불러옴 → 더 안 늘 때까지 */
+    function scroller() { var e = boxes()[0]; while (e && e !== document.body) { var s = getComputedStyle(e); if (/auto|scroll/.test(s.overflowY) && e.scrollHeight > e.clientHeight + 40) return e; e = e.parentElement; } return document.scrollingElement; }
+    var STOP = false; async function older(tell) {
+        STOP = false; var quiet = 0, sc = scroller(), rev = sc && getComputedStyle(sc).flexDirection === 'column-reverse', home = sc ? sc.scrollTop : 0;
+        while (!STOP && quiet < 6) { sc = scroller(); if (!sc) break; var h = sc.scrollHeight; sc.scrollTop = rev ? 60 - sc.scrollHeight : 60; await wait(60); sc.scrollTop = rev ? -sc.scrollHeight : 0; try { sc.dispatchEvent(new Event('scroll', { bubbles: true })); } catch (e) {} await wait(850); var n = scan(); quiet = n > 0 || Math.abs(sc.scrollHeight - h) > 40 ? 0 : quiet + 1; tell(); }
+        if (sc) sc.scrollTop = rev ? 0 : home || sc.scrollHeight;
+    }
+    var wait = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
+    /* ---------- 구조 복사 (모양만) ---------- */
     var mask = function (s, n) { s = String(s); var t = s.slice(0, n || 60).replace(/[가-힣ㄱ-ㅎㅏ-ㅣ]/g, '가').replace(/[A-Z]/g, 'A').replace(/[a-z]/g, 'a').replace(/[0-9]/g, '0').replace(/[^\x00-\x7f가…「」『』“”‘’·—–]/g, '□'); return t + (s.length > (n || 60) ? '…(' + s.length + '자)' : ''); };
     var idish = function (p) { return p.split('/').map(function (x) { return /\d|[A-Z].*[a-z].*[A-Z]|^.{24,}$/.test(x) ? ':id(' + x.length + ')' : x; }).join('/'); };
     // 값의 모양만 (키 이름은 그대로 · 글은 가림)
@@ -36,28 +141,58 @@
         for (var i = 0; f && i < 14 && out.length < 4; i++, f = f.return) { var p = f.memoizedProps; if (!p || typeof p !== 'object') continue; var o = {}; Object.keys(p).forEach(function (n) { if (n !== 'children' && hasText(p[n], 0)) o[n] = shape(p[n], 0, []); }); if (Object.keys(o).length) out.push({ up: i, props: o, others: Object.keys(p).slice(0, 25).join(',') }); }
         return out;
     }
-    function probe() {
+    function probe(F) {
         var seen = {}, req = [];
         (performance.getEntriesByType('resource') || []).forEach(function (e) { if (!/fetch|xmlhttprequest/.test(e.initiatorType)) return; try { var u = new URL(e.name), k = u.host + idish(u.pathname) + (u.search ? '?' + Array.from(u.searchParams.keys()).join('&') : ''); if (!seen[k]) { seen[k] = 1; req.push(k); } } catch (er) {} });
         var L = lists();
-        return JSON.stringify({ v: 1, site: 'teapot', path: idish(location.pathname), query: Array.from(new URLSearchParams(location.search).keys()), requests: req.slice(0, 40), lists: L.map(function (el) {
+        return JSON.stringify({ v: 2, site: 'teapot', found: F ? { n: F.ms.length, key: F.sig, sample: F.raw.slice(0, 2).map(function (x) { return shape(x, 1, []); }) } : null, anchors: anchorShapes(), stores: storeShapes(), path: idish(location.pathname), query: Array.from(new URLSearchParams(location.search).keys()), requests: req.slice(0, 40), lists: L.map(function (el) {
             var ks = [].slice.call(el.children), pick = ks.filter(function (k) { return (k.textContent || '').length >= 30; }), some = pick.length > 3 ? [pick[0], pick[pick.length - 2], pick[pick.length - 1]] : pick;
             return { box: tag(el), n: ks.length, scroll: el.scrollHeight > el.clientHeight + 20, rows: some.map(function (r) { var deep = r; for (var i = 0; i < 6 && deep.children.length === 1; i++) deep = deep.children[0]; return { tree: tree(r, 0), react: react(deep).concat(react(r)).slice(0, 4) }; }) };
         }) });
     }
+    // 메시지로 보이는 값의 모양 · 화면이 들고 있는 목록들의 모양
+    function anchorShapes() { return boxes().slice(-2).map(function (el) { var a = anchor(el), f = fiberOf(el), up = [], i = 0; for (; f && i < 40 && up.length < 14; i++, f = f.return) { var p = f.memoizedProps; if (p && typeof p === 'object') { var ks = Object.keys(p).filter(function (k) { return k !== 'node'; }).slice(0, 18); if (ks.length && typeof f.type !== 'string') up.push(i + ':' + ks.map(function (k) { var v = p[k]; return k + (typeof v === 'string' ? '=s' + v.length : Array.isArray(v) ? '=[' + v.length + ']' : v && typeof v === 'object' && !v.$$typeof ? '={' + Object.keys(v).slice(0, 14).join(' ') + '}' : ''); }).join(',')); } } return { hit: a ? { path: a.path.join('.'), sc: a.sc, o: shape(a.o, 1, []) } : null, up: up }; }); }
+    function storeShapes() { var m = {}; walk(function (o) { var ks = Object.keys(o); if (ks.length < 2 || ks.length > 60) return; var big = ks.filter(function (k) { return typeof o[k] === 'string' && o[k].length > 80 && !BAD.test(k) && !/url|image|src|class|style/i.test(k); }); if (!big.length) return; var s = ks.slice(0, 24).join(','); (m[s] = m[s] || { n: 0, long: big.join(','), room: roomKey(o) || '' }).n++; }); return Object.keys(m).sort(function (a, b) { return m[b].n - m[a].n; }).slice(0, 12).map(function (k) { return Object.assign({ keys: k }, m[k]); }); }
     async function copy(t) { try { await navigator.clipboard.writeText(t); return true; } catch (e) {} var a = document.createElement('textarea'); a.value = t; a.style.cssText = 'position:fixed;top:0;left:0;opacity:0'; document.body.appendChild(a); a.select(); a.setSelectionRange(0, t.length); var ok = false; try { ok = document.execCommand('copy'); } catch (e) {} a.remove(); return ok; }
 
+    /* ---------- 창 ---------- */
+    var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
     var host = document.createElement('div'); host.id = 'cvd-grab'; host.style.cssText = 'position:fixed;top:10px;right:10px;z-index:2147483647;';
-    var root = host.attachShadow({ mode: 'open' });
-    root.innerHTML = '<style>:host{all:initial}*{box-sizing:border-box;font-family:Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo",sans-serif;letter-spacing:-.01em}button{appearance:none;border:0;background:none;color:inherit;padding:0;margin:0;cursor:pointer;-webkit-tap-highlight-color:transparent}' +
-        '.p{width:min(288px,calc(100vw - 20px));background:#fff;color:#111;border-radius:22px;box-shadow:0 0 0 1px rgba(0,0,0,.06),0 6px 20px rgba(0,0,0,.10);padding:14px;font-size:13px;line-height:1.45;animation:in .26s cubic-bezier(.23,1,.32,1)}@keyframes in{from{opacity:.4;transform:scale(.94)}}' +
-        '.h{display:flex;align-items:center;margin-bottom:8px}.h b{flex:1;font-size:14px}.r{width:26px;height:26px;color:#8a8a8e;font-size:15px}p{margin:0 2px 12px;color:#8a8a8e;font-size:12px;word-break:keep-all}' +
-        '.m{display:block;width:100%;background:#111;color:#fff;border-radius:999px;padding:11px;font-size:13px;font-weight:600}.m:active{transform:scale(.98)}</style>' +
-        '<div class="p"><div class="h"><b>티팟 백업 준비</b><button class="r" data-a="x" aria-label="닫기">✕</button></div><p id="t">대화방 모양을 한 번만 알려 주면 백업을 만들 수 있어요. 글은 전부 가려지고 모양만 복사돼요.</p><button class="m" data-a="go">구조 복사</button></div>';
+    var root = host.attachShadow({ mode: 'open' }), $ = function (i) { return root.getElementById(i); };
+    root.innerHTML = '<style>:host{all:initial}*{box-sizing:border-box;font-family:Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo",sans-serif;letter-spacing:-.01em}button{appearance:none;border:0;background:none;color:inherit;padding:0;margin:0;cursor:pointer;font-size:13px;-webkit-tap-highlight-color:transparent}' +
+        '.p{width:min(300px,calc(100vw - 20px));background:#fff;color:#111;border-radius:22px;box-shadow:0 0 0 1px rgba(0,0,0,.06),0 6px 20px rgba(0,0,0,.10);padding:14px;font-size:13px;line-height:1.5;animation:in .26s cubic-bezier(.23,1,.32,1)}@keyframes in{from{opacity:.4;transform:scale(.94)}}' +
+        '.h{display:flex;align-items:center;margin-bottom:6px}.h b{flex:1;font-size:14px}.r{width:26px;height:26px;color:#8a8a8e;font-size:15px}.s{margin:0 2px 10px;color:#8a8a8e;font-size:12px;word-break:keep-all}' +
+        '.v{border-radius:14px;background:#f6f6f8;padding:4px 12px;margin-bottom:10px}.v div{display:flex;gap:8px;padding:6px 0;font-size:12px}.v div+div{border-top:1px solid #ececef}.v i{flex:none;width:30px;font-style:normal;color:#8a8a8e}.v span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' +
+        '.o{display:flex;justify-content:space-between;padding:2px 4px 10px;font-size:12px;color:#8a8a8e}.o b{color:#111;font-weight:600}.m,.g{display:block;width:100%;border-radius:999px;padding:11px;font-size:13px;font-weight:600}.m{background:#111;color:#fff}.g{background:#f2f2f5;color:#333;margin-bottom:7px}.m:active,.g:active{transform:scale(.98)}.m:disabled,.g:disabled{opacity:.4}.l{display:flex;justify-content:center;gap:16px;margin-top:9px;color:#a0a0a5}.l button{font-size:11.5px;padding:3px}' +
+        '.b{height:3px;border-radius:3px;background:#ececef;overflow:hidden;margin:0 2px 10px}.b i{display:block;height:100%;width:0;background:#111;transition:width .3s}[hidden]{display:none!important}</style>' +
+        '<div class="p"><div class="h"><b>티팟 백업</b><button class="r" data-a="x" aria-label="닫기">✕</button></div><div class="s" id="t"></div><div class="v" id="v" hidden></div><div class="b" id="b" hidden><i></i></div><div class="o" id="o" hidden><span>보낼 곳</span><b>javier 러브로그 ♥</b></div><button class="g" data-a="old" hidden>처음까지 불러오기</button><button class="m" data-a="go" hidden>보내기</button><div class="l"><button data-a="sw" hidden>나 ↔ 상대 바꾸기</button><button data-a="cp">구조 복사</button></div></div>';
     document.body.appendChild(host);
+    var T = $('t'), B = function (a) { return root.querySelector('[data-a=' + a + ']'); }, busy = false, SWAP = false, say = function (h) { T.innerHTML = h; };
+    var rOf = function (m) { return SWAP && m.r ? (m.r === 'me' ? 'ai' : 'me') : m.r; }, day = function (s) { if (!s) return ''; var d = new Date(s); return (d.getMonth() + 1) + '월 ' + d.getDate() + '일'; };
+    var plain = function (s) { return String(s).replace(/<style[\s\S]*?<\/style>/gi, '').replace(/<[^>]+>/g, ' ').replace(/\{\{[^{}]*\}\}|[*#_]/g, '').replace(/\s+/g, ' ').trim(); };
+    function draw(msg) {
+        var l = list(), n = l.length, dom = n && l[0].h, a = l[0], z = l[n - 1];
+        say(msg || (n ? '<b style="color:#111">' + n + '개</b> 찾았어요' + (a.at ? ' · ' + day(a.at) + (day(a.at) === day(z.at) ? '' : ' ~ ' + day(z.at)) : '') + (dom ? '<br>화면에 보이는 글만 읽혔어요 · 보내기 전에 구조 복사도 Claude 한테 주세요' : '<br>처음과 끝이 맞는지 봐 주세요') : '대화 글을 못 찾았어요. 대화방을 연 채로 구조 복사를 눌러서 Claude 한테 붙여넣어 주세요.'));
+        $('v').hidden = !n; if (n) $('v').innerHTML = [a].concat(n > 1 ? [z] : []).map(function (m) { return '<div><i>' + ({ me: '나', ai: '상대' }[rOf(m)] || '?') + '</i><span>' + esc(plain(m.t).slice(0, 80) || '(그림 · 상태창)') + '</span></div>'; }).join('');
+        ['old', 'go'].forEach(function (k) { B(k).hidden = !n; }); $('o').hidden = !n; B('sw').hidden = !n || !l.some(function (m) { return m.r; });
+    }
+    var off = null; host._off = function () { STOP = true; if (off) off(); };
+    function send() {
+        var l = list(), today = new Date().toISOString(), rid = Date.now().toString(36) + Math.random().toString(36).slice(2, 8), pk = { type: 'tp-data', v: 1, rid: rid, room: ROOM, title: title(), imgs: KWS, ms: l.map(function (m) { var o = { i: m.i, r: rOf(m), t: m.t, at: m.at || today }; if (!m.at) o.na = 1; if (m.h) o.h = 1; return o; }) };
+        var w = window.open(PAGE + '?tp=' + rid + '#tp', 'bang_tp'); if (!w) return say('새 창이 막혔어요. 다시 눌러 주세요.');
+        busy = true; B('go').disabled = B('old').disabled = true; $('b').hidden = false; $('b').firstChild.style.width = '4%'; say('러브로그 여는 중… 잠겨 있으면 풀어 주세요'); var sent = 0, n = 0;
+        var end = function (h) { clearInterval(iv); window.removeEventListener('message', on); off = null; busy = false; B('go').disabled = B('old').disabled = false; $('b').hidden = true; say(h); };
+        var on = function (e) { if (e.origin !== SITE || !e.data || e.data.rid !== rid) return; var d = e.data; n = 0; if (d.type === 'tp-ready' && Date.now() - sent > 4000) { sent = Date.now(); e.source.postMessage(pk, SITE); say('보내는 중…'); } if (d.type === 'tp-say') { say(esc(d.msg)); if (d.p) $('b').firstChild.style.width = d.p * 100 + '%'; } if (d.type === 'tp-ok') end('<b style="color:#111">' + esc(d.msg) + '</b>'); if (d.type === 'tp-no') end('저장이 안 됐어요: ' + esc(d.msg)); };
+        var iv = setInterval(function () { if (w.closed) return end(sent ? '러브로그 창이 닫혔어요 · 저장됐는지 거기서 확인해 주세요' : '러브로그 창이 닫혔어요 · 다시 눌러 주세요'); try { w.postMessage({ type: 'tp-hello', rid: rid }, SITE); } catch (e) {} if (++n === 90) say('러브로그 창에서 답이 없어요 · 그 창을 열어 잠금을 풀어 주세요'); }, 800);
+        window.addEventListener('message', on); off = function () { clearInterval(iv); window.removeEventListener('message', on); };
+    }
     root.addEventListener('click', async function (e) {
-        var b = e.target.closest('[data-a]'); if (!b) return; if (b.dataset.a === 'x') return host.remove();
-        var T = root.getElementById('t'), s; try { s = probe(); } catch (er) { T.textContent = '못 읽었어요: ' + (er && er.message || er); return; }
-        T.textContent = (await copy(s)) ? '복사했어요 (' + Math.ceil(s.length / 1000) + '천 자) · Claude 한테 붙여넣어 주세요' + (JSON.parse(s).lists.length ? '' : ' · 대화 글을 못 찾았어요 · 대화방을 연 채로 다시 눌러 주세요') : '복사가 안 됐어요 · 다시 눌러 주세요';
+        var b = e.target.closest('[data-a]'), a = b && b.dataset.a; if (!b) return; if (a === 'x') { host._off(); return host.remove(); }
+        if (a === 'cp') { var s; try { s = probe({ ms: list(), sig: SIG, raw: RAW }); } catch (er) { return say('못 읽었어요: ' + esc(er && er.message || er)); } return say((await copy(s)) ? '복사했어요 (' + Math.ceil(s.length / 1000) + '천 자) · 글은 가려졌어요 · Claude 한테 붙여넣어 주세요' : '복사가 안 됐어요 · 다시 눌러 주세요'); }
+        if (a === 'sw') { SWAP = !SWAP; return draw(); }
+        if (a === 'old') { if (B('old').dataset.on) { STOP = true; return; } B('old').dataset.on = 1; B('old').textContent = '그만 불러오기'; B('go').disabled = true; try { await older(function () { draw('위로 올리며 불러오는 중… <b style="color:#111">' + MS.size + '개</b>'); }); } catch (er) {} delete B('old').dataset.on; B('old').textContent = '처음까지 불러오기'; B('go').disabled = false; return draw(); }
+        if (a === 'go' && !busy) send();
     });
+    try { scan(); } catch (e) { console.warn('[tp]', e); } draw();
+    if (!MS.size) setTimeout(function () { try { scan(); } catch (e) {} draw(); }, 1200);
 })();

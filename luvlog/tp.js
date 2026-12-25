@@ -8,7 +8,7 @@ import { putSec, clean } from './secret.js?v=2';
 import { page, kw, esc } from './tp-read.js?v=3';
 import { sheet } from './settings.js?v=3';
 
-const CF = 'data/luvlog/tp.json', DIR = 'data/luvlog/tp/', CAP = 5e5, cl = o => JSON.parse(JSON.stringify(o)), OK = /^https:\/\/([\w-]+\.)?teapotchat\.com$/;
+const CF = 'data/luvlog/tp.json', DIR = 'data/luvlog/tp/', CAP = 5e5, cl = o => JSON.parse(JSON.stringify(o));
 const rnd = n => [...crypto.getRandomValues(new Uint8Array(n))].map(x => x.toString(16).padStart(2, '0')).join('');
 const hash = s => { let h = 5381, g = 52711; for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); h = (h * 33 ^ c) >>> 0; g = (g * 31 + c) >>> 0; } return h.toString(36) + g.toString(36); };
 const p2 = n => String(n).padStart(2, '0'), dayOf = at => { const d = new Date(at); return `${d.getFullYear()}.${p2(d.getMonth() + 1)}.${p2(d.getDate())}`; };
@@ -36,7 +36,7 @@ const html = (ms, c, st) => clean(page(ms, c, st));
 export async function take(T, pk, say) {
   const { D } = T.A, cat = D.cats.find(c => c.k === 'bk'); if (!cat) throw Error('비밀 카테고리(♥)가 없어요');
   if (!Array.isArray(pk.ms) || !pk.ms.length) throw Error('받은 대화가 없어요');
-  say('이미 있는 턴 확인하는 중…', .15); await T.load(); const c = await conf(T), room = String(pk.room || 'room').slice(0, 80), rk = hash(room).slice(0, 7), R = { posts: 0 }, C = { n: new Set(), same: new Set(), up: new Set(), gone: new Set() }, cnt = (w, l) => l.forEach(x => { if (!x[0].g) C[w].add(x[1]); else if (w === 'n') R.g = 1; }), sum = () => { C.n.forEach(k => { C.same.delete(k); C.up.delete(k); }); C.up.forEach(k => C.same.delete(k)); Object.keys(C).forEach(w => { R[w] = C[w].size; }); R.known = [...where.keys()]; return R; };
+  say('이미 있는 턴 확인하는 중…', .15); const c = await conf(T), room = String(pk.room || 'room').slice(0, 80), rk = hash(room).slice(0, 7), R = { posts: 0 }, C = { n: new Set(), same: new Set(), up: new Set(), gone: new Set() }, cnt = (w, l) => l.forEach(x => { if (!x[0].g) C[w].add(x[1]); else if (w === 'n') R.g = 1; }), sum = () => { C.n.forEach(k => { C.same.delete(k); C.up.delete(k); }); C.up.forEach(k => C.same.delete(k)); Object.keys(C).forEach(w => { R[w] = C[w].size; }); R.known = [...where.keys()]; return R; };
   // 티팟이 보여 준 그림 = 키워드에 자동으로 · 글 속 그림 주소는 키워드로 되돌림 (같은 키워드에 다른 그림이 이미 있으면 주소 그대로 = 그때 그 그림)
   const back = new Map(), file = u => decodeURIComponent(String(u).split('?')[0]).split('/').pop();
   Object.entries(pk.imgs || {}).forEach(([k, u]) => { k = kw(k); if (!k || !/^https:\/\//.test(u)) return; if (!c.imgs[k]) c.imgs[k] = { u }; const v = c.imgs[k]; if (v.h || file(v.u) === file(u)) back.set(file(u), k); });
@@ -52,11 +52,14 @@ export async function take(T, pk, say) {
     const d = dayOf(m.at), pre = `tp-${rk}-${d.replace(/\./g, '').slice(2)}`; let id = last[d]; if (!id) id = last[d] = pre; else if ((size[id] || 0) > CAP) id = last[d] = `${pre}-${(+id.split('-')[3] || 1) + 1}`;
     size[id] = (size[id] || 0) + m.t.length; where.set(k, id); add(id, m, k);
   }
+  // 이미 있는 글의 원문 · 본문은 한꺼번에 읽어 둠 (여덟 개씩)
+  const got = new Map(), ids = [...G.keys()].filter(i => c.days[i] && D.posts.some(p => p.id === i && p.k && p.c === cat.n)); say('이미 있는 글 읽는 중…', .15);
+  await Promise.all([...Array(8)].map(async () => { for (let i; (i = ids.shift());) got.set(i, await rawOf(T, c.days[i].f).catch(() => null)); }));
   const jobs = []; let done = 0;
   for (const [id, l] of G) {
-    say(`글 만드는 중… ${++done}/${G.size}`, .15 + .45 * done / G.size); const day = c.days[id], had = new Set(day ? day.k : []), P = D.posts.find(p => p.id === id), out = P && (!P.k || P.c !== cat.n), old = l.filter(x => had.has(x[1])); let fresh = l.filter(x => !had.has(x[1]));
+    say(`글 만드는 중… ${++done}/${G.size}`, .15 + .45 * done / G.size); await new Promise(r => setTimeout(r)); const day = c.days[id], had = new Set(day ? day.k : []), P = D.posts.find(p => p.id === id), out = P && (!P.k || P.c !== cat.n), old = l.filter(x => had.has(x[1])); let fresh = l.filter(x => !had.has(x[1]));
     if (out) { cnt('gone', fresh); cnt('same', old); continue; }   // ♥ 밖으로 옮긴 글
-    let ms = day && P ? await rawOf(T, day.f) : []; const up = [], half = []; if (day && P) for (const x of old) { const m = x[0], w = ms.find(y => y.i === m.i); if (!w) { half.push(x); continue; } if (w.t !== m.t && !m.h || m.r && w.r !== m.r) { if (!m.h) w.t = m.t; w.r = m.r || w.r; up.push(x); } }   // half = 저번엔 답이 아직 없던 턴의 나머지 반
+    let ms = day && P ? got.get(id) || await rawOf(T, day.f) : []; const up = [], half = []; if (day && P) for (const x of old) { const m = x[0], w = ms.find(y => y.i === m.i); if (!w) { half.push(x); continue; } if (w.t !== m.t && !m.h || m.r && w.r !== m.r) { if (!m.h) w.t = m.t; w.r = m.r || w.r; up.push(x); } }   // half = 저번엔 답이 아직 없던 턴의 나머지 반
     if (half.length) fresh = [...fresh, ...half]; cnt('same', old.filter(x => !up.includes(x) && !half.includes(x))); if (!fresh.length && !up.length) continue;
     const add1 = sortMs(fresh.map(x => x[0])), o = P ? await T.A.body(P) : null, edited = o && day && bodyHash(o.b) !== day.bh; if (edited && !fresh.length) { cnt('same', up); continue; }
     ms = sortMs([...ms, ...add1]); const b = edited ? o.b + '<p class="pgap"></p>' + html(add1, c) : html(ms, c), d = l[0] && day ? day.d : dayOf(ms[0].at), n = +id.split('-')[3] || 0, f = day && P ? day.f : DIR + rnd(8) + '.json';
@@ -66,7 +69,7 @@ export async function take(T, pk, say) {
   if (!jobs.length) { if (c.fresh) await saveConf(T, c); return sum(); }
   for (let i = 0; i < jobs.length; i += 15) {   // 많으면 나눠서 (커밋 하나 = 글 15개까지)
     const l = jobs.slice(i, i + 15), txt = {}; l.forEach(j => { txt[j.f] = JSON.stringify({ ms: j.ms }); }); say(`저장하는 중… 글 ${Math.min(i + 15, jobs.length)}/${jobs.length}`, .6 + .38 * i / jobs.length);
-    await putSec({ key: T.A.key, cat: cat.n, label: 'luvlog: 티팟 백업', posts: l.map(j => j.post), text: txt, json: { [CF]: { fallback: none(), mutate: x => mergeConf(x, c, Object.fromEntries(l.map(j => [j.id, j.day]))) } } }, () => { });
+    await putSec({ key: T.A.key, cat: cat.n, label: 'luvlog: 티팟 백업', posts: l.map(j => j.post), text: txt, json: { [CF]: { fallback: none(), mutate: x => mergeConf(x, c, Object.fromEntries(l.map(j => [j.id, j.day]))) } } }, n => { if (typeof n === 'number') say(`GitHub 이 잠깐 쉬래요 · ${n}초 뒤 이어서 올려요`); });
     T.fresh(l.map(j => j.id));
   }
   return sum();
@@ -75,21 +78,15 @@ export async function take(T, pk, say) {
 function mergeConf(x, c, days) { x = Object.assign(none(), x); if (!x.people) x.people = cl(c.people); Object.keys(c.imgs).forEach(k => { if (!x.imgs[k]) x.imgs[k] = cl(c.imgs[k]); }); Object.assign(x.rooms, cl(c.rooms)); Object.assign(x.days, cl(days || {})); return x; }
 const saveConf = (T, c) => T.repo.commit('luvlog: 티팟 설정', {}, { [CF]: { fallback: none(), mutate: x => mergeConf(x, c) } }, () => { }, {});
 
-/* ---------- 받기 ---------- */
-export function receive(T) {
-  const op = window.opener, rid0 = new URLSearchParams(location.search).get('tp') || ''; history.replaceState(null, '', location.pathname);
-  const S = document.createElement('div'); S.className = 'tp-rc'; S.innerHTML = '<b>티팟 백업</b><span></span><i><u></u></i>'; css(); document.body.append(S); const st = { rid: '', msg: '티팟에서 받는 중…', p: .1, end: null };
-  const paint = () => { S.querySelector('span').textContent = st.msg; S.querySelector('u').style.width = (st.p || 0) * 100 + '%'; }; paint();
-  const say = (m, p) => { st.msg = m; st.p = p; paint(); tell(); }; let src = null, org = ''; const tell = () => { if (src) try { src.postMessage(st.end ? Object.assign({ rid: st.rid }, st.end) : { type: 'tp-say', rid: st.rid, msg: st.msg, p: st.p }, org); } catch (e) { } };
-  addEventListener('message', async e => {
-    if (!OK.test(e.origin) || !e.data || op && e.source !== op || rid0 && e.data.rid !== rid0) return; const d = e.data; src = e.source; org = e.origin;
-    if (d.type === 'tp-hello') return st.rid === d.rid ? tell() : src.postMessage({ type: 'tp-ready', rid: d.rid }, org);
-    if (d.type !== 'tp-data' || st.rid) return; st.rid = d.rid; st.end = null;
-    try { const r = await take(T, d, say), w = [r.g && '도입부', r.n && `새로 ${r.n}턴`, r.up && `바뀐 것 ${r.up}턴`, r.same && `이미 있던 것 ${r.same}턴`, r.gone && `옮긴 글이라 뺀 것 ${r.gone}턴`].filter(Boolean).join(' · '); st.end = { type: 'tp-ok', msg: r.g || r.n || r.up ? `♥에 넣었어요 · ${w}` : `새 턴이 없어요 · ${w}`, known: r.known }; st.p = 1; await T.load(); T.show(); const c = T.A.D.cats.find(x => x.k === 'bk'); if (c && (r.g || r.n || r.up)) location.hash = 'c=' + encodeURIComponent(c.n); }
-    catch (x) { console.warn('[tp]', x); st.end = { type: 'tp-no', msg: (x && x.message) || String(x) }; setTimeout(() => { st.rid = ''; }, 1500); }
-    st.msg = st.end.msg; paint(); tell(); S.classList.toggle('no', st.end.type === 'tp-no'); if (st.end.type === 'tp-ok') setTimeout(() => S.classList.add('out'), 6000);
-  });
-  S.onclick = () => S.classList.add('out');
+/* ---------- 받기 (글 받기 · 진행 표시 = tp-in.js) ---------- */
+export async function receive(T) {
+  const I = await window.__tpIn; if (!I) throw Error('티팟 백업 화면을 못 불러왔어요 · 다시 보내 주세요'); const d = await I.data(); history.replaceState(null, '', location.pathname + location.hash);
+  for (let n = 0; ; n++) {
+    try {
+      if (n) await T.load(); const r = await take(T, d, I.say), w = [r.g && '도입부', r.n && `새로 ${r.n}턴`, r.up && `바뀐 것 ${r.up}턴`, r.same && `이미 있던 것 ${r.same}턴`, r.gone && `옮긴 글이라 뺀 것 ${r.gone}턴`].filter(Boolean).join(' · ');
+      I.ok(r.g || r.n || r.up ? `♥에 넣었어요 · ${w}` : `새 턴이 없어요 · ${w}`, r.known); await T.load(); T.show(); return;
+    } catch (x) { console.warn('[tp]', x); await new Promise(go => I.no((x && x.message) || String(x), { b: '다시 하기', f: go })); I.say('다시 하는 중…', .1); }
+  }
 }
 
 /* ---------- 설정 ---------- */
@@ -141,8 +138,7 @@ export async function setSheet(T) {
   draw();
 }
 let on = 0; function css() {
-  if (on) return; on = 1; const s = document.createElement('style'); s.textContent = `.tp-rc{position:fixed;left:50%;top:18px;z-index:9600;translate:-50% 0;width:min(320px,calc(100vw - 32px));padding:14px 18px;border-radius:18px;background:#fff;color:#111;box-shadow:0 0 0 1px rgba(0,0,0,.06),0 10px 34px rgba(0,0,0,.22);font:400 13px/1.55 "Pretendard Variable",Pretendard,"Noto Sans KR",sans-serif;cursor:pointer;transition:opacity .4s,translate .5s cubic-bezier(.22,1,.36,1)}.tp-rc b{display:block;font-weight:600}.tp-rc span{color:#77777d;word-break:keep-all}.tp-rc.no span{color:#d8434a}.tp-rc i{display:block;height:3px;margin-top:10px;border-radius:3px;background:#ececef;overflow:hidden}.tp-rc u{display:block;height:100%;width:0;background:#111;transition:width .3s}.tp-rc.out{opacity:0;translate:-50% -16px;pointer-events:none}
-.lvs .tp-r{display:flex;align-items:center;gap:9px;width:100%;min-height:44px;text-align:left}.tp-r i{flex:none;width:12px;height:12px;border-radius:50%}.tp-r b{flex:none;font-weight:500}.tp-r span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--color-font-sub,#999);font-size:11.5px}.tp-o{padding:0 0 10px 21px}.tp-o input[type=color]{width:44px;height:30px;padding:2px;border:1px solid var(--lvs-l);border-radius:8px;background:none}
+  if (on) return; on = 1; const s = document.createElement('style'); s.textContent = `.lvs .tp-r{display:flex;align-items:center;gap:9px;width:100%;min-height:44px;text-align:left}.tp-r i{flex:none;width:12px;height:12px;border-radius:50%}.tp-r b{flex:none;font-weight:500}.tp-r span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--color-font-sub,#999);font-size:11.5px}.tp-o{padding:0 0 10px 21px}.tp-o input[type=color]{width:44px;height:30px;padding:2px;border:1px solid var(--lvs-l);border-radius:8px;background:none}
 .tp-g{display:grid;grid-template-columns:repeat(auto-fill,minmax(74px,1fr));gap:10px 8px;margin-top:10px}.tp-g>button{min-width:0;transition:transform .2s cubic-bezier(.22,1,.36,1)}.tp-g>button:active{transform:scale(.96)}.tp-g img{display:block;width:100%;aspect-ratio:1;object-fit:cover;border-radius:12px;background:var(--lvs-f)}.tp-g .on img{box-shadow:0 0 0 2px var(--color-font,#222)}.tp-g span{display:block;margin-top:4px;font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--color-font-sub,#777)}.tp-g .tp-o{grid-column:1/-1;padding:2px 12px 10px;border-radius:12px;background:var(--lvs-f)}.tp-g .tp-o span{margin:0;font-size:12px}
 .tp-ms{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px}.tp-ms small{width:100%}.lvs .tp-go{display:block;width:100%;margin:14px 0 4px;padding:11px;border-radius:12px;background:var(--color-font,#222);color:var(--color-bg,#fff);font-weight:500}`; document.head.append(s);
 }

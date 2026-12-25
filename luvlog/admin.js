@@ -67,10 +67,10 @@ export async function start(V) {
   /* 이 기기가 아직 안 열렸으면 자물쇠만 → 누르면 비밀번호 화면 (공개 화면은 그대로 볼 수 있게) */
   if (!await window.VaultCore.loadKey('/').catch(() => null)) {
     box.innerHTML = `<button class="cv-fab" type="button" aria-label="비밀번호로 열기">${S(I.lock)}</button>`; X.drawn = () => { theme(); place(); };
-    await new Promise(ok => box.firstChild.onclick = ok);
+    if (V.tp) V.tp.then(m => m && m.say('잠금을 풀면 이어서 올려요', .1)); else await new Promise(ok => box.firstChild.onclick = ok);   // 티팟 백업이면 바로 비밀번호 화면
   }
   await js('vault.js?v=6'); await window.vault.ready;
-  if (!window.vault.unlocked()) { box.remove(); return; }
+  if (!window.vault.unlocked()) { box.remove(); if (V.tp) V.tp.then(m => m && m.no('잠금이 안 풀려서 못 올렸어요', { b: '새로고침', f: () => location.reload() })); return; }
   const UR = KB('act', 'undo', K.IC_UNDO, '', ' aria-label="되돌리기"') + KB('act', 'redo', K.IC_REDO, '', ' aria-label="다시하기"');
   box.innerHTML = K.penHtml([], { hint: '글을 드래그하면 글자 서식이 나와요 · 다 하면 ✓', more: '<i></i>' + KB('act', 'copy', K.KSVG.copy, '', ' aria-label="복사"') + KB('act', 'del', K.KSVG.trash, 'del', ' aria-label="칠한 것 지우기"') })
     + `<div class="cv-sb" id="lva-ed" hidden><div class="cv-sbr">${UR}<i></i><span></span><i></i>${KB('e', 'all', '전체')}${KB('e', 'mv', '옮기기', 'mi')}${KB('e', 'del', K.KSVG.trash, 'del', ' aria-label="삭제"')}</div></div>`;
@@ -378,7 +378,7 @@ export async function start(V) {
 
   /* 티팟 백업 = tp.js (받기 #tp · 인물 · 이미지 키워드 설정) · pics: 올린 사진을 잠가서 넣고 SEC.keep 에 적음 (글을 지워도 안 지움) */
   const TP = { A, K, repo, load, show, line: line1, fresh: l => l.forEach(i => { delete FRESH[i]; touch(i); }), pics: async (label, hs, json) => { const files = {}, im = {}; await sendPics(hs, true, files, im); if (hs.length) json[SJ] = { fallback: { posts: [], gal: [], im: {} }, mutate: d => { d.im = Object.assign(d.im || {}, im); d.keep = [...new Set([...(d.keep || []), ...hs])]; return d; } }; await commit(label, files, json); hs.forEach(h => delete NEW[h]); await load(); } };
-  const tp = async f => { const m = await import('./tp.js?v=4'); while (!ready) await new Promise(r => setTimeout(r, 200)); return m[f](TP); };
+  const tp = async f => { const m = await import('./tp.js?v=6'); while (!ready) await new Promise(r => setTimeout(r, 200)); return m[f](TP); };
 
   /* ---------- 툴바 버튼 ---------- */
   const now = () => { const h = V.hash(), p = D.posts.find(x => x.id === h), c = !p && h.startsWith('c=') ? V.cat(h.slice(2)) : null; if (p) return { p }; const one = c && c.k === 'prof' && c.one !== 0 && D.posts.filter(x => V.has(c, x)); return one && one.length === 1 ? { p: one[0] } : { c, list: h === 'c=*' || h === 'search' || !!c }; };
@@ -449,7 +449,7 @@ export async function start(V) {
     }
     if (tr.length) Object.assign(json, part(tr)); await commit('luvlog: 열쇠', { [file]: null }, json);
   }
-  X.sec = true; X.drawn(); await Promise.all([load(), sets().then(m => { TH = m.thread(A); }).catch(e => console.warn('[luvlog] 설정', e))]); ready = true; merge(); V.skin(); V.redo(); if (V.tp) tp('receive').catch(say);
+  X.sec = true; X.drawn(); await Promise.all([load(), sets().then(m => { TH = m.thread(A); }).catch(e => console.warn('[luvlog] 설정', e))]); ready = true; merge(); V.skin(); V.redo(); if (V.tp) tp('receive').catch(async e => { const m = await V.tp; if (m) m.no((e && e.message) || String(e)); });
   await keys().then(() => { if (SEC.posts.length || SEC.gal.length) show(); }).catch(e => console.warn('[luvlog] 열쇠', e)); await tidy().then(() => {}, e => console.warn('[luvlog] 정리', e));
   if (SEC.posts.some(p => p.at && new Date(p.at) <= Date.now())) K.later(due); else due();
 }

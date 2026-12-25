@@ -14,6 +14,7 @@
   const at = p => new URL(L.base + p, location.href.split('#')[0]).href, img = h => X.url && X.url(h) || at(`img/${h}.webp`), th = h => X.url && X.url(h, 1) || at(`img/${h}.t.webp`), hOf = s => (s.match(/img\/(\w+)\.webp/) || [])[1] || X.rev && X.rev(s);
   const ls = { get: k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) { } } };
   const js = async p => { const r = await fetch(at(p), { cache: 'no-cache' }); if (!r.ok) throw Error(r.status); return r.json(); };
+  const TP = L.key === 'javier' && /[?&]tp=\w/.test(location.search) ? import(new URL('tp-in.js?v=1', ME)).catch(e => { console.error('[tp]', e); return null; }) : null; window.__tpIn = TP;   // 티팟 백업을 받으러 열린 창
   const D = await js('blog.json'), MK = 'lv_mode_' + L.key, PH = matchMedia('(max-width:820px)');
   let ORD = D.order || Object.keys(D.modes), next = m => ORD[(ORD.indexOf(m) + 1) % ORD.length], mode = D.modes[ls.get(MK)] ? ls.get(MK) : D.start || 'a', M, sea, lastList = '', tag = '';
   const LOCK = '<svg class="lk" viewBox="0 0 24 24" aria-label="비공개"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>', CLOCK = '<svg class="lk" viewBox="0 0 24 24" aria-label="시간 지정"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>', lock = p => p.k ? p.at ? CLOCK : LOCK : '';
@@ -234,6 +235,7 @@
     document.title = p ? `${p.t} · ${M.name || D.name}` : M.name || D.name; if (!keep) scrollTo(0, 0); if (X.drawn) X.drawn();
   }
   if (D.css) { const s = document.createElement('style'); s.id = 'user-css'; s.textContent = await (await fetch(at('user.css'))).text(); document.head.append(s); }
+  if (TP) { const c = D.cats.find(x => x.k === 'bk'); if (c) { history.replaceState(null, '', location.pathname + location.search + '#c=' + encodeURIComponent(c.n)); TP.then(m => m && m.at(c.n)); } }
   /* 들어오는 화면 (글 주소로 바로 오면 건너뜀 · 이 창에서 한 번만) */
   const GK = 'lv_in_' + L.key; let seen; try { seen = sessionStorage.getItem(GK); } catch (e) { }
   if (D.gate && !seen && !hash() && D.modes[mode].enterImg) {
@@ -243,7 +245,7 @@
   }
   skin(); addEventListener('hashchange', () => draw()); PH.addEventListener('change', () => { extra(); draw(true); }); draw();
   /* 관리: 이 기기에 bang 토큰이 있을 때만 (#login = 토큰 넣기) */
-  const boss = () => import(new URL('admin.js?v=10', ME)).then(m => m.start({ X, tp: L.key === 'javier' && /[?&]tp=\w/.test(location.search), D, L, at, js, esc, ls, draw, has, up, mine, cat, hash, skin, IC, LT, ava, hOf, get M() { return M; }, get last() { return lastList; }, redo: () => { sea = null; draw(true); } })).catch(e => console.error('[luvlog]', e));
+  const boss = () => import(new URL('admin.js?v=12', ME)).then(m => m.start({ X, tp: TP, D, L, at, js, esc, ls, draw, has, up, mine, cat, hash, skin, IC, LT, ava, hOf, get M() { return M; }, get last() { return lastList; }, redo: () => { sea = null; draw(true); } })).catch(e => { console.error('[luvlog]', e); if (TP) TP.then(m => m && m.no('러브로그를 못 열었어요 · ' + (e && e.message || e), { b: '새로고침', f: () => location.reload() })); });
   { const s = document.createElement('script'); s.src = new URL('../scroll-hide.js?v=2', ME); document.head.append(s); }   // 아래 줄(#dock)도 스크롤 내리면 숨김
-  if (ls.get('bang_gh_token') || hash() === 'login') boss(); else addEventListener('hashchange', function f() { if (hash() === 'login') { removeEventListener('hashchange', f); boss(); } });
+  if (ls.get('bang_gh_token') || hash() === 'login') boss(); else { if (TP) TP.then(m => m && m.no('이 기기는 러브로그 로그인이 안 돼 있어요', { b: '로그인', f: () => { location.hash = 'login'; } })); addEventListener('hashchange', function f() { if (hash() === 'login') { removeEventListener('hashchange', f); boss(); } }); }
 })();

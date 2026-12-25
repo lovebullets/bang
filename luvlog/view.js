@@ -57,7 +57,7 @@
     });
   }
   function heart(x, y) { const s = document.createElement('i'); s.className = 'ht'; s.textContent = '♥'; s.style.cssText = `left:${x + Math.random() * 14 - 7}px;top:${y - 4}px;font-size:${9 + Math.random() * 7}px;--dx:${Math.random() * 26 - 13}px;--dy:${-34 - Math.random() * 26}px`; document.body.append(s); setTimeout(() => s.remove(), 940); }
-  let ht = 0; addEventListener('mousemove', e => { if (M.fx !== 'heart' || e.timeStamp - ht < 48) return; ht = e.timeStamp; heart(e.clientX, e.clientY); });
+  let ht = 0; addEventListener('mousemove', e => { if (!M || M.fx !== 'heart' || e.timeStamp - ht < 48) return; ht = e.timeStamp; heart(e.clientX, e.clientY); });
   const setMode = m => { mode = m; ls.set(MK, m); skin(); };
   $('#sw').onclick = () => { const f = $('#fade'); f.classList.add('on'); setTimeout(() => { setMode(next(mode)); const c = here(); if (c && c !== '*' && !cats().some(x => x.n === c)) history.replaceState(null, '', location.pathname); draw(true); f.classList.remove('on'); }, 290); };
   $('#mdr').onclick = () => H.classList.add('dr'); $('#back').onclick = () => H.classList.remove('dr'); $('#drawer').onclick = () => H.classList.remove('dr');
@@ -122,10 +122,18 @@
   const byTag = (a, b) => { const o = M.tagOrder || [], i = o.indexOf(a), k = o.indexOf(b); return (i < 0 ? 999 : i) - (k < 0 ? 999 : k) || a.localeCompare(b, 'ko'); };
   const row = (p, hit) => `<li class="row" data-id="${p.id}"><span class="d">${md(p.d)}</span><span class="t">${esc(p.t)}${lock(p)}</span><span class="c">${(p.g || []).slice(0, 1).map(t => `<span class="g">${esc(t)}</span>`).join('')}${M.rowCat === false ? '' : esc(p.c)}</span>${p.th && M.rowThumb !== false ? `<img class="th" src="${th(p.th)}" alt="" loading="lazy">` : ''}${hit || ''}</li>`;
   const prof = p => `<a class="pf-it" data-id="${p.id}"><span class="pf-th">${p.th ? `<img class="pf-img" src="${th(p.th)}" alt="" loading="lazy">` : ''}</span><span class="pf-mt"><b>${esc(p.t)}${lock(p)}</b>${p.s ? `<span class="pf-ln">${esc(p.s)}</span>` : ''}<span class="pf-tg">${tags(p)}</span></span></a>`;
-  const memo = p => `<a class="memo-card" data-id="${p.id}"><b class="mt">${esc(p.t)}${lock(p)}</b><span class="mk"></span><p class="mx">${esc(p.x)}</p><span class="mf"><i>${esc(p.d.slice(2))}</i><span>전체 보기 →</span></span></a>`;
+  const mth = p => LT() && p.th && p.ns !== 1;
+  const memo = p => `<a class="memo-card${mth(p) ? ' has-mth' : ''}" data-id="${p.id}">${mth(p) ? `<img class="mth" src="${th(p.th)}" alt="" loading="lazy">` : ''}${M.memoNoTt ? '' : `<b class="mt">${esc(p.t)}${lock(p)}</b>`}<span class="mk">${M.memoNoTt ? lock(p) : ''}</span><p class="mx">${esc(p.x)}</p><span class="mf"><i>${esc(p.d.slice(2))}</i><span>전체 보기 →</span></span></a>`;
+  /* 스레드 (c.k 'th' · 모양 c.tv: vav 프로필 · c 가운데 · card · sns · min · mag · glass · cmp) — 글 줄: tm 시각 · tx 글(html) · ph 사진 · r 사진 비율(w s v o) · up 이어 쓴 글의 부모 id */
+  const ava = b => { const h = M.ava || D.ava || ((M.heroImgs || [])[0] || {}).img, n = M.name || D.name; return `<span class="thr-av${b ? '' : ' s'}">${h ? `<img src="${th(h)}" alt="">` : `<b>${esc([...n][0] || '♥')}</b>`}</span>`; };
+  const thrIm = p => { const a = (p.ph || (p.tx == null && p.th ? [p.th] : [])).slice(0, 4); return a.length ? `<div class="thr-im n${a.length} r-${p.r || 'w'}">${a.map((h, i) => `<span class="tti"><img src="${img(h)}" alt="" loading="lazy" data-ph="${p.id}:${i}"></span>`).join('')}</div>` : ''; };
+  const thr = (c, p, kids) => {
+    const v = c.tv || 'vav', av = b => /^(vav|sns|glass)$/.test(v) ? ava(b) : '', md5 = x => x.d.slice(5), tx = x => `<div class="thr-tx">${x.tx != null ? x.tx : esc(x.x || x.t).replace(/\n/g, '<br>')}</div>`, tg = x => (x.g || []).length ? `<span class="thr-tg">${x.g.slice(0, 4).map(t => '#' + esc(t)).join(' ')}</span>` : '', more = x => X.thrOps ? X.thrOps(x) : '';
+    return `<div class="thr-it" data-id="${p.id}">${av(1)}<div class="thr-bd">${v === 'min' || v === 'cmp' ? `<div class="thr-tm"><b>${esc(p.tm || md5(p))}</b><i>${esc(md5(p))}</i></div>` : ''}<div class="thr-nm"><b>${esc(M.name || D.name)}</b><i>${v === 'sns' ? esc(p.tm || md5(p)) : esc(p.d.slice(2)) + (p.tm ? ' · ' + esc(p.tm) : '')}</i>${lock(p)}</div>${tx(p)}${thrIm(p)}${tg(p)}${kids.map(k => `<div class="thr-sub" data-id="${k.id}">${av(0)}<div class="thr-bd"><div class="thr-nm"><i>${esc(k.tm || md5(k))} · 이어서</i>${lock(k)}</div>${tx(k)}${thrIm(k)}${tg(k)}</div></div>`).join('')}${more(p)}</div></div>`;
+  };
   const sideOf = c => (M.side || []).filter(w => !w.home && !w.hid && !(LM() && w.float) && (w.t !== 'menu' || LM()) && (!c || (w.col || 'c') === c || LM() && c === 'r' && (w.col || 'c') === 'c')).map(widget).join('');
   const shell = (t, body) => `<div id="board" class="${LT() ? `${sideOf('l') ? 'bl' : ''} ${sideOf('r') ? 'br' : ''}` : ''}">${LT() && sideOf('l') ? `<div class="side-w">${sideOf('l')}</div>` : ''}<div id="main"><div class="sh"><h2>${esc(t)}</h2><a href="#">‹ ${esc(M.homeName || 'HOME')}</a></div>${body}</div>${LT() && sideOf('r') ? `<div class="side-w">${sideOf('r')}</div>` : ''}${LS() ? `<div class="side-w">${(M.side || []).filter(w => !w.home && !w.mhide).map(widget).join('')}</div>` : ''}</div>${LM() && !PH.matches ? (M.side || []).filter(w => w.float).map(flo).join('') : ''}`;
-  const wire = () => document.querySelectorAll('[data-id]').forEach(e => e.onclick = () => { location.hash = e.dataset.id; });
+  const wire = () => document.querySelectorAll('[data-id]').forEach(e => e.onclick = v => { v.stopPropagation(); const t = v.target, h = t.dataset.ph && t.dataset.ph.split(':'), q = h && D.posts.find(p => p.id === h[0]); if (h) return box(q.ph || [q.th], +h[1]); if (t.closest('a[href]')) return; location.hash = e.dataset.id; });
   let pg = 0;
   function board(n, P) {
     pg = P || 0; const pager = k => k > 1 ? `<nav class="pg">${Array.from({ length: k }, (_, i) => `<button class="${i === pg ? 'on' : ''}">${i + 1}</button>`).join('')}</nav>` : '', turn = () => document.querySelectorAll('.pg button').forEach((e, i) => e.onclick = () => board(n, i));
@@ -133,8 +141,9 @@
     if (c.k === 'gal') { const g = D.gal.filter(x => c.x ? mine(x) : x.c === n), gp = +M.galRows ? M.galRows * (M.galCols || 3) : 1e9, gn = Math.ceil(g.length / gp); $('#view').innerHTML = shell(c.n, `<div class="gal">${g.slice(pg * gp, pg * gp + gp).map((x, i) => shot(x, pg * gp + i)).join('')}</div>${pager(gn)}`); turn(); shots(g); end(); return; }
     const all = n === '*' ? D.posts.filter(p => mine(p)) : D.posts.filter(p => has(c, p));
     if (c.k === 'prof' && all.length === 1) { lastList = '#'; return post(all[0]); }
-    const tg = [...new Set(all.flatMap(p => p.g || []))]; if (LT()) tg.sort(byTag); else tg.sort((a, b) => a.localeCompare(b, 'ko')); if (!tg.includes(tag)) tag = '';
-    const fa = tag ? all.filter(p => (p.g || []).includes(tag)) : all, per = D.per || 1e9, np = Math.ceil(fa.length / per), a = fa.slice(pg * per, pg * per + per);
+    if (c.k === 'th') { const ids = new Set(all.map(p => p.id)), rt = all.filter(p => !p.up || !ids.has(p.up)), per = D.per || 1e9; $('#view').innerHTML = shell(c.n, (rt.length ? `<div class="thr thr-${c.tv || 'vav'}">${rt.slice(pg * per, pg * per + per).map(p => thr(c, p, all.filter(k => k.up === p.id).reverse())).join('')}</div>` : '<p class="none">아직 글이 없습니다.</p>') + pager(Math.ceil(rt.length / per))); turn(); wire(); end(); return; }
+    const tg = c.k === 'memo' ? [] : [...new Set(all.flatMap(p => p.g || []))]; if (LT()) tg.sort(byTag); else tg.sort((a, b) => a.localeCompare(b, 'ko')); if (!tg.includes(tag)) tag = '';
+    const fa = tag ? all.filter(p => (p.g || []).includes(tag)) : all, per = c.k === 'memo' && +M.memoRows ? M.memoRows * (M.memoCols || 3) : D.per || 1e9, np = Math.ceil(fa.length / per), a = fa.slice(pg * per, pg * per + per);
     const b = !a.length ? '<p class="none">아직 글이 없습니다.</p>' : c.k === 'prof' ? `<div class="pf-list pf-card" data-cat="${esc(n)}">${a.map(prof).join('')}</div>` : c.k === 'memo' ? `<div class="memo-grid">${a.map(memo).join('')}</div>` : `<ul id="rows">${a.map(p => row(p)).join('')}</ul>`;
     $('#view').innerHTML = shell(c.n, (tg.length ? `<div id="tags">${['', ...tg].map(t => `<span data-t="${esc(t)}" class="${t === tag ? 'on' : ''}">${esc(t || '전체')}</span>`).join('')}</div>` : '') + b + pager(np));
     turn();

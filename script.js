@@ -1129,7 +1129,7 @@
     /* ---------------- 길 찾기 ---------------- */
     /* ---------------- 케덕 백업 (white category/caveduck 복사본 · caveduck/) ---------------- */
     var CVK = [['event', 'EVENT', 'star'], ['ooc', 'OOC', 'chat'], ['au', 'AU', 'box']];   // 케덕 백업 큰 칸 셋 (groups.js KINDS 와 같게 · 아이콘)
-    var CAVE_V = 67, caveFrag = null, CIDX = null;
+    var CAVE_V = 68, caveFrag = null, CIDX = null;
     function loadCidx() {
         if (!window.ghdb) return;
         return window.ghdb.repo().readJSON('data/caveduck/index.json', { rooms: {} }).then(function (x) { CIDX = x || { rooms: {} }; renderSide(); markSide(parseHash().route); }).catch(function () {});
@@ -1199,8 +1199,8 @@
         if (o.route === 'trash') return renderTrash();
         var tj = /^trash=(.+)$/.exec(o.route);   // 휴지통 글 보기
         if (tj) { var te = TR.find(function (x) { return x.id === tj[1]; }); if (te && te.item) return renderPost(te.item.id, Object.assign({}, te.item, { _tr: te })); location.hash = 'trash'; return; }
-        var cj = /^cvt=([bw])\/([^/]+)\/(.+)$/.exec(o.route);   // OOC 서랍 → 그 턴 (b 드림홈 방 · w MAIN)
-        if (cj) return renderCave('', cj[1] === 'w' ? { src: 'white', jump: { room: cj[2], tid: cj[3] }, mark: 'main' } : { jump: { room: cj[2], tid: cj[3] }, mark: 'caveduck' });
+        var cj = /^cvt=([bw])(?:~([a-z0-9]{1,24}))?\/([^/]+)\/(.+)$/.exec(o.route);   // OOC 서랍 · 형광펜 모음 → 그 턴 (b 드림홈 방 · w MAIN · w~묶음 = 토끼굴 AU)
+        if (cj) return renderCave('', cj[1] === 'w' ? { src: 'white', g: cj[2] || '', jump: { room: cj[3], tid: cj[4] }, mark: cj[2] ? 'wau/' + cj[2] : 'main' } : { jump: { room: cj[3], tid: cj[4] }, mark: 'caveduck' });
         var wa = /^wau\/([a-z0-9]{1,24})$/.exec(o.route);   // AU ↳ 토끼굴 AU 하나 (데이터는 white 한 곳 · caveduck/white-au.js)
         if (wa) return renderCave('', { src: 'white', g: wa[1], mark: o.route });
         var mm = /^main(?:\/(.+))?$/.exec(o.route);   // MAIN · MAIN/달
@@ -1307,7 +1307,7 @@
     function tbClose() { if (TB.sheet) { TB.sheet.remove(); TB.sheet = null; } }
     function tbDraw() {
         if (!TB.sheet) return;
-        import(ENG + 'caveduck/kit.js?v=9').then(function (K) {
+        import(ENG + 'caveduck/kit.js?v=10').then(function (K) {
             if (!TB.sheet) return;
             TB.sheet.querySelector('.emb-shc').innerHTML = K.hlBox({ all: TB.hl, f: TB.f, open: true, rowOpen: TB.row, go: '그 글로', hint: (TB.b ? TB.b.name + ' · ' : '') + '글에서 드래그해서 칠한 부분', empty: '글에서 드래그 → 민트/핑크 형광',
                 sub: function (h) { var p = postBy(String(h.room).slice(2)); return esc((p && p.title) || h.char || '') + (p && p.date ? ' · ' + esc(fmtDate(p.date)) : ''); } });
@@ -1320,7 +1320,7 @@
         document.body.appendChild(sh);
         sh.addEventListener('click', async function (e) {
             if (e.target === sh || e.target.closest('.emb-shx')) return tbClose();
-            var K = await import(ENG + 'caveduck/kit.js?v=9');
+            var K = await import(ENG + 'caveduck/kit.js?v=10');
             var r = K.rowTap(sh, e); if (r) { TB.row = r.on ? r.id : null; return; }
             var b = e.target.closest('[data-act]'); if (!b) return;
             e.preventDefault();

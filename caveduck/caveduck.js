@@ -15,7 +15,7 @@ let CB = LOCAL, IDX = LIDX;   // MAIN 이면 white 의 minjung/caveduck/ (setSrc
 const roomPath = uuid => `${CB}${uuid}.json`;
 import { white } from './white.js?v=3';
 import { saved as whiteAus, keep as keepAus } from './white-au.js?v=1';   // 토끼굴 AU → 드림홈 AU 하위 (#wau/묶음)
-import { ask, penHtml, IC_Q, ICB, rowHtml as kRow, rowTap, IC_UNDO, IC_REDO, makeHist, undoBar, hlBox, later, FONTS, fontLoad } from './kit.js?v=9';   // 공통 조각 (white Log 도 같이 씀)
+import { ask, penHtml, IC_Q, ICB, rowHtml as kRow, rowTap, IC_UNDO, IC_REDO, makeHist, undoBar, hlBox, later, FONTS, fontLoad } from './kit.js?v=10';   // 공통 조각 (white Log 도 같이 씀)
 import { monName, monthCards, roomCards, monthBar, tagHtml, sortBtn, listFlip } from './cards.js?v=4';   // 목록 카드(달 · 채팅방) = 공통 하나 · 모양은 거기서
 import { okG, gid, merge as mergeG, nameOf as gName, worth, edit as editG, KINDS, SEED as SEEDG, SEED_BANG } from './groups.js?v=5';
 import * as MV from './move.js?v=1';   // 턴 · 채팅방 옮기기 = 공통 하나 (러브로그 티팟 백업도 같이)   // 백업 묶음 (AU · 백업 카테고리)
@@ -993,12 +993,12 @@ async function render() {
     if (POST) return renderPost();
     if (ONLY) {   // bang 메뉴: 보기 설정 · 상태창 (모든 글 · 케덕 백업 공통)
         back.hidden = true; root.querySelector('#cv-fab').hidden = true;
-        title.textContent = { view: '보기 설정', hl: '형광펜', hearts: '하트' }[ONLY] || '상태창';
+        title.textContent = { view: '보기 설정', hl: '형광펜 · 하트', hearts: '형광펜 · 하트' }[ONLY] || '상태창';
         main.innerHTML = '<p class="cv-empty">불러오는 중…</p>';
+        if (/^(hl|hearts)$/.test(ONLY) && !window.BANG_SITE) { const M = await import('./mark-all.js?v=1'), at = main; applyCols(); applyView(); if (ONLY && at.isConnected) await M.open(at, { only: ONLY, note, forget }); return; }   // 글 · 케덕 · MAIN · 러브로그 · Log 한 목록
         st.idx = await (await R()).readJSON(IDX, { rooms: {} }).catch(() => ({ rooms: {} }));
         if (ONLY === 'view') { const S = window.BANG_SITE, two = S && S.listMode; VK = two === 'b' ? 'b' : ''; VIEW = vRead(st.idx, VK) || VIEW; viewLoaded = Promise.resolve(); applyView.mine = true; applyView(); main.innerHTML = ''; viewSheet(two ? { page: main, title: '보기 설정 · ' + two.toUpperCase(), sub: 'A · B 따로 저장돼요 · 클린룸 노트는 그 카테고리의 조절 아이콘에서' } : { page: main }); return; }
         if (ONLY === 'hl') { st.hlOpen = true; main.innerHTML = homeHl(); applyCols(); applyView(); return; }
-        if (ONLY === 'hearts') { main.innerHTML = await heartsHtml(); applyCols(); applyView(); return; }
         await loadSk(true); st.skinOpen = true; main.innerHTML = skinBar(); return;
     }
     if (MODE === 'inbox' && !st.room) return renderInbox();
@@ -2194,17 +2194,6 @@ async function openTurn(room, tid) {
     st.room = room; st.data = null; st.open = null; st.onlyM = null; st.openFor = null; st.pane = null; st.q = ''; st.res = null; st.pick = null; st.msel = null; st.mvs = null; st.part = null; st.cm = null; st.aiEp = 0;
     await render(); window.scrollTo(0, 0);
     if (st.room === room) await jump(tid);
-}
-// 메뉴 하트: 드림홈 방들의 하트 턴 모아 보기 (방 파일 hearts · 최근 것 위)
-async function heartsHtml() {
-    await settled();
-    const repo = await R(), rooms = Object.entries((st.idx && st.idx.rooms) || {});
-    const all = (await Promise.all(rooms.map(async ([u, r]) => {
-        const d = await repo.readJSON(roomPath(u), null).catch(() => null);
-        return Object.entries((d && d.hearts) || {}).map(([id, h]) => ({ u, id, k: h.k || '', d: h.d, x: h.x || '', name: r.memo || r.char || '' }));
-    }))).flat().sort((a, b) => b.k < a.k ? -1 : 1);
-    return `<p class="cv-hint">${all.length}개 · 방에서 턴을 두 번 눌러 하트를 누르면 여기 모여요 · 누르면 그 턴으로</p>` +
-        all.map(h => `<button class="cv-hit" data-act="hgo" data-v="${esc(h.u + '|' + h.id)}"><i>${esc(h.d && h.d !== '날짜 없음' ? kDate(h.d) : '')}${h.name ? ' · ' + esc(h.name) : ''}</i><span>${esc(h.x)}</span></button>`).join('');
 }
 // 메뉴(형광펜 · 하트)에서 턴으로: 케덕 백업 화면으로 가서 그 턴 · 글 형광펜이면 그 글
 let JUMP = null;
@@ -3813,7 +3802,6 @@ export function init(opt) {
         if (a === 'undo-x') { b.closest('#cv-undo').hidden = true; return; }
         if (a === 'pundo' || a === 'predo') return quick(b, () => popHist(a === 'predo'));
         if (/^(p[mp]|f[bius]|erase)$/.test(a)) return quick(b, () => popMP(a === 'erase' ? 'clear' : a[1]));
-        if (a === 'hgo') { const v = b.dataset.v, i = v.indexOf('|'); return jumpTo(v.slice(0, i), v.slice(i + 1)); }
         if (BAR.mem && a === 'msel') {
             if (st.msel) { st.msel = null; markSel(); return redrawMem(); }
             if (st.pick) { st.pick = null; markPick(); }

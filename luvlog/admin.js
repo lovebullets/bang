@@ -7,7 +7,7 @@
      luvlog/k/ = 밖에서 이 기기만 열 수 있게 잠가 올린 것: 처음 열 때 만드는 열쇠 쌍(luvlog/lock.json = 잠그는 열쇠 · data/luvlog/key.json = 여는 열쇠, 잠김) → k/in.json(봉투) 이 있으면 풀어서 목록에 넣음
    - 설정(카테고리 · 목록) · 메모 창 · 스레드 쓰는 칸 = settings.js (아래 A 를 넘김) · 시간 지정 글 = 비공개 쪽에 at 과 같이 두었다가 때가 되면 관리 기기에서 공개(due)
    - 형광펜 = data/luvlog/hl.json (나만 보임) · 굵게 · 밑줄 등 꾸미기 = p/<id>.json mk (모두 보임) · 자리 찾기 marks.js */
-import * as K from '../caveduck/kit.js?v=9';
+import * as K from '../caveduck/kit.js?v=10';
 import * as U from '../undo.js?v=4';
 import { part } from '../trash.js?v=3';
 import { grab, paint, put, wipe, isHl, names, penSet, penOf, penVars } from './marks.js?v=2';
@@ -51,7 +51,7 @@ export async function start(V) {
   const DIR = new URL(L.base, location.href.split('#')[0]).pathname.replace(/^\/(bang\/)?/, ''), PB = DIR + 'blog.json', PS = DIR + 'search.json', PU = DIR + 'use.json';
   const SD = 'data/luvlog/', SJ = SD + L.key + '.json', SS = SD + L.key + '-s.json', HJ = SD + 'hl.json', KJ = SD + 'key.json', LOCK = 'luvlog/lock.json', INBOX = 'luvlog/k/in.json', INBOX2 = 'luvlog/k/in2.json', INBOX3 = 'luvlog/k/in3.json';
   const st = document.createElement('style'); st.textContent = CSS; document.head.append(st);
-  await Promise.all([css('caveduck/base.css?v=1'), css('caveduck/caveduck.css?v=41')]);
+  await Promise.all([css('caveduck/base.css?v=1'), css('caveduck/caveduck.css?v=42')]);
   await js('vault-core.js?v=5'); await js('ghdb.js?v=23');
   if (V.hash() === 'login') { history.replaceState(null, '', location.pathname); if (!window.ghdb.hasToken()) window.ghdb.askToken(); draw(); }
   if (!window.ghdb.hasToken()) { H.classList.remove('lva'); return; }
@@ -199,6 +199,8 @@ export async function start(V) {
     if (k === 'clear') set([wipe(ST.mk, SEL), wipe(ST.hl, SEL)]); else { const c = k === 'fg' || k === 'bg' ? k + ':' + v : k; set(isHl(c) ? [ST.mk, put(ST.hl, SEL, c)] : [put(ST.mk, SEL, c), ST.hl]); }
   }
   SB.addEventListener('click', e => { const b = e.target.closest('button[data-s]'); if (b) op(b.dataset.s); }); SB.addEventListener('change', e => { if (e.target.dataset.s) op(e.target.dataset.s, e.target.value); });
+  // 그 형광펜 자리로 (글이 열릴 때까지 6초 기다림)
+  function goMark(h) { const t0 = Date.now(); (function f() { const m = CUR && CUR.p.id === h.p && CUR.root.isConnected && CUR.root.querySelector(`[data-lvm="${h.id}"]`); if (!m) { if (Date.now() - t0 < 6000) setTimeout(f, 150); return; } const fr = CUR.doc !== document ? $('#pv-body iframe') : null; if (fr) scrollTo({ top: fr.getBoundingClientRect().top + scrollY + m.getBoundingClientRect().top - innerHeight / 2, behavior: 'smooth' }); else { m.scrollIntoView({ block: 'center', behavior: 'smooth' }); m.classList.add('lva-flash'); } })(); }
   // 형광펜 모음
   let sheet = null, hf = '', hrow = null;
   const allHl = () => Object.entries(HL[L.key] || {}).flatMap(([id, l]) => D.posts.some(p => p.id === id) ? l.filter(m => isHl(m.k)).map(m => ({ id: m.id, c: m.k.slice(2), text: m.t, vis: m.t, at: m.at, p: id })) : []);
@@ -211,7 +213,7 @@ export async function start(V) {
       const b = e.target.closest('[data-act]'); if (!b) return; e.preventDefault(); const a = b.dataset.act, h = allHl().find(x => x.id === b.dataset.v);
       if (a === 'hlf') { hf = b.dataset.v; return drawSheet(); } if (!h) return;
       const hp = { id: h.p }; if (a === 'hl-swap') save1(hp, null, l => l.map(m => m.id === h.id ? Object.assign({}, m, { k: h.c === 'm' ? 'hlp' : 'hlm' }) : m)); if (a === 'hl-del') save1(hp, null, l => l.filter(m => m.id !== h.id));
-      if (a === 'hl-go') { hlSheet(); location.hash = h.p; const t0 = Date.now(); (function f() { const m = CUR && CUR.p.id === h.p && CUR.root.isConnected && CUR.root.querySelector(`[data-lvm="${h.id}"]`); if (!m) { if (Date.now() - t0 < 6000) setTimeout(f, 150); return; } const fr = CUR.doc !== document ? $('#pv-body iframe') : null; if (fr) scrollTo({ top: fr.getBoundingClientRect().top + scrollY + m.getBoundingClientRect().top - innerHeight / 2, behavior: 'smooth' }); else { m.scrollIntoView({ block: 'center', behavior: 'smooth' }); m.classList.add('lva-flash'); } })(); }
+      if (a === 'hl-go') { hlSheet(); location.hash = h.p; goMark(h); }
     });
   }
 
@@ -467,5 +469,6 @@ export async function start(V) {
   X.sec = true; X.drawn(); await Promise.all([load(), sets().then(m => { TH = m.thread(A); }).catch(e => console.warn('[luvlog] 설정', e))]); ready = true; merge(); V.skin(); V.redo(); if (!V.tp && CFG && CFG.v < 2 && Object.keys(CFG.days).length) K.later(() => line1(async () => { const m = await TP.mod(); if (await m.tidy(TP)) { await load(); show(); } }));   // 예전 백업 글 → 채팅 속 날짜로 (처음 한 번)
   if (V.tp) tp('receive').catch(async e => { const m = await V.tp; if (m) m.no((e && e.message) || String(e)); });
   await keys().then(got => { if (got || SEC.posts.length || SEC.gal.length) show(); }).catch(e => console.warn('[luvlog] 열쇠', e)); await tidy().then(() => {}, e => console.warn('[luvlog] 정리', e));
+  { const m = /[?&]hl=([^&#]+)/.exec(location.search); if (m) { const h = { id: decodeURIComponent(m[1]), p: V.hash() }; history.replaceState(history.state, '', location.pathname + location.hash); goMark(h); } }   // bunny 형광펜 모음에서 옴 (/luvlog/?hl=<형광펜>#<글>)
   if (SEC.posts.some(p => p.at && new Date(p.at) <= Date.now())) K.later(due); else due();
 }

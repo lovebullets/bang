@@ -140,14 +140,18 @@ window.addEventListener('beforeunload', e => { if (SV.n || SV.bad.length) { e.pr
 
 // 형광펜 모음 상자: 전체 · 민트 · 핑크 + 줄 (누르면 [가기] [색 바꾸기] [삭제]) — 줄 메뉴 data-act: hl-go · hl-swap · hl-del · 거르기 hlf
 // o = { all:[{id,c:'m'|'p',vis|text,…}], f:'' | 'm' | 'p', open, rowOpen, sub(h) → 줄 아래 작은 글, hint, empty, go:'턴으로' }
+//   (모아 보기 mark-all.js 만: heart = 하트 칸(c 'h') · title '' = 제목 없이(화면 머리에 있을 때) · srcs [[값, 이름, 수]] + src = 위에 어디 것인지 칸 · max = 처음 몇 줄 + 더 보기 · go 는 줄마다 다르면 함수)
 export function hlBox(o) {
     const N = o.names || ['민트', '핑크'], all = (o.all || []).slice().sort((a, b) => (b.at || '') < (a.at || '') ? -1 : 1);
-    const f = o.f || '', hs = f ? all.filter(h => h.c === f) : all, n = c => all.filter(h => h.c === c).length;
+    const f = o.f || '', hs = f ? all.filter(h => h.c === f) : all, n = c => all.filter(h => h.c === c).length, show = o.max ? hs.slice(0, o.max) : hs;
     const cut = (s, k) => { s = String(s || '').replace(/\s+/g, ' ').trim(); return s.length > k ? s.slice(0, k) + '…' : s; };
-    return `<details class="cv-box cv-hls"${o.open ? ' open' : ''}><summary>형광펜 <span class="cv-hint">· ${esc(o.hint || '턴 글을 드래그해서 칠한 좋았던 부분')}</span></summary>
-        <div class="cv-pills"><button class="${!f ? 'on' : ''}" data-act="hlf" data-v="">전체 ${all.length}</button><button class="${f === 'm' ? 'on' : ''} mi" data-act="hlf" data-v="m">${esc(N[0])} ${n('m')}</button><button class="${f === 'p' ? 'on' : ''} pk" data-act="hlf" data-v="p">${esc(N[1])} ${n('p')}</button></div>
-        ${hs.length ? hs.map(h => rowHtml('hl:' + h.id, `<p><span class="cv-hlx ${h.c === 'p' ? 'hp' : 'hm'}">${esc(cut(h.vis || h.text, 140))}</span>${o.sub ? `<br><small>${o.sub(h)}</small>` : ''}</p>`,
-            ICB('hl-go', h.id, KSVG.go, o.go || '턴으로') + ICB('hl-swap', h.id, KSVG.swap, (h.c === 'p' ? N[0] : N[1]) + (o.names ? ' 색으로' : '로')) + ICB('hl-del', h.id, KSVG.trash, '삭제', 'del'), '', o.rowOpen === 'hl:' + h.id)).join('') : `<p class="cv-hint">${esc(o.empty || '방에 들어가서 글을 꾹 눌러 드래그 → ' + N.join('/') + ' 형광')}</p>`}
+    const pill = (act, v, on, t, c) => `<button class="${on ? 'on' : ''}${c ? ' ' + c : ''}" data-act="${act}" data-v="${esc(v)}">${esc(t)}</button>`, go = h => typeof o.go === 'function' ? o.go(h) : o.go || '턴으로';
+    return `<details class="cv-box cv-hls"${o.open ? ' open' : ''}><summary>${o.title === '' ? '' : '형광펜 '}<span class="cv-hint">${o.title === '' ? '' : '· '}${esc(o.hint || '턴 글을 드래그해서 칠한 좋았던 부분')}</span></summary>
+        ${o.srcs ? `<div class="cv-pills">${pill('hls', '', !o.src, '전체 ' + o.allN)}${o.srcs.map(x => pill('hls', x[0], o.src === x[0], x[1] + ' ' + x[2])).join('')}</div>` : ''}
+        <div class="cv-pills">${pill('hlf', '', !f, o.srcs ? '모든 색' : '전체 ' + all.length)}${pill('hlf', 'm', f === 'm', N[0] + ' ' + n('m'), 'mi')}${pill('hlf', 'p', f === 'p', N[1] + ' ' + n('p'), 'pk')}${o.heart ? pill('hlf', 'h', f === 'h', '♥ 하트 ' + n('h'), 'pk') : ''}</div>
+        ${show.length ? show.map(h => rowHtml('hl:' + h.id, `<p>${h.c === 'h' ? `<i class="cv-hh">♥</i> <span class="cv-hlx">${esc(cut(h.vis || h.text, 140))}</span>` : `<span class="cv-hlx ${h.c === 'p' ? 'hp' : 'hm'}">${esc(cut(h.vis || h.text, 140))}</span>`}${o.sub ? `<br><small>${o.sub(h)}</small>` : ''}</p>`,
+            ICB('hl-go', h.id, KSVG.go, go(h)) + (h.c === 'h' ? '' : ICB('hl-swap', h.id, KSVG.swap, (h.c === 'p' ? N[0] : N[1]) + (o.names ? ' 색으로' : '로'))) + ICB('hl-del', h.id, KSVG.trash, h.c === 'h' ? '하트 빼기' : '삭제', 'del'), '', o.rowOpen === 'hl:' + h.id)).join('') : `<p class="cv-hint">${esc(o.empty || '방에 들어가서 글을 꾹 눌러 드래그 → ' + N.join('/') + ' 형광')}</p>`}
+        ${hs.length > show.length ? `<button type="button" class="cv-lk cv-more" data-act="hl-more">더 보기 · ${hs.length - show.length}개</button>` : ''}
     </details>`;
 }
 

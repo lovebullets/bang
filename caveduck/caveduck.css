@@ -367,6 +367,11 @@ html[data-theme="dark"] .cv-x .r.hp, html[data-theme="dark"] .cv-hlx.hp { backgr
 .cv .cv-pills button.pk { color: var(--pen-p-fg, #D04978); }
 .cv .cv-pills button.mi.on, .cv .cv-pills button.pk.on { color: #fff; }
 .cv-hls .cv-pills { margin-bottom: 6px; }
+.cv-hh { font-style: normal; color: var(--pen-p-fg, #D04978); }
+.cv-marks .cv-hls { border-top: 0; padding-top: 0; }
+.cv-marks .cv-hls > summary { pointer-events: none; list-style: none; }
+.cv .cv-lk { color: var(--ink); text-decoration: underline; text-underline-offset: 2px; font: inherit; }
+.cv .cv-lk.cv-more { display: block; margin: 10px auto 2px; font-size: .8em; color: var(--ink-2); text-decoration: none; }
 
 /* 홈 방 카드 · 달 버튼 */
 .cv-mons { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 0 14px 11px; }

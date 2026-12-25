@@ -36,7 +36,7 @@ const html = (ms, c, st) => clean(page(ms, c, st));
 export async function take(T, pk, say) {
   const { D } = T.A, cat = D.cats.find(c => c.k === 'bk'); if (!cat) throw Error('비밀 카테고리(♥)가 없어요');
   if (!Array.isArray(pk.ms) || !pk.ms.length) throw Error('받은 대화가 없어요');
-  say('이미 있는 턴 확인하는 중…', .15); await T.load(); const c = await conf(T), room = String(pk.room || 'room').slice(0, 80), rk = hash(room).slice(0, 7), R = { posts: 0 }, C = { n: new Set(), same: new Set(), up: new Set(), gone: new Set() }, cnt = (w, l) => l.forEach(x => C[w].add(x[1])), sum = () => { C.n.forEach(k => { C.same.delete(k); C.up.delete(k); }); C.up.forEach(k => C.same.delete(k)); Object.keys(C).forEach(w => { R[w] = C[w].size; }); R.known = [...where.keys()]; return R; };
+  say('이미 있는 턴 확인하는 중…', .15); await T.load(); const c = await conf(T), room = String(pk.room || 'room').slice(0, 80), rk = hash(room).slice(0, 7), R = { posts: 0 }, C = { n: new Set(), same: new Set(), up: new Set(), gone: new Set() }, cnt = (w, l) => l.forEach(x => { if (!x[0].g) C[w].add(x[1]); else if (w === 'n') R.g = 1; }), sum = () => { C.n.forEach(k => { C.same.delete(k); C.up.delete(k); }); C.up.forEach(k => C.same.delete(k)); Object.keys(C).forEach(w => { R[w] = C[w].size; }); R.known = [...where.keys()]; return R; };
   // 티팟이 보여 준 그림 = 키워드에 자동으로 · 글 속 그림 주소는 키워드로 되돌림 (같은 키워드에 다른 그림이 이미 있으면 주소 그대로 = 그때 그 그림)
   const back = new Map(), file = u => decodeURIComponent(String(u).split('?')[0]).split('/').pop();
   Object.entries(pk.imgs || {}).forEach(([k, u]) => { k = kw(k); if (!k || !/^https:\/\//.test(u)) return; if (!c.imgs[k]) c.imgs[k] = { u }; const v = c.imgs[k]; if (v.h || file(v.u) === file(u)) back.set(file(u), k); });
@@ -46,7 +46,8 @@ export async function take(T, pk, say) {
   const add = (id, m, k) => { if (!G.has(id)) G.set(id, []); G.get(id).push([m, k]); }, last = {}, size = {};
   mine.forEach(i => { const d = c.days[i].d; if (!last[d] || (+i.split('-')[3] || 1) > (+last[d].split('-')[3] || 1)) last[d] = i; size[i] = c.days[i].z || 0; });
   for (const m0 of pk.ms) {
-    if (!m0 || typeof m0.t !== 'string' || !m0.t.trim()) continue; const m = { i: String(m0.i).slice(0, 80), r: m0.r === 'me' ? 'me' : m0.r === 'ai' ? 'ai' : '', t: m0.t, at: isNaN(Date.parse(m0.at)) ? new Date().toISOString() : new Date(m0.at).toISOString() }; if (m0.h) m.h = 1;
+    if (!m0 || typeof m0.t !== 'string' || !m0.t.trim()) continue; const m = { i: String(m0.i).slice(0, 80), r: m0.r === 'me' ? 'me' : m0.r === 'ai' ? 'ai' : '', t: m0.t, at: isNaN(Date.parse(m0.at)) ? new Date().toISOString() : new Date(m0.at).toISOString() }; if (m0.h) m.h = 1; if (m0.g) m.g = 1;   // g = 도입부 (턴으로 안 셈)
+   
     const b = m.i.replace(/-q$/, ''), k = hash(b).slice(0, 9), k0 = hash(m.i).slice(0, 9); if (where.has(k) || where.has(k0)) { add(where.get(k) || where.get(k0), m, k); continue; }   // 1턴 = 내 말 + 답 한 세트 = 지문 하나
     const d = dayOf(m.at), pre = `tp-${rk}-${d.replace(/\./g, '').slice(2)}`; let id = last[d]; if (!id) id = last[d] = pre; else if ((size[id] || 0) > CAP) id = last[d] = `${pre}-${(+id.split('-')[3] || 1) + 1}`;
     size[id] = (size[id] || 0) + m.t.length; where.set(k, id); add(id, m, k);
@@ -84,7 +85,7 @@ export function receive(T) {
     if (!OK.test(e.origin) || !e.data || op && e.source !== op || rid0 && e.data.rid !== rid0) return; const d = e.data; src = e.source; org = e.origin;
     if (d.type === 'tp-hello') return st.rid === d.rid ? tell() : src.postMessage({ type: 'tp-ready', rid: d.rid }, org);
     if (d.type !== 'tp-data' || st.rid) return; st.rid = d.rid; st.end = null;
-    try { const r = await take(T, d, say), w = [r.n && `새로 ${r.n}턴`, r.up && `바뀐 것 ${r.up}턴`, r.same && `이미 있던 것 ${r.same}턴`, r.gone && `옮긴 글이라 뺀 것 ${r.gone}턴`].filter(Boolean).join(' · '); st.end = { type: 'tp-ok', msg: r.n || r.up ? `♥에 넣었어요 · ${w}` : `새 턴이 없어요 · ${w}`, known: r.known }; st.p = 1; await T.load(); T.show(); const c = T.A.D.cats.find(x => x.k === 'bk'); if (c && (r.n || r.up)) location.hash = 'c=' + encodeURIComponent(c.n); }
+    try { const r = await take(T, d, say), w = [r.g && '도입부', r.n && `새로 ${r.n}턴`, r.up && `바뀐 것 ${r.up}턴`, r.same && `이미 있던 것 ${r.same}턴`, r.gone && `옮긴 글이라 뺀 것 ${r.gone}턴`].filter(Boolean).join(' · '); st.end = { type: 'tp-ok', msg: r.g || r.n || r.up ? `♥에 넣었어요 · ${w}` : `새 턴이 없어요 · ${w}`, known: r.known }; st.p = 1; await T.load(); T.show(); const c = T.A.D.cats.find(x => x.k === 'bk'); if (c && (r.g || r.n || r.up)) location.hash = 'c=' + encodeURIComponent(c.n); }
     catch (x) { console.warn('[tp]', x); st.end = { type: 'tp-no', msg: (x && x.message) || String(x) }; setTimeout(() => { st.rid = ''; }, 1500); }
     st.msg = st.end.msg; paint(); tell(); S.classList.toggle('no', st.end.type === 'tp-no'); if (st.end.type === 'tp-ok') setTimeout(() => S.classList.add('out'), 6000);
   });

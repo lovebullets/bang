@@ -2,7 +2,8 @@
    묶음 = 기본(지금까지 쓰던 백업) 말고 따로 모으는 곳: white = AU (현대물AU …) · bang = 백업 카테고리
    - 색인 index.json `groups: [{ id, name, at, del? }]` · 방 `rooms[방].g = id` (g 없음 = 기본) · `rooms[방].src` = 케덕 방 uuid
    - 같은 케덕 방을 기본과 묶음에 둘 다 넣어도 안 섞이게, 묶음 방은 (묶음 id + 케덕 uuid)로 만든 방 id 를 씀 (gid) → 턴 · 하트 · 형광펜 · 에피소드 · 시온 기억이 전부 방마다라 저절로 따로
-   - 지우기 = del 표시만 (목록에서만 빠짐 · 턴은 그대로) · 북마클릿과 사이트 어느 쪽에서 고쳐도 at 이 더 새 것으로 맞춤 */
+   - white 메뉴 AU ↳ 이름 (site-settings.js) · 카테고리 편집(#cats)도 이 목록 하나를 같이 씀
+   - 지우기 = del 표시만 (메뉴 · 목록에서만 빠짐 · 턴은 그대로 · 되살리기 = del 없이 더 새 at · 같은 이름으로 다시 만들어도 되살아남) · 북마클릿과 사이트 어느 쪽에서 고쳐도 at 이 더 새 것으로 맞춤 */
 export const okG = g => typeof g === 'string' && /^[a-z0-9]{1,24}$/.test(g) ? g : '';
 export function gid(g, uuid) {
     const s = g + '|' + String(uuid).toLowerCase();
@@ -10,6 +11,9 @@ export function gid(g, uuid) {
     for (let k = 0; k < 4; k++) { let a = (0x811c9dc5 ^ Math.imul(k + 1, 0x9e3779b1)) >>> 0; for (let i = 0; i < s.length; i++) { a = Math.imul(a ^ s.charCodeAt(i), 16777619); a ^= a >>> 15; } h += (a >>> 0).toString(16).padStart(8, '0'); }
     return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
 }
+// white 처음 AU (grab.js SEED 와 같게 · at 0 = 손댄 적 없음)
+export const SEED = [{ id: 'modern', name: '현대물AU', at: 0 }];
+export const live = list => (Array.isArray(list) ? list : []).filter(x => x && !x.del);
 const clean = x => { const o = { id: okG(x && x.id), name: String((x && x.name) || '').trim().slice(0, 20), at: +(x && x.at) || 0 }; if (x && x.del) o.del = 1; return o; };
 // 두 목록 맞추기: 같은 id 는 at 이 더 큰 것 · 순서는 앞 목록대로
 export function merge(a, b) {
@@ -18,5 +22,11 @@ export function merge(a, b) {
     return [...m.values()];
 }
 export const nameOf = (list, g) => { if (!g) return ''; const x = (Array.isArray(list) ? list : []).find(y => y && y.id === g); return (x && x.name) || g; };
+// 고친 줄 만들기 (merge 에 넣을 것): 시각은 지금 것보다 늘 뒤 · 새 이름이 이미 있던(지운) 묶음 이름이면 그 묶음을 되살림
+export function edit(list, x) {
+    const nm = s => String(s || '').replace(/\s+/g, '').toLowerCase(), all = Array.isArray(list) ? list : [];
+    const o = all.find(y => y && y.id === x.id) || (x.fresh && all.find(y => y && nm(y.name) === nm(x.name))) || null;
+    return clean({ id: o ? o.id : x.id, name: x.name || (o && o.name), at: Math.max(Date.now(), ((o && +o.at) || 0) + 1), del: x.del });
+}
 // 받은 것 중 저장할 것만: 손댄 적 있는 것(at) + 지금 쓰는 묶음
 export const worth = (list, g) => (Array.isArray(list) ? list : []).filter(x => x && (+x.at > 0 || x.id === g));

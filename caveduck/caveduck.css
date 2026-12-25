@@ -23,6 +23,9 @@
 .cv-hfind { display: flex; justify-content: flex-end; align-items: center; gap: 6px; margin: -4px 0 6px; }
 .cv .cv-hfind input { flex: 1; min-width: 0; font: inherit; font-size: .9em; padding: 4px 10px; border: 1px solid var(--line); border-radius: 999px; background: transparent; color: inherit; }
 .cv-hfind .cv-ic svg { width: 16px; height: 16px; }
+.cv .cv-hfind .cv-ls { opacity: .45; width: 24px; height: 24px; }   /* 최신순 ↔ 날짜순: 작고 옅게 */
+.cv .cv-hfind .cv-ls svg { width: 14px; height: 14px; transition: transform .25s; }
+.cv .cv-hfind .cv-ls.old svg { transform: scaleY(-1); }
 .cv .cv-hroom[hidden], .cv .cv-hfind input[hidden] { display: none; }
 .cv-box { border-top: 1px solid var(--line); padding: 10px 0; }
 .cv-box summary, .cv-day summary { cursor: pointer; padding: 4px 0; }
@@ -783,6 +786,7 @@ html[data-theme="dark"] .cv-vd-color .cv-x .t-p { color: #f3a5c3; }
 .cv .cv-vbtn { padding: 10px 0; border-top: 1px solid var(--line); display: flex; align-items: baseline; gap: 8px; width: 100%; text-align: left; }
 .cv .cv-vbtn b { font-weight: inherit; }
 .cv .cv-vbtn span { flex: 1; font-size: 11px; color: var(--ink-2); }
+.cv .cv-gback { border-top: 0; padding: 6px 0; }
 .cv .cv-vbtn i { font-style: normal; color: var(--ink-2); }
 
 /* 작업 타임라인 (홈 · 붙여넣기 밑 · caveduck.js tlBox) — 포인트 색 = 지금 스킨 색(--color-primary) */

@@ -15,8 +15,8 @@ let CB = LOCAL, IDX = LIDX;   // MAIN 이면 white 의 minjung/caveduck/ (setSrc
 const roomPath = uuid => `${CB}${uuid}.json`;
 import { white } from './white.js?v=3';
 import { ask, B as KB, penHtml, IC_Q, ICB, rowHtml as kRow, rowTap, IC_UNDO, IC_REDO, KSVG, makeHist, undoBar, hlBox, later, FONTS, fontLoad } from './kit.js?v=6';   // 공통 조각 (white Log 도 같이 씀)
-import { card, monName, monthCards, roomCards, monthBar, tagHtml } from './cards.js?v=1';   // 목록 카드(달 · 채팅방) = 공통 하나 · 모양은 거기서
-import { okG, gid, merge as mergeG, nameOf as gName, worth } from './groups.js?v=1';   // 백업 묶음 (AU · 백업 카테고리)
+import { card, monName, monthCards, roomCards, monthBar, tagHtml, sortBtn, listFlip } from './cards.js?v=2';   // 목록 카드(달 · 채팅방) = 공통 하나 · 모양은 거기서
+import { okG, gid, merge as mergeG, nameOf as gName, worth, edit as editG, SEED as SEEDG } from './groups.js?v=2';   // 백업 묶음 (AU · 백업 카테고리)
 import { mount as noteEdit } from './note-edit.js?v=1';   // 클린룸 노트 글: 보이는 모양 그대로 고치기
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 let root, main, st = { room: null, data: null, idx: null };
@@ -110,13 +110,27 @@ function roomFilter(q) {   // 채팅방 목록 찾기 (이름 · 날짜만)
     const w = String(q || '').toLowerCase().trim().split(/\s+/).filter(Boolean);
     root.querySelectorAll('.cv-hroom').forEach(b => { b.hidden = !w.every(x => (b.dataset.q || '').includes(x)); });
 }
-const gTag = r => r && r.g ? gName(st.idx && st.idx.groups, r.g) : '';   // 묶음(AU) 이름표
+const groupsNow = l => mergeG(HOST ? SEEDG : [], l || (st.idx && st.idx.groups));
+const gTag = r => r && r.g ? gName(groupsNow(), r.g) : '';   // 묶음(AU) 이름표
+// 지금 보는 묶음 (메뉴 · #caveduck/묶음): '' 기본만 · 묶음 id 그 묶음만 · '@' 묶음 전부 (white AU) — 목록 · 형광펜 · 모은 글 · 타임라인을 다 이걸로 거름
+let G = '', GOPT = '';
+const grpOf = u => { const r = ((st.idx && st.idx.rooms) || {})[u]; return (r && r.g) || ''; };
+const gOff = g => groupsNow().some(x => x.id === g && x.del);   // 지운 묶음
+const inG = u => { const g = grpOf(u); return G === '@' ? !!g && !gOff(g) : g === G; };
+const gTell = () => { if (HOST && HOST.onGroups && st.idx) try { HOST.onGroups(groupsNow()); } catch (e) {} };   // 부른 사이트 메뉴도 같은 목록으로
 // 메인 방 = 기본 묶음에서 턴 제일 많은 방 (AU 방은 메인이 될 수 없음)
 const topRoom = idx => Object.entries((idx && idx.rooms) || {}).filter(([, r]) => !(r && r.g)).sort((a, b) => (b[1].count || 0) - (a[1].count || 0))[0];
 function homeCards(rooms) {   // 그리는 건 cards.js (공통)
     // white: 방 가리지 않고 달(채팅한 날) 카드 · 같은 달에 AU 가 있으면 카드 하나 더
     if (HOST) return monthCards(rooms.map(([id, r]) => ({ room: id, char: r.char, count: r.count, sm: roomMons(r), g: r.g || '', tag: gTag(r) })));
     return roomCards(rooms.filter(([, r]) => !r.hide).map(([id, r]) => ({ room: id, title: roomName(r), cls: 'cv-hroom', q: (roomName(r) + ' ' + roomMade(r) + ' ' + (r.first || '').slice(0, 10)).toLowerCase(), sub: [roomMade(r), (r.count || 0) + '턴'] })));
+}
+// 첫 화면 목록: 찾기(bang) · 차례 아이콘 + 카드 (카드 · 차례는 cards.js)
+function homeList() {
+    const rooms = Object.entries((st.idx && st.idx.rooms) || {}).filter(([u]) => inG(u)).sort((a, b) => (b[1].at || '') < (a[1].at || '') ? -1 : 1);
+    const html = rooms.length ? homeCards(rooms) : '', n = (html.match(/class="cv-room/g) || []).length;
+    return `<div class="cv-lw">${n > 1 ? `<div class="cv-hfind">${HOST ? '' : `<input type="search" placeholder="이름 · 날짜" hidden><button type="button" class="cv-ic" data-act="room-find" aria-label="찾기">${SVG.find}</button>`}${sortBtn()}</div>` : ''}
+            <section class="cv-list">${html || (G ? '<p class="cv-empty">아직 백업이 없어요.<br>북마클릿 맨 위 [백업할 곳]에서 이 AU를 고르고 보내 주세요.</p>' : '<p class="cv-empty">아직 백업이 없어요.<br>아래 [북마크 만들기]부터 해 주세요.</p>')}</section></div>`;
 }
 
 /* ---------------- 작업 타임라인 (홈 · 붙여넣기 밑) ----------------
@@ -153,7 +167,7 @@ function tlRes(x) {
 const tlDay = t => { const k = dayOf(t); return k ? `${+k.slice(5, 7)}.${k.slice(8, 10)}` : ''; };
 const tlSpan = x => x.k1 ? (dayOf(x.k1) === dayOf(x.k2) ? tlDay(x.k1) : `${tlDay(x.k1)} ~ ${tlDay(x.k2)}`) : '';
 function tlAll() {   // 저장된 줄 + 이 기기에 둔 줄 · 정렬 · 거르기
-    const log = ((st.idx && st.idx.log) || []).map(x => Object.assign({}, x)).concat(tlQ().map(x => Object.assign({ q: 1 }, x)));
+    const log = ((st.idx && st.idx.log) || []).map(x => Object.assign({}, x)).concat(tlQ().map(x => Object.assign({ q: 1 }, x))).filter(x => inG(x.u));
     log.sort((a, b) => a.t < b.t ? -1 : 1);
     if (log.length) log[log.length - 1].last = 1;
     return log;
@@ -465,7 +479,7 @@ async function saveIn(pk, onProg) {
         if (pk.charName) r.char = pk.charName;
         if (pk.url) r.url = pk.url;
         if (g) { r.g = g; if (pk.src) r.src = pk.src; }   // 묶음(AU) 방
-        { const gs = mergeG(cur.groups, worth(pk.groups, g)); if (gs.length) cur.groups = gs; }
+        { const gs = mergeG(cur.groups, worth(pk.groups, g)); if (gs.length) cur.groups = gs; if (HOST) res.groups = groupsNow(gs); }   // 북마클릿 목록도 이걸로 맞춤
         if (pk.memo) r.memo = String(pk.memo).slice(0, 60);   // 북마클릿에 쓴 채팅방 이름 (비우면 그대로)
         delete r.hide;   // 목록에서 뺐던 방도 다시 보내면 돌아옴
         Object.assign(r, total, { at: now });   // 달 파일 → 방 파일 순서로 합친 뒤라 턴 수 · 날짜 범위가 들어 있음
@@ -565,12 +579,13 @@ function listen() {
             const pk = await branchOf(e.data);
             const r = await save(pk, prog);
             if (!e.data.kh && (e.data.want || e.data.mode === 'new')) try { r.known = await knownOf(pk.uuid, subProg(prog, .93, .99)); } catch (er) {}   // 북마클릿 3: 이 방 이미 있는 턴 지문
+            if (HOST) { if (!r.groups) r.groups = groupsNow(); st.idx = null; }   // 색인은 다음에 그릴 때 새로 (새 방 · 새 AU)
             job.res = r; job.p = 1;
             tell(job);
             const sum = (r.none ? '아무것도 안 썼어요 · ' : '') + `새로 ${r.added}턴${r.changed ? ` · 바뀐 ${r.changed}턴` : ''} · 중복 ${r.same}턴${r.dup ? ` · 글이 같은 ${r.dup}턴은 하나로` : ''}${r.ext ? ` · 메인 · 다른 방과 겹쳐서 뺀 ${r.ext}턴` : ''}${r.ooc ? ` · OOC 서랍에 ${r.ooc}개` : ''}`;
             note((r.none ? '이미 다 있어요 · ' : '저장했어요 · ') + sum); card.done(r.none ? '이미 다 있어요' : '저장했어요', sum);
             if (!SRC && !FIX && !HOST) location.hash = 'inbox/' + pk.uuid;   // 받은 방 → 미분류함에서 바로 묶기
-            else { st.room = pk.uuid; st.data = null; render(); }
+            else { if (HOST) G = okG(pk.g); st.room = pk.uuid; st.data = null; render().then(gTell, () => {}); }
         } catch (er) {
             job.err = er.message || String(er);
             tell(job);
@@ -955,15 +970,15 @@ async function render() {
         if (!SRC.hasToken()) note('보기만 돼요 · 형광펜 · 하트 · 고치기는 처음 할 때 white 토큰을 물어봐요');
     }
     if (!st.room) {
-        title.textContent = '케덕 백업';
+        title.textContent = G ? (G === '@' ? 'AU' : gName(groupsNow(), G)) : '케덕 백업';
         main.innerHTML = '<p class="cv-empty">불러오는 중…</p>';
         st.idx = await (await R()).readJSON(IDX, { rooms: {} }).catch(() => ({ rooms: {} }));
         if (st.room) return;
-        const rooms = Object.entries(st.idx.rooms || {}).sort((a, b) => (b[1].at || '') < (a[1].at || '') ? -1 : 1);
+        if (G && G !== '@') title.textContent = gName(groupsNow(), G);
+        gTell();
         main.innerHTML = `
-            ${rooms.length > 1 && !HOST ? `<div class="cv-hfind"><input type="search" placeholder="이름 · 날짜" hidden><button type="button" class="cv-ic" data-act="room-find" aria-label="찾기">${SVG.find}</button></div>` : ''}
-            <section class="cv-list">${rooms.length ? homeCards(rooms)
-                : '<p class="cv-empty">아직 백업이 없어요.<br>아래 [북마크 만들기]부터 해 주세요.</p>'}</section>
+            ${homeList()}
+            ${gBox()}
             ${HOST ? `${homeHl()}${homeClips()}<button type="button" class="cv-box cv-vbtn" data-act="view"><b>보기 설정</b><span>글자 크기 · 행간 · 자간 · 대사 모양 · 간격</span><i>›</i></button>${skinBar()}` : ''}
             <details class="cv-box cv-bm"><summary>북마크 만들기 (아이폰 · 아이패드 사파리)</summary>
                 <ol>
@@ -975,7 +990,7 @@ async function render() {
                 <div class="cv-bmv"><b>1 · 최근 턴</b><span>기본 10턴 · 케덕에서 위로 올려 불러온 만큼 · +10 더보기 (평소엔 이걸로)</span><div class="cv-btns"><button data-act="loader" data-v="">북마크 1 복사</button><button data-act="full" data-v="" class="sub">전체 코드 1</button></div></div>
                 <div class="cv-bmv"><b>2 · 대화 전부</b><span>처음 백업 · 빠진 거 채울 때 (턴이 많으면 나눠서 저장 · 몇 분)</span><div class="cv-btns"><button data-act="loader" data-v="all">북마크 2 복사</button><button data-act="full" data-v="all" class="sub">전체 코드 2</button></div></div>
                 <div class="cv-bmv"><b>3 · 새 턴만</b><span>이미 있는 글이 3턴 연속 나오면 그 위는 안 읽어요 · 방이 아니라 글로 봐서 분기 방 · 메인방 · 다른 기기에서 보낸 것도 같은 글에서 멈춤 (보낼 때 사이트에서 이미 있는 턴을 받아 와요)</span><div class="cv-btns"><button data-act="loader" data-v="new">북마크 3 복사</button><button data-act="full" data-v="new" class="sub">전체 코드 3</button></div></div>
-                <p class="cv-hint">북마크 코드는 늘 최신 버전을 불러와요. 케덕이 막으면 전체 코드로 (고칠 때마다 다시 붙여넣기). 둘 다 만들어 두고 이름을 '케덕 백업 1' · '2' · '3'으로.${HOST ? '<br>AU 방은 북마클릿 맨 위 [백업할 곳]에서 골라요 (방마다 기억 · 추가 · 이름 · 빼기도 거기서) · AU 카드를 꾹 누르면 이름 바꾸기' : ''}</p>
+                <p class="cv-hint">북마크 코드는 늘 최신 버전을 불러와요. 케덕이 막으면 전체 코드로 (고칠 때마다 다시 붙여넣기). 둘 다 만들어 두고 이름을 '케덕 백업 1' · '2' · '3'으로.${HOST ? '<br>AU 방은 북마클릿 맨 위 [백업할 곳]에서 골라요 (방마다 기억) · AU 추가 · 이름 · 지우기는 거기나 카테고리 편집에서 (목록은 하나)' : ''}</p>
             </details>
             <details class="cv-box"><summary>붙여넣기로 넣기</summary>
                 <p class="cv-hint">자동으로 못 보냈을 때 북마클릿의 [백업 내용 복사]를 여기에</p>
@@ -993,6 +1008,7 @@ async function render() {
     }
     if (!st.idx) st.idx = await (await R()).readJSON(IDX, { rooms: {} }).catch(() => ({ rooms: {} }));
     const rIdx = (st.idx.rooms && st.idx.rooms[st.room]) || {};
+    if (HOST && !inG(st.room)) G = rIdx.g || '';   // 다른 묶음 방으로 바로 옴 (형광펜 · 주소) → 뒤로 가면 그 묶음 목록
     if (!st.onlyM) st.onlyM = Object.keys(roomMons(rIdx)).sort().reverse()[0] || '';
     const rTitle = () => HOST ? (st.onlyM ? monName(st.onlyM) : (rIdx.char || (st.data && st.data.char) || '케덕 백업')) : FIX ? (st.onlyM ? monName(st.onlyM) : 'MAIN') : (rIdx.memo || rIdx.char || (st.data && st.data.char) || (st.onlyM ? monName(st.onlyM) : '케덕 백업'));   // 방 안 제목 = 채팅방 이름
     title.textContent = rTitle();
@@ -2097,7 +2113,7 @@ async function delHl(id) {
 }
 // 첫 화면: 형광펜 모음 · 모은 글 상자 → 누르면 메뉴 (턴으로 · 바꾸기 · 삭제)
 function homeHl() {   // 형광펜 모음 (kit.hlBox · white Log 도 같은 상자)
-    return hlBox({ all: (st.idx && st.idx.hl) || [], f: st.hlF, open: st.hlOpen, rowOpen: st.rowOpen, sub: h => `${esc(h.char || '')}${h.d && h.d !== '날짜 없음' ? ' · ' + esc(kDate(h.d)) : ''}` });
+    return hlBox({ all: ((st.idx && st.idx.hl) || []).filter(h => ONLY || inG(h.room)), f: st.hlF, open: st.hlOpen, rowOpen: st.rowOpen, sub: h => `${esc(h.char || '')}${h.d && h.d !== '날짜 없음' ? ' · ' + esc(kDate(h.d)) : ''}` });
 }
 function redrawHome(cls, html) { const old = root.querySelector('.' + cls); if (!old) return; const tmp = document.createElement('div'); tmp.innerHTML = html; old.replaceWith(tmp.firstElementChild); }
 async function openTurn(room, tid) {
@@ -2264,7 +2280,7 @@ async function toggleMem(key) {
 const MEMF = LOCAL + 'mem.json';
 async function putMem(key, entry, title, full) {
     if (!canW()) throw new Error(noTok());
-    const room = st.room, char = st.data.char || '', at = new Date().toISOString();
+    const room = st.room, char = st.data.char || '', at = new Date().toISOString(), au = gTag(((st.idx && st.idx.rooms) || {})[room]);
     const old = (st.cm || []).find(y => y.key === key);
     const j = {};
     const gone = memPlan(st.cm || [], room, key, entry).drop.filter(x => x.type === 'turns').map(x => x.key);   // 합쳐져 빠지는 턴 기억 원문도 지움
@@ -2278,7 +2294,7 @@ async function putMem(key, entry, title, full) {
         cur = cur || {};
         const drop = new Set(memPlan(cur.cave_mem || [], room, key, entry).drop);
         const list = (cur.cave_mem || []).filter(x => !(x && x.room === room && x.key === key) && !drop.has(x));   // 같은 · 안에 들어가는 기억은 새 것 하나로
-        if (entry) list.push(Object.assign({ room, char, key, at }, entry));
+        if (entry) list.push(Object.assign({ room, char, key, at }, entry, au ? { au } : {}));   // au = AU 이름 (letter.py 가 시온한테 [현대물AU] 로 붙여 읽힘)
         cur.cave_mem = list.sort((a, b) => (a.d || '9') < (b.d || '9') ? -1 : 1);
         return cur;
     } };
@@ -2380,6 +2396,7 @@ async function addClip(want) {
         if (hit) { popDone(); return note(`이미 시온 기억에 들어 있어요 · ${hit.title || ''}`); }
     }
     const it = { id: 'c' + Date.now().toString(36), room, char, tid, part, d: st.sdMap.get(tid) || '', text: x.vis, want, at: new Date().toISOString() };
+    { const au = gTag(((st.idx && st.idx.rooms) || {})[room]); if (au) it.au = au; }
     const out = await (await R()).commit('케덕 모은 글 ' + (want === 'ex' ? '대사 예시' : '기억'), {}, { [CLIPS]: { fallback: { items: [] }, mutate: cur => {
         cur = cur && Array.isArray(cur.items) ? cur : { items: [] };
         cur.items = cur.items.filter(y => !(y.room === room && y.tid === tid && y.text === it.text)).concat(it);   // 같은 글은 하나만
@@ -2390,7 +2407,7 @@ async function addClip(want) {
     note(`${want === 'ex' ? '대사 예시' : '기억'} 상자에 넣었어요 · 첫 화면 '모은 글 상자'에서 AI가 분류해요`);
 }
 function homeClips() {
-    const c = st.clips, items = c ? (c.items || []).slice().sort((a, b) => (b.at || '') < (a.at || '') ? -1 : 1) : null;
+    const c = st.clips, items = c ? (c.items || []).filter(x => inG(x.room)).sort((a, b) => (b.at || '') < (a.at || '') ? -1 : 1) : null;
     const kindL = x => (x.kind || x.want) === 'ex' ? '대사 예시' : '기억';
     const left = items ? items.filter(x => !x.kind).length : 0, ai = st.aiClip;
     return `<details class="cv-box cv-clips"${st.clipOpen ? ' open' : ''}><summary>모은 글 상자 <span class="cv-hint">· 드래그로 넣은 기억 · 대사 예시 → 시온이가 참고</span></summary>
@@ -3251,14 +3268,29 @@ async function roomMenu(u) {
         return save(x => { x.hide = 1; }, '목록에서 뺐어요');
     }
 }
+async function saveGroup(e, msg) {
+    if (!canW()) throw new Error(noTok());
+    st.idx = (await (await R()).commit(msg, {}, { [IDX]: { fallback: { rooms: {} }, mutate(cur) { cur = cur || { rooms: {} }; cur.groups = mergeG(cur.groups, [e]); return cur; } } }))[IDX];
+}
 // 묶음(AU) 카드 꾹 → 이름 바꾸기 (카드 전부 같이 · 북마클릿 목록도 다음에 보낼 때 따라옴)
 async function groupMenu(g) {
     const v = await ask({ title: 'AU 이름', fields: [{ value: gName(st.idx && st.idx.groups, g), ph: 'AU 이름', hint: '이 AU 달 카드 전부 같이 바뀌어요' }], ok: '저장' });
     const n = v && String(v[0] || '').trim().slice(0, 20); if (!n) return;
-    const at = Date.now();
-    try { await saveIdx(cur => { const o = (cur.groups || []).find(x => x && x.id === g) || {}; cur.groups = mergeG(cur.groups, [Object.assign({}, o, { id: g, name: n, at })]); return cur; }, '케덕 AU 이름'); }
+    try { await saveGroup(editG(groupsNow(), { id: g, name: n }), '케덕 AU 이름'); }
     catch (er) { return note('저장 못 했어요: ' + (er.message || er)); }
-    note('이름을 바꿨어요'); if (!st.room) render();
+    note('이름을 바꿨어요'); if (!st.room) render(); gTell();
+}
+// AU 화면(전부) 맨 아래: 지운 AU 되살리기 · 추가 · 이름 · 지우기는 카테고리 편집으로
+function gBox() {
+    if (!HOST || G !== '@') return '';
+    const rs = Object.values((st.idx && st.idx.rooms) || {}), off = groupsNow().filter(x => x.del);
+    return (HOST.cats ? '<button type="button" class="cv-box cv-vbtn" data-act="g-cats"><b>카테고리 편집</b><span>AU 추가 · 이름 · 순서 · 지우기</span><i>›</i></button>' : '')
+        + (off.length ? `<section class="cv-box"><p class="cv-hint">지운 AU · 저장한 턴은 그대로 있어요</p>${off.map(x => `<button type="button" class="cv-vbtn cv-gback" data-act="g-back" data-v="${esc(x.id)}"><b>${esc(x.name)}</b><span>${tlNum(rs.filter(r => r && r.g === x.id).reduce((a, r) => a + (r.count || 0), 0))}턴</span><i>되살리기</i></button>`).join('')}</section>` : '');
+}
+async function groupBack(g) {
+    const e = editG(groupsNow(), { id: g });
+    await saveGroup(e, '케덕 AU 되살림');
+    note(e.name + ' 되살렸어요'); if (!st.room) await render();
 }
 function colInit() {
     let tm = null, x0 = 0, y0 = 0, fired = false;
@@ -3472,6 +3504,7 @@ export function init(opt) {
       EP = MODE === 'ep' ? opt.ep : null;
       const want = MODE === 'ep' ? EP.cave.room : MODE === 'inbox' ? (opt.room || null) : (was ? null : st.room);
       if (want !== st.room || was !== MODE || MODE === 'ep') Object.assign(st, { room: want, data: null, open: null, onlyM: null, openFor: null, pick: null, msel: null, pane: null, q: '', res: null }); }
+    if (!POST && !ONLY) { const ng = (opt && opt.g) || ''; if (ng !== GOPT) { G = GOPT = ng; Object.assign(st, { room: null, data: null, open: null, onlyM: null, openFor: null, pane: null, q: '', res: null, pick: null, msel: null, cm: null }); } }   // 묶음 (#caveduck/묶음)
     if (FIX) { st.onlyM = (opt && opt.mon) || null; st.openFor = null; }   // #main/2026-01 → 그 달
     if (opt && opt.sendEp) { const i = opt.sendEp.lastIndexOf('/'); st.room = opt.sendEp.slice(0, i); SENDEP = opt.sendEp.slice(i + 1); }   // white 에피소드 → 드림홈 화
     root = document.getElementById('cv'); main = root.querySelector('#cv-main');
@@ -3660,6 +3693,7 @@ export function init(opt) {
         if (a === 'tl-room') { st.tlr = b.dataset.v || ''; st.tlMore = false; return redrawHome('cv-tl', tlBox()); }
         if (a === 'tl-more') { st.tlMore = true; return redrawHome('cv-tl', tlBox()); }
         if (a === 'tl-sort') { try { if (localStorage.getItem('cvd_tlsort') === 'old') localStorage.removeItem('cvd_tlsort'); else localStorage.setItem('cvd_tlsort', 'old'); } catch (er) {} return redrawHome('cv-tl', tlBox()); }
+        if (a === 'list-sort') { listFlip(); return redrawHome('cv-lw', homeList()); }
         if (a === 'room-find') { const w = b.parentNode, i = w.querySelector('input'); i.hidden = !i.hidden; if (i.hidden) { i.value = ''; roomFilter(''); } else i.focus(); return; }
         if (a === 'sort') { try { localStorage.setItem('cvd_sort', sortOld() ? 'new' : 'old'); } catch (er) {} return again(); }
         if (a === 'del-day') { const ts = (st.groups && st.groups.get(b.dataset.v)) || []; if (!ts.length || !await ask(`${b.dataset.v} 의 ${ts.length}턴을 지울까요?`)) return; return work(b, '지우는 중…', async () => { endEdit(true); await delTurns(ts.map(t => t.id)); await again(); }); }
@@ -3687,11 +3721,13 @@ export function init(opt) {
             const ok = await copy(code); flashBtn(b, ok);
             return note(ok ? `전체 코드 ${{ all: 2, new: 3 }[b.dataset.v] || 1} 복사했어요` : '복사가 안 됐어요');
         }
+        if (a === 'g-cats') return HOST && HOST.cats && HOST.cats();
+        if (a === 'g-back') return work(b, '되살리는 중…', () => groupBack(b.dataset.v));
         if (a === 'paste') {
             const ta = root.querySelector('#cv-paste');
             let pk; try { pk = JSON.parse(ta.value.trim()); } catch (er) { return note('케덕 백업 내용이 아니에요'); }
-            if (pk && typeof pk === 'object') pk.via = 'p';   // 작업 타임라인 '붙여넣기'
-            return work(b, '케덕 백업 저장 중…', async () => { pk = await branchOf(pk); const r = await save(pk); ta.value = ''; note(`저장했어요 · 새로 ${r.added}턴${r.changed ? ` · 바뀐 ${r.changed}턴` : ''} · 중복 ${r.same}턴${r.ooc ? ` · OOC 서랍에 ${r.ooc}개` : ''}`); st.room = pk.uuid; st.data = null; st.open = null; st.onlyM = null; st.openFor = null; await render(); });
+            if (pk && typeof pk === 'object') { pk.via = 'p'; if (HOST && G && G !== '@' && !pk.g) pk.g = G; }   // 작업 타임라인 '붙여넣기'
+            return work(b, '케덕 백업 저장 중…', async () => { pk = await branchOf(pk); const r = await save(pk); if (HOST) st.idx = null; ta.value = ''; note(`저장했어요 · 새로 ${r.added}턴${r.changed ? ` · 바뀐 ${r.changed}턴` : ''} · 중복 ${r.same}턴${r.ooc ? ` · OOC 서랍에 ${r.ooc}개` : ''}`); st.room = pk.uuid; st.data = null; st.open = null; st.onlyM = null; st.openFor = null; if (HOST) G = okG(pk.g); await render(); gTell(); });
         }
     });
     if (JUMP && !ONLY && !MODE && !POST && !!JUMP.src === !!SRC) { const j = JUMP; JUMP = null; openTurn(j.room, j.tid); }

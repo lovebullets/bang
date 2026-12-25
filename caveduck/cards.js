@@ -3,6 +3,11 @@
    부르는 쪽(caveduck.js)은 값만 넘김 · 누르기 = data-room(방) + data-mon(달) */
 import { esc } from './common.js?v=1';
 
+// 목록 차례 (작고 옅은 아이콘 하나): 최신순(기본) ↔ 날짜순(오래된 것부터) · 이 기기에 기억 · 모든 목록 같이
+export const listOld = () => { try { return localStorage.getItem('cvd_lsort') === 'old'; } catch (e) { return false; } };
+export const listFlip = () => { try { localStorage.setItem('cvd_lsort', listOld() ? 'new' : 'old'); } catch (e) {} };
+export const sortBtn = () => { const now = listOld() ? '날짜순' : '최신순', to = listOld() ? '최신순' : '날짜순'; return `<button type="button" class="cv-ic cv-ls${listOld() ? ' old' : ''}" data-act="list-sort" aria-label="${now} · ${to}으로 바꾸기" title="${now}"><svg viewBox="0 0 24 24"><path d="M5 7h9M5 12h6M5 17h3"/><path d="M17.5 6v12M14.5 15l3 3 3-3"/></svg></button>`; };
+
 export const monName = m => m === '날짜 없음' ? m : `${+m.slice(0, 4)}년 ${+m.slice(5, 7)}월`;
 // 묶음(AU · 백업 카테고리) 이름표: 연회색 알약 밑줄
 export const tagHtml = name => name ? `<em class="cv-gt">${esc(name)}</em>` : '';
@@ -11,17 +16,17 @@ export function card(o) {
     const sub = [tagHtml(o.tag)].concat((o.sub || []).filter(Boolean).map(esc)).filter(Boolean).join(' · ');
     return `<button class="cv-room${o.cls ? ' ' + o.cls : ''}" data-room="${esc(o.room)}"${o.mon ? ` data-mon="${esc(o.mon)}"` : ''}${o.g ? ` data-g="${esc(o.g)}"` : ''}${o.q != null ? ` data-q="${esc(o.q)}"` : ''}><b>${esc(o.title)}</b><span>${sub}</span></button>`;
 }
-// 달 카드 목록: list = [{ room, char, count, sm: { 'YYYY-MM': 턴 수 }, g, tag }] → 최근 달이 위 · 같은 달이면 기본이 먼저, 그 밑에 AU 카드
+// 달 카드 목록: list = [{ room, char, count, sm: { 'YYYY-MM': 턴 수 }, g, tag }] → 최근 달이 위 (날짜순이면 옛 달이 위) · 같은 달이면 기본이 먼저, 그 밑에 AU 카드
 export function monthCards(list) {
-    const all = [];
+    const all = [], old = listOld();
     list.forEach(r => {
         const who = r.char || '이름 없음', ms = Object.keys(r.sm || {}), base = { room: r.room, tag: r.tag, g: r.g };
         if (!ms.length) all.push(['', r.g, card(Object.assign({ title: who, sub: [(r.count || 0) + '턴'] }, base))]);
         ms.forEach(m => all.push([m === '날짜 없음' ? '0' : m, r.g, card(Object.assign({ mon: m, title: monName(m), sub: [who, r.sm[m] ? r.sm[m] + '턴' : ''] }, base))]));
     });
-    return all.sort((a, b) => a[0] !== b[0] ? (a[0] < b[0] ? 1 : -1) : (a[1] ? 1 : 0) - (b[1] ? 1 : 0)).map(x => x[2]).join('');
+    return all.sort((a, b) => a[0] !== b[0] ? ((a[0] < b[0]) === !old ? 1 : -1) : (a[1] ? 1 : 0) - (b[1] ? 1 : 0)).map(x => x[2]).join('');
 }
 // 채팅방 카드 목록: list = [{ room, title, tag, sub, q, cls, g }]
-export const roomCards = list => list.map(card).join('');
+export const roomCards = list => (listOld() ? list.slice().reverse() : list).map(card).join('');
 // 방 안 달 막대
 export const monthBar = (ms, on) => ms.length > 1 ? `<div class="cv-mons cv-mbar">${ms.map(m => `<button data-mon="${esc(m)}"${m === on ? ' class="on"' : ''}>${m === '날짜 없음' ? m : `${m.slice(2, 4)}.${+m.slice(5, 7)}월`}</button>`).join('')}</div>` : '';

@@ -700,7 +700,7 @@
                 if (pg.hidden) return;
                 var app = pg.icon || pg.app ? { icon: pg.icon || '', name: pg.app || '' } : null;   // 웹앱 사진 · 이름은 그 사이트 메뉴 설정에
                 if (pg.board) { var g = grp[pg.hash]; if (!g) return; g[0].name = pg.name || g[0].name; if (pg.active === false) g[0].x.hide = true; else delete g[0].x.hide; if (app) g[0].x.app = app; else delete g[0].x.app; ord = ord.concat(g); delete grp[pg.hash]; return; }
-                ord.push({ t: 'b', id: pg.hash, name: pg.name || pg.hash, fold: false, up: pg.parent || '', x: Object.assign({ page: pg.path }, pg.active === false ? { hide: true } : {}, app ? { app: app } : {}) });
+                ord.push({ t: 'b', id: pg.hash, name: pg.name || pg.hash, was: pg.name || pg.hash, fold: false, up: pg.parent || '', x: Object.assign({ page: pg.path }, pg.kid ? { kid: pg.kid, bye: pg.bye } : {}, pg.can ? { can: 1, bye: pg.bye } : {}, pg.active === false ? { hide: true } : {}, app ? { app: app } : {}) });
             });
             Object.keys(grp).forEach(function (k) { if (SP.other && SP.other(k)) return; ord = ord.concat(grp[k]); });   // SP.other(id) = 그 사이트의 다른 모드(white 듀얼) 카테고리 → 이 편집엔 안 보이고 저장해도 그대로
             R = []; var into = function (r) { if (R.indexOf(r) >= 0) return; R.push(r); ord.forEach(function (y) { if (y.up === r.id) into(y); }); };   // 고정 페이지의 아래 페이지(up = 위 페이지 id)는 늘 위 페이지 바로 밑에
@@ -708,6 +708,7 @@
         }
         var START = SP && SP.pages ? SP.start || 'home' : null;   // 부른 사이트(white): 처음 열 화면도 여기서 (설정 창은 디자인만)
         var P = DB.posts.map(function (p) { return { b: p.board, c: p.category || '' }; });   // 옮긴 뒤 글 수 세기용
+        var GONE = [];   // 지운 고정 페이지 줄 (can = 추가 · 지우기 되는 아래 페이지: white AU) → onCats 로 알려 줌
         var MV = [];   // 저장할 때 글 · 시리즈 옮기기 [{fb, fc, tb, tc}]
         var move = function (fb, fc, tb, tc) { MV.push({ fb: fb, fc: fc, tb: tb, tc: tc }); P.forEach(function (q) { if (q.b === fb && (fc == null || q.c === fc)) { q.b = tb; q.c = tc; } }); };
         var cnt = function (r) { return P.filter(function (q) { return r.t === 'b' ? q.b === r.id : q.b === r.of && q.c === r.id; }).length + (r.t === 'b' ? galN(r.id) : 0); };
@@ -770,9 +771,9 @@
                         '<span class="cats-n">' + n + '</span>' +
                         ib('up', 'up', '위로', first) + ib('down', 'down', '아래로', last) +
                         (sub ? ib('out', 'out', '카테고리로 꺼내기') : dp ? '<i class="cats-sp"></i>' : ib('in', 'inn', pics ? '사진이 있으면 하위로 못 넣어요' : '위 카테고리의 하위로', pg || pb0 < 0 || hasSub || pics > 0 || photo(R[pb0]) || pageR(R[pb0]))) +
-                        (sub ? '' : pg ? '<i class="cats-sp"></i>' : ib('sub', 'plus', '하위 추가')) +
+                        (sub ? '' : pg && !r.x.kid ? '<i class="cats-sp"></i>' : ib('sub', 'plus', '하위 추가')) +
                         (sub ? '' : ib('hide', hid ? 'eyeoff' : 'eye', hid ? '숨김 (누르면 메뉴에 보임)' : '메뉴에 보임 (누르면 숨김)', false, hid)) +
-                        (pg ? '<i class="cats-sp"></i>' : ib('del', 'x', n > 0 ? '글 · 사진이 있으면 못 지워요' : '지우기', n > 0 || hasSub)) + opt + '</div>';
+                        (pg ? (r.x.can ? ib('del', 'x', '지우기') : '<i class="cats-sp"></i>') : ib('del', 'x', n > 0 ? '글 · 사진이 있으면 못 지워요' : '지우기', n > 0 || hasSub)) + opt + '</div>';
                 }).join('') + '</div>' +
                 '<button type="button" class="cats-add" data-a="add">+ 카테고리 추가</button>' +
                 '<div class="cats-bar"><a class="cats-cancel" href="#">취소</a><button type="button" class="cats-save" data-a="save">저장</button></div></section>';
@@ -803,6 +804,7 @@
             if (a === 'icon') return pickIcon(btn);
             if (a === 'appic') return squareIcon(function (out) { r.x.app = Object.assign({}, r.x.app, { file: out }); draw(); });   // 카테고리 웹앱 사진 (저장할 때 올림)
             if (a === 'appx') { r.x.app = Object.assign({}, r.x.app, { icon: '' }); delete r.x.app.file; return draw(); }
+            if (a === 'sub' && r.x.kid) { k = i + block(i); R.splice(k, 0, { t: 'b', id: r.x.kid + uid('n'), name: '', fresh: true, fold: false, up: r.id, x: { page: '저장하면 생겨요', can: 1 } }); draw(); return focusRow(k); }
             if (a === 'sub') { k = i + block(i); R.splice(k, 0, { t: 'c', id: uid('c'), name: '', of: r.id }); draw(); return focusRow(k); }
             if (a === 'up' || a === 'down') {
                 if (r.t === 'c') { k = a === 'up' ? i - 1 : i + 1; R[i] = R[k]; R[k] = r; return draw(); }
@@ -827,7 +829,7 @@
                 k = pb + block(pb); R.splice(k, 0, { t: 'b', id: nid, name: r.name, fold: false, x: {} });
                 return draw();
             }
-            if (a === 'del') { if (r.name && !confirm('\'' + r.name + '\' 지울까요?')) return; R.splice(i, 1); return draw(); }
+            if (a === 'del') { if (r.name && !confirm('\'' + r.name + '\' 지울까요?' + (r.x && r.x.bye ? '\n' + r.x.bye : ''))) return; if (pageR(r)) { if (!r.fresh) GONE.push(r.id); if (START === r.id) START = 'home'; } R.splice(i, 1); return draw(); }
             if (a === 'save') {
                 if (R.some(function (y) { return !String(y.name || '').trim(); })) return alert('이름이 빈 줄이 있어요');
                 var dd = Object.keys(dups()); if (dd.length) { markDup(); return alert('카테고리 이름이 겹쳐요: ' + dd.join(', ') + '\n겹치지 않게 바꿔 주세요'); }
@@ -874,8 +876,8 @@
                     DB = res['data/posts.json'];
                     if (SP && SP.onCats) await SP.onCats(R.filter(function (y) { return y.t === 'b'; }).map(function (y) {   // 그 사이트 메뉴(순서 · 이름 · 보임)도 같이
                         var ya2 = y.x.app || {};
-                        return { hash: y.id, name: y.name.trim(), active: !y.x.hide, page: y.x.page || '', board: !y.x.page, photo: photo(y), icon: ya2.icon || '', app: ya2.name || '', iconBytes: ya2.file ? ya2.file.bytes : null };
-                    }), START != null ? { start: START } : null);
+                        return { hash: y.id, name: y.name.trim(), active: !y.x.hide, page: y.x.page || '', board: !y.x.page, up: y.up || '', was: y.was, fresh: !!y.fresh, photo: photo(y), icon: ya2.icon || '', app: ya2.name || '', iconBytes: ya2.file ? ya2.file.bytes : null };
+                    }), START != null ? { start: START, gone: GONE } : null);
                     FOLD = {}; try { localStorage.removeItem(LS + 'fold'); } catch (er) {}   // 편집에서 정한 펼침 · 접힘이 기준
                     renderSide();
                     renderCats();   // 저장해도 이 화면 그대로
@@ -1082,7 +1084,7 @@
 
     /* ---------------- 길 찾기 ---------------- */
     /* ---------------- 케덕 백업 (white category/caveduck 복사본 · caveduck/) ---------------- */
-    var CAVE_V = 57, caveFrag = null, CIDX = null;
+    var CAVE_V = 58, caveFrag = null, CIDX = null;
     function loadCidx() {
         if (!window.ghdb) return;
         window.ghdb.repo().readJSON('data/caveduck/index.json', { rooms: {} }).then(function (x) { CIDX = x || { rooms: {} }; renderSide(); markSide(parseHash().route); }).catch(function () {});
@@ -1146,7 +1148,8 @@
         document.body.classList.remove('sb-open');
         $('#sb--1').classList.remove('active');
         if (o.route === 'cats') return renderCats();
-        if (o.route === 'caveduck') return renderCave('');
+        var cg = /^caveduck(?:\/(@|[a-z0-9]{1,24}))?$/.exec(o.route);   // 케덕 백업 · 케덕 백업/묶음 (AU 하나) · /@ (AU 전부)
+        if (cg) return renderCave('', { g: cg[1] || '', mark: 'caveduck' });
         if (o.route === 'ooc') return renderOoc();
         if (o.route === 'trash') return renderTrash();
         var tj = /^trash=(.+)$/.exec(o.route);   // 휴지통 글 보기

@@ -378,7 +378,7 @@ export async function start(V) {
 
   /* 티팟 백업 = tp.js (받기 #tp · 인물 · 이미지 키워드 설정) · pics: 올린 사진을 잠가서 넣고 SEC.keep 에 적음 (글을 지워도 안 지움) */
   const TP = { A, K, repo, load, show, line: line1, fresh: l => l.forEach(i => { delete FRESH[i]; touch(i); }), pics: async (label, hs, json) => { const files = {}, im = {}; await sendPics(hs, true, files, im); if (hs.length) json[SJ] = { fallback: { posts: [], gal: [], im: {} }, mutate: d => { d.im = Object.assign(d.im || {}, im); d.keep = [...new Set([...(d.keep || []), ...hs])]; return d; } }; await commit(label, files, json); hs.forEach(h => delete NEW[h]); await load(); } };
-  const tp = async f => { const m = await import('./tp.js?v=2'); while (!ready) await new Promise(r => setTimeout(r, 200)); return m[f](TP); };
+  const tp = async f => { const m = await import('./tp.js?v=3'); while (!ready) await new Promise(r => setTimeout(r, 200)); return m[f](TP); };
 
   /* ---------- 툴바 버튼 ---------- */
   const now = () => { const h = V.hash(), p = D.posts.find(x => x.id === h), c = !p && h.startsWith('c=') ? V.cat(h.slice(2)) : null; if (p) return { p }; const one = c && c.k === 'prof' && c.one !== 0 && D.posts.filter(x => V.has(c, x)); return one && one.length === 1 ? { p: one[0] } : { c, list: h === 'c=*' || h === 'search' || !!c }; };

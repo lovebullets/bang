@@ -170,8 +170,8 @@
     async function load() {
         say('대화방 확인 중…');
         var f = await findSession();
-        S.uuid = f.uuid; S.others = f.others;
-        if (PICK) { var dm = lsJson(LSD, {}); PICKED = S.uuid in dm; var dg = GROUPS.find(function (x) { return x.id === dm[S.uuid]; }); if (dm[S.uuid] && (!dg || dg.del)) PICKED = false; setDest(PICKED ? dm[S.uuid] : ''); destRow(); }   // 이 방에 전에 고른 곳 (지운 곳이면 다시 물어봄) S.size = f.req.size || 20;
+        S.uuid = f.uuid; S.others = f.others; S.size = f.req.size || 20;
+        if (PICK) { var dm = lsJson(LSD, {}); PICKED = S.uuid in dm; var dg = GROUPS.find(function (x) { return x.id === dm[S.uuid]; }); if (dm[S.uuid] && (!dg || dg.del)) PICKED = false; setDest(PICKED ? dm[S.uuid] : ''); destRow(); }   // 이 방에 전에 고른 곳 (지운 곳이면 다시 물어봄)
         try { var mm = root.querySelector('#memo'); if (mm && !mm.value) mm.value = localStorage.getItem('cvd_room_' + S.uuid) || ''; } catch (e) {}   // 이 방에 전에 쓴 이름
         // 케덕 화면에서 위로 올려 더 불러왔으면 화면에 나온 만큼 (첫 묶음 + 위로 불러온 묶음들) · 아니면 10턴
         S.screen = f.req.older ? (f.req.size || 20) * (1 + f.req.older) : 0;

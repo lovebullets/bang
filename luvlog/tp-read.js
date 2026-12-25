@@ -80,5 +80,8 @@ export function draw(src, cfg, st) {
     return '';
   }).join('');
 }
-/* 턴 여러 개 → 글 하나 · 내 말은 옅은 칸 */
-export function page(ms, cfg, st) { return ms.map(m => { const h = m.h ? block(m.t, cfg) : draw(m.t, cfg, st); return m.r === 'me' ? `<div class="tp-me" data-tp="${esc(m.i)}" style="margin:0 0 1em;padding:12px 16px 1px;border-radius:14px;background:color-mix(in srgb,currentColor 6%,transparent)">${h}</div>` : `<div class="tp-t" data-tp="${esc(m.i)}">${h}</div>`; }).join('<p class="pgap"></p>'); }
+/* 턴 여러 개 → 글 하나 · 1턴 = 내 말(옅은 칸) + 답 한 세트 (같은 턴 번호 · 내 말은 끝이 -q) */
+export function page(ms, cfg, st) {
+  const T = []; ms.forEach(m => { const i = String(m.i).replace(/-q$/, ''), t = T[T.length - 1]; if (t && i && t.i === i) t.a.push(m); else T.push({ i, a: [m] }); });
+  return T.map(t => `<div class="tp-t" data-tp="${esc(t.i)}">${t.a.map(m => { const h = m.h ? block(m.t, cfg) : draw(m.t, cfg, st); return m.r === 'me' ? `<div class="tp-me" style="margin:0 0 1em;padding:12px 16px 1px;border-radius:14px;background:color-mix(in srgb,currentColor 6%,transparent)">${h}</div>` : h; }).join('')}</div>`).join('<p class="pgap"></p>');
+}

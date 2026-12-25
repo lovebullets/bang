@@ -420,57 +420,48 @@
                     <svg class="cat-svg" viewBox="0 0 80 80" fill="none" xmlns="http://www.w3.org/2000/svg">
                         <!-- Tail -->
                         <g class="tail-group">
-                            <path d="M18 52C8 48 6 36 12 31" stroke="var(--cat-body, #FFFFFF)" stroke-width="8" stroke-linecap="round"/>
-                            <path d="M18 52C8 48 6 36 12 31" stroke="var(--cat-stroke, #2B272C)" stroke-width="2.5" stroke-linecap="round" opacity="0.22"/>
+                            <path d="M18 52C8 48 6 36 12 31" stroke="var(--cat-body, #819188)" stroke-width="8" stroke-linecap="round"/>
+                            <path d="M18 52C8 48 6 36 12 31" stroke="var(--cat-stroke, #474843)" stroke-width="2.5" stroke-linecap="round" opacity="0.22"/>
                         </g>
 
                         <!-- Back Legs -->
-                        <rect class="leg-bl" x="23" y="55" width="9" height="12" rx="4.5" fill="var(--cat-body, #FFFFFF)" stroke="var(--cat-stroke, #2B272C)" stroke-width="2"/>
-                        <rect class="leg-br" x="45" y="55" width="9" height="12" rx="4.5" fill="var(--cat-body, #FFFFFF)" stroke="var(--cat-stroke, #2B272C)" stroke-width="2"/>
+                        <rect class="leg-bl" x="23" y="55" width="9" height="12" rx="4.5" fill="var(--cat-body, #819188)" stroke="var(--cat-stroke, #474843)" stroke-width="2"/>
+                        <rect class="leg-br" x="45" y="55" width="9" height="12" rx="4.5" fill="var(--cat-body, #819188)" stroke="var(--cat-stroke, #474843)" stroke-width="2"/>
 
                         <!-- Body -->
-                        <ellipse cx="39" cy="49" rx="20" ry="14.5" fill="var(--cat-body, #FFFFFF)" stroke="var(--cat-stroke, #2B272C)" stroke-width="2.2"/>
+                        <ellipse cx="39" cy="49" rx="20" ry="14.5" fill="var(--cat-body, #819188)" stroke="var(--cat-stroke, #474843)" stroke-width="2.2"/>
 
                         <!-- Front Legs -->
-                        <rect class="leg-fl" x="27" y="56" width="9" height="12" rx="4.5" fill="var(--cat-body, #FFFFFF)" stroke="var(--cat-stroke, #2B272C)" stroke-width="2"/>
-                        <rect class="leg-fr" x="49" y="56" width="9" height="12" rx="4.5" fill="var(--cat-body, #FFFFFF)" stroke="var(--cat-stroke, #2B272C)" stroke-width="2"/>
+                        <rect class="leg-fl" x="27" y="56" width="9" height="12" rx="4.5" fill="var(--cat-body, #819188)" stroke="var(--cat-stroke, #474843)" stroke-width="2"/>
+                        <rect class="leg-fr" x="49" y="56" width="9" height="12" rx="4.5" fill="var(--cat-body, #819188)" stroke="var(--cat-stroke, #474843)" stroke-width="2"/>
 
                         <!-- Head -->
                         <g>
                             <!-- Ears -->
-                            <path d="M35 28L39 14L49 23Z" fill="var(--cat-body, #FFFFFF)" stroke="var(--cat-stroke, #2B272C)" stroke-width="2.2" stroke-linejoin="round"/>
-                            <path d="M51 24L60 15L63 29Z" fill="var(--cat-body, #FFFFFF)" stroke="var(--cat-stroke, #2B272C)" stroke-width="2.2" stroke-linejoin="round"/>
-                            <path d="M39 25L41 18L46 23Z" fill="var(--cat-ear, #F7C7D6)"/>
-                            <path d="M53 24L59 18L60 26Z" fill="var(--cat-ear, #F7C7D6)"/>
+                            <path d="M35 28L39 14L49 23Z" fill="var(--cat-body, #819188)" stroke="var(--cat-stroke, #474843)" stroke-width="2.2" stroke-linejoin="round"/>
+                            <path d="M51 24L60 15L63 29Z" fill="var(--cat-body, #819188)" stroke="var(--cat-stroke, #474843)" stroke-width="2.2" stroke-linejoin="round"/>
+                            <path d="M39 25L41 18L46 23Z" fill="var(--cat-ear, #E3ACB6)"/>
+                            <path d="M53 24L59 18L60 26Z" fill="var(--cat-ear, #E3ACB6)"/>
 
                             <!-- Face -->
-                            <ellipse cx="50" cy="34" rx="16.5" ry="13.5" fill="var(--cat-body, #FFFFFF)" stroke="var(--cat-stroke, #2B272C)" stroke-width="2.2"/>
+                            <ellipse cx="50" cy="34" rx="16.5" ry="13.5" fill="var(--cat-body, #819188)" stroke="var(--cat-stroke, #474843)" stroke-width="2.2"/>
 
-                            <!-- Cheek Blush -->
-                            <ellipse cx="42" cy="37.5" rx="3.2" ry="1.8" fill="#F8BDD0" opacity="0.72"/>
-                            <ellipse cx="60" cy="37.5" rx="3.2" ry="1.8" fill="#F8BDD0" opacity="0.72"/>
-
-                            <!-- Open Eyes -->
+                            <!-- Open Eyes (reference half-lidded sleepy eyes #474843) -->
                             <g class="eyes-open">
-                                <circle cx="45.5" cy="33" r="2.2" fill="var(--cat-eye, #2B272C)"/>
-                                <circle cx="56.5" cy="33" r="2.2" fill="var(--cat-eye, #2B272C)"/>
-                                <circle cx="44.8" cy="32.2" r="0.7" fill="#FFFFFF"/>
-                                <circle cx="55.8" cy="32.2" r="0.7" fill="#FFFFFF"/>
+                                <!-- Left Eye -->
+                                <path d="M41.3 31.8H48.9V33.1H48.1C48.1 35.6 46.8 36.8 45.1 36.8C43.4 36.8 42.1 35.6 42.1 33.1H41.3V31.8Z" fill="var(--cat-eye, #474843)"/>
+                                <!-- Right Eye -->
+                                <path d="M52.3 31.8H59.9V33.1H59.1C59.1 35.6 57.8 36.8 56.1 36.8C54.4 36.8 53.1 35.6 53.1 33.1H52.3V31.8Z" fill="var(--cat-eye, #474843)"/>
                             </g>
 
                             <!-- Sleeping Eyes -->
                             <g class="eyes-closed">
-                                <path d="M43 33.2Q45.5 35.6 48 33.2" stroke="var(--cat-eye, #2B272C)" stroke-width="2" stroke-linecap="round"/>
-                                <path d="M54 33.2Q56.5 35.6 59 33.2" stroke="var(--cat-eye, #2B272C)" stroke-width="2" stroke-linecap="round"/>
+                                <path d="M41.8 33.4Q45.1 35.8 48.4 33.4" stroke="var(--cat-eye, #474843)" stroke-width="2" stroke-linecap="round" fill="none"/>
+                                <path d="M52.8 33.4Q56.1 35.8 59.4 33.4" stroke="var(--cat-eye, #474843)" stroke-width="2" stroke-linecap="round" fill="none"/>
                             </g>
 
-                            <!-- Nose & Mouth -->
-                            <path d="M50 35.8L52 35.8L51 37.3Z" fill="#E99AB2"/>
-                            <path d="M48 38.6Q49.5 40.1 51 38.3Q52.5 40.1 54 38.6" stroke="var(--cat-eye, #2B272C)" stroke-width="1.4" stroke-linecap="round" fill="none"/>
-
-                            <!-- Whiskers -->
-                            <path d="M35 35L41 36M34.5 38.5L40.5 38.2" stroke="var(--cat-eye, #2B272C)" stroke-width="1.2" stroke-linecap="round" opacity="0.5"/>
-                            <path d="M62 36L68 35M62.5 38.2L68.5 38.5" stroke="var(--cat-eye, #2B272C)" stroke-width="1.2" stroke-linecap="round" opacity="0.5"/>
+                            <!-- Tiny w Mouth (#553a3e) -->
+                            <path d="M48.4 37.9Q49.5 39.4 50.6 37.8Q51.7 39.4 52.8 37.9" stroke="var(--cat-mouth, #553A3E)" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
                         </g>
 
                         <!-- Zzz -->
@@ -499,10 +490,10 @@
         <span class="divider"></span>
 
         <div class="colors" role="group" aria-label="고양이 색상">
-            <button type="button" class="swatch active" data-theme="white" title="크림 흰냥이" style="background:#ffffff"></button>
+            <button type="button" class="swatch active" data-theme="sage" title="세이지 냥이 (원본)" style="background:#819188"></button>
+            <button type="button" class="swatch" data-theme="white" title="크림 흰냥이" style="background:#ffffff"></button>
             <button type="button" class="swatch" data-theme="pink" title="딸기우유 냥이" style="background:#fbd7e3"></button>
             <button type="button" class="swatch" data-theme="mint" title="민트초코 냥이" style="background:#c9eee4"></button>
-            <button type="button" class="swatch" data-theme="cheese" title="치즈 냥이" style="background:#f9dfb4"></button>
             <button type="button" class="swatch" data-theme="black" title="까만 냥이" style="background:#3a353c"></button>
         </div>
 
@@ -541,11 +532,11 @@
             const swatches = document.querySelectorAll('.swatch');
 
             const THEMES = {
-                white:  { body: '#FFFFFF', stroke: '#2B272C', eye: '#2B272C', ear: '#F7C7D6' },
-                pink:   { body: '#FDE4EC', stroke: '#6E3B4B', eye: '#3B232B', ear: '#F59BB8' },
-                mint:   { body: '#DCF5EE', stroke: '#28574C', eye: '#1F3A34', ear: '#93D8C5' },
-                cheese: { body: '#FBE5BE', stroke: '#6B4D25', eye: '#362712', ear: '#F2B2A2' },
-                black:  { body: '#3A353C', stroke: '#221F24', eye: '#FFF2A6', ear: '#8E6270' },
+                sage:   { body: '#819188', stroke: '#474843', eye: '#474843', mouth: '#553A3E', ear: '#E3ACB6' },
+                white:  { body: '#FFFFFF', stroke: '#474843', eye: '#474843', mouth: '#553A3E', ear: '#E3ACB6' },
+                pink:   { body: '#FDE4EC', stroke: '#6E3B4B', eye: '#474843', mouth: '#553A3E', ear: '#E3ACB6' },
+                mint:   { body: '#DCF5EE', stroke: '#28574C', eye: '#474843', mouth: '#553A3E', ear: '#E3ACB6' },
+                black:  { body: '#3A353C', stroke: '#221F24', eye: '#FFF2A6', mouth: '#E8B8C0', ear: '#8E6270' },
             };
 
             let mode = 'follow'; // 'follow' | 'auto'
@@ -581,6 +572,7 @@
                 catEl.style.setProperty('--cat-body', t.body);
                 catEl.style.setProperty('--cat-stroke', t.stroke);
                 catEl.style.setProperty('--cat-eye', t.eye);
+                catEl.style.setProperty('--cat-mouth', t.mouth || '#553A3E');
                 catEl.style.setProperty('--cat-ear', t.ear);
                 swatches.forEach(s => s.classList.toggle('active', s.dataset.theme === name));
             }
@@ -756,7 +748,7 @@
             });
 
             // Initialize
-            applyTheme('white');
+            applyTheme('sage');
             stage.classList.add('follow-active');
 
             function updateAuto(now) {

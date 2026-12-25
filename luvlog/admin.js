@@ -37,7 +37,7 @@ html.lva-ed #view .row.lva-on,html.lva-ed #view .memo-card.lva-on{background:col
 html.lva-ed #view [data-g].lva-on img,html.lva-ed #view .pf-it.lva-on img{opacity:.62}
 html.lva-ed #view .lva-dn{transform:scale(.965)}
 html.lva-ed #tags{opacity:.75}
-.gal a .lk{position:absolute;right:7px;top:7px;width:13px;height:13px;margin:0;stroke:#fff;filter:drop-shadow(0 0 2px rgba(0,0,0,.6))}
+.gal a .lk{position:absolute;right:7px;top:7px;width:13px;height:13px;margin:0;stroke:#fff;opacity:1;filter:drop-shadow(0 0 2px rgba(0,0,0,.6))}
 .lva-flash{animation:lvaFl 1.4s cubic-bezier(.22,1,.36,1)}@keyframes lvaFl{0%,60%{box-shadow:0 0 0 3px color-mix(in srgb,currentColor 30%,transparent)}}
 html.lva-w .wr-tabs [data-tab^=gal],html.lva-w .wr-sr:has([data-a=pin]),html.lva-w .wr-sr:has(.wr-au){display:none!important}`;
 

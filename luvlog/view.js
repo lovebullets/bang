@@ -18,7 +18,7 @@
   const IC = { home: '<path d="M4 11l8-6.5 8 6.5"/><path d="M6.5 9.5V19h11V9.5"/>', gal: '<rect x="4" y="5" width="16" height="14" rx="2.5"/><path d="M4 16l4.5-4.5 4 4 2.5-2.5L20 18"/><circle cx="15.5" cy="9.5" r="1.4"/>', list: '<rect x="5" y="5" width="14" height="14" rx="2.5"/><path d="M9 10h6M9 14h4"/>', all: '<path d="M5 7h14M5 12h14M5 17h9"/>', find: '<circle cx="11" cy="11" r="6"/><path d="M15.5 15.5L20 20"/>' };
   const svg = k => `<svg viewBox="0 0 24 24">${IC[k]}</svg>`;
 
-  document.body.innerHTML = `<div id="bgphoto"></div><div id="seal"><a href="${esc(L.home)}">LUVLOG</a><a href="#search">SEARCH</a></div><div id="hero"></div><nav id="catbar"></nav><div id="view"></div><footer><a href="${esc(L.home)}">LUVLOG</a></footer>
+  document.body.innerHTML = `<div id="bgphoto"></div><div id="seal"><a href="#search">SEARCH</a></div><div id="hero"></div><nav id="catbar"></nav><div id="view"></div>
 <button id="mdr" aria-label="메뉴">${'<svg viewBox="0 0 24 24"><path d="M5 7h14M5 12h14M5 17h14"/></svg>'}</button><div id="back"></div><aside id="drawer"></aside><div id="dock"></div><button id="sw" aria-label="테마 전환"></button><div id="fade"></div><div id="stk"></div>`;
   const FONTS = ['https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@300;400;500;600&family=Noto+Sans+KR:wght@300;400;500;600;700&family=Noto+Serif+KR:wght@300;400;600;700&display=swap', 'https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css'].map(u => `<link rel="stylesheet" href="${u.replace(/&/g, '&amp;')}">`).join('');   // 글 틀(iframe) 안에도 view.css 와 같은 글꼴
   const LT = () => !!M.light, LS = () => !M.light && M.catShape === 'list', LM = () => LT() && (M.side || []).some(w => w.t === 'menu');   // 밝은 테마 · 옆 메뉴형 · 밝은 옆 메뉴형
@@ -202,6 +202,6 @@
   }
   skin(); addEventListener('hashchange', () => draw()); PH.addEventListener('change', () => { extra(); draw(true); }); draw();
   /* 관리: 이 기기에 bang 토큰이 있을 때만 (#login = 토큰 넣기) */
-  const boss = () => import(new URL('admin.js?v=1', ME)).then(m => m.start({ X, D, L, at, js, esc, ls, draw, has, up, mine, cat, hash, skin, IC, LT, get M() { return M; }, get last() { return lastList; }, redo: () => { sea = null; draw(true); } })).catch(e => console.error('[luvlog]', e));
+  const boss = () => import(new URL('admin.js?v=2', ME)).then(m => m.start({ X, D, L, at, js, esc, ls, draw, has, up, mine, cat, hash, skin, IC, LT, get M() { return M; }, get last() { return lastList; }, redo: () => { sea = null; draw(true); } })).catch(e => console.error('[luvlog]', e));
   if (ls.get('bang_gh_token') || hash() === 'login') boss(); else addEventListener('hashchange', function f() { if (hash() === 'login') { removeEventListener('hashchange', f); boss(); } });
 })();

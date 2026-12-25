@@ -1,7 +1,7 @@
 /* ==========================================================================
    scroll-hide.js — 공통 엔진 (white · bang 같이): 아래로 스크롤하면 네 모서리 메뉴가 스르륵 사라지고 위로 올리면 다시
    --------------------------------------------------------------------------
-   · 부르는 곳: bang shell.js (관리 화면 · white 안 글/케덕 창) · white index.html (사이트 전체) — <script src> 하나면 끝
+   · 부르는 곳: bang shell.js (관리 화면 · white 안 글/케덕 창) · white index.html (사이트 전체) · luvlog/view.js (글 화면 아래 줄 #dock · ✎) — <script src> 하나면 끝
    · 하는 일: 스크롤 방향만 보고 <html class="sc-off"> 를 켜고 끔 + 'sc-hide' 이벤트 {off} (케덕 ✎ · 영어 공부 툴바는 이걸 받아 열려 있을 때만 남김)
    · 어느 스크롤이든: 화면 전체 · 화면만큼 큰 안쪽 칸 · 같은 사이트 iframe (안쪽 창이 바깥 창에 알림) · 사이드바 · 창(dialog) 안은 빼고
    · 터치 신호로 판단하지 않음: 아이폰은 미끄러지는 중에 다시 대면 터치 신호를 안 줘서, 올렸다 내리면 안 숨는 버그가 있었음
@@ -10,7 +10,7 @@
    ========================================================================== */
 (function () {
     if (window.ScrollHide) return;
-    var TOP = '.hd-menu, .bk-top .bk-nav', BOTTOM = '.bk-bar, .emb-tb, .slt';
+    var TOP = '.hd-menu, .bk-top .bk-nav', BOTTOM = '.bk-bar, .emb-tb, .slt, #dock';
     var root = document.documentElement, off = false, tapAt = 0, at = new WeakMap();
     var css = document.createElement('style');
     css.textContent =

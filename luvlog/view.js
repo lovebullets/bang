@@ -28,7 +28,8 @@
   const mine = (x, m) => (x.m || '') === ((m || M).set || '');
   const catsIn = m => D.cats.filter(c => mine(c, m) && !c.x && !c.sub && !(m.catHide || []).includes(c.n)), cats = () => catsIn(M), cat = n => D.cats.find(c => c.n === n);
   const kids = c => c.dd ? (c.of || []).map(cat).filter(Boolean) : [];   // 하위 줄 보이기(dd)
-  const count = c => c.k === 'gal' ? D.gal.filter(g => g.c === c.n).length : D.posts.filter(p => has(c, p)).length;
+  const BK = '백업 비밀 카테고리';   // k 'bk': 주인만 · 글은 전부 비공개 쪽(잠김)에만 · 방문자에겐 이름만
+  const count = c => c.k === 'bk' && !X.sec ? '' : c.k === 'gal' ? D.gal.filter(g => g.c === c.n).length : D.posts.filter(p => has(c, p)).length;
   const menu = () => `${LM() ? '' : '<p class="label">MENU</p>'}<a data-c="" href="#">${svg('home')}<span class="t">${esc(M.homeName || 'HOME')}</span></a>` + cats().map(c => `<a data-c="${esc(c.n)}" href="#c=${encodeURIComponent(c.n)}">${svg(c.k === 'gal' ? 'gal' : 'list')}<span class="t">${esc(c.n)}</span><span class="n">${count(c)}</span></a>` + kids(c).map(k => `<a class="m-sub" data-c="${esc(k.n)}" href="#c=${encodeURIComponent(k.n)}">${svg('list')}<span class="t">${esc(k.n)}</span><span class="n">${count(k)}</span></a>`).join('')).join('') + (LM() && D.all ? `<a data-c="*" href="#c=*">${svg('all')}<span class="t">${esc(D.all)}</span><span class="n">${D.posts.filter(p => mine(p)).length}</span></a>` : '');
 
   function skin() {
@@ -151,10 +152,11 @@
     const c = n === '*' ? { n: D.all, k: 'list' } : cat(n), hd = note(c) + subs(c), end = () => { live(); const x = $('.cn-x'); if (x) x.onclick = () => { ls.set(NK(c), c.nt.t); x.parentNode.remove(); }; if (X.board) X.board(c); if (P != null) scrollTo(0, $('#main').offsetTop - 20); }; lastList = '#c=' + encodeURIComponent(n);
     if (c.k === 'gal') { const g = D.gal.filter(x => c.x ? mine(x) : x.c === n), gp = +M.galRows ? M.galRows * (M.galCols || 3) : 1e9, gn = Math.ceil(g.length / gp); $('#view').innerHTML = shell(c.n, hd + `<div class="gal">${g.slice(pg * gp, pg * gp + gp).map((x, i) => shot(x, pg * gp + i)).join('')}</div>${pager(gn)}`); turn(); shots(g); end(); return; }
     let all = lay(c, n === '*' ? D.posts.filter(p => mine(p)) : D.posts.filter(p => has(c, p))); const top = all.filter(p => p.pin), per0 = +M.per || D.per || 1e9; if (top.length) all = [...top, ...all.filter(p => !p.pin)];
+    if (c.k === 'bk' && !X.sec) { $('#view').innerHTML = shell(c.n, hd + `<div class="bk-lock">${LOCK}<b>${BK}</b><p>주인만 볼 수 있어요.</p></div>`); end(); return; }
     if (c.k === 'prof' && all.length === 1 && c.one !== 0) { lastList = '#'; return post(all[0]); }
     if (c.k === 'th') { const ids = new Set(all.map(p => p.id)), rt = all.filter(p => !p.up || !ids.has(p.up)), per = per0; $('#view').innerHTML = shell(c.n, hd + (X.thTop ? X.thTop(c) : '') + (rt.length ? `<div class="thr thr-${c.tv || 'vav'}">${rt.slice(pg * per, pg * per + per).map(p => thr(c, p, all.filter(k => k.up === p.id).sort((a, b) => (a.d + (a.tm || '')).localeCompare(b.d + (b.tm || ''))))).join('')}</div>` : '<p class="none">아직 글이 없습니다.</p>') + pager(Math.ceil(rt.length / per))); turn(); wire(); end(); return; }
     const ts = c.k === 'memo' ? [] : [...new Set(all.flatMap(p => p.g || []))], tg = c.tg ? c.tg.filter(t => ts.includes(t)) : ts; if (c.tg); else if (LT()) tg.sort(byTag); else tg.sort((a, b) => a.localeCompare(b, 'ko')); if (!tg.includes(tag)) tag = '';
-    const ps = c.ps || 'card', flat = c.k === 'list' || ps === 'list' && c.k === 'prof', ph = flat && !tag ? top.map(pinned).join('') : '';
+    const ps = c.ps || 'card', flat = c.k === 'list' || c.k === 'bk' || ps === 'list' && c.k === 'prof', ph = flat && !tag ? top.map(pinned).join('') : '';
     const fa = tag ? all.filter(p => (p.g || []).includes(tag)) : ph ? all.filter(p => !p.pin) : all, per = c.k === 'memo' && +M.memoRows ? M.memoRows * (M.memoCols || 3) : per0, np = Math.ceil(fa.length / per), a = fa.slice(pg * per, pg * per + per);
     const b = !a.length ? ph ? '' : '<p class="none">아직 글이 없습니다.</p>' : c.k === 'prof' && !flat ? `<div class="pf-list pf-${ps}" data-cat="${esc(n)}">${a.map(p => prof(p, ps)).join('')}</div>` : c.k === 'memo' ? `<div class="memo-grid">${a.map(memo).join('')}</div>` : `<ul id="rows">${a.map(p => row(p)).join('')}</ul>`;
     $('#view').innerHTML = shell(c.n, hd + (tg.length ? `<div id="tags">${['', ...tg].map(t => `<span data-t="${esc(t)}" class="${t === tag ? 'on' : ''}">${esc(t || '전체')}</span>`).join('')}</div>` : '') + ph + b + pager(np));
@@ -181,6 +183,7 @@
     $('#view').innerHTML = `${sd ? `<div id="board" class="${sl && 'bl'} ${sr && 'br'}">${sl && `<div class="side-w">${sl}</div>`}<div id="main">` : `<div id="board" class="${wd ? 'full' : ''}" style="display:block;${wd ? 'max-width:none' : 'max-width:1000px'}">`}<a class="bk" href="${lastList || '#c=' + encodeURIComponent(up(p.c))}">‹ BACK</a><article class="${wd ? 'wide' : 'post'}">${wd ? '' : `<button class="aa" title="글자 크기">Aa</button><p id="pv-meta">${esc(p.c)} · ${esc(p.d)}</p>`}<h1 id="pv-title">${esc(p.t)}${lock(p)}</h1>${p.s && !wd ? `<p id="pv-subt">${esc(p.s)}</p>` : ''}<div id="pv-body"></div></article><div class="nav">${N ? `<a href="#${N.id}">‹ ${esc(N.t)}</a>` : '<i></i>'}${O ? `<a href="#${O.id}">${esc(O.t)} ›</a>` : ''}</div>${sd ? `</div>${sr && `<div class="side-w">${sr}</div>`}` : ''}</div>`; live();
     $('#dock').innerHTML = `<a href="#"><b>⌂</b>홈</a><a href="${lastList || '#c=' + encodeURIComponent(up(p.c))}"><b>☰</b>목록</a><a data-k="aa"><b>Aa</b>읽기</a><a data-k="up"><b>↑</b>맨 위</a>${O ? `<a href="#${O.id}"><b>→</b>다음 글</a>` : ''}`; $('#dock').classList.add('on');
     let b, mk; try { const o = p.b != null ? p : await (X.body ? X.body(p) : js(`p/${p.id}.json`)); b = o.b; mk = o.mk; } catch (e) { b = '<p>글을 불러오지 못했어요.</p>'; } if (location.hash !== key) return;
+    if (X.locked && X.locked(p, $('#pv-body'))) return dock(null);
     const done = (root, doc) => { if (X.posted) X.posted(p, root, doc, mk); else if (mk) import(new URL('marks.js?v=1', ME)).then(m => m.paint(root, mk, !LT())); };
     b = b.replace(/IMG\/(\w+)\.webp/g, (m, h) => img(h)); const box0 = $('#pv-body');
     const size = d => { const n = Math.max(-2, Math.min(6, d)); ls.set('lv_fz', n); H.style.setProperty('--fz', n + 'px'); const w = $('#pv-body iframe')?.contentDocument; if (w) { w.body.style.zoom = 1 + n * .06; fit(); } };
@@ -191,7 +194,23 @@
       fit = () => { const w = f.contentDocument; if (!w || !w.body) return; const B = w.body, m = getComputedStyle(B), h = Math.ceil(Math.max(B.getBoundingClientRect().height, B.scrollHeight) + (parseFloat(m.marginTop) || 0) + (parseFloat(m.marginBottom) || 0)); if (Math.abs(h - f.offsetHeight) > 1) f.style.height = Math.max(20, h) + 'px'; };
       f.onload = () => { const w = f.contentDocument; done(w.body, w); new ResizeObserver(fit).observe(w.body); w.addEventListener('load', fit, true); w.fonts && w.fonts.ready.then(fit); size(+ls.get('lv_fz') || 0); fit(); w.addEventListener('click', e => pics(e, w)); }; box0.append(f); const wait = setInterval(fit, 120); timers.push(wait); f.addEventListener('load', () => clearInterval(wait));
     } else { box0.innerHTML = b; done(box0, document); box0.addEventListener('click', e => pics(e, box0)); box0.querySelectorAll('a[href]').forEach(a => { a.target = '_blank'; a.rel = 'noopener'; }); }
-    const step = () => { const v = (+ls.get('lv_fz') || 0) + 1; size(v > 4 ? -1 : v); }; const aa = $('.post .aa'); if (aa) aa.onclick = step; $('#dock [data-k=aa]').onclick = step; $('#dock [data-k=up]').onclick = () => scrollTo({ top: 0, behavior: 'smooth' });
+    dock(p.h ? () => { const v = (+ls.get('lv_fz') || 0) + 1; size(v > 4 ? -1 : v); } : reading(p, box0));
+  }
+  const dock = f => { const aa = $('.post .aa'), k = $('#dock [data-k=aa]'); if (aa) { aa.onclick = f; aa.hidden = !f; } k.onclick = f; k.hidden = !f; $('#dock [data-k=up]').onclick = () => scrollTo({ top: 0, behavior: 'smooth' }); };
+  /* 읽기 (html 아닌 글): 보기 설정 카드 = 케덕 엔진 readView 그대로 · 이 블로그 글 전부 · 이 기기에만 (localStorage lv_rv_<블로그> = 기본과 다른 칸만) */
+  const RV = 'lv_rv_' + L.key;
+  function reading(p, e) {
+    H.style.removeProperty('--fz'); const def = { fs: Math.round(parseFloat(getComputedStyle(e).fontSize) * 2) / 2 || 14, lh: 2.05, ls: 0, gn: p.w ? .7 : 1, gp: 1, sx: 0, ff: 'sans', ta: 'left' };
+    let v = {}; try { v = JSON.parse(ls.get(RV) || '{}') || {}; } catch (x) { }
+    const wear = async () => {
+      const S = e.style, u = (k, t) => v[k] == null ? '' : v[k] + t; e.classList.toggle('rv', Object.keys(v).length > 0); S.fontSize = u('fs', 'px'); S.lineHeight = u('lh', ''); S.letterSpacing = u('ls', 'em'); S.textAlign = v.ta || ''; S.paddingLeft = S.paddingRight = u('sx', 'px'); S.color = v.nc || '';
+      ['gn', 'gp'].forEach(k => S.setProperty('--r-' + k, (v[k] == null ? def[k] : v[k]) + 'em')); S.fontFamily = ''; if (v.ff && v.ff !== 'sans') { const K = await import(new URL('../caveduck/kit.js?v=6', ME)); if (K.FONTS[v.ff]) { K.fontLoad(v.ff); S.fontFamily = K.FONTS[v.ff][1]; } }
+    }; wear();
+    return async () => {
+      if (document.querySelector('.cv-vw')) return; H.dataset.theme = LT() ? 'light' : 'dark'; const css = h => document.querySelector(`link[href*="${h}"]`) ? 0 : new Promise(ok => { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = new URL('../' + h + '?v=lv1', ME); l.onload = l.onerror = ok; document.head.append(l); });
+      const none = !window.ghdb && (window.ghdb = { repo: () => ({ readJSON: async (a, f) => f }), makeRepo: () => ({}), hasToken: () => false }), [m] = await Promise.all([import(new URL('../caveduck/caveduck.js?v=lv1', ME)), css('caveduck/base.css'), css('caveduck/caveduck.css')]); if (none && window.ghdb === none) delete window.ghdb;
+      m.readView({ title: '보기 설정', sub: '이 블로그 글 전부 · 이 기기에만', def, v, done: d => { v = d; if (Object.keys(d).length) ls.set(RV, JSON.stringify(d)); else ls.set(RV, ''); wear(); } });
+    };
   }
   const pics = (e, r) => { if (e.target.tagName !== 'IMG' || e.target.closest('a')) return; const a = [...r.querySelectorAll('img')].map(x => hOf(x.src)).filter(Boolean), h = hOf(e.target.src); if (h) box(a, a.indexOf(h)); };
   function box(a, i) {
@@ -223,6 +242,7 @@
   }
   skin(); addEventListener('hashchange', () => draw()); PH.addEventListener('change', () => { extra(); draw(true); }); draw();
   /* 관리: 이 기기에 bang 토큰이 있을 때만 (#login = 토큰 넣기) */
-  const boss = () => import(new URL('admin.js?v=5', ME)).then(m => m.start({ X, D, L, at, js, esc, ls, draw, has, up, mine, cat, hash, skin, IC, LT, ava, hOf, get M() { return M; }, get last() { return lastList; }, redo: () => { sea = null; draw(true); } })).catch(e => console.error('[luvlog]', e));
+  const boss = () => import(new URL('admin.js?v=6', ME)).then(m => m.start({ X, D, L, at, js, esc, ls, draw, has, up, mine, cat, hash, skin, IC, LT, ava, hOf, get M() { return M; }, get last() { return lastList; }, redo: () => { sea = null; draw(true); } })).catch(e => console.error('[luvlog]', e));
+  { const s = document.createElement('script'); s.src = new URL('../scroll-hide.js?v=2', ME); document.head.append(s); }   // 아래 줄(#dock)도 스크롤 내리면 숨김
   if (ls.get('bang_gh_token') || hash() === 'login') boss(); else addEventListener('hashchange', function f() { if (hash() === 'login') { removeEventListener('hashchange', f); boss(); } });
 })();

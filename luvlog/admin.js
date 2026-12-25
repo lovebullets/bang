@@ -11,6 +11,7 @@ import * as K from '../caveduck/kit.js?v=6';
 import * as U from '../undo.js?v=3';
 import { part } from '../trash.js?v=1';
 import { grab, paint, put, wipe, isHl } from './marks.js?v=1';
+import { sane, strip, excerpt, picsIn, secPics, clean, openLk } from './secret.js?v=1';
 
 const ROOT = new URL('../', import.meta.url), url = p => new URL(p, ROOT).href;
 const css = p => new Promise(ok => { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = url(p); l.onload = l.onerror = ok; document.head.append(l); });
@@ -49,7 +50,7 @@ export async function start(V) {
   const DIR = new URL(L.base, location.href.split('#')[0]).pathname.replace(/^\/(bang\/)?/, ''), PB = DIR + 'blog.json', PS = DIR + 'search.json', PU = DIR + 'use.json';
   const SD = 'data/luvlog/', SJ = SD + L.key + '.json', SS = SD + L.key + '-s.json', HJ = SD + 'hl.json', KJ = SD + 'key.json', LOCK = 'luvlog/lock.json', INBOX = 'luvlog/k/in.json', INBOX2 = 'luvlog/k/in2.json';
   const st = document.createElement('style'); st.textContent = CSS; document.head.append(st);
-  await Promise.all([css('caveduck/base.css?v=1'), css('caveduck/caveduck.css?v=35')]);
+  await Promise.all([css('caveduck/base.css?v=1'), css('caveduck/caveduck.css?v=36')]);
   await js('vault-core.js?v=2'); await js('ghdb.js?v=20');
   if (V.hash() === 'login') { history.replaceState(null, '', location.pathname); if (!window.ghdb.hasToken()) window.ghdb.askToken(); draw(); }
   if (!window.ghdb.hasToken()) { H.classList.remove('lva'); return; }
@@ -76,7 +77,7 @@ export async function start(V) {
   const id = k => box.querySelector('#' + k), FAB = id('cv-fab'), FABX = id('cv-fabx'), MENU = id('cv-menu'), POP = id('cv-pop'), SB = id('cv-sb'), BAR = id('lva-ed'); FAB.hidden = false;
   const bars = [POP, SB, BAR], fit = () => { const b = bars.find(x => !x.hidden); box.style.setProperty('--cv-sbh', (b ? b.offsetHeight : 0) + 'px'); box.classList.toggle('lva-bar', !!b); };
   bars.forEach(b => { new ResizeObserver(fit).observe(b); new MutationObserver(fit).observe(b, { attributes: true, attributeFilter: ['hidden'] }); ['pointerdown', 'mousedown'].forEach(n => b.addEventListener(n, e => { if (e.target.closest('button')) e.preventDefault(); })); });
-  js('scroll-hide.js?v=1'); document.addEventListener('sc-hide', e => box.classList.toggle('cv-sdown', e.detail.off && !box.classList.contains('lva-bar')));
+  document.addEventListener('sc-hide', e => box.classList.toggle('cv-sdown', e.detail.off && !box.classList.contains('lva-bar')));
 
   /* ---------- 데이터 ---------- */
   const repo = window.ghdb.repo(), HERE = repo.base, FRESH = {}, TK = 'lva_touch';
@@ -124,6 +125,26 @@ export async function start(V) {
     if (p.k) { const o = JSON.parse(new TextDecoder().decode(await secret(p.f))); await Promise.all([...(o.b || '').matchAll(/url\(["']?IMG\/(\w+)\.webp/g)].map(m => SEC.im[m[1]] && pull(m[1]).catch(() => 0))); return FRESH[p.id] = o; }
     return touched()[L.key + ':' + p.id] ? FRESH[p.id] = await repo.readJSON(DIR + 'p/' + p.id + '.json', { b: '' }) : V.js('p/' + p.id + '.json');
   };
+  /* 러브로그 비밀번호로 잠긴 글: 그 글에서 비밀번호를 넣어 열기 (비밀번호는 이 칸에만 · 저장 · 기록 안 함) */
+  const LKMSG = '아직 잠긴 글이에요.\n글에서 비밀번호로 먼저 열어 주세요.', isBk = n => (D.cats.find(c => c.n === n) || {}).k === 'bk';
+  X.locked = (p, box) => {
+    const o = FRESH[p.id]; if (!o || !(o.lk || o.was)) return false; CUR = null;
+    if (o.lk) {
+      box.innerHTML = `<form class="lk-f">${S(I.lock)}<b>러브로그 비밀번호로 잠긴 글이에요</b><p>그때 이 글에 걸어 둔 비밀번호를 넣어 주세요.</p><div><input type="password" aria-label="비밀번호" placeholder="비밀번호" autocomplete="off" autocapitalize="off" spellcheck="false"><button>열기</button></div><p class="er" role="alert"></p></form>`;
+      const f = box.firstChild, i = f.querySelector('input'), b = f.querySelector('button'), er = f.querySelector('.er');
+      f.onsubmit = async e => { e.preventDefault(); const pw = i.value; if (!pw || b.disabled) return; b.disabled = true; b.textContent = '여는 중…'; er.textContent = '';
+        try { const h = await openLk(o.lk, pw); i.value = ''; FRESH[p.id] = Object.assign({ b: clean(h, p.h), was: o }, o.mk ? { mk: o.mk } : {}); V.redo(); } catch (x) { b.disabled = false; b.textContent = '열기'; er.textContent = x && x.name === 'OperationError' ? '비밀번호가 달라요.' : '열지 못했어요.'; i.select(); } };
+      return true;
+    }
+    const n = document.createElement('div'); n.className = 'lk-n'; n.innerHTML = '<span>비밀번호로 열었어요 · 새로고침하면 다시 잠겨요</span><button type="button">다음부터 바로 열기</button>'; box.before(n);
+    n.querySelector('button').onclick = async () => { if (!await K.ask({ msg: '비밀번호 없이 열리게 둘까요?\n비공개는 그대로라 나만 볼 수 있어요.', ok: '바로 열기' })) return; K.later(async () => { await keepOpen(p); show(); }); };
+    return false;
+  };
+  // 푼 글을 비공개 쪽(vault 로 잠김)에 다시 저장 · 러브로그 서버에 있던 사진은 받아지는 것만 같이 옮김
+  async function keepOpen(p) {
+    let b = FRESH[p.id].b; for (const u of new Set([...b.matchAll(/https:\/\/(?:firebasestorage\.googleapis\.com|[\w-]+\.supabase\.co)\/[^\s"'<>)]+/g)].map(m => m[0]))) { try { const r = await fetch(u.replace(/&amp;/g, '&'), { referrerPolicy: 'no-referrer' }); if (r.ok) b = b.split(u).join('IMG/' + await shrink(await r.blob()) + W); } catch (e) {} }
+    await putPost(p, { t: p.t, s: p.s, c: p.c, d: p.d, g: p.g, img: p.th ? 'lv-' + p.th + W : '', chars: p.ch, html: true, soft: !p.h, src: b, hid: true });
+  }
   X.sea = async s => { const m = SEC.posts.length ? await repo.readJSON(SS, {}).catch(() => ({})) : {}; return Object.assign({}, s, m); };
   // 방금 올려서 아직 사이트에 없는 사진 → 저장소 원본에서
   document.addEventListener('error', e => { const i = e.target; if (!i || i.tagName !== 'IMG' || i.dataset.raw) return; const m = (i.src || '').match(/\/img\/(\w+(?:\.t)?\.webp)$/); if (m) { i.dataset.raw = 1; i.src = repo.rawUrl(DIR + 'img/' + m[1]); } }, true);
@@ -219,6 +240,10 @@ export async function start(V) {
     const cs = D.cats.filter(c => (c.k === 'gal') === g && !c.x), ch = cs.map((c, i) => [String(i), (sets.length > 1 ? modeName(c.m) + ' · ' : '') + (up(c) ? up(c) + ' › ' : '') + c.n]); ch.push(['+', '+ 새 카테고리']);
     let v = await K.ask({ title: `${ks.length}개 옮기기`, choices: ch }), to, nc = null; if (v == null) return;
     if (v === '+') { const r = await K.ask({ title: '새 카테고리', fields: [{ label: '이름', value: '' }], ok: '만들고 옮기기' }), n = r && r[0].trim(); if (!n) return; if (D.cats.some(c => c.n === n)) return say('같은 이름이 이미 있어요'); to = nc = { n, k: g ? 'gal' : 'list' }; if (V.M.set) nc.m = V.M.set; } else to = cs[+v];
+    if (to.k === 'bk') {   // 비밀 카테고리로: 공개 글은 본문 · 사진째 잠가서
+      const l = D.posts.filter(x => !x.k && ks.includes('p:' + x.id)); if (l.length && !await K.ask({ msg: `공개 글 ${l.length}개가 비공개로 바뀌어요.\n비밀 카테고리는 나만 볼 수 있어요.`, ok: '옮기기' })) return;
+      if (l.length) { ED.sel.clear(); paintEd(); await K.later(async () => { for (const x of l) await redo1(x, true, to.n); show(); }); ks = ks.filter(k => !l.some(x => k === 'p:' + x.id)); if (!ks.length) return; }
+    }
     const S2 = new Set(ks), fix = x => { x.c = to.n; if (to.m) x.m = to.m; else delete x.m; };
     const json = plan((d, sec) => { if (nc && !sec && !d.cats.some(c => c.n === nc.n)) d.cats.push(cl(nc)); d.posts.forEach(x => { if (S2.has('p:' + x.id)) fix(x); }); const have = new Set(d.gal.map(gk)); d.gal = d.gal.filter(x => { if (!S2.has(gk(x)) || x.c === to.n) return true; if (have.has('g:' + x.i + '|' + to.n)) return false; fix(x); return true; }); }, {});
     ED.sel.clear(); show(); if (Object.keys(json).length) K.later(() => commit(`luvlog: ${ks.length}개 옮김`, null, json));
@@ -263,21 +288,23 @@ export async function start(V) {
       for (let i = 0; i < 2; i++) files[ps[i]] = await repo.putBlob(bs[i] || bs[0], wait, ps[i]); if (hid) im[h] = ps;
     }
   }
-  const picsIn = b => [...new Set([...b.matchAll(/IMG\/(\w+)\.webp/g)].map(m => m[1]))];
-  const strip = (b, nl) => { const d = new DOMParser().parseFromString(nl ? b.replace(/<br[^>]*>|<\/div>|<\/h\d>/gi, '\n').replace(/<\/p>/gi, '\n\n') : b.replace(/</g, ' <'), 'text/html'); d.querySelectorAll('style,script,title').forEach(e => e.remove()); return (d.body.textContent || '').replace(/[ \t\u00a0]+/g, ' '); };
   const toHtml = (src, chars) => { const r = window.bangText.render(src, { chars: chars || {} }); return '<div class="tx">' + r.html.replace(/<div class="tx-html" data-b="(\d+)"><\/div>/g, (m, i) => '<div class="tx-html">' + r.blocks[i] + '</div>').replace(/data-src="/g, 'loading="lazy" src="').replace(/data-bg="([^"]*)"/g, (m, u) => `style="background-image:url('${u}')"`) + '</div>'; };
   const ref = b => b.replace(/data\/images\/lv-(\w+)\.webp/g, 'IMG/$1.webp'), real = b => b.replace(/IMG\/(\w+)\.webp/g, (m, h) => X.url(h) || V.at('img/' + h + W));
-  const sane = b => b.replace(/<script[\s\S]*?<\/script>/gi, '').replace(/\son\w+\s*=\s*("[^"]*"|'[^']*')/gi, '').replace(/javascript:/gi, '');
   async function putPost(old, o, wait) {   // o = { t, s, c, d, g, img, chars, html, src, hid, nc(새 카테고리) · soft(메모 · 스레드: 글 틀 없이) · pin · ns · tp · at(시간 지정) · 스레드 tx · ph · r · tm · up · on(화면 바꿀 때 부름) }
     if ('at' in o) { if (o.at && new Date(o.at) > Date.now()) o.hid = true; else o.at = ''; }
-    const cat = o.nc || D.cats.find(c => c.n === o.c) || {}, src = sane(ref(o.src)), b = o.html ? src : ref(toHtml(o.src, o.chars)), ims = picsIn(b), was = old ? await X.body(old).catch(() => ({})) : {};
+    const cat = o.nc || D.cats.find(c => c.n === o.c) || {}; if (cat.k === 'bk') { o.hid = true; o.at = ''; }   // 비밀 카테고리는 늘 비공개
+    const src = sane(ref(o.src)), b = o.html ? src : ref(toHtml(o.src, o.chars)), ims = picsIn(b), was = old ? await X.body(old).catch(() => ({})) : {}; if (was.lk) throw Error(LKMSG);
     let id = old && old.id; if (!id) { const pre = (cat.m === 'h' ? 'au' : '') + o.d.replace(/\./g, '').slice(2) + '-'; let n = 1; while (D.posts.some(p => p.id === pre + n)) n++; id = pre + n; if (await repo.readJSON(DIR + 'p/' + id + '.json', null).catch(() => null)) id = pre + rnd(2); }
     const th = (o.img.match(/lv-(\w+)\.webp/) || [])[1] || ims[0] || '', body = { b }; if (!o.html) body.w = o.src; if (was.mk) body.mk = was.mk;
-    const row = Object.assign({}, old ? cl((old.k ? SEC : PUB).posts.find(p => p.id === id)) : {}, { id, t: o.t, c: cat.n, d: o.d, g: o.g, s: o.s, h: o.html && !o.soft ? (old && !old.w ? old.h : 1) : 0, x: strip(b, 1).replace(/\n\s*\n+/g, '\n\n').trim().slice(0, cat.k === 'memo' ? 600 : 420), th });
+    const row = Object.assign({}, old ? cl((old.k ? SEC : PUB).posts.find(p => p.id === id)) : {}, { id, t: o.t, c: cat.n, d: o.d, g: o.g, s: o.s, h: o.html && !o.soft ? (old && !old.w ? old.h : 1) : 0, x: excerpt(b, cat.k === 'memo' ? 600 : 420), th });
     ['pin', 'ns', 'tp', 'at', 'r', 'tm', 'up'].forEach(k => { if (k in o) { if (o[k]) row[k] = o[k] === true ? 1 : o[k]; else delete row[k]; } });
     if (cat.k === 'th') { const e = new DOMParser().parseFromString(b, 'text/html').body; e.querySelectorAll('img,style,script').forEach(x => x.remove()); e.querySelectorAll('p').forEach(x => { if (!x.textContent.trim()) x.remove(); }); row.tx = o.tx != null ? ref(o.tx) : e.innerHTML; row.ph = ims.slice(0, 12); if (!row.tm) { const n = new Date(); row.tm = String(n.getHours()).padStart(2, '0') + ':' + String(n.getMinutes()).padStart(2, '0'); } } else ['tx', 'ph', 'r', 'up'].forEach(k => delete row[k]);
     if (cat.m) row.m = cat.m; else delete row.m; if (o.html) delete row.w; else row.w = 1; if (Object.keys(o.chars || {}).length) row.ch = o.chars; else delete row.ch;
-    const files = {}, text = {}, im = {}, plain = strip(b).replace(/\s+/g, ' ').trim(), pf = DIR + 'p/' + id + '.json'; await sendPics([...new Set([th, ...ims].filter(Boolean))], o.hid, files, im, wait);
+    const files = {}, text = {}, im = {}, plain = strip(b).replace(/\s+/g, ' ').trim(), pf = DIR + 'p/' + id + '.json', hs = [...new Set([th, ...ims].filter(Boolean))]; await sendPics(hs, o.hid, files, im, wait);
+    if (o.hid && old && !old.k) {   // 공개 글을 비공개로: 이 글만 쓰던 공개 사진도 잠가서 옮김 (다른 공개 글 · 사진첩 · 꾸밈에서 쓰면 그대로)
+      const u = Object.assign({}, await uses()); delete u[id]; const rest = JSON.stringify([u, PUB.gal, PUB.modes, PUB.posts.filter(x => x.id !== id).map(x => [x.th, x.ph])]);
+      for (const h of hs) { if (NEW[h] || SEC.im[h] || rest.includes(h)) continue; const pub = [DIR + 'img/' + h + W, DIR + 'img/' + h + T], bs = await Promise.all(pub.map(f => repo.fetchRaw(f))); if (!bs[0]) continue; const ps = secPics(h); for (let i = 0; i < 2; i++) { files[ps[i]] = await repo.putBlob(bs[i] || bs[0], wait, ps[i]); files[pub[i]] = null; } im[h] = ps; }
+    }
     if (o.hid) { const f = old && old.k && old.f.startsWith('data/') ? old.f : SD + 'p/' + rnd(8) + '.json'; if (old && old.k && old.f !== f) files[old.f] = null; if (old && !old.k) files[pf] = null; row.f = f; row.im = ims; text[f] = JSON.stringify(body); }
     else { if (old && old.k) files[old.f] = null; delete row.f; delete row.im; text[pf] = JSON.stringify(body); }
     const fn = (d, sec) => { if (o.nc && !sec && !d.cats.some(c => c.n === o.nc.n)) d.cats.push(cl(o.nc)); const i = d.posts.findIndex(p => p.id === id); if (sec !== !!o.hid) { if (i > -1) d.posts.splice(i, 1); return; } if (sec) d.im = Object.assign(d.im || {}, im); if (i > -1 && d.posts[i].d === row.d && (d.posts[i].m || '') === (row.m || '')) d.posts[i] = cl(row); else { if (i > -1) d.posts.splice(i, 1); place1(d.posts, cl(row)); } };
@@ -308,10 +335,10 @@ export async function start(V) {
     });
   }
   async function flip(p) {   // 공개 ↔ 비공개
-    const hid = !p.k; if (!await K.ask({ msg: hid ? '비공개로 바꿀까요?\n나만 볼 수 있어요.' : '공개할까요?\n누구나 볼 수 있어요.', ok: hid ? '비공개로' : '공개' })) return;
+    const hid = !p.k; if (!hid && isBk(p.c)) return say('비밀 카테고리 글은 공개할 수 없어요.\n다른 카테고리로 옮긴 다음에 공개해 주세요.'); if ((await X.body(p)).lk) return say(LKMSG); if (!await K.ask({ msg: hid ? '비공개로 바꿀까요?\n나만 볼 수 있어요.' : '공개할까요?\n누구나 볼 수 있어요.', ok: hid ? '비공개로' : '공개' })) return;
     K.later(() => redo1(p, hid).then(() => show()));
   }
-  const redo1 = async (p, hid) => { if (p.w) await textJs(); const o = await X.body(p); return putPost(p, Object.assign({ t: p.t, s: p.s, c: p.c, d: p.d, g: p.g, img: p.th ? 'lv-' + p.th + W : '', chars: p.ch, html: !p.w, src: p.w ? o.w : o.b, hid, at: '' }, p.tx != null ? { tx: p.tx } : {})); };
+  const redo1 = async (p, hid, c) => { if (p.w) await textJs(); const o = await X.body(p); return putPost(p, Object.assign({ t: p.t, s: p.s, c: c || p.c, d: p.d, g: p.g, img: p.th ? 'lv-' + p.th + W : '', chars: p.ch, html: !p.w, src: p.w ? o.w : o.b, hid, at: '' }, p.tx != null ? { tx: p.tx } : {})); };
   /* 시간 지정: 때가 된 글을 공개로 (이 화면이 열려 있거나 다음에 열 때) */
   let dueT = 0; async function due() {
     clearTimeout(dueT); const l = SEC.posts.filter(p => p.at), go = l.filter(p => new Date(p.at) <= Date.now()); for (const p of go) await redo1(D.posts.find(x => x.id === p.id), false); if (go.length) show();
@@ -325,10 +352,11 @@ export async function start(V) {
     put: (old, o) => K.later(() => line1(() => putPost(old, Object.assign({ chars: {}, soft: true, img: o.th ? 'lv-' + o.th + W : '', on: show }, old && old.at ? { at: '' } : {}, o)))),
     moved: (a, b) => { if (V.hash() !== 'c=' + a) return; history.replaceState(null, '', b ? '#c=' + encodeURIComponent(b) : location.pathname); V.redo(); },
     pick: (many, fn) => { const i = document.createElement('input'); i.type = 'file'; i.accept = 'image/*'; i.multiple = many; i.onchange = () => { const f = [...i.files]; if (f.length) Promise.resolve(fn(f)).catch(say); }; i.click(); } };
-  let SET = null, TH = null; const sets = () => SET || (SET = import('./settings.js?v=1'));
+  let SET = null, TH = null; const sets = () => SET || (SET = import('./settings.js?v=2'));
   // 메모 · 스레드로 쓸 수 있는 글인지 (꾸민 글 틀이 있으면 큰 글쓰기 화면으로)
   const plainB = b => { const d = new DOMParser().parseFromString(b, 'text/html').body; return ![...d.querySelectorAll('*')].some(n => !/^(P|BR|B|STRONG|I|EM|U|S|STRIKE|DEL|MARK|SPAN|A|DIV|BLOCKQUOTE|UL|OL|LI|HR|IMG)$/.test(n.tagName) || n.tagName !== 'SPAN' && n.tagName !== 'IMG' && [...n.style].some(k => !/^(text-align|color|background-color|font-weight|font-style|text-decoration.*)$/.test(k)) || n.className && !/^(tx|pgap|tx-\w+)$/.test(n.className)); };
   async function pen(old, c) {   // 글쓰기 · 고치기: 카테고리 종류에 맞는 창으로
+    if (old && (await X.body(old)).lk) return say(LKMSG);
     const k = c && c.k; if (k === 'memo' || k === 'th') { if (!old || !old.h && plainB((await X.body(old)).b)) { const m = await sets(); if (k === 'memo') return m.memoPop(A, c, old); if (!old) return TH.focus(); return TH.edit(old, c); } } return write(old);
   }
   function upload(c) {
@@ -417,7 +445,7 @@ export async function start(V) {
     }
     if (tr.length) Object.assign(json, part(tr)); await commit('luvlog: 열쇠', { [file]: null }, json);
   }
-  X.drawn(); await Promise.all([load(), sets().then(m => { TH = m.thread(A); }).catch(e => console.warn('[luvlog] 설정', e))]); ready = true; merge(); V.skin(); V.redo();
+  X.sec = true; X.drawn(); await Promise.all([load(), sets().then(m => { TH = m.thread(A); }).catch(e => console.warn('[luvlog] 설정', e))]); ready = true; merge(); V.skin(); V.redo();
   await keys().then(() => { if (SEC.posts.length || SEC.gal.length) show(); }).catch(e => console.warn('[luvlog] 열쇠', e)); await tidy().then(() => {}, e => console.warn('[luvlog] 정리', e));
   if (SEC.posts.some(p => p.at && new Date(p.at) <= Date.now())) K.later(due); else due();
 }

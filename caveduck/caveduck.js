@@ -2929,6 +2929,14 @@ export async function noteView(k, name, tag) {
         if (POST && POST.post.vk === k && !st.editing && !st.styling) { const y = window.scrollY; await render(); window.scrollTo(0, y); }
     } });
 }
+// 다른 화면(러브로그 글 '읽기')에서 같은 보기 설정 카드 쓰기: o = { title, sub, def: 그 화면 기본값, v: 지금 바꾼 것, done(기본과 다른 칸만) } · 저장 · 입히기는 부른 쪽에서 (색인 · 저장소 안 씀)
+export function readView(o) {
+    const was = VIEW, back = () => { NOTEV = false; LOCALV = false; VIEW = was; };
+    NOTEV = true; LOCALV = true; VIEW = Object.assign({}, o.def, o.v);
+    viewSheet({ note: true, title: o.title, sub: o.sub, reset: o.def, cancel: back, done: v => {
+        back(); const d = {}; ['fs', 'ff', 'ta', 'nc', 'lh', 'ls', 'gn', 'gp', 'sx'].forEach(k => { const a = v[k] == null ? o.def[k] : v[k]; if (String(a == null ? '' : a) !== String(o.def[k] == null ? '' : o.def[k])) d[k] = a; }); o.done(d);
+    } });
+}
 function postBase(post) {
     const v = JSON.parse(JSON.stringify((post && post.vk && vRead(vIdx(), post.vk)) || (POST ? POST.keep : VIEW))), c = (post && post.chars) || {};
     [['민트', 'm'], ['핑크', 'p']].forEach(([lab, w]) => {

@@ -892,7 +892,7 @@
                 try {
                     var CI = 'data/caveduck/index.json', GJ = {}, cvR = !SP ? R.filter(function (y) { return y.x && y.x.cv && y.x.can; }) : [];
                     if (cvR.length || GONE.length && !SP) {   // 백업 카테고리: 바뀐 것만 묶음 목록에
-                        var GM = await import(ENG + 'caveduck/groups.js?v=4'), now0 = ((await repo.readJSON(CI, { rooms: {} })) || {}).groups || [];
+                        var GM = await import(ENG + 'caveduck/groups.js?v=5'), now0 = ((await repo.readJSON(CI, { rooms: {} })) || {}).groups || [];
                         var gr = cvR.map(function (y) { return { hash: y.id, name: y.name.trim(), was: y.was, fresh: y.fresh, k: y.x.k }; });
                         var gp = GM.plan(now0, gr, GONE, 'g-'), ids = gr.map(function (y) { return y.hash.slice(2); });
                         var after = GM.order(GM.merge(now0, gp.edits), ids);
@@ -1122,7 +1122,7 @@
     /* ---------------- 길 찾기 ---------------- */
     /* ---------------- 케덕 백업 (white category/caveduck 복사본 · caveduck/) ---------------- */
     var CVK = [['event', 'EVENT', 'star'], ['ooc', 'OOC', 'chat'], ['au', 'AU', 'box']];   // 케덕 백업 큰 칸 셋 (groups.js KINDS 와 같게 · 아이콘)
-    var CAVE_V = 60, caveFrag = null, CIDX = null;
+    var CAVE_V = 61, caveFrag = null, CIDX = null;
     function loadCidx() {
         if (!window.ghdb) return;
         return window.ghdb.repo().readJSON('data/caveduck/index.json', { rooms: {} }).then(function (x) { CIDX = x || { rooms: {} }; renderSide(); markSide(parseHash().route); }).catch(function () {});

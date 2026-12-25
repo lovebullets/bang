@@ -1,13 +1,14 @@
 /* 티팟 백업 받는 자리 — 북마클릿(caveduck/teapot.js)이 연 창(?tp=번호)에서 view.js 가 맨 처음 부름 (하비에르만)
    - 글은 화면이 열리자마자 받아 둠 (잠금 · 목록을 기다리는 동안 티팟 탭이 잠들어도 되게) → 저장은 tp.js receive
    - 진행 = 위 카드(톡 = 닫기) + ♥ 목록 맨 위 줄(카드를 닫아도 · 다른 데 갔다 와도 끝날 때까지 그대로) · 실패하면 '다시 하기' (받은 글로 다시)
-   say(글자, 0~1) · ok(글자, 아는 지문) · no(글자, {b 단추, f 할 일}) · data() = 받은 것 · at(♥ 이름) */
+   say(글자, 0~1) · ok(글자, 아는 지문, 간 곳) · no(글자, {b 단추, f 할 일}) · data() = 받은 것 · at(♥ 이름) */
 const OK = /^https:\/\/([\w-]+\.)?teapotchat\.com$/, rid = new URLSearchParams(location.search).get('tp') || '', op = window.opener, T0 = Date.now();
 const S = { m: '티팟에서 받는 중…', p: .04, k: '', act: null, t1: 0, cat: '', shut: false, seen: null, end: null }; let src = null, org = '', got = null, wake = null; const box = new Promise(r => { wake = r; });
 const tell = () => { if (src) try { src.postMessage(S.end ? Object.assign({ rid }, S.end) : { type: 'tp-say', rid, msg: S.m, p: S.p }, org); } catch (e) { } };
 export const data = () => box;
 export function say(m, p) { S.k = ''; S.end = S.act = null; S.t1 = 0; S.m = m; if (p != null) S.p = p; paint(); tell(); }
-export function ok(m, known) { S.k = 'ok'; S.m = m; S.p = 1; S.t1 = Date.now(); S.end = { type: 'tp-ok', msg: m, known }; paint(); tell(); }
+export function ok(m, known, dest) { S.k = 'ok'; S.m = m; S.p = 1; S.t1 = Date.now(); S.end = { type: 'tp-ok', msg: m, known, dest };   // dest = 이 방이 간 곳 · 채팅방 목록 → 북마클릿 '백업할 곳'도 같게
+  paint(); tell(); }
 export function no(m, act) { S.k = 'no'; S.m = m; S.act = act || null; S.t1 = Date.now(); S.shut = false; S.end = { type: 'tp-no', msg: m }; paint(); tell(); }
 export const at = c => { S.cat = c; paint(); };
 
@@ -24,14 +25,14 @@ function paint() {
   for (const e of [card, line]) { const q = s => e.querySelector(s); e.classList.toggle('ok', S.k === 'ok'); e.classList.toggle('no', S.k === 'no'); q('b').textContent = S.k === 'ok' ? '✓ 티팟 백업 끝' : S.k === 'no' ? '티팟 백업이 멈췄어요' : S.cat ? S.cat + '에 올리는 중' : '티팟 백업 받는 중'; q('em').textContent = sec; if (q('.tp-m').textContent !== S.m) q('.tp-m').textContent = S.m; q('u').style.width = Math.max(4, S.p * 100) + '%'; const b = q('button'); b.hidden = !S.act; if (S.act) b.textContent = S.act.b; }
   if (S.shut || S.k === 'ok' && old > 7000) card.remove(); else if (!card.isConnected && document.body) document.body.append(card);
   let h = ''; try { h = decodeURIComponent(location.hash.slice(1)); } catch (e) { }
-  const sh = S.cat && h === 'c=' + S.cat && document.querySelector('#main .sh'); if (!sh || S.k === 'ok' && old > 12000) line.remove(); else if (sh.nextSibling !== line) sh.after(line);
+  const sh = S.cat && (h + '/').startsWith('c=' + S.cat + '/') && document.querySelector('#main .sh'); if (!sh || S.k === 'ok' && old > 12000) line.remove(); else if (sh.nextSibling !== line) sh.after(line);
 }
 addEventListener('message', e => {
   const d = e.data; if (!OK.test(e.origin) || !d || typeof d !== 'object' || op && e.source !== op || !rid || d.rid !== rid) return; src = e.source; org = e.origin;
-  if (d.type === 'tp-hello') return got ? tell() : src.postMessage({ type: 'tp-ready', rid }, org);
+  if (d.type === 'tp-hello') return got ? tell() : src.postMessage({ type: 'tp-ready', rid, cap: 2 }, org);
   if (d.type !== 'tp-data' || got || !Array.isArray(d.ms)) return; got = d; const n = new Set(d.ms.filter(m => m && !m.g).map(m => String(m.i).replace(/-q$/, ''))).size;
   say(`티팟에서 ${n ? n + '턴' : '도입부'} 받았어요 · 여는 중…`, .1); wake(d);
 });
 const iv = setInterval(() => { paint(); if (S.k === 'ok' && Date.now() - S.t1 > 15000) clearInterval(iv); }, 250); paint();
 // 티팟에 먼저 '받을 준비 됐어요' (티팟 탭은 뒤로 가면 시계가 멈출 수 있어서 이쪽에서 부름)
-{ let k = 0; const hi = () => { if (got) return; if (op) try { op.postMessage({ type: 'tp-ready', rid }, '*'); } catch (e) { } if (++k === 24) say('티팟 탭에서 글이 안 넘어왔어요 · 티팟 탭으로 한 번 갔다 오면 이어서 받아요', .04); setTimeout(hi, 500); }; hi(); }
+{ let k = 0; const hi = () => { if (got) return; if (op) try { op.postMessage({ type: 'tp-ready', rid, cap: 2 }, '*'); } catch (e) { } if (++k === 24) say('티팟 탭에서 글이 안 넘어왔어요 · 티팟 탭으로 한 번 갔다 오면 이어서 받아요', .04); setTimeout(hi, 500); }; hi(); }

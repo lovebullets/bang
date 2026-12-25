@@ -17,8 +17,12 @@ export const live = list => (Array.isArray(list) ? list : []).filter(x => x && !
 // 드림홈(bang) 큰 칸 셋 (늘 있음 · 이름 고정 · id = k) · 하위는 k 로 어느 칸인지 (k 없음 = 따로 백업)
 export const KINDS = [['event', 'EVENT'], ['ooc', 'OOC'], ['au', 'AU']];
 export const SEED_BANG = KINDS.map(([id, name]) => ({ id, name, at: 0, k: id }));
+// 하비에르 러브로그 ♥ (티팟 백업 · luvlog/tp.js): MAIN 둘 = 날짜별로 바로 · OOC · AU = 하위가 채팅방 (이름은 사용자가 추가)
+export const KINDS_TP = [['main1', 'MAIN🃏'], ['main2', 'MAIN🌼'], ['ooc', 'OOC'], ['au', 'AU']], FLAT_TP = ['main1', 'main2'];
+export const SEED_TP = KINDS_TP.map(([id, name]) => ({ id, name, at: 0, k: id }));
+const ALLK = [...KINDS, ...KINDS_TP];
 export const isRoot = x => !!(x && x.k && x.id === x.k);
-const clean = x => { const o = { id: okG(x && x.id), name: String((x && x.name) || '').trim().slice(0, 20), at: +(x && x.at) || 0 }; if (x && x.del) o.del = 1; if (x && KINDS.some(y => y[0] === x.k)) { o.k = x.k; if (o.id === o.k) { o.name = KINDS.find(y => y[0] === o.k)[1]; delete o.del; } } return o; };
+const clean = x => { const o = { id: okG(x && x.id), name: String((x && x.name) || '').trim().slice(0, 20), at: +(x && x.at) || 0 }; if (x && x.del) o.del = 1; if (x && ALLK.some(y => y[0] === x.k)) { o.k = x.k; if (o.id === o.k) { o.name = ALLK.find(y => y[0] === o.k)[1]; delete o.del; } } return o; };
 // 두 목록 맞추기: 같은 id 는 at 이 더 큰 것 · 순서는 앞 목록대로
 export function merge(a, b) {
     const m = new Map();

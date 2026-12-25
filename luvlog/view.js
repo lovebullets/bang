@@ -14,7 +14,7 @@
   const at = p => new URL(L.base + p, location.href.split('#')[0]).href, img = h => X.url && X.url(h) || at(`img/${h}.webp`), th = h => X.url && X.url(h, 1) || at(`img/${h}.t.webp`), hOf = s => (s.match(/img\/(\w+)\.webp/) || [])[1] || X.rev && X.rev(s);
   const ls = { get: k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) { } } };
   const js = async p => { const r = await fetch(at(p), { cache: 'no-cache' }); if (!r.ok) throw Error(r.status); return r.json(); };
-  const TP = L.key === 'javier' && /[?&]tp=\w/.test(location.search) ? import(new URL('tp-in.js?v=1', ME)).catch(e => { console.error('[tp]', e); return null; }) : null; window.__tpIn = TP;   // 티팟 백업을 받으러 열린 창
+  const TP = L.key === 'javier' && /[?&]tp=\w/.test(location.search) ? import(new URL('tp-in.js?v=2', ME)).catch(e => { console.error('[tp]', e); return null; }) : null; window.__tpIn = TP;   // 티팟 백업을 받으러 열린 창
   const D = await js('blog.json'), MK = 'lv_mode_' + L.key, PH = matchMedia('(max-width:820px)');
   let ORD = D.order || Object.keys(D.modes), next = m => ORD[(ORD.indexOf(m) + 1) % ORD.length], mode = D.modes[ls.get(MK)] ? ls.get(MK) : D.start || 'a', M, sea, lastList = '', tag = '';
   const LOCK = '<svg class="lk" viewBox="0 0 24 24" aria-label="비공개"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>', CLOCK = '<svg class="lk" viewBox="0 0 24 24" aria-label="시간 지정"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>', lock = p => p.k ? p.at ? CLOCK : LOCK : '';
@@ -152,6 +152,7 @@
     pg = P || 0; const pager = k => k > 1 ? `<nav class="pg">${Array.from({ length: k }, (_, i) => `<button class="${i === pg ? 'on' : ''}">${i + 1}</button>`).join('')}</nav>` : '', turn = () => document.querySelectorAll('.pg button').forEach((e, i) => e.onclick = () => board(n, i));
     const c = n === '*' ? { n: D.all, k: 'list' } : cat(n), hd = note(c) + subs(c), end = () => { live(); const x = $('.cn-x'); if (x) x.onclick = () => { ls.set(NK(c), c.nt.t); x.parentNode.remove(); }; if (c.k === 'bk' && X.sec) { const b = document.createElement('button'), h = $('#main .sh h2'), K = 'lv_bko_' + L.key, o = (M.sort === 'old') !== !!ls.get(K); b.className = 'bk-so'; b.title = o ? '날짜순' : '최신순'; b.setAttribute('aria-label', b.title + ' · 누르면 바꿈'); b.innerHTML = `<svg viewBox="0 0 24 24"><path d="M8 5v14M4.5 ${o ? '8.5L8 5l3.5 3.5' : '15.5L8 19l3.5-3.5'}M14 7h6M14 12h4.5M14 17h3"/></svg>`; b.onclick = () => { ls.set(K, ls.get(K) ? '' : 1); board(n); }; h.append(b); }   // 비밀 카테고리: 최신순 ↔ 날짜순 (이 기기)
       if (X.board) X.board(c); if (P != null) scrollTo(0, $('#main').offsetTop - 20); }; lastList = '#c=' + encodeURIComponent(n);
+    if (c.k === 'bk' && X.sec && X.bk) { const s = part(hash().slice(2))[1]; if (s) lastList += '/' + s; $('#view').innerHTML = shell(c.n, hd); live(); X.bk({ main: $('#main'), name: c.n, sub: s, posts: D.posts.filter(p => has(c, p)), rows: l => `<ul id="rows">${lay(c, l).map(p => row(p)).join('')}</ul>`, wire }); return; }
     if (c.k === 'gal') { const g = D.gal.filter(x => c.x ? mine(x) : x.c === n), gp = +M.galRows ? M.galRows * (M.galCols || 3) : 1e9, gn = Math.ceil(g.length / gp); $('#view').innerHTML = shell(c.n, hd + `<div class="gal">${g.slice(pg * gp, pg * gp + gp).map((x, i) => shot(x, pg * gp + i)).join('')}</div>${pager(gn)}`); turn(); shots(g); end(); return; }
     let all = lay(c, n === '*' ? D.posts.filter(p => mine(p)) : D.posts.filter(p => has(c, p))); const top = all.filter(p => p.pin), per0 = +M.per || D.per || 1e9; if (top.length) all = [...top, ...all.filter(p => !p.pin)];
     if (c.k === 'bk' && !X.sec) { $('#view').innerHTML = shell(c.n, hd + `<div class="bk-lock">${LOCK}<b>${BK}</b><p>주인만 볼 수 있어요.</p></div>`); end(); return; }
@@ -181,9 +182,9 @@
 
   /* 글 */
   async function post(p) {
-    const key = location.hash, wd = p.h && !LT(), sl = LT() ? sideOf('l') : '', sr = LT() ? sideOf('r') : '', sd = sl || sr, sib = D.posts.filter(x => x.c === p.c), i = sib.indexOf(p), N = sib[i - 1], O = sib[i + 1];
-    $('#view').innerHTML = `${sd ? `<div id="board" class="${sl && 'bl'} ${sr && 'br'}">${sl && `<div class="side-w">${sl}</div>`}<div id="main">` : `<div id="board" class="${wd ? 'full' : ''}" style="display:block;${wd ? 'max-width:none' : 'max-width:1000px'}">`}<a class="bk" href="${lastList || '#c=' + encodeURIComponent(up(p.c))}">‹ BACK</a><article class="${wd ? 'wide' : 'post'}">${wd ? '' : `<button class="aa" title="글자 크기">Aa</button><p id="pv-meta">${esc(p.c)} · ${esc(p.d)}</p>`}<h1 id="pv-title">${esc(p.t)}${lock(p)}</h1>${p.s && !wd ? `<p id="pv-subt">${esc(p.s)}</p>` : ''}<div id="pv-body"></div></article><div class="nav">${N ? `<a href="#${N.id}">‹ ${esc(N.t)}</a>` : '<i></i>'}${O ? `<a href="#${O.id}">${esc(O.t)} ›</a>` : ''}</div>${sd ? `</div>${sr && `<div class="side-w">${sr}</div>`}` : ''}</div>`; live();
-    $('#dock').innerHTML = `<a href="#"><b>⌂</b>홈</a><a href="${lastList || '#c=' + encodeURIComponent(up(p.c))}"><b>☰</b>목록</a><a data-k="aa"><b>Aa</b>읽기</a><a data-k="up"><b>↑</b>맨 위</a>${O ? `<a href="#${O.id}"><b>→</b>다음 글</a>` : ''}`; $('#dock').classList.add('on');
+    const key = location.hash, wd = p.h && !LT(), sl = LT() ? sideOf('l') : '', sr = LT() ? sideOf('r') : '', sd = sl || sr, sib = D.posts.filter(x => x.c === p.c && (x.bg || '') === (p.bg || '') && !x.td === !p.td), nn = x => esc(x.au ? x.d : x.t), home = lastList || '#c=' + encodeURIComponent(up(p.c)) + (p.bg ? '/' + p.bg : ''), i = sib.indexOf(p), N = sib[i - 1], O = sib[i + 1];
+    $('#view').innerHTML = `${sd ? `<div id="board" class="${sl && 'bl'} ${sr && 'br'}">${sl && `<div class="side-w">${sl}</div>`}<div id="main">` : `<div id="board" class="${wd ? 'full' : ''}" style="display:block;${wd ? 'max-width:none' : 'max-width:1000px'}">`}<a class="bk" href="${home}">‹ BACK</a><article class="${wd ? 'wide' : 'post'}">${wd ? '' : `<button class="aa" title="글자 크기">Aa</button><p id="pv-meta">${p.bg != null ? '' : esc(p.c) + ' · '}${esc(p.d)}${p.q ? ` <small>채팅한 날 ${esc(p.q)}</small>` : ''}</p>`}<h1 id="pv-title">${esc(p.t)}${lock(p)}</h1>${p.s && !wd ? `<p id="pv-subt">${esc(p.s)}</p>` : ''}<div id="pv-body"></div></article><div class="nav">${N ? `<a href="#${N.id}">‹ ${nn(N)}</a>` : '<i></i>'}${O ? `<a href="#${O.id}">${nn(O)} ›</a>` : ''}</div>${sd ? `</div>${sr && `<div class="side-w">${sr}</div>`}` : ''}</div>`; live();
+    $('#dock').innerHTML = `<a href="#"><b>⌂</b>홈</a><a href="${home}"><b>☰</b>목록</a><a data-k="aa"><b>Aa</b>읽기</a><a data-k="up"><b>↑</b>맨 위</a>${O ? `<a href="#${O.id}"><b>→</b>다음 글</a>` : ''}`; $('#dock').classList.add('on');
     let b, mk; try { const o = p.b != null ? p : await (X.body ? X.body(p) : js(`p/${p.id}.json`)); b = o.b; mk = o.mk; } catch (e) { b = '<p>글을 불러오지 못했어요.</p>'; } if (location.hash !== key) return;
     if (X.locked && X.locked(p, $('#pv-body'))) return dock(null);
     const done = (root, doc) => { if (X.posted) X.posted(p, root, doc, mk); else if (mk) import(new URL('marks.js?v=1', ME)).then(m => m.paint(root, mk, !LT())); };
@@ -219,7 +220,7 @@
     }; wear();
     return async () => {
       if (document.querySelector('.cv-vw')) return; H.dataset.theme = LT() ? 'light' : 'dark'; const css = h => document.querySelector(`link[href*="${h}"]`) ? 0 : new Promise(ok => { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = new URL('../' + h + '?v=lv2', ME); l.onload = l.onerror = ok; document.head.append(l); });
-      const none = !window.ghdb && (window.ghdb = { repo: () => ({ readJSON: async (a, f) => f }), makeRepo: () => ({}), hasToken: () => false }), [m] = await Promise.all([import(new URL('../caveduck/caveduck.js?v=lv2', ME)), css('caveduck/base.css'), css('caveduck/caveduck.css')]); if (none && window.ghdb === none) delete window.ghdb;
+      const none = !window.ghdb && (window.ghdb = { repo: () => ({ readJSON: async (a, f) => f }), makeRepo: () => ({}), hasToken: () => false }), [m] = await Promise.all([import(new URL('../caveduck/caveduck.js?v=lv3', ME)), css('caveduck/base.css'), css('caveduck/caveduck.css')]); if (none && window.ghdb === none) delete window.ghdb;
       if (!own) return m.readView({ title: '보기 설정', sub: '이 블로그 글 전부 · 이 기기에만', def, v: base, done: d => { base = d; v = Object.assign({}, base, only); if (Object.keys(d).length) ls.set(RV, JSON.stringify(d)); else ls.set(RV, ''); wear(); } });
       // 이 글만 ↔ 기본: 단추로 오가는 동안 바꾼 것은 둘 다 들고 있다가 저장 누르면 같이 저장
       const now = { post: only, base }, open = k => { const eq = (a, b) => JSON.stringify(a) === JSON.stringify(b); m.readView({ title: k === 'post' ? '이 글 보기 설정' : '기본 보기 설정', sub: k === 'post' ? '이 글만 · 다른 글은 기본 그대로' : p.c + ' 글 전부 · 이 글만 따로 바꾼 칸은 그대로', tabs: [['post', '이 글만', k === 'post'], ['base', '기본', k === 'base']], def: k === 'post' ? Object.assign({}, def, now.base) : def, v: now[k],
@@ -236,7 +237,8 @@
 
   /* 주소 */
   const hash = () => { try { return decodeURIComponent(location.hash.slice(1)); } catch (e) { return ''; } };
-  const here = () => { const h = hash(); return h.startsWith('c=') ? h.slice(2) : up(D.posts.find(p => p.id === h)?.c || ''); };
+  const part = n => { const i = n.lastIndexOf('/'), c = i > 0 && !cat(n) && cat(n.slice(0, i)); return c && c.k === 'bk' ? [c.n, n.slice(i + 1)] : [n, '']; };   // ♥/묶음 = 비밀 카테고리 안 채팅방 (tp-list.js)
+  const here = () => { const h = hash(); return h.startsWith('c=') ? part(h.slice(2))[0] : up(D.posts.find(p => p.id === h)?.c || ''); };
   function draw(keep) {
     timers.forEach(clearInterval); timers = []; document.querySelector('#lb') && box.off && box.off(); $('#dock').classList.remove('on'); H.classList.remove('dr');
     const h = hash(), c = here(), p = D.posts.find(x => x.id === h), C = h.startsWith('c=') && cat(c);
@@ -257,7 +259,7 @@
   }
   skin(); addEventListener('hashchange', () => draw()); PH.addEventListener('change', () => { extra(); draw(true); }); draw();
   /* 관리: 이 기기에 bang 토큰이 있을 때만 (#login = 토큰 넣기) */
-  const boss = () => import(new URL('admin.js?v=13', ME)).then(m => m.start({ X, tp: TP, D, L, at, js, esc, ls, draw, has, up, mine, cat, hash, skin, IC, LT, ava, hOf, get M() { return M; }, get last() { return lastList; }, redo: () => { sea = null; draw(true); } })).catch(e => { console.error('[luvlog]', e); if (TP) TP.then(m => m && m.no('러브로그를 못 열었어요 · ' + (e && e.message || e), { b: '새로고침', f: () => location.reload() })); });
+  const boss = () => import(new URL('admin.js?v=14', ME)).then(m => m.start({ X, tp: TP, D, L, at, js, esc, ls, draw, has, up, mine, cat, part, hash, skin, IC, LT, ava, hOf, get M() { return M; }, get last() { return lastList; }, redo: () => { sea = null; draw(true); } })).catch(e => { console.error('[luvlog]', e); if (TP) TP.then(m => m && m.no('러브로그를 못 열었어요 · ' + (e && e.message || e), { b: '새로고침', f: () => location.reload() })); });
   { const s = document.createElement('script'); s.src = new URL('../scroll-hide.js?v=2', ME); document.head.append(s); }   // 아래 줄(#dock)도 스크롤 내리면 숨김
   if (ls.get('bang_gh_token') || hash() === 'login') boss(); else { if (TP) TP.then(m => m && m.no('이 기기는 러브로그 로그인이 안 돼 있어요', { b: '로그인', f: () => { location.hash = 'login'; } })); addEventListener('hashchange', function f() { if (hash() === 'login') { removeEventListener('hashchange', f); boss(); } }); }
 })();

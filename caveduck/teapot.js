@@ -3,10 +3,12 @@
    - 케덕 북마클릿(grab.js)과 같은 규칙: 1턴 = 내 말 + 답 한 세트 (맨 위 도입부는 따로 · 턴으로 안 셈) · 북마크 1 = 최근 턴 (기본 10 · +10 더보기) / 2 = 대화 전부 (window.__cvdMode='all') / 3 = 새 턴만 ('new' · 보낸 적 있는 턴이 3턴 연속이면 그 위는 안 읽음 · 보낸 기억 = 이 기기 localStorage cvd_tp_sent 에 턴 지문만)
    - 티팟 서버에 따로 묻지 않음 · 쿠키 · 토큰 · 요청 머리글 · 티팟의 저장소 값은 아예 안 읽음 · 예전 턴은 화면을 위로 올려서 티팟이 스스로 불러오게 함
    - 찾는 법: 턴 줄([data-turn-key])을 그린 목록의 rows [{serverId, index, userText, response[], responseIdx, timeMs, raw.original_response}] = 티팟 지금 모양 (2026.12) → 그게 없으면 어림: 글 상자(aria-busy)를 그린 값에서 그 글이 든 메시지 하나를 찾고 → 같은 모양인 것 전부 (react 가 들고 있는 값 안에서) → 못 찾으면 화면에 보이는 글 그대로
+   - 백업할 곳 = MAIN🃏 · MAIN🌼 · OOC ↳ 채팅방 · AU ↳ 채팅방 (고르는 창 = grab.js 의 __cvdPick 그대로 · 목록 cvd_groups_tp · 방마다 고른 곳 cvd_dest_tp {방:{g, at}} · 사이트가 저장 끝에 채팅방 목록 · 옮긴 곳을 돌려줌)
    - '구조 복사' = 모양만 (한글 → 가 · 영문 → a · 숫자 → 0 · 60자까지) · 어디로도 안 보냄 */
 (function () {
     'use strict';
     var old = document.getElementById('cvd-grab'); if (old) { if (old._off) old._off(); old.remove(); }
+    if (!window.__cvdPick) { alert('북마클릿이 예전 것이에요 · 이 화면을 새로고침하고 다시 눌러 주세요'); return; }
     var MODE = window.__cvdMode === 'all' ? 'all' : window.__cvdMode === 'new' ? 'new' : 'recent', WANT = 10, STOP_RUN = 3, LOAD_CAP = 60, END = false; window.__cvdMode = undefined;
     var SITE = 'https://xn--oi3b.love', PAGE = SITE + '/javier/luvlog/';
     /* ---------- 읽기 ---------- */
@@ -143,7 +145,6 @@
     }
     function pickT() { return MODE === 'all' ? turns() : MODE === 'new' ? fresh().t : (function (t) { return cnt(t) > WANT ? t.slice(-WANT) : t; })(turns()); }
     var enough = function () { if (MODE === 'all') return false; if (MODE === 'new') { var f = fresh(); return f.stop || f.all >= LOAD_CAP && !SENT.size; } return cnt(turns()) > WANT; };
-    function title() { var t = document.title.replace(/\s*[|·\-–—]\s*(teapot|티팟)[^|]*$/i, '').replace(/^(teapot|티팟)[^|·\-–—]*[|·\-–—]\s*/i, '').trim(); return /^(teapot|티팟)/i.test(t) ? '' : t.slice(0, 60); }
     /* 예전 턴: 위로 올리면 티팟이 불러옴 → 더 안 늘 때까지 */
     function scroller() { var lp = listProps(); if (lp && lp.customScrollParent && lp.customScrollParent.scrollHeight) return lp.customScrollParent; var e = boxes()[0]; while (e && e !== document.body) { var s = getComputedStyle(e); if (/auto|scroll/.test(s.overflowY) && e.scrollHeight > e.clientHeight + 40) return e; e = e.parentElement; } return document.scrollingElement; }
     /* 지금 모양: 새 턴이 보이는 순간 바로 다음 것 (30ms 마다 봄) · 부르기 = 맨 위로 올리기 + 티팟의 onStartReached · 첫 턴까지 왔으면 오래 안 기다림 */
@@ -224,6 +225,14 @@
     function storeShapes() { var m = {}; walk(function (o) { var ks = Object.keys(o); if (ks.length < 2 || ks.length > 60) return; var big = ks.filter(function (k) { return typeof o[k] === 'string' && o[k].length > 80 && !BAD.test(k) && !/url|image|src|class|style/i.test(k); }); if (!big.length) return; var s = ks.slice(0, 24).join(','); (m[s] = m[s] || { n: 0, long: big.join(','), room: roomKey(o) || '' }).n++; }); return Object.keys(m).sort(function (a, b) { return m[b].n - m[a].n; }).slice(0, 12).map(function (k) { return Object.assign({ keys: k }, m[k]); }); }
     async function copy(t) { try { await navigator.clipboard.writeText(t); return true; } catch (e) {} var a = document.createElement('textarea'); a.value = t; a.style.cssText = 'position:fixed;top:0;left:0;opacity:0'; document.body.appendChild(a); a.select(); a.setSelectionRange(0, t.length); var ok = false; try { ok = document.execCommand('copy'); } catch (e) {} a.remove(); return ok; }
 
+    /* ---------- 백업할 곳 ---------- */
+    var PK = window.__cvdPick, LSG = 'cvd_groups_tp', LSD = 'cvd_dest_tp', js = function (k, f) { try { return JSON.parse(localStorage.getItem(k)) || f; } catch (e) { return f; } }, keep = function (k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
+    var SEED = [['main1', 'MAIN🃏'], ['main2', 'MAIN🌼'], ['ooc', 'OOC'], ['au', 'AU']].map(function (x) { return { id: x[0], name: x[1], at: 0, k: x[0] }; }), GROUPS = PK.merge(SEED, js(LSG, [])), DEST = js(LSD, {})[ROOM] || null;   // groups.js SEED_TP 와 같게
+    function setGroups(l) { GROUPS = PK.merge(GROUPS, l); keep(LSG, GROUPS); }
+    function setDest(g, at) { DEST = g ? { g: g, at: at || Date.now() } : null; var m = js(LSD, {}); if (DEST) m[ROOM] = DEST; else delete m[ROOM]; keep(LSD, m); }
+    function destG() { var g = DEST && GROUPS.find(function (x) { return x.id === DEST.g; }); return g && !g.del ? g : null; }
+    function destRow() { var g = destG(), k = g && g.k && g.k !== g.id && GROUPS.find(function (x) { return x.id === g.k; }); $('ds').innerHTML = '<span>백업할 곳</span><b>' + (g ? (k ? esc(k.name) + ' › ' : '') + esc(g.name) : '고르기') + '</b>' + PK.icons.down; }
+
     /* ---------- 창 ---------- */
     var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
     var host = document.createElement('div'); host.id = 'cvd-grab'; host.style.cssText = 'position:fixed;top:10px;right:10px;z-index:2147483647;';
@@ -234,9 +243,12 @@
         '.v{border-radius:14px;background:#f6f6f8;padding:4px 12px;margin-bottom:10px}.v div{display:flex;gap:8px;padding:6px 0;font-size:12px}.v div+div{border-top:1px solid #ececef}.v i{flex:none;width:38px;font-style:normal;color:#8a8a8e;white-space:nowrap}.v span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' +
         '.h small{font-size:11.5px;font-weight:400;color:#8a8a8e;margin-left:3px}.n{display:flex;align-items:center;gap:6px;padding:0 4px 10px;font-size:12px;color:#8a8a8e}.n span:first-child{flex:1}.n button{padding:5px 10px;border-radius:99px;background:#f2f2f5;color:#333;font-size:11.5px}' +
         '.o{display:flex;justify-content:space-between;padding:2px 4px 10px;font-size:12px;color:#8a8a8e}.o b{color:#111;font-weight:600}.m,.g{display:block;width:100%;border-radius:999px;padding:11px;font-size:13px;font-weight:600}.m{background:#111;color:#fff}.g{background:#f2f2f5;color:#333;margin-bottom:7px}.m:active,.g:active{transform:scale(.98)}.m:disabled,.g:disabled{opacity:.4}.l{display:flex;justify-content:center;gap:16px;margin-top:9px;color:#a0a0a5}.l button{font-size:11.5px;padding:3px}' +
-        '.b{height:3px;border-radius:3px;background:#ececef;overflow:hidden;margin:0 2px 10px}.b i{display:block;height:100%;width:0;background:#111;transition:width .3s}[hidden]{display:none!important}</style>' +
-        '<div class="p"><div class="h"><b>티팟 백업 <small>' + { recent: '최근 턴', all: '대화 전부', 'new': '새 턴만' }[MODE] + '</small></b><button class="r" data-a="x" aria-label="닫기">✕</button></div><div class="s" id="t"></div><div class="v" id="v" hidden></div><div class="n" id="n" hidden></div><div class="b" id="b" hidden><i></i></div><div class="o" id="o" hidden><span>보낼 곳</span><b>javier 러브로그 ♥</b></div><button class="g" data-a="old" hidden>그만 불러오기</button><button class="m" data-a="go" hidden>보내기</button><div class="l"><button data-a="sw" hidden>나 ↔ 상대 바꾸기</button><button data-a="cp">구조 복사</button></div></div>';
-    document.body.appendChild(host);
+        '.b{height:3px;border-radius:3px;background:#ececef;overflow:hidden;margin:0 2px 10px}.b i{display:block;height:100%;width:0;background:#111;transition:width .3s}[hidden]{display:none!important}' +
+        '.ds{display:flex;align-items:center;width:100%;gap:8px;padding:10px 12px;margin:0 0 10px;border-radius:12px;background:#f2f2f5;font-size:12.5px;text-align:left}.ds:active{transform:scale(.98)}.ds span{color:#8a8a8e}.ds b{flex:1;text-align:right;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}.ds svg{width:14px;height:14px;color:#8a8a8e;flex:none}input[type=text]{border:0;border-radius:10px;background:rgba(127,127,127,.12);color:#111;outline:none}.pk{letter-spacing:-.01em}.r svg{width:14px;height:14px}' + PK.css + '</style>' +
+        '<div class="p"><div class="h"><b>티팟 백업 <small>' + { recent: '최근 턴', all: '대화 전부', 'new': '새 턴만' }[MODE] + '</small></b><button class="r" data-a="x" aria-label="닫기">✕</button></div><div class="s" id="t"></div><div class="v" id="v" hidden></div><div class="n" id="n" hidden></div><div class="b" id="b" hidden><i></i></div><button class="ds" id="ds" data-a="dest" hidden></button><button class="g" data-a="old" hidden>그만 불러오기</button><button class="m" data-a="go" hidden>보내기</button><div class="l"><button data-a="sw" hidden>나 ↔ 상대 바꾸기</button><button data-a="cp">구조 복사</button></div></div><div id="pk" class="pk" hidden style="display:none"></div>';
+    document.body.appendChild(host); destRow();
+    var openPick = PK({ box: $('pk'), I: PK.icons, name: '러브로그', flat: ['main1', 'main2'], deep: 1, sub: '채팅방', groups: function () { return GROUPS; }, set: setGroups, cur: function () { var g = destG(); return g ? g.id : null; }, draw: destRow,
+        gone: function (v) { if (DEST && DEST.g === v) setDest(''); destRow(); }, go: function (v, then) { setDest(v); destRow(); if (then) then(); } }).open;
     var T = $('t'), B = function (a) { return root.querySelector('[data-a=' + a + ']'); }, busy = false, SWAP = false, say = function (h) { T.innerHTML = h; };
     var rOf = function (m) { return SWAP && m.r ? (m.r === 'me' ? 'ai' : 'me') : m.r; }, day = function (s) { if (!s) return ''; var d = new Date(s); return (d.getMonth() + 1) + '월 ' + d.getDate() + '일'; };
     var plain = function (s) { return String(s).replace(/<style[\s\S]*?<\/style>/gi, '').replace(/<[^>]+>/g, ' ').replace(/\{\{[^{}]*\}\}|[*#_]/g, '').replace(/\s+/g, ' ').trim(); };
@@ -247,7 +259,7 @@
         say(msg || (t.length ? '<b style="color:#111">' + (g ? '도입부' + (n ? ' + ' : '') : '') + (n ? n + '턴' : '') + '</b>' + (a.at ? ' · ' + day(a.at) + (day(a.at) === day(z.at) ? '' : ' ~ ' + day(z.at)) : '') + '<br>' + (dom ? '화면에 보이는 글만 읽혔어요 · 보내기 전에 구조 복사도 Claude 한테 주세요' : how) : MS.size ? '보낼 새 턴이 없어요 · 이미 다 보냈어요' : '대화 글을 못 찾았어요. 대화방을 연 채로 구조 복사를 눌러서 Claude 한테 붙여넣어 주세요.'));
         $('v').hidden = !t.length; if (t.length) $('v').innerHTML = [a].concat(l.length > 1 ? [z] : []).map(function (m) { return '<div><i>' + (g && t[0].ms[0] === m ? '도입부' : { me: '나', ai: '상대' }[rOf(m)] || '?') + '</i><span>' + esc(plain(m.t).slice(0, 80) || '(그림 · 상태창)') + '</span></div>'; }).join('');
         $('n').hidden = MODE !== 'recent' || !n; $('n').innerHTML = '<span>최근 ' + n + '턴</span>' + (n > 10 ? '<button data-a="less">−10</button>' : '') + (STUCK ? '<button data-a="old">이어서</button>' : END && n <= WANT ? '<span>여기가 처음이에요</span>' : '<button data-a="more">+10 더보기</button>');
-        B('old').hidden = MODE === 'recent' ? !RUN : !MS.size || !RUN && (END || f && f.stop); B('go').hidden = $('o').hidden = !t.length; B('sw').hidden = !n || !l.some(function (m) { return m.r; });
+        B('old').hidden = MODE === 'recent' ? !RUN : !MS.size || !RUN && (END || f && f.stop); B('go').hidden = $('ds').hidden = !t.length; B('sw').hidden = !n || !l.some(function (m) { return m.r; });
     }
     var RUN = false; async function load() {   // 모드가 필요한 만큼 위로
         if (RUN || END || enough()) return draw(); RUN = true; B('old').textContent = '그만 불러오기'; B('go').disabled = true; var tell = function () { draw('위로 올리며 불러오는 중… <b style="color:#111">' + cnt(turns()) + '턴</b>' + (TOT > cnt(turns()) && MODE === 'all' ? ' / 전체 ' + TOT + '턴쯤' : '') + (SLOW ? '<br>티팟 답이 늦어서 기다리는 중이에요' : '')); }; tell();
@@ -255,11 +267,12 @@
     }
     var off = null; host._off = function () { STOP = true; if (off) off(); };
     function send() {
-        var pt = pickT(), gi = pt.length && pt[0].g ? pt[0].i : '', l = pt.reduce(function (a, t) { return a.concat(t.ms); }, []), today = new Date().toISOString(), rid = Date.now().toString(36) + Math.random().toString(36).slice(2, 8), pk = { type: 'tp-data', v: 1, rid: rid, room: ROOM, title: title(), imgs: KWS, ms: l.map(function (m) { var o = { i: m.i, r: rOf(m), t: m.t, at: m.at || today }; if (!m.at) o.na = 1; if (m.h) o.h = 1; if (m.i === gi) o.g = 1; return o; }) };
+        if (!destG()) return openPick(send);
+        var pt = pickT(), gi = pt.length && pt[0].g ? pt[0].i : '', l = pt.reduce(function (a, t) { return a.concat(t.ms); }, []), today = new Date().toISOString(), rid = Date.now().toString(36) + Math.random().toString(36).slice(2, 8), pk = { type: 'tp-data', v: 1, rid: rid, room: ROOM, g: DEST.g, gat: DEST.at, groups: GROUPS.filter(function (x) { return x.at > 0; }), imgs: KWS, ms: l.map(function (m) { var o = { i: m.i, r: rOf(m), t: m.t, at: m.at || today }; if (!m.at) o.na = 1; if (m.h) o.h = 1; if (m.i === gi) o.g = 1; return o; }) };
         var w = window.open(PAGE + '?tp=' + rid + '#tp', 'bang_tp'); if (!w) return say('새 창이 막혔어요. 다시 눌러 주세요.');
         busy = true; B('go').disabled = B('old').disabled = true; $('b').hidden = false; $('b').firstChild.style.width = '4%'; say('러브로그 여는 중… 이제 그 창에서 올라가요'); var sent = 0, n = 0;
         var end = function (h) { clearInterval(iv); window.removeEventListener('message', on); off = null; busy = false; B('go').disabled = B('old').disabled = false; $('b').hidden = true; say(h); };
-        var on = function (e) { if (e.origin !== SITE || !e.data || e.data.rid !== rid) return; var d = e.data; n = 0; if (d.type === 'tp-ready' && Date.now() - sent > 4000) { sent = Date.now(); e.source.postMessage(pk, SITE); say('보내는 중…'); } if (d.type === 'tp-say') { say(esc(d.msg)); if (d.p) $('b').firstChild.style.width = d.p * 100 + '%'; } if (d.type === 'tp-ok') { remember(l.map(function (m) { return key(m.i); }).concat(d.known || [])); if (MODE === 'new') draw(); } if (d.type === 'tp-ok') end('<b style="color:#111">' + esc(d.msg) + '</b>'); if (d.type === 'tp-no') end('저장이 안 됐어요: ' + esc(d.msg)); };
+        var on = function (e) { if (e.origin !== SITE || !e.data || e.data.rid !== rid) return; var d = e.data; n = 0; if (d.type === 'tp-ready' && !(d.cap >= 2)) { try { w.close(); } catch (er) {} return end('러브로그가 아직 예전 화면이라 안 보냈어요 · 러브로그를 새로고침하고 다시 눌러 주세요'); } if (d.type === 'tp-ready' && Date.now() - sent > 4000) { sent = Date.now(); e.source.postMessage(pk, SITE); say('보내는 중…'); } if (d.type === 'tp-say') { say(esc(d.msg)); if (d.p) $('b').firstChild.style.width = d.p * 100 + '%'; } if (d.type === 'tp-ok') { remember(l.map(function (m) { return key(m.i); }).concat(d.known || [])); if (d.dest) { if (Array.isArray(d.dest.groups)) setGroups(d.dest.groups); if (d.dest.g) setDest(d.dest.g, d.dest.at); destRow(); } if (MODE === 'new') draw(); } if (d.type === 'tp-ok') end('<b style="color:#111">' + esc(d.msg) + '</b>'); if (d.type === 'tp-no') end('저장이 안 됐어요: ' + esc(d.msg)); };
         var iv = setInterval(function () { if (w.closed) return end(sent ? '러브로그 창이 닫혔어요 · 저장됐는지 거기서 확인해 주세요' : '러브로그 창이 닫혔어요 · 다시 눌러 주세요'); try { w.postMessage({ type: 'tp-hello', rid: rid }, SITE); } catch (e) {} if (++n === 90) say('러브로그 창에서 답이 없어요 · 그 창을 열어 잠금을 풀어 주세요'); }, 800);
         window.addEventListener('message', on); off = function () { clearInterval(iv); window.removeEventListener('message', on); };
     }
@@ -269,6 +282,7 @@
         if (a === 'sw') { SWAP = !SWAP; return draw(); }
         if (a === 'old') { if (RUN) { STOP = true; return; } return load(); }
         if ((a === 'more' || a === 'less') && !RUN && !busy) { WANT = Math.max(10, a === 'more' ? Math.max(WANT, 10) + 10 : Math.min(WANT, cnt(turns())) - 10); return load(); }
+        if (a === 'dest' && !busy) openPick();
         if (a === 'go' && !busy) send();
     });
     var go = function () { try { scan(); } catch (e) { console.warn('[tp]', e); } if (MS.size) load(); else draw(); };

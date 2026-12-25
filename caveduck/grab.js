@@ -22,6 +22,61 @@
     var HOME = WH ? 'https://hasion.love/#caveduck' : 'https://xn--oi3b.love/bunny/#caveduck', WIN = WH ? 'cvd_home' : 'cvd_bang';
     // 새로 읽은 화면으로 (전에 열어 둔 창이 있으면 주소 # 만 바뀌어서 예전 코드가 그대로 남음 → ?t= 로 새로 염)
     function fresh() { return HOME.replace('#', '?t=' + Date.now() + '#'); }
+    /* 고르는 창 '어디에 백업할까요?' — 케덕 · 티팟(teapot.js) 같이 씀 (기본 팝업 아님): 고르기 · 이름 바꾸기 · 빼기(목록에서만) · 추가
+       o = { box 창 자리, I {ok pen bin plus x}, name 사이트, base {name, hint}(없으면 기본 줄 없음), free 맨 밑 추가 줄 글(없으면 안 나옴), flat [하위 없는 큰 칸], deep 1(큰 칸 자체는 못 고름 = 누르면 하위 추가), sub 하위 부르는 말, hints {id: 글},
+             groups() · set([줄]) · cur() 지금 고른 곳(null = 아직) · draw() 패널 줄 다시 · gone(id) 뺀 뒤 · go(id, then) 고른 뒤 } → { open(then) } · 모양 = PK.css (부르는 쪽 style 에 넣음) */
+    function PK(o) {
+        var P = null, I = o.I, box = o.box, esc = function (s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+        var big = function (x) { return !!x.k && x.id === x.k; }, flat = function (id) { return (o.flat || []).indexOf(id) >= 0; }, inp = function () { return box.querySelector('#pkn'); }, sub = o.sub || '하위';
+        function adder(k, ph) { return '<div class="ad' + (k ? ' sb' : '') + '"><input type="text" id="pkn" maxlength="20" placeholder="' + esc(ph) + '"><button class="no" data-g="off">취소</button><button class="ok" data-g="add" data-v="' + k + '">추가</button></div>'; }
+        function draw() {
+            box.hidden = !P; box.style.display = P ? '' : 'none'; if (!P) { box.innerHTML = ''; return; }
+            var G = o.groups(), row = function (id, name, hint, t) {   // t: big 하위 있는 큰 칸 · flat 하위 없는 큰 칸 · sub 하위
+                var on = o.cur() === id;
+                if (id && P.edit === id) return '<div class="gr on"><input type="text" id="pkn" maxlength="20" value="' + esc(name) + '"><button class="no" data-g="off">취소</button><button class="ok" data-g="save" data-v="' + id + '">저장</button></div>';
+                if (id && P.del === id) return '<div class="gr on"><div class="dq"><p>「' + esc(name) + '」 목록에서 뺄까요?<br>' + o.name + '에 이미 백업한 턴은 그대로 있어요.</p><div><button class="no" data-g="off">취소</button><button class="ok red" data-g="rm" data-v="' + id + '">빼기</button></div></div></div>';
+                return '<div class="gr' + (on ? ' on' : '') + (t === 'sub' ? ' sb' : '') + '"><button class="go" data-g="' + (t === 'big' && o.deep ? 'new' : 'go') + '" data-v="' + id + '"><b>' + esc(name) + '</b>' + (hint ? '<small>' + esc(hint) + '</small>' : '') + (on ? I.ok : '') + '</button>' +
+                    (t === 'big' ? '<button class="e" data-g="new" data-v="' + id + '" aria-label="' + esc(name) + ' ' + sub + ' 추가">' + I.plus + '</button>' : id && t !== 'flat' ? '<button class="e" data-g="edit" data-v="' + id + '" aria-label="이름 바꾸기">' + I.pen + '</button><button class="e" data-g="del" data-v="' + id + '" aria-label="목록에서 빼기">' + I.bin + '</button>' : '') + '</div>';
+            };
+            box.innerHTML = '<div class="pc" role="dialog" aria-modal="true"><button class="r px" data-g="x" aria-label="닫기">' + I.x + '</button><h3>어디에 백업할까요?</h3><p>이 방은 다음부터 고른 곳으로 가요</p>' + (o.base ? row('', o.base.name, o.base.hint) : '') +
+                G.filter(big).map(function (b) {   // 큰 칸 + 하위 (들여 쓰기)
+                    return row(b.id, b.name, (o.hints || {})[b.id], flat(b.id) ? 'flat' : 'big') + G.filter(function (x) { return !x.del && x.k === b.id && !big(x); }).map(function (x) { return row(x.id, x.name, '', 'sub'); }).join('') + (P.edit === '+' + b.id ? adder(b.id, b.name + ' ' + sub + ' 이름') : '');
+                }).join('') +
+                G.filter(function (x) { return !x.del && !x.k; }).map(function (x) { return row(x.id, x.name, ''); }).join('') +
+                (!o.free ? '' : P.edit === '+' ? adder('', '새 이름') : '<div class="ad"><button class="nw" data-g="new">+ ' + o.free + '</button></div>') + '</div>';
+            var i = inp(); if (i) { i.focus(); i.select(); }
+        }
+        box.addEventListener('keydown', function (e) { e.stopPropagation(); if (e.key === 'Enter' && !e.isComposing && e.target.id === 'pkn') { var ok = box.querySelector('.ok'); if (ok) ok.click(); } });
+        box.addEventListener('click', async function (e) {
+            if (e.target === e.currentTarget) { P = null; return draw(); }
+            var b = e.target.closest('[data-g]'); if (!b || !P) return; e.stopPropagation();
+            var a = b.dataset.g, v = b.dataset.v || '', n = inp() ? inp().value.trim() : '', G = o.groups();
+            if (a === 'x') { P = null; return draw(); }
+            if (a === 'edit') { P.edit = v; P.del = ''; return draw(); }
+            if (a === 'del') { P.del = v; P.edit = ''; return draw(); }
+            if (a === 'new') { P.edit = '+' + v; P.del = ''; return draw(); }
+            if (a === 'off') { P.edit = P.del = ''; return draw(); }
+            if (a === 'save' || a === 'add') {
+                if (!n) return inp().focus();
+                var od = G.find(function (x) { return x.id === v; });
+                o.set([Object.assign({ id: a === 'add' ? 'g' + Date.now().toString(36) : v, name: n, at: Date.now() }, a === 'add' ? (v ? { k: v } : {}) : od && od.k ? { k: od.k } : {})]);
+                P.edit = ''; o.draw(); if (o.deep && a === 'add') { var nw = o.groups().filter(function (x) { return x.k === v && x.id !== v && x.name === n && !x.del; }).pop(), th = P.then; if (nw) { P = null; draw(); return o.go(nw.id, th); } } return draw();
+            }
+            if (a === 'rm') { var was = G.find(function (x) { return x.id === v; }) || { name: v }; o.set([Object.assign({ id: v, name: was.name, at: Date.now(), del: 1 }, was.k ? { k: was.k } : {})]); P.del = ''; await o.gone(v); return draw(); }
+            if (a === 'go') { var then = P.then; P = null; draw(); return o.go(v, then); }
+        });
+        return { open: function (then) { P = { then: then }; draw(); } };
+    }
+    PK.css = '.pk{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(0,0,0,.22);animation:fd .18s ease}@keyframes fd{from{opacity:0}}' +
+        '.pc{width:min(300px,100%);max-height:calc(100vh - 60px);overflow:auto;background:#fff;color:#111;border-radius:22px;padding:18px 14px 14px;box-shadow:0 12px 40px rgba(0,0,0,.16);font-size:13px;line-height:1.4;animation:in .26s cubic-bezier(.23,1,.32,1)}' +
+        '.pc h3{margin:0 6px 2px;font-size:15px;font-weight:700}.pc p{margin:0 6px 12px;font-size:11.5px;color:#8a8a8e;word-break:keep-all}' +
+        '.gr{display:flex;align-items:center;gap:4px;border-radius:14px}.gr.on{background:rgba(127,127,127,.1)}.gr .go{flex:1;min-width:0;display:flex;align-items:center;gap:8px;padding:11px 12px;text-align:left;font-size:13px}.gr .go:active{transform:scale(.98)}.gr .go b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.gr .go small{font-size:11px;color:#8a8a8e;flex:none}.gr .go svg{width:16px;height:16px;margin-left:auto;flex:none}' +
+        '.gr .e{flex:none;width:30px;height:34px;padding:10px 8px;color:#b4b4b9}.gr .e svg{width:14px;height:14px}' +
+        '.gr input[type=text],.ad input[type=text]{flex:1;width:auto;min-width:0;margin:5px 0 5px 6px;font-size:16px;padding:6px 10px}' +
+        '.gr.sb,.ad.sb{margin-left:16px}.ad{display:flex;align-items:center;gap:4px;margin-top:2px}.ad .nw{padding:11px 12px;font-size:13px;color:#8a8a8e}.pc .ok{flex:none;padding:7px 12px;border-radius:99px;background:#111;color:#fff;font-size:11.5px;font-weight:600;margin-right:4px}.pc .ok.red{background:#E5484D}.pc .no{flex:none;padding:7px 10px;font-size:11.5px;color:#8a8a8e}' +
+        '.pc{position:relative}.px{position:absolute;top:14px;right:12px}.dq{flex:1;padding:9px 12px}.dq p{margin:0 0 8px;color:#111;font-size:12px}.dq div{display:flex;justify-content:flex-end}';
+    PK.merge = mergeG; PK.icons = { pen: '<svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>', bin: '<svg viewBox="0 0 24 24"><path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 12.5h9l1-12.5"/></svg>', ok: '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>', plus: '<svg viewBox="0 0 24 24"><path d="M12 6v12M6 12h12"/></svg>', x: '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>', down: '<svg viewBox="0 0 24 24"><path d="M6 9.5l6 6 6-6"/></svg>' };
+    window.__cvdPick = PK;   // teapot.js 가 씀
     // 티팟이면 티팟 파일로 (같은 북마크 · 드림홈 쪽만)
     if (/(^|\.)teapotchat\.com$/.test(location.hostname)) { var tp = document.createElement('script'); tp.src = 'https://xn--oi3b.love/caveduck/teapot.js?' + Date.now(); tp.onerror = function () { alert('티팟이 막아서 못 불러왔어요.'); }; document.body.appendChild(tp); return; }
     var API = location.origin + '/api/';
@@ -416,6 +471,7 @@
             if (d.type === 'cvd-ready' && Date.now() - lastSend > 3000) post(e.source, e.origin);
             if (d.type === 'cvd-progress') { tries = 0; say(d.msg); if (d.p != null) bar(d.p); }
             if (d.type === 'cvd-saved' && d.groups) syncG(d.groups);
+            if (d.type === 'cvd-saved' && d.mvg != null && d.mvg !== DEST) { setDest(d.mvg, true); destRow(); }   // 사이트에서 방째 옮긴 방 → 여기 '백업할 곳'도
             if (d.type === 'cvd-saved') { done = true; cleanup(); bar(1); remember(S.chats.concat((d.known || []).map(function (g) { return { sig: g }; }))); if (d.known) learned(1); say(NAME + (DEST ? ' · ' + destName(DEST) : '') + (d.none ? '에 이미 다 있어요 · 아무것도 안 썼어요' : '에 저장했어요 · 새로 ' + d.added + '턴' + (d.changed ? ' · 바뀐 ' + d.changed + '턴' : '')) + ' · 중복 ' + d.same + '턴' + (d.ext ? ' · 메인 · 다른 방과 겹쳐서 뺀 ' + d.ext + '턴' : '') + (d.dup ? ' · 글이 같은 ' + d.dup + '턴은 하나로' : '') + skipTxt); }
         }
         function hello() {   // 어느 주소로 열렸든 · 북마크 3 첫 단계면 '이미 있는 턴' 물어보기 (사이트는 rid 로 한 번만 셈 · 물어볼 때마다 진행/결과)
@@ -491,14 +547,7 @@
         '.m.busy{position:relative;color:transparent}.m.busy::after{left:50%;top:50%;margin:-9px 0 0 -9px;border-top-color:#fff}' +
         '@keyframes sp{to{transform:rotate(360deg)}}' +
         '.ds{display:flex;align-items:center;width:100%;gap:8px;padding:9px 12px;margin:0 0 10px;border-radius:12px;background:rgba(127,127,127,.1);font-size:12.5px;text-align:left}.ds:active{transform:scale(.98)}.ds span{color:#8a8a8e}.ds b{flex:1;text-align:right;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ds svg{width:14px;height:14px;color:#8a8a8e;flex:none}' +
-        '.pk{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(0,0,0,.22);animation:fd .18s ease}@keyframes fd{from{opacity:0}}' +
-        '.pc{width:min(300px,100%);max-height:calc(100vh - 60px);overflow:auto;background:#fff;color:#111;border-radius:22px;padding:18px 14px 14px;box-shadow:0 12px 40px rgba(0,0,0,.16);font-size:13px;line-height:1.4;animation:in .26s cubic-bezier(.23,1,.32,1)}' +
-        '.pc h3{margin:0 6px 2px;font-size:15px;font-weight:700}.pc p{margin:0 6px 12px;font-size:11.5px;color:#8a8a8e;word-break:keep-all}' +
-        '.gr{display:flex;align-items:center;gap:4px;border-radius:14px}.gr.on{background:rgba(127,127,127,.1)}.gr .go{flex:1;min-width:0;display:flex;align-items:center;gap:8px;padding:11px 12px;text-align:left;font-size:13px}.gr .go:active{transform:scale(.98)}.gr .go b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.gr .go small{font-size:11px;color:#8a8a8e;flex:none}.gr .go svg{width:16px;height:16px;margin-left:auto;flex:none}' +
-        '.gr .e{flex:none;width:30px;height:34px;padding:10px 8px;color:#b4b4b9}.gr .e svg{width:14px;height:14px}' +
-        '.gr input[type=text],.ad input[type=text]{flex:1;width:auto;min-width:0;margin:5px 0 5px 6px;font-size:16px;padding:6px 10px}' +
-        '.gr.sb,.ad.sb{margin-left:16px}.ad{display:flex;align-items:center;gap:4px;margin-top:2px}.ad .nw{padding:11px 12px;font-size:13px;color:#8a8a8e}.pc .ok{flex:none;padding:7px 12px;border-radius:99px;background:#111;color:#fff;font-size:11.5px;font-weight:600;margin-right:4px}.pc .ok.red{background:#E5484D}.pc .no{flex:none;padding:7px 10px;font-size:11.5px;color:#8a8a8e}' +
-        '.pc{position:relative}.px{position:absolute;top:14px;right:12px}.dq{flex:1;padding:9px 12px}.dq p{margin:0 0 8px;color:#111;font-size:12px}.dq div{display:flex;justify-content:flex-end}' +
+        PK.css +
         '</style><div class="w" id="w"><button class="dot" data-a="unfold" aria-label="케덕 백업 펼치기">' + I.send + '<em id="cnt">…</em></button><div class="p">' +
         '<div class="h"><b>케덕 백업</b><button class="r" data-a="fold" aria-label="접기">' + I.fold + '</button><button class="r" data-a="x" aria-label="닫기">' + I.x + '</button></div>' +
         (PICK ? '<button class="ds" id="ds" data-a="dest"></button>' : '') + '<div class="st" id="st">준비 중…</div><div class="ch" id="ch" hidden></div>' +
@@ -524,57 +573,15 @@
     /* 백업할 곳 고르는 창 (기본 팝업 아님): 고르기 · 이름 바꾸기 · 삭제(목록에서만) · 추가 */
     function destRow() { var b = $('ds'); if (b) b.innerHTML = '<span>백업할 곳</span><b>' + esc(PICKED || !WH ? destName(DEST) : '보낼 때 고르기') + '</b>' + I.down; }
     function syncG(list) { setGroups(list); destRow(); }
-    var PK = null;   // { then, edit: id | '+' | '+칸', del: id }
-    var big = function (x) { return !!x.k && x.id === x.k; };
-    function adder(k, ph) { return '<div class="ad' + (k ? ' sb' : '') + '"><input type="text" id="pkn" maxlength="20" placeholder="' + esc(ph) + '"><button class="no" data-g="off">취소</button><button class="ok" data-g="add" data-v="' + k + '">추가</button></div>'; }
-    function pkDraw() {
-        var box = $('pk'); box.hidden = !PK; box.style.display = PK ? '' : 'none'; if (!PK) { box.innerHTML = ''; return; }
-        var row = function (id, name, hint, o) {
-            o = o || {};
-            var on = (PICKED || !WH) && DEST === id;
-            if (id && PK.edit === id) return '<div class="gr on"><input type="text" id="pkn" maxlength="20" value="' + esc(name) + '"><button class="no" data-g="off">취소</button><button class="ok" data-g="save" data-v="' + id + '">저장</button></div>';
-            if (id && PK.del === id) return '<div class="gr on"><div class="dq"><p>「' + esc(name) + '」 목록에서 뺄까요?<br>' + NAME + '에 이미 백업한 턴은 그대로 있어요.</p><div><button class="no" data-g="off">취소</button><button class="ok red" data-g="rm" data-v="' + id + '">빼기</button></div></div></div>';
-            return '<div class="gr' + (on ? ' on' : '') + (o.sub ? ' sb' : '') + '"><button class="go" data-g="go" data-v="' + id + '"><b>' + esc(name) + '</b>' + (hint ? '<small>' + esc(hint) + '</small>' : '') + (on ? I.ok : '') + '</button>' +
-                (o.big ? '<button class="e" data-g="new" data-v="' + id + '" aria-label="' + esc(name) + ' 하위 추가">' + I.plus + '</button>' : id ? '<button class="e" data-g="edit" data-v="' + id + '" aria-label="이름 바꾸기">' + I.pen + '</button><button class="e" data-g="del" data-v="' + id + '" aria-label="목록에서 빼기">' + I.bin + '</button>' : '') + '</div>';
-        };
-        box.innerHTML = '<div class="pc" role="dialog" aria-modal="true"><button class="r px" data-g="x" aria-label="닫기">' + I.x + '</button><h3>어디에 백업할까요?</h3><p>이 방은 다음부터 고른 곳으로 가요</p>' + row('', BASE.name, BASE.hint) +
-            (WH ? '' : GROUPS.filter(big).map(function (b) {   // 드림홈: 큰 칸 + 하위 (들여 쓰기)
-                return row(b.id, b.name, '', { big: 1 }) + GROUPS.filter(function (x) { return !x.del && x.k === b.id && !big(x); }).map(function (x) { return row(x.id, x.name, '', { sub: 1 }); }).join('') + (PK.edit === '+' + b.id ? adder(b.id, b.name + ' 하위 이름') : '');
-            }).join('')) +
-            GROUPS.filter(function (x) { return !x.del && !x.k; }).map(function (x) { return row(x.id, x.name, ''); }).join('') +
-            (PK.edit === '+' ? adder('', '새 이름') : '<div class="ad"><button class="nw" data-g="new">+ ' + (WH ? '추가' : '따로 하나 더') + '</button></div>') +
-            '</div>';
-        var i = $('pkn'); if (i) { i.focus(); i.select(); }
-    }
-    function openPick(then) { PK = { then: then }; pkDraw(); }
-    $('pk').addEventListener('keydown', function (e) { e.stopPropagation(); if (e.key === 'Enter' && !e.isComposing && e.target.id === 'pkn') { var ok = root.querySelector('#pk .ok'); if (ok) ok.click(); } });
-    $('pk').addEventListener('click', async function (e) {
-        if (e.target === e.currentTarget) { PK = null; return pkDraw(); }
-        var b = e.target.closest('[data-g]'); if (!b || !PK) return;
-        var a = b.dataset.g, v = b.dataset.v || '', n = $('pkn') ? $('pkn').value.trim() : '';
-        if (a === 'x') { PK = null; return pkDraw(); }
-        if (a === 'edit') { PK.edit = v; PK.del = ''; return pkDraw(); }
-        if (a === 'del') { PK.del = v; PK.edit = ''; return pkDraw(); }
-        if (a === 'new') { PK.edit = '+' + v; PK.del = ''; return pkDraw(); }
-        if (a === 'off') { PK.edit = PK.del = ''; return pkDraw(); }
-        if (a === 'save' || a === 'add') {
-            if (!n) return $('pkn').focus();
-            var od = GROUPS.find(function (x) { return x.id === v; });
-            setGroups([Object.assign({ id: a === 'add' ? 'g' + Date.now().toString(36) : v, name: n, at: Date.now() }, a === 'add' ? (v ? { k: v } : {}) : od && od.k ? { k: od.k } : {})]);
-            PK.edit = ''; destRow(); return pkDraw();
-        }
-        if (a === 'rm') {
-            setGroups([{ id: v, name: destName(v), at: Date.now(), del: 1 }]); PK.del = '';
-            if (DEST === v) { PICKED = false; setDest(''); destRow(); if (MODE === 'new') await refill(); }
-            return pkDraw();
-        }
-        if (a === 'go') {
-            var then = PK.then, same = PICKED && DEST === v; PK = null; pkDraw();
+    var PICKER = PK({ box: $('pk'), I: I, name: NAME, free: WH ? '추가' : '따로 하나 더', base: BASE, groups: function () { return GROUPS; }, set: setGroups, cur: function () { return PICKED || !WH ? DEST : null; }, draw: destRow,
+        gone: async function (v) { if (DEST === v) { PICKED = false; setDest(''); destRow(); if (MODE === 'new') await refill(); } },
+        go: async function (v, then) {
+            var same = PICKED && DEST === v;
             if (!same) { setDest(v, true); destRow(); }
             if (then) { if (!same && MODE === 'new') S.part = true; return then(); }   // 바로 보내기: 기다리지 않고 (아이폰은 누른 뒤 기다리면 새 창을 막음) · 새 턴은 보내기가 다시 셈
             if (!same) await refill();
-        }
-    });
+        } });
+    var openPick = PICKER.open;
     async function refill() { if (MODE !== 'new' || !S.pool) return; try { await fillNew(); render(); } catch (e) { say('오류: ' + (e && e.message || e)); } }   // 북마크 3: 고른 곳 기준으로 새 턴 다시 셈
     destRow();
     function render() {

@@ -1,18 +1,26 @@
-/* 티팟 백업 받기 · 설정 — admin.js 가 부를 때만 (하비에르 러브로그 · 토큰 있고 잠금 풀린 기기)
-   receive(T)  = 북마클릿(caveduck/teapot.js)이 연 창(#tp)에서 대화를 받아 ♥(비밀 카테고리 k 'bk')에 글로 넣음 · 방 + 날짜 = 글 하나 · 저장은 secret.js putSec
-   setSheet(T) = 인물 · 이미지 키워드 설정 (추가 · 고치기 · 지우기 · 링크 또는 사진) → 저장하면 이미 백업한 글도 다시 그림
-   data/luvlog/tp.json (잠김) { people, imgs:{키워드:{u|h}}, z, nc, rooms:{방:{t}}, days:{글id:{r 방, d 날짜, f 원문 파일, bh 넣은 본문 지문, k:[턴 지문], z 원문 크기, w:[쓴 키워드]}} }
-   data/luvlog/tp/<무작위>.json (잠김) { ms:[{i, r, t, at, h?}] } = 그 글의 원문 → 설정이 바뀌면 여기서 다시 그림 (글 모양 = tp-read.js)
-   지킬 것: 이미 있는 턴은 다시 안 넣음 · 사람이 고친 글(본문 지문이 다름)은 새 턴만 끝에 붙이고 손대지 않음 · 지운 글은 되살리지 않음 · ♥ 밖으로 옮긴 글은 안 건드림 */
-import { putSec, clean } from './secret.js?v=2';
-import { page, kw, esc } from './tp-read.js?v=3';
+/* 티팟 백업 받기 · 옮기기 · 설정 — admin.js 가 부를 때만 (하비에르 러브로그 · 토큰 있고 잠금 풀린 기기) · 목록 화면은 tp-list.js
+   receive(T)   = 북마클릿(caveduck/teapot.js)이 연 창(#tp)에서 대화를 받아 ♥(비밀 카테고리 k 'bk')에 글로 넣음 · 채팅방 + 에피소드 날짜 = 글 하나 · 저장은 secret.js putSec
+   setSheet(T)  = 인물 · 이미지 키워드 설정 (추가 · 고치기 · 지우기 · 링크 또는 사진) → 저장하면 이미 백업한 글도 다시 그림
+   moveTurns · moveAll · editG · tidy = 턴 · 날짜 · 채팅방째 옮기기, 채팅방 이름, 예전 글 날짜 맞추기
+   data/luvlog/tp.json (잠김) { v 2, people, imgs:{키워드:{u|h}}, z, nc,
+     groups:[{id, name, at, k, del?}]  = MAIN🃏 · MAIN🌼 · OOC ↳ 채팅방 · AU ↳ 채팅방 (모양 · 합치기 = caveduck/groups.js KINDS_TP)
+     rooms:{티팟 방:{g 새 턴이 갈 곳, at 정한 때, sd 채팅 속 날짜를 씀}},
+     days:{글id:{r 방, g 있는 곳, d 에피소드 날짜(채팅 속), q [처음, 끝] 실제 채팅한 때, f 원문 파일, bh 넣은 본문 지문, k:[턴 지문], n 턴 수, z 원문 크기, w:[쓴 키워드]}} }
+   data/luvlog/tp/<무작위>.json (잠김) { ms:[{i, r, t, at, h?}] } = 그 글의 원문 → 설정이 바뀌면 여기서 다시 그림 (글 모양 = tp-read.js · 날짜 = tp-date.js)
+   지킬 것: 이미 있는 턴은 다시 안 넣음(어디로 옮겨 뒀든) · 사람이 고친 글(본문 지문이 다름)은 새 턴만 끝에 붙이고 손대지 않음 · 지운 글은 되살리지 않음 · ♥ 밖으로 옮긴 글은 안 건드림 */
+import { putSec, clean } from './secret.js?v=3';
+import { page, parts, kw, esc } from './tp-read.js?v=3';
+import { days as epDays } from './tp-date.js?v=1';
 import { sheet } from './settings.js?v=3';
+import { merge as mergeG, SEED_TP } from '../caveduck/groups.js?v=5';
 
 const CF = 'data/luvlog/tp.json', DIR = 'data/luvlog/tp/', CAP = 5e5, cl = o => JSON.parse(JSON.stringify(o));
 const rnd = n => [...crypto.getRandomValues(new Uint8Array(n))].map(x => x.toString(16).padStart(2, '0')).join('');
 const hash = s => { let h = 5381, g = 52711; for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); h = (h * 33 ^ c) >>> 0; g = (g * 31 + c) >>> 0; } return h.toString(36) + g.toString(36); };
-const p2 = n => String(n).padStart(2, '0'), dayOf = at => { const d = new Date(at); return `${d.getFullYear()}.${p2(d.getMonth() + 1)}.${p2(d.getDate())}`; };
-const none = () => ({ v: 1, people: null, imgs: {}, z: 12, nc: '#86868b', rooms: {}, days: {} });
+const HL = 'data/luvlog/hl.json';
+const none = () => ({ v: 2, people: null, imgs: {}, z: 12, nc: '#86868b', groups: [], rooms: {}, days: {} });
+export const groupsOf = c => mergeG(SEED_TP, (c && c.groups) || []);
+export const base = i => String(i).replace(/-q$/, ''), tkey = i => hash(base(i)).slice(0, 9);
 const bodyHash = b => hash(b.replace(/tp-s\w+|\b(apl|apg|pg)[a-z0-9]{10,}/g, ''));
 const useK = ms => [...new Set(ms.flatMap(m => m.h ? [] : [...m.t.matchAll(/\{\{\s*img\s*::\s*([^{}]+?)\s*\}\}/gi)].map(x => kw(x[1])).filter(k => !/^https?:/.test(k))))];
 
@@ -32,59 +40,125 @@ const rawOf = async (T, f) => { try { return (await T.repo.readJSON(f, null)).ms
 const sortMs = ms => ms.map((m, i) => [m, i]).sort((a, b) => a[0].at < b[0].at ? -1 : a[0].at > b[0].at ? 1 : a[1] - b[1]).map(x => x[0]);
 const html = (ms, c, st) => clean(page(ms, c, st));
 
-/* 받은 것 → 글로 · 돌려줌 { n 새 턴, same, up 바뀐 턴, posts, gone 옮긴 글이라 뺀 턴 } */
+/* ---------- 글 여러 개를 한꺼번에 고치는 틀 ----------
+   W: 글id → { id, r, g, d, ms 원문, ed 사람이 고친 본문(없으면 null), day 전 기록, P 글 줄, mk } · 비면 글째 없앰 · 형광펜은 턴을 따라감 */
+const bkCat = T => T.A.D.cats.find(c => c.k === 'bk'), inBk = (T, id) => { const p = T.A.D.posts.find(x => x.id === id), c = bkCat(T); return p && p.k && c && p.c === c.n ? p : null; };
+const turnsOf = ms => { const o = []; ms.forEach(m => { const i = base(m.i), t = o[o.length - 1]; if (t && t.i === i) t.ms.push(m); else o.push({ i, ms: [m] }); }); return o; };
+const span = ms => { const a = ms.filter(m => !m.g).map(m => m.at).sort(), l = a.length ? a : ms.map(m => m.at); return l.length ? [l[0], l[l.length - 1]] : null; };
+const idBase = (r, d) => `tp-${hash(r).slice(0, 7)}-${d.replace(/\./g, '').slice(2)}`, no = id => +id.split('-')[3] || 1;
+const newId = (T, c, W, r, d) => { const p = idBase(r, d); for (let n = 1; ; n++) { const id = n > 1 ? `${p}-${n}` : p; if (!c.days[id] && !W.has(id) && !T.A.D.posts.some(x => x.id === id)) return id; } };
+async function openDay(T, c, W, id) {
+  if (W.has(id)) return W.get(id); const day = c.days[id], P = inBk(T, id), o = P ? await T.A.body(P) : null; if (!P) return null;
+  const s = { id, r: day.r, g: day.g || '', d: P.d, ms: await rawOf(T, day.f), day, P, was: o.b, ed: bodyHash(o.b) !== day.bh ? o.b : null, mk: o.mk }; W.set(id, s); return s;
+}
+// 이 방 · 이 날 · 이 자리에 이미 있는 글 (넘치면 맨 뒤 것 · 없으면 새로)
+function slot(T, c, W, r, d, g, not) {
+  const have = [...W.values()].filter(s => s.fresh && s.r === r && s.d === d && s.g === g).map(s => s.id), l = [...Object.keys(c.days).filter(i => { const x = c.days[i], p = inBk(T, i); return p && x.r === r && p.d === d && (x.g || '') === g && !(W.has(i) && W.get(i).g !== g); }), ...have].filter(i => !(not && not.has(i)));
+  return l.sort((a, b) => no(b) - no(a))[0] || '';
+}
+const blank = (T, c, W, r, d, g) => { const id = newId(T, c, W, r, d), s = { id, r, g, d, ms: [], day: null, P: null, was: '', ed: null, fresh: 1 }; W.set(id, s); return s; };
+const GAP = '<p class="pgap"></p>', dom = b => new DOMParser().parseFromString(b, 'text/html');
+// 본문에서 턴이 있는 자리 (글자 수로) → 형광펜 옮기기
+function spots(b) { const d = dom(b), m = new Map(); let p = 0; const w = d.createTreeWalker(d.body, 4, { acceptNode: n => /^(STYLE|SCRIPT|TITLE)$/.test(n.parentNode.nodeName) || !n.data ? 2 : 1 }); for (let n; (n = w.nextNode()); p += n.data.length) { const t = n.parentElement.closest('.tp-t'); if (!t) continue; const i = t.dataset.tp, x = m.get(i); if (x) x[1] = p + n.data.length; else m.set(i, [p, p + n.data.length]); } return m; }
+// 목록에 보일 한 줄: 답 안의 첫 대사 → 없으면 첫 문단 (상태창 글자는 빼고)
+const snip = ms => { let f = ''; for (const m of ms) { if (m.r === 'me' || m.h) continue; for (const b of parts(m.t)) { if (b.t !== 'd' && b.t !== 'n') continue; const x = String(b.l).replace(/<[^>]*>|\{\{[^:{}]*:|\}\}|[*_`]/g, '').trim(); if (x.length < 6) continue; if (b.t === 'd') return x.slice(0, 200); f = f || x; } } return f.slice(0, 200); };
+async function flush(T, c, W, o) {   // o { label, cfg(설정 mutate 더하기), wait }
+  const cat = bkCat(T), posts = [], drop = [], txt = {}, D2 = {}, now = new Map();
+  for (const s of W.values()) {
+    const has = s.ms.length || s.ed != null && dom(s.ed).body.textContent.trim(); if (!has) { if (s.P) { drop.push(s.id); txt[s.day.f] = null; D2[s.id] = null; } continue; }
+    s.ms = sortMs(s.ms); const b = s.ed != null ? s.ed : html(s.ms, c), f = s.day ? s.day.f : DIR + rnd(8) + '.json'; now.set(s.id, b); txt[f] = JSON.stringify({ ms: s.ms });
+    D2[s.id] = { r: s.r, g: s.g, d: s.d, q: span(s.ms) || (s.day || {}).q || null, f, bh: s.ed != null ? (s.day && s.day.bh) || '-' : bodyHash(b), k: [...new Set(s.ms.map(m => tkey(m.i)))], n: turnsOf(s.ms).filter(t => !t.ms.some(m => m.g)).length, z: s.ms.reduce((a, m) => a + m.t.length, 0), w: useK(s.ms) }; if (!D2[s.id].g) delete D2[s.id].g;
+    const P = s.P; posts.push(Object.assign({ id: s.id, nt: 1, t: P && !P.au ? P.t : '', d: s.d, b, s: P ? P.s : '', g: P ? P.g : [] }, s.ed == null ? { x: snip(s.ms) } : {}, s.mk ? { mk: s.mk } : {}));
+  }
+  const json = { [CF]: { fallback: none(), mutate: x => { x = mergeConf(x, c, {}); Object.keys(D2).forEach(i => { if (D2[i]) x.days[i] = cl(D2[i]); else delete x.days[i]; }); if (o.cfg) o.cfg(x); return x; } } };
+  // 옮긴 턴에 칠한 형광펜
+  const old = new Map([...W.values()].filter(s => s.was).map(s => [s.id, spots(s.was)])), nw = new Map([...now].map(([i, b]) => [i, spots(b)])), from = [...old.keys()];
+  if (from.some(i => [...old.get(i).keys()].some(t => !(nw.get(i) || new Map()).has(t)))) json[HL] = { fallback: {}, mutate: h => {
+    const L = h[T.A.key]; if (!L) return h; const add = []; from.forEach(i => { if (!L[i]) return; L[i] = L[i].filter(m => { const e = [...old.get(i)].find(([, [a, z]]) => m.n >= a && m.n < z); if (!e || nw.has(i) && nw.get(i).has(e[0])) return true; const to = [...nw].find(([, x]) => x.has(e[0])); if (!to) return true; add.push([to[0], Object.assign({}, m, { n: m.n - e[1][0] + to[1].get(e[0])[0] })]); return false; }); if (!L[i].length) delete L[i]; });
+    add.forEach(([i, m]) => { L[i] = [...(L[i] || []).filter(x => x.id !== m.id), m]; }); return h;
+  } };
+  await putSec({ key: T.A.key, cat: cat.n, label: o.label, posts, drop, text: txt, json }, o.wait || (() => { })); T.fresh([...posts.map(p => p.id), ...drop]);
+  Object.keys(D2).forEach(i => { if (D2[i]) c.days[i] = D2[i]; else delete c.days[i]; }); if (o.cfg) o.cfg(c); return posts.length;
+}
+
+/* 받은 것 → 글로 · 돌려줌 { n 새 턴, same, up 바뀐 턴, posts, gone 옮긴 글이라 뺀 턴, g 간 곳, at, else 다른 데 이미 있던 곳 } */
 export async function take(T, pk, say) {
-  const { D } = T.A, cat = D.cats.find(c => c.k === 'bk'); if (!cat) throw Error('비밀 카테고리(♥)가 없어요');
+  const { D } = T.A, cat = bkCat(T); if (!cat) throw Error('비밀 카테고리(♥)가 없어요');
   if (!Array.isArray(pk.ms) || !pk.ms.length) throw Error('받은 대화가 없어요');
-  say('이미 있는 턴 확인하는 중…', .15); const c = await conf(T), room = String(pk.room || 'room').slice(0, 80), rk = hash(room).slice(0, 7), R = { posts: 0 }, C = { n: new Set(), same: new Set(), up: new Set(), gone: new Set() }, cnt = (w, l) => l.forEach(x => { if (!x[0].g) C[w].add(x[1]); else if (w === 'n') R.g = 1; }), sum = () => { C.n.forEach(k => { C.same.delete(k); C.up.delete(k); }); C.up.forEach(k => C.same.delete(k)); Object.keys(C).forEach(w => { R[w] = C[w].size; }); R.known = [...where.keys()]; return R; };
+  say('이미 있는 턴 확인하는 중…', .15); const c = await conf(T), room = String(pk.room || 'room').slice(0, 80), C = { n: new Set(), same: new Set(), up: new Set(), gone: new Set() }, R = { posts: 0 }, cnt = (w, l) => l.forEach(t => { if (!t.g) C[w].add(t.k); else if (w === 'n') R.g0 = 1; });
+  if (c.v < 2 && Object.keys(c.days).length) { say('예전 글 날짜 맞추는 중…', .15); await tidy(T, c); await T.load(); T.show(); }
+  // 어디로: 북마클릿에서 고른 때와 사이트에서 옮긴 때 중 나중 것
+  if (Array.isArray(pk.groups)) c.groups = mergeG(groupsOf(c), pk.groups.slice(0, 200)); const RM = c.rooms[room] = Object.assign({}, c.rooms[room]), GS = groupsOf(c), okg = g => typeof g === 'string' && GS.some(x => x.id === g && !x.del);
+  if (okg(pk.g) && !(okg(RM.g) && (RM.at || 0) > (+pk.gat || 0))) { RM.g = pk.g; RM.at = +pk.gat || Date.now(); } const G = okg(RM.g) ? RM.g : '';
+  const adopt = G ? Object.keys(c.days).filter(i => c.days[i].r === room && !c.days[i].g) : []; adopt.forEach(i => { c.days[i].g = G; });   // 아직 안 나눴던 이 방 글도 같이
   // 티팟이 보여 준 그림 = 키워드에 자동으로 · 글 속 그림 주소는 키워드로 되돌림 (같은 키워드에 다른 그림이 이미 있으면 주소 그대로 = 그때 그 그림)
   const back = new Map(), file = u => decodeURIComponent(String(u).split('?')[0]).split('/').pop();
   Object.entries(pk.imgs || {}).forEach(([k, u]) => { k = kw(k); if (!k || !/^https:\/\//.test(u)) return; if (!c.imgs[k]) c.imgs[k] = { u }; const v = c.imgs[k]; if (v.h || file(v.u) === file(u)) back.set(file(u), k); });
-  pk.ms.forEach(m => { if (m && typeof m.t === 'string' && !m.h) m.t = m.t.replace(/\{\{\s*img\s*::\s*(https?:[^{}]+?)\s*\}\}/gi, (x, u) => back.has(file(u)) ? `{{img::${back.get(file(u))}}}` : x); });
-  const name = String(pk.title || (c.rooms[room] || {}).t || '티팟').slice(0, 60); c.rooms[room] = Object.assign({}, c.rooms[room], { t: name });
-  const mine = Object.keys(c.days).filter(i => c.days[i].r === room), where = new Map(), G = new Map(); mine.forEach(i => c.days[i].k.forEach(k => where.set(k, i)));
-  const add = (id, m, k) => { if (!G.has(id)) G.set(id, []); G.get(id).push([m, k]); }, last = {}, size = {};
-  mine.forEach(i => { const d = c.days[i].d; if (!last[d] || (+i.split('-')[3] || 1) > (+last[d].split('-')[3] || 1)) last[d] = i; size[i] = c.days[i].z || 0; });
-  for (const m0 of pk.ms) {
-    if (!m0 || typeof m0.t !== 'string' || !m0.t.trim()) continue; const m = { i: String(m0.i).slice(0, 80), r: m0.r === 'me' ? 'me' : m0.r === 'ai' ? 'ai' : '', t: m0.t, at: isNaN(Date.parse(m0.at)) ? new Date().toISOString() : new Date(m0.at).toISOString() }; if (m0.h) m.h = 1; if (m0.g) m.g = 1;   // g = 도입부 (턴으로 안 셈)
-   
-    const b = m.i.replace(/-q$/, ''), k = hash(b).slice(0, 9), k0 = hash(m.i).slice(0, 9); if (where.has(k) || where.has(k0)) { add(where.get(k) || where.get(k0), m, k); continue; }   // 1턴 = 내 말 + 답 한 세트 = 지문 하나
-    const d = dayOf(m.at), pre = `tp-${rk}-${d.replace(/\./g, '').slice(2)}`; let id = last[d]; if (!id) id = last[d] = pre; else if ((size[id] || 0) > CAP) id = last[d] = `${pre}-${(+id.split('-')[3] || 1) + 1}`;
-    size[id] = (size[id] || 0) + m.t.length; where.set(k, id); add(id, m, k);
-  }
+  const ms = pk.ms.filter(m => m && typeof m.t === 'string' && m.t.trim()).map(m => { const o = { i: String(m.i).slice(0, 80), r: m.r === 'me' || m.r === 'ai' ? m.r : '', t: m.h ? m.t : m.t.replace(/\{\{\s*img\s*::\s*(https?:[^{}]+?)\s*\}\}/gi, (x, u) => back.has(file(u)) ? `{{img::${back.get(file(u))}}}` : x), at: isNaN(Date.parse(m.at)) ? new Date().toISOString() : new Date(m.at).toISOString() }; if (m.h) o.h = 1; if (m.g) o.g = 1; return o; });   // g = 도입부 (턴으로 안 셈)
+  const mine = Object.keys(c.days).filter(i => c.days[i].r === room), where = new Map(); mine.forEach(i => c.days[i].k.forEach(k => where.set(k, i)));
+  const TS = turnsOf(ms); TS.forEach(t => { t.k = tkey(t.i); t.g = t.ms.some(m => m.g); t.id = where.get(t.k) || t.ms.map(m => where.get(hash(m.i).slice(0, 9))).find(Boolean) || ''; });   // 1턴 = 내 말 + 답 한 세트 = 지문 하나
+  // 에피소드 날짜: 채팅 속 날짜 먼저 (tp-date.js) · 이 앞 턴 = 받은 것 바로 전에 채팅한 글
+  const dOf = i => { const p = D.posts.find(x => x.id === i); return p ? p.d : c.days[i].d; }, t0 = TS.length ? TS[0].ms[0].at : '', bf = mine.filter(i => c.days[i].q && c.days[i].q[0] <= t0).sort((a, b) => c.days[a].q[1] < c.days[b].q[1] ? 1 : -1)[0];
+  const E = epDays(TS.map(t => ({ at: t.ms[0].at, t: t.ms.filter(m => m.r !== 'me').map(m => m.t), had: t.id ? dOf(t.id) : '' })), bf ? dOf(bf) : '', RM.sd); RM.sd = E.sd ? 1 : 0;
   // 이미 있는 글의 원문 · 본문은 한꺼번에 읽어 둠 (여덟 개씩)
-  const got = new Map(), ids = [...G.keys()].filter(i => c.days[i] && D.posts.some(p => p.id === i && p.k && p.c === cat.n)); say('이미 있는 글 읽는 중…', .15);
-  await Promise.all([...Array(8)].map(async () => { for (let i; (i = ids.shift());) got.set(i, await rawOf(T, c.days[i].f).catch(() => null)); }));
-  const jobs = []; let done = 0;
-  for (const [id, l] of G) {
-    say(`글 만드는 중… ${++done}/${G.size}`, .15 + .45 * done / G.size); await new Promise(r => setTimeout(r)); const day = c.days[id], had = new Set(day ? day.k : []), P = D.posts.find(p => p.id === id), out = P && (!P.k || P.c !== cat.n), old = l.filter(x => had.has(x[1])); let fresh = l.filter(x => !had.has(x[1]));
-    if (out) { cnt('gone', fresh); cnt('same', old); continue; }   // ♥ 밖으로 옮긴 글
-    let ms = day && P ? got.get(id) || await rawOf(T, day.f) : []; const up = [], half = []; if (day && P) for (const x of old) { const m = x[0], w = ms.find(y => y.i === m.i); if (!w) { half.push(x); continue; } if (w.t !== m.t && !m.h || m.r && w.r !== m.r) { if (!m.h) w.t = m.t; w.r = m.r || w.r; up.push(x); } }   // half = 저번엔 답이 아직 없던 턴의 나머지 반
-    if (half.length) fresh = [...fresh, ...half]; cnt('same', old.filter(x => !up.includes(x) && !half.includes(x))); if (!fresh.length && !up.length) continue;
-    const add1 = sortMs(fresh.map(x => x[0])), o = P ? await T.A.body(P) : null, edited = o && day && bodyHash(o.b) !== day.bh; if (edited && !fresh.length) { cnt('same', up); continue; }
-    ms = sortMs([...ms, ...add1]); const b = edited ? o.b + '<p class="pgap"></p>' + html(add1, c) : html(ms, c), d = l[0] && day ? day.d : dayOf(ms[0].at), n = +id.split('-')[3] || 0, f = day && P ? day.f : DIR + rnd(8) + '.json';
-    cnt('n', fresh); if (!edited) cnt('up', up); R.posts++;
-    jobs.push({ id, f, ms, day: { r: room, d, f, bh: edited ? day.bh : bodyHash(b), k: [...new Set([...had, ...fresh.map(x => x[1])])], z: ms.reduce((a, m) => a + m.t.length, 0), w: useK(ms) }, post: Object.assign({ id, t: P ? P.t : `${name} · ${+d.slice(5, 7)}월 ${+d.slice(8)}일${n > 1 ? ` (${n})` : ''}`, d, b, s: P ? P.s : '', g: P ? P.g : [name] }, o && o.mk ? { mk: o.mk } : {}) });
+  const W = new Map(), use = new Set(TS.filter(t => t.id).map(t => t.id)); TS.forEach((t, i) => { if (!t.id) { const s = slot(T, c, W, room, E.d[i], G); if (s) use.add(s); } });
+  const ids = [...use].filter(i => c.days[i] && inBk(T, i)), all = ids.length; let done = 0; await Promise.all([...Array(8)].map(async () => { for (let i; (i = ids.shift());) { await openDay(T, c, W, i); say(`이미 있는 글 읽는 중… ${++done}/${all}`, .15 + .3 * done / all); } }));
+  const dirty = new Set(), had = new Set(), add = (s, t) => { s.ms.push(...t.ms); if (s.ed != null) s.ed += GAP + html(t.ms, c); dirty.add(s.id); };
+  for (let i = 0; i < TS.length; i++) {
+    const t = TS[i]; if (i % 40 === 39) { say(`글 만드는 중… ${i}/${TS.length}턴`, .45 + .15 * i / TS.length); await new Promise(r => setTimeout(r)); }
+    if (t.id) {
+      const s = W.get(t.id); if (!s) { cnt(D.posts.some(p => p.id === t.id) ? 'gone' : 'same', [t]); continue; } had.add(s.g); let up = false, half = false;
+      t.ms.forEach(m => { const w = s.ms.find(y => y.i === m.i); if (!w) { half = true; add(s, { ms: [m] }); } else if (!m.h && w.t !== m.t || m.r && w.r !== m.r) { if (s.ed != null) return; if (!m.h) w.t = m.t; w.r = m.r || w.r; up = true; dirty.add(s.id); } });   // half = 저번엔 답이 아직 없던 턴의 나머지 반
+      cnt(half ? 'n' : up ? 'up' : 'same', [t]); continue;
+    }
+    let id = slot(T, c, W, room, E.d[i], G), s = id && (W.get(id) || await openDay(T, c, W, id)); if (!s || s.ed == null && s.ms.length > 1 && s.ms.reduce((a, m) => a + m.t.length, 0) > CAP) s = blank(T, c, W, room, E.d[i], G); add(s, t); where.set(t.k, s.id); cnt('n', [t]);
   }
-  if (!jobs.length) { if (c.fresh) await saveConf(T, c); return sum(); }
-  for (let i = 0; i < jobs.length; i += 15) {   // 많으면 나눠서 (커밋 하나 = 글 15개까지)
-    const l = jobs.slice(i, i + 15), txt = {}; l.forEach(j => { txt[j.f] = JSON.stringify({ ms: j.ms }); }); say(`저장하는 중… 글 ${Math.min(i + 15, jobs.length)}/${jobs.length}`, .6 + .38 * i / jobs.length);
-    await putSec({ key: T.A.key, cat: cat.n, label: 'luvlog: 티팟 백업', posts: l.map(j => j.post), text: txt, json: { [CF]: { fallback: none(), mutate: x => mergeConf(x, c, Object.fromEntries(l.map(j => [j.id, j.day]))) } } }, n => { if (typeof n === 'number') say(`GitHub 이 잠깐 쉬래요 · ${n}초 뒤 이어서 올려요`); });
-    T.fresh(l.map(j => j.id));
+  const L = [...dirty].map(i => W.get(i)), cfg = x => { x.rooms[room] = Object.assign({}, x.rooms[room], RM); adopt.forEach(i => { if (x.days[i] && !x.days[i].g) x.days[i].g = G; }); };
+  if (!L.length) await T.repo.commit('luvlog: 티팟 설정', {}, { [CF]: { fallback: none(), mutate: x => { x = mergeConf(x, c); cfg(x); return x; } } }, () => { }, {});
+  for (let i = 0; i < L.length; i += 15) {   // 많으면 나눠서 (커밋 하나 = 글 15개까지)
+    say(`저장하는 중… 글 ${Math.min(i + 15, L.length)}/${L.length}`, .6 + .38 * i / L.length); await flush(T, c, new Map(L.slice(i, i + 15).map(s => [s.id, s])), { label: 'luvlog: 티팟 백업', cfg, wait: n => { if (typeof n === 'number') say(`GitHub 이 잠깐 쉬래요 · ${n}초 뒤 이어서 올려요`); } });
   }
-  return sum();
+  Object.keys(C).forEach(w => { R[w] = C[w].size; }); return Object.assign(R, { posts: L.length, known: [...where.keys()], g: G, at: RM.at || 0, groups: groupsOf(c), else: [...had].filter(g => g !== G) });
 }
 // 설정 파일은 다른 기기가 고쳤을 수 있으니 필요한 것만 얹음
-function mergeConf(x, c, days) { x = Object.assign(none(), x); if (!x.people) x.people = cl(c.people); Object.keys(c.imgs).forEach(k => { if (!x.imgs[k]) x.imgs[k] = cl(c.imgs[k]); }); Object.assign(x.rooms, cl(c.rooms)); Object.assign(x.days, cl(days || {})); return x; }
-const saveConf = (T, c) => T.repo.commit('luvlog: 티팟 설정', {}, { [CF]: { fallback: none(), mutate: x => mergeConf(x, c) } }, () => { }, {});
+function mergeConf(x, c, days) { x = Object.assign(none(), x); if (!x.people) x.people = cl(c.people); Object.keys(c.imgs).forEach(k => { if (!x.imgs[k]) x.imgs[k] = cl(c.imgs[k]); }); x.groups = mergeG(groupsOf(x), c.groups || []); Object.assign(x.days, cl(days || {})); return x; }
+
+/* ---------- 옮기기 ----------
+   moveTurns(T, [[글 id, 턴 번호 Set 또는 null(글째)]], 갈 곳, cfg) : 같은 방 · 같은 날 글이 거기 있으면 한 글로 합침 · 턴 원문 · 고친 글 · 형광펜 그대로 */
+export async function moveTurns(T, l, g, cfg) {
+  const c = await conf(T); for (let n = 0; n < l.length; n += 12) {
+    const W = new Map(), part = l.slice(n, n + 12), only = [], not = new Set(l.filter(x => !x[1]).map(x => x[0]));
+    for (const [id, set] of part) {
+      const day = c.days[id], P = inBk(T, id); if (!day || !P || (day.g || '') === g) continue; const all = !set || day.k.length && day.k.every(k => [...set].some(i => tkey(i) === k)), t = slot(T, c, W, day.r, P.d, g, not); if (all && !t) { only.push(id); day.g = g; not.delete(id); continue; }
+      const s = await openDay(T, c, W, id), to = t ? W.get(t) || await openDay(T, c, W, t) : blank(T, c, W, s.r, s.d, g), go = m => all || set.has(base(m.i)), ms = s.ms.filter(go); s.ms = s.ms.filter(m => !go(m)); let cut = '';
+      if (s.ed != null) { const d = dom(s.ed), bs = [...d.querySelectorAll('.tp-t')].filter(e => all || set.has(e.dataset.tp)); cut = bs.map(e => e.outerHTML).join(GAP); bs.forEach(e => { const p = e.nextElementSibling, q = e.previousElementSibling; if (p && p.className === 'pgap') p.remove(); else if (q && q.className === 'pgap') q.remove(); e.remove(); }); if (all) { cut = s.ed; s.ed = ''; } else s.ed = d.body.innerHTML; }
+      if (to.ed != null) to.ed += GAP + (cut || html(sortMs(ms), c)); else if (cut) to.ed = (to.ms.length ? html(sortMs(to.ms), c) + GAP : '') + cut; to.ms.push(...ms);
+    }
+    const end = n + 12 >= l.length, fn = x => { only.forEach(i => { if (x.days[i]) x.days[i].g = g; if (x.days[i] && !g) delete x.days[i].g; }); if (end && cfg) cfg(x); };
+    if (W.size) await flush(T, c, W, { label: 'luvlog: 티팟 턴 옮김', cfg: fn }); else if (only.length || end && cfg) await T.repo.commit('luvlog: 티팟 채팅방 옮김', {}, { [CF]: { fallback: none(), mutate: x => { x = Object.assign(none(), x); fn(x); return x; } } }, () => { }, {});
+  }
+}
+/* 예전 백업(보낸 날로 나눈 글) → 채팅 속 날짜로 · 처음 한 번 (v 1 → 2) · 사람이 고친 글은 자리만 */
+export async function tidy(T, c) {
+  c = c || await conf(T); if (c.v >= 2) return 0; const W = new Map(), RS = [...new Set(Object.values(c.days).map(d => d.r))], sd = {}, qs = {};
+  for (const r of RS) {
+    const ids = Object.keys(c.days).filter(i => c.days[i].r === r && inBk(T, i)), S = []; for (const i of ids) S.push(await openDay(T, c, W, i)); S.forEach(s => { qs[s.id] = span(s.ms); }); const free = S.filter(s => s.ed == null), TS = turnsOf(sortMs(free.flatMap(s => s.ms))); if (!TS.length) continue;
+    const E = epDays(TS.map(t => ({ at: t.ms[0].at, t: t.ms.filter(m => m.r !== 'me').map(m => m.t) })), '', 0); sd[r] = E.sd ? 1 : 0; const by = new Map(); TS.forEach((t, i) => { const d = E.d[i]; if (!by.has(d)) by.set(d, []); by.get(d).push(...t.ms); });
+    free.forEach(s => { s.ms = by.get(s.d) || []; by.delete(s.d); }); for (const [d, ms] of by) blank(T, c, W, r, d, '').ms = ms;
+  }
+  for (const [i, s] of W) if (s.ed != null) W.delete(i);
+  const cfg = x => { x.v = 2; Object.keys(sd).forEach(r => { x.rooms[r] = Object.assign({}, x.rooms[r], { sd: sd[r] }); }); Object.keys(qs).forEach(i => { if (x.days[i] && !x.days[i].q) x.days[i].q = qs[i]; }); }, L = [...W.values()];
+  if (!L.length) await T.repo.commit('luvlog: 티팟 날짜 맞춤', {}, { [CF]: { fallback: none(), mutate: x => { x = Object.assign(none(), x); cfg(x); return x; } } }, () => { }, {}); else for (let i = 0; i < L.length; i += 15) await flush(T, c, new Map(L.slice(i, i + 15).map(s => [s.id, s])), { label: 'luvlog: 티팟 날짜 맞춤', cfg: i + 15 >= L.length ? cfg : null }); c.v = 2; return L.length;
+}
+export const saveCfg = (T, label, fn) => T.repo.commit(label, {}, { [CF]: { fallback: none(), mutate: x => { x = Object.assign(none(), x); fn(x); return x; } } }, () => { }, {});
 
 /* ---------- 받기 (글 받기 · 진행 표시 = tp-in.js) ---------- */
 export async function receive(T) {
   const I = await window.__tpIn; if (!I) throw Error('티팟 백업 화면을 못 불러왔어요 · 다시 보내 주세요'); const d = await I.data(); history.replaceState(null, '', location.pathname + location.hash);
   for (let n = 0; ; n++) {
     try {
-      if (n) await T.load(); const r = await take(T, d, I.say), w = [r.g && '도입부', r.n && `새로 ${r.n}턴`, r.up && `바뀐 것 ${r.up}턴`, r.same && `이미 있던 것 ${r.same}턴`, r.gone && `옮긴 글이라 뺀 것 ${r.gone}턴`].filter(Boolean).join(' · ');
-      I.ok(r.g || r.n || r.up ? `♥에 넣었어요 · ${w}` : `새 턴이 없어요 · ${w}`, r.known); await T.load(); T.show(); return;
+      if (n) { await T.load(); T.show(); } const r = await take(T, d, I.say), nm = i => (r.groups.find(x => x.id === i) || { name: '아직 안 나눈 방' }).name, w = [r.g0 && '도입부', r.n && `새로 ${r.n}턴`, r.up && `바뀐 것 ${r.up}턴`, r.same && `이미 있던 것 ${r.same}턴${r.else.length ? ` (${r.else.map(nm).join(' · ')}에 있어요)` : ''}`, r.gone && `옮긴 글이라 뺀 것 ${r.gone}턴`].filter(Boolean).join(' · ');
+      I.ok(r.g0 || r.n || r.up ? `${r.g ? nm(r.g) : '♥'}에 넣었어요 · ${w}` : `새 턴이 없어요 · ${w}`, r.known, { g: r.g, at: r.at, groups: r.groups }); await T.load(); T.show(); T.goto(r.g); return;
     } catch (x) { console.warn('[tp]', x); await new Promise(go => I.no((x && x.message) || String(x), { b: '다시 하기', f: go })); I.say('다시 하는 중…', .1); }
   }
 }
@@ -126,10 +200,10 @@ export async function setSheet(T) {
       const set = x => { const now = Object.assign(none(), x); return Object.assign(now, { people: cl(c.people), imgs: cl(c.imgs), z: c.z, nc: c.nc }); };
       await T.pics('luvlog: 티팟 설정', keep, { [CF]: { fallback: none(), mutate: set } });
       // 이미 백업한 글 다시 그리기: 손 안 댄 글 = 원문에서 전부 · 고친 글 = 그림 자리만
-      const jobs = []; for (const [id, day] of Object.entries(c.days)) {
+      const jobs = []; for (const [id, day] of Object.entries((await conf(T)).days)) {
         if (!P && !(day.w || []).some(k => ks.has(k))) continue; const p = A.D.posts.find(x => x.id === id && x.k && bk && x.c === bk.n); if (!p) continue; const o = await A.body(p); if (o.lk) continue; let b, d2 = Object.assign({}, day);
         if (bodyHash(o.b) === day.bh) { b = html(await rawOf(T, day.f), c); d2.bh = bodyHash(b); } else { const d = new DOMParser().parseFromString(o.b, 'text/html'); d.querySelectorAll('.tp-im[data-kw]').forEach(e => { if (!ks.has(e.dataset.kw)) return; const t = document.createElement('div'); t.innerHTML = page([{ i: '', r: '', t: `{{img::${e.dataset.kw}}}` }], c); const n = t.querySelector('.tp-im'); if (n) e.replaceWith(d.importNode(n, true)); }); b = d.body.innerHTML; }
-        if (b === o.b) continue; jobs.push({ id, day: d2, post: Object.assign({ id, t: p.t, d: p.d, b, s: p.s, g: p.g }, o.mk ? { mk: o.mk } : {}) });
+        if (b === o.b) continue; jobs.push({ id, day: d2, post: Object.assign({ id, nt: 1, t: p.au ? '' : p.t, d: p.d, b, s: p.s, g: p.g, x: p.x }, o.mk ? { mk: o.mk } : {}) });
       }
       for (let i = 0; i < jobs.length; i += 15) { const l = jobs.slice(i, i + 15); await putSec({ key: A.key, cat: bk.n, label: 'luvlog: 티팟 글 다시 그림', posts: l.map(j => j.post), json: { [CF]: { fallback: none(), mutate: x => { l.forEach(j => { if (x.days[j.id]) x.days[j.id].bh = j.day.bh; }); return x; } } } }, () => { }); T.fresh(l.map(j => j.id)); }
       await T.load(); T.show();

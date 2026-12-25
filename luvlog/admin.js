@@ -11,7 +11,7 @@ import * as K from '../caveduck/kit.js?v=6';
 import * as U from '../undo.js?v=3';
 import { part } from '../trash.js?v=1';
 import { grab, paint, put, wipe, isHl } from './marks.js?v=1';
-import { sane, strip, excerpt, picsIn, secPics, clean, openLk } from './secret.js?v=2';
+import { sane, strip, excerpt, picsIn, secPics, clean, openLk } from './secret.js?v=3';
 
 const ROOT = new URL('../', import.meta.url), url = p => new URL(p, ROOT).href;
 const css = p => new Promise(ok => { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = url(p); l.onload = l.onerror = ok; document.head.append(l); });
@@ -40,6 +40,7 @@ html.lva-ed #view [data-g].lva-on img,html.lva-ed #view .pf-it.lva-on img{opacit
 html.lva-ed #view .lva-dn{transform:scale(.965)}
 html.lva-ed #tags{opacity:.75}
 .gal a .lk{position:absolute;right:7px;top:7px;width:13px;height:13px;margin:0;stroke:#fff;opacity:1;filter:drop-shadow(0 0 2px rgba(0,0,0,.6))}
+.lva-tm .tp-t{position:relative;cursor:pointer;-webkit-user-select:none;user-select:none;border-radius:10px;outline:1px dashed color-mix(in srgb,var(--pri) 38%,transparent);outline-offset:7px;transition:background .2s,outline-color .2s}.lva-tm .tp-t *{pointer-events:none}.lva-tm .tp-t.lva-tk{outline:2px solid var(--pri);background:color-mix(in srgb,var(--pri) 12%,transparent)}
 .lva-flash{animation:lvaFl 1.4s cubic-bezier(.22,1,.36,1)}@keyframes lvaFl{0%,60%{box-shadow:0 0 0 3px color-mix(in srgb,currentColor 30%,transparent)}}
 html.lva-ed #view .thr-it{padding-left:34px!important}html.lva-ed #view .thr-sub{padding-left:28px}html.lva-ed #view .thr-it::before{top:24px!important}html.lva-ed #view .thr-sub::before{left:0!important;top:14px!important}
 html.lva-w .wr-tabs [data-tab^=gal],html.lva-w .wr-sr:has(.wr-au){display:none!important}`;
@@ -73,9 +74,9 @@ export async function start(V) {
   if (!window.vault.unlocked()) { box.remove(); if (V.tp) V.tp.then(m => m && m.no('잠금이 안 풀려서 못 올렸어요', { b: '새로고침', f: () => location.reload() })); return; }
   const UR = KB('act', 'undo', K.IC_UNDO, '', ' aria-label="되돌리기"') + KB('act', 'redo', K.IC_REDO, '', ' aria-label="다시하기"');
   box.innerHTML = K.penHtml([], { hint: '글을 드래그하면 글자 서식이 나와요 · 다 하면 ✓', more: '<i></i>' + KB('act', 'copy', K.KSVG.copy, '', ' aria-label="복사"') + KB('act', 'del', K.KSVG.trash, 'del', ' aria-label="칠한 것 지우기"') })
-    + `<div class="cv-sb" id="lva-ed" hidden><div class="cv-sbr">${UR}<i></i><span></span><i></i>${KB('e', 'all', '전체')}${KB('e', 'mv', '옮기기', 'mi')}${KB('e', 'del', K.KSVG.trash, 'del', ' aria-label="삭제"')}</div></div>`;
-  const id = k => box.querySelector('#' + k), FAB = id('cv-fab'), FABX = id('cv-fabx'), MENU = id('cv-menu'), POP = id('cv-pop'), SB = id('cv-sb'), BAR = id('lva-ed'); FAB.hidden = false;
-  const bars = [POP, SB, BAR], fit = () => { const b = bars.find(x => !x.hidden); box.style.setProperty('--cv-sbh', (b ? b.offsetHeight : 0) + 'px'); box.classList.toggle('lva-bar', !!b); };
+    + `<div class="cv-sb" id="lva-mv" hidden><div class="cv-sbr"><span></span><i></i>${KB('t', 'off', '그만')}${KB('t', 'go', '옮기기', 'mi')}</div></div><div class="cv-sb" id="lva-ed" hidden><div class="cv-sbr">${UR}<i></i><span></span><i></i>${KB('e', 'all', '전체')}${KB('e', 'mv', '옮기기', 'mi')}${KB('e', 'del', K.KSVG.trash, 'del', ' aria-label="삭제"')}</div></div>`;
+  const id = k => box.querySelector('#' + k), FAB = id('cv-fab'), FABX = id('cv-fabx'), MENU = id('cv-menu'), POP = id('cv-pop'), SB = id('cv-sb'), BAR = id('lva-ed'), MVB = id('lva-mv'); FAB.hidden = false;
+  const bars = [POP, SB, BAR, MVB], fit = () => { const b = bars.find(x => !x.hidden); box.style.setProperty('--cv-sbh', (b ? b.offsetHeight : 0) + 'px'); box.classList.toggle('lva-bar', !!b); };
   bars.forEach(b => { new ResizeObserver(fit).observe(b); new MutationObserver(fit).observe(b, { attributes: true, attributeFilter: ['hidden'] }); ['pointerdown', 'mousedown'].forEach(n => b.addEventListener(n, e => { if (e.target.closest('button')) e.preventDefault(); })); });
   document.addEventListener('sc-hide', e => box.classList.toggle('cv-sdown', e.detail.off && !box.classList.contains('lva-bar')));
 
@@ -89,9 +90,10 @@ export async function start(V) {
     if (i < 0) { for (let k = list.length - 1; k >= 0; k--) if (same(list[k])) { i = k + 1; break; } if (i < 0) i = list.length; }
     list.splice(i, 0, r);
   };
+  let CFG = null, TL = null;   // 티팟 백업: 채팅방 · 날짜 표(data/luvlog/tp.json) · 목록 화면(tp-list.js)
   const merge = () => {
     const put = (l, s) => { const out = l.slice(); (s || []).slice().reverse().forEach(r => place1(out, Object.assign({}, r, { k: 1 }))); return out; };
-    D.posts = put(PUB.posts, SEC.posts); D.gal = put(PUB.gal, SEC.gal); D.cats = PUB.cats; D.modes = PUB.modes;
+    D.posts = put(PUB.posts, SEC.posts); D.gal = put(PUB.gal, SEC.gal); D.cats = PUB.cats; D.modes = PUB.modes; if (TL) TL.mark(CFG, D.posts, isBk);
   };
   const show = () => { merge(); V.skin(); V.redo(); };
   const touched = () => { try { const o = JSON.parse(ls.get(TK) || '{}'), n = Date.now(); Object.keys(o).forEach(k => { if (n - o[k] > 9e5) delete o[k]; }); return o; } catch (e) { return {}; } };
@@ -237,6 +239,7 @@ export async function start(V) {
   });
   const modeName = m => (Object.values(D.modes).find(x => (x.set || '') === (m || '') && x.name) || {}).name || D.name;
   async function move(ks) {
+    { const l = ks.map(k => D.posts.find(p => 'p:' + p.id === k)); if (TL && l.length && l.every(p => p && p.td && p.bg != null)) { const v = await K.ask({ title: `${ks.length}개 옮기기`, choices: [['in', V.up(l[0].c) + ' 안에서 (MAIN · OOC · AU)'], ['out', '다른 카테고리로']] }); if (v == null) return; if (v === 'in') { const ids = l.map(p => p.id); if (await TL.moveDays(TP, ids)) edit(false); return; } } }
     const g = ks.every(k => k[0] === 'g'), p = ks.every(k => k[0] === 'p'); if (!g && !p) return;
     const sets = [...new Set(D.cats.map(c => c.m || ''))], up = c => (D.cats.find(x => (x.of || []).includes(c.n)) || {}).n;
     const cs = D.cats.filter(c => (c.k === 'gal') === g && !c.x), ch = cs.map((c, i) => [String(i), (sets.length > 1 ? modeName(c.m) + ' · ' : '') + (up(c) ? up(c) + ' › ' : '') + c.n]); ch.push(['+', '+ 새 카테고리']);
@@ -323,7 +326,7 @@ export async function start(V) {
     await writer(); H.classList.add('lva-w'); let gone = '';
     const im = h => h ? 'data/images/lv-' + h + W : '', today = () => { const d = new Date(), z = n => String(n).padStart(2, '0'); return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}`; };
     const db = { boards: D.cats.filter(c => c.k !== 'gal').map(c => ({ id: c.n, name: c.n })), posts: D.posts.map(p => ({ id: p.id, board: p.c, title: p.t, summary: p.s, date: p.d.replace(/\./g, '-'), tags: p.g, img: im(p.th), hidden: !!p.k && !p.at, pin: p.pin, at: p.at, ns: p.ns, tp: p.tp, chars: p.ch || {}, file: p.id + (p.w ? '.txt' : '.html') })) };
-    const c = V.cat(V.up((D.posts.find(p => p.id === V.hash()) || {}).c || V.hash().replace(/^c=/, ''))), first = c && c.k !== 'gal' ? c : D.cats.find(x => x.k !== 'gal' && V.mine(x) && !x.sub) || {};
+    const c = V.cat(V.up((D.posts.find(p => p.id === V.hash()) || {}).c || V.part(V.hash().replace(/^c=/, ''))[0])), first = c && c.k !== 'gal' ? c : D.cats.find(x => x.k !== 'gal' && V.mine(x) && !x.sub) || {};
     window.bangWrite.open(old ? old.id : null, {
       draft: 'luv_' + L.key + '_', thumbOpt: true, db: () => db, board: () => first.n, today, fail: say, number: () => {}, saved: () => {}, local: () => {},
       imgUrl: async p => { const h = (p.match(/lv-(\w+)\.webp/) || [])[1]; return h ? X.url(h, 1) || V.at('img/' + h + T) : p; },
@@ -331,7 +334,7 @@ export async function start(V) {
       mount: (box, t, p) => { const m = /^```\n([\s\S]*)\n```$/.exec(t), b = real(ref(m ? m[1] : toHtml(t, p.chars))); if (!m) { box.innerHTML = `<div id="pv-body" style="border:0;margin:0;padding:0">${b}</div>`; return; } const f = document.createElement('iframe'); f.setAttribute('sandbox', 'allow-same-origin'); f.style.cssText = 'width:100%;border:0;min-height:300px'; f.srcdoc = `<meta charset="utf-8"><style>img{max-width:100%;height:auto}</style>${b}`; f.onload = () => { f.style.height = f.contentDocument.documentElement.scrollHeight + 'px'; }; box.replaceChildren(f); },
       repo: () => ({ api: async () => [], putImage: async file => ({ path: im(await shrink(file)), sha: '' }), commit: async (msg, files, json, wait, text) => {
         const r = json['data/posts.json'].mutate(cl(db)), e = r.posts.find(p => old ? p.id === old.id : !db.posts.some(x => x.id === p.id)), nb = r.boards.find(b => !db.boards.some(x => x.id === b.id)), f = Object.keys(text)[0], nc = nb && nb.id === e.board ? Object.assign({ n: nb.name, k: 'list' }, V.M.set ? { m: V.M.set } : {}) : null;
-        gone = await putPost(old, { t: e.title, s: e.summary || '', c: e.board, nc, d: e.date.replace(/-/g, '.'), g: e.tags || [], img: e.img || '', chars: e.chars || {}, html: /\.html$/.test(f), src: text[f].replace(/\s+$/, ''), hid: !!e.hidden, pin: !!e.pin, at: e.at || '', ns: !!e.ns, tp: e.tp }, wait); return { 'data/posts.json': r };
+        gone = await putPost(old, { t: old && old.au && e.title === old.t ? '' : e.title, s: e.summary || '', c: e.board, nc, d: e.date.replace(/-/g, '.'), g: e.tags || [], img: e.img || '', chars: e.chars || {}, html: /\.html$/.test(f), src: text[f].replace(/\s+$/, ''), hid: !!e.hidden, pin: !!e.pin, at: e.at || '', ns: !!e.ns, tp: e.tp }, wait); return { 'data/posts.json': r };
       } }),
       back: h => { H.classList.remove('lva-w'); if (h === '#' || !gone) return; merge(); V.skin(); if (V.hash() === gone) V.redo(); else location.hash = gone; }
     });
@@ -379,26 +382,34 @@ export async function start(V) {
   async function dups() { const m = await import('./dups.js?v=1'); while (!ready) await new Promise(r => setTimeout(r, 200)); await m.open({ D, DIR, repo, gk, pic, strip, remove, sea: X.sea }); }
 
   /* 티팟 백업 = tp.js (받기 #tp · 인물 · 이미지 키워드 설정) · pics: 올린 사진을 잠가서 넣고 SEC.keep 에 적음 (글을 지워도 안 지움) */
-  const TP = { A, K, repo, load, show, line: line1, fresh: l => l.forEach(i => { delete FRESH[i]; touch(i); }), pics: async (label, hs, json) => { const files = {}, im = {}; await sendPics(hs, true, files, im); if (hs.length) json[SJ] = { fallback: { posts: [], gal: [], im: {} }, mutate: d => { d.im = Object.assign(d.im || {}, im); d.keep = [...new Set([...(d.keep || []), ...hs])]; return d; } }; await commit(label, files, json); hs.forEach(h => delete NEW[h]); await load(); } };
-  const tp = async f => { const m = await import('./tp.js?v=6'); while (!ready) await new Promise(r => setTimeout(r, 200)); return m[f](TP); };
+  const TP = { A, K, repo, load, show, line: line1, get cfg() { return CFG; }, mod: () => import('./tp.js?v=7'), has: i => SEC.posts.some(p => p.id === i), at: () => { const h = V.hash(); return { h, p: D.posts.find(x => x.id === h), sub: h.startsWith('c=') ? V.part(h.slice(2))[1] : '' }; }, goto: g => { const c = D.cats.find(x => x.k === 'bk'); if (c) history.replaceState(null, '', '#c=' + encodeURIComponent(c.n) + (g ? '/' + g : '')); V.redo(); }, fresh: l => l.forEach(i => { delete FRESH[i]; touch(i); }), pics: async (label, hs, json) => { const files = {}, im = {}; await sendPics(hs, true, files, im); if (hs.length) json[SJ] = { fallback: { posts: [], gal: [], im: {} }, mutate: d => { d.im = Object.assign(d.im || {}, im); d.keep = [...new Set([...(d.keep || []), ...hs])]; return d; } }; await commit(label, files, json); hs.forEach(h => delete NEW[h]); await load(); } };
+  const tp = async f => { const m = await TP.mod(); while (!ready) await new Promise(r => setTimeout(r, 200)); return m[f](TP); };
+
+  /* 턴 골라 옮기기 (티팟 백업 글): 시작 턴 → 끝 턴 · 고르는 규칙과 갈 곳 창 = caveduck/move.js (드림홈 '카테고리 바꾸기'와 같이) */
+  let TM = null, MV = null; const tps = () => CUR && CUR.root.isConnected ? [...CUR.root.querySelectorAll('.tp-t[data-tp]')] : [];
+  const paintTm = () => { const l = tps(); l.forEach(e => e.classList.toggle('lva-tk', !!TM && TM.ids.has(e.dataset.tp))); H.classList.toggle('lva-tm', !!TM); MVB.hidden = !TM; FAB.classList.toggle('on', !!TM); if (TM) { MVB.querySelector('span').textContent = MV.label(TM); MVB.querySelector('[data-t=go]').disabled = !MV.ready(TM); } };
+  async function turns(v) { if (v) { MV = MV || await import('../caveduck/move.js?v=1'); if (!tps().length) return say('턴 표시가 없는 글이라 통째로만 옮길 수 있어요'); POP.hidden = true; TM = MV.start(); } else TM = null; paintTm(); }
+  document.addEventListener('click', e => { if (!TM || e.target.closest('#lva,.cv-ask')) return; const t = e.target.closest('.tp-t[data-tp]'); if (!t) return; e.preventDefault(); e.stopPropagation(); MV.tap(TM, t.dataset.tp, tps().map(x => x.dataset.tp)); paintTm(); }, true);
+  MVB.addEventListener('click', async e => { const b = e.target.closest('[data-t]'); if (!b || !TM) return; if (b.dataset.t === 'off') return turns(false); const p = CUR.p; if (await TL.movePick(TP, p, new Set(TM.ids))) turns(false); });
+  if (L.key === 'javier') X.bk = o => { if (TL) TL.board(TP, o); else { const e = document.createElement('p'); e.className = 'none'; e.textContent = '불러오는 중…'; o.main.append(e); } };   // ♥ 목록 = 채팅방 (tp-list.js)
 
   /* ---------- 툴바 버튼 ---------- */
-  const now = () => { const h = V.hash(), p = D.posts.find(x => x.id === h), c = !p && h.startsWith('c=') ? V.cat(h.slice(2)) : null; if (p) return { p }; const one = c && c.k === 'prof' && c.one !== 0 && D.posts.filter(x => V.has(c, x)); return one && one.length === 1 ? { p: one[0] } : { c, list: h === 'c=*' || h === 'search' || !!c }; };
-  X.drawn = () => { const w = now(); theme(); MENU.hidden = true; if (!w.p) { CUR = null; POP.hidden = true; } if (ST) { ST = null; sbMode(''); on(false); } if (!w.list) { if (ED.on) edit(false); } else if (ED.on) [...ED.sel].forEach(k => { if (!items().some(e => keyOf(e) === k)) ED.sel.delete(k); }); paintEd(); requestAnimationFrame(place); setTimeout(place, 400); };
+  const now = () => { const h = V.hash(), p = D.posts.find(x => x.id === h), c = !p && h.startsWith('c=') ? V.cat(V.part(h.slice(2))[0]) : null; if (p) return { p }; const one = c && c.k === 'prof' && c.one !== 0 && D.posts.filter(x => V.has(c, x)); return one && one.length === 1 ? { p: one[0] } : { c, list: h === 'c=*' || h === 'search' || !!c }; };
+  X.drawn = () => { const w = now(); theme(); MENU.hidden = true; if (TM) turns(false); if (!w.p) { CUR = null; POP.hidden = true; } if (ST) { ST = null; sbMode(''); on(false); } if (!w.list) { if (ED.on) edit(false); } else if (ED.on) [...ED.sel].forEach(k => { if (!items().some(e => keyOf(e) === k)) ED.sel.delete(k); }); paintEd(); requestAnimationFrame(place); setTimeout(place, 400); };
   // ✎ 메뉴: 보고 있는 화면에 맞게
   function menu() {
     const w = now(), p = w.p, c = V.cat(V.up(p ? p.c : (w.c || {}).n)), n = allHl().length, u = U.can(), m = [];
-    if (p) m.push(['style', '꾸미기', '드래그 → 색 · 형광 · 굵게'], ['edit', '글 고치기', '제목 · 본문 · 태그 · 사진'], ['mv', '카테고리 옮기기', esc(p.c) + '에서 다른 데로'], ['flip', p.k ? '공개하기' : '비공개로', p.k ? '누구나 볼 수 있게' : '나만 볼 수 있게'], ['del', '삭제', '휴지통에 30일']);
+    if (p) m.push(['style', '꾸미기', '드래그 → 색 · 형광 · 굵게'], ['edit', '글 고치기', '제목 · 본문 · 태그 · 사진'], ['mv', '카테고리 옮기기', p.bg != null ? '이 날짜 통째로' : esc(p.c) + '에서 다른 데로'], ...(p.td && p.bg != null && TL ? [['tmv', '턴 골라 옮기기', '시작 턴 → 끝 턴']] : []), ['flip', p.k ? '공개하기' : '비공개로', p.k ? '누구나 볼 수 있게' : '나만 볼 수 있게'], ['del', '삭제', '휴지통에 30일']);
     if (w.list) m.push(['ed', '목록 수정', '꾹 눌러서 옮기기 · 삭제']);
     if (w.c && w.c.k === 'gal') m.push(['pics', '사진 올리기', '이 갤러리에 · 여러 장']); m.push(['new', c && c.k === 'memo' ? '메모 쓰기' : c && c.k === 'th' && !p ? '스레드 쓰기' : '글쓰기', c && c.k !== 'gal' && !c.x ? esc(c.n) + '에' : '새 글']);
     if (!p && u.undo) m.push(['undo', '되돌리기', esc(u.label || '')]); if (!p && u.redo) m.push(['redo', '다시', esc(u.rlabel || '')]);
     if (n) m.push(['hl', '형광펜 모음', n + '개']); if (!p) m.push(['cats', '카테고리 편집', '추가 · 이름 · 위치 · 하위 · 숨김'], ['lists', '목록 설정', '글 수 · 순서 · 칸 수'], ...(L.key === 'javier' ? [['tp', '티팟 백업 설정', '인물 · 이미지 키워드']] : []), ['dup', '중복 지우기', '갠홈에도 있는 사진 · 글'], ['trash', '휴지통', '되살리기']); return K.menuHtml(m);
   }
-  FAB.addEventListener('click', () => { if (ST) return endStyle(true); if (ED.on) return edit(false); if (MENU.hidden) MENU.innerHTML = menu(); MENU.hidden = !MENU.hidden; });
+  FAB.addEventListener('click', () => { if (ST) return endStyle(true); if (TM) return turns(false); if (ED.on) return edit(false); if (MENU.hidden) MENU.innerHTML = menu(); MENU.hidden = !MENU.hidden; });
   FABX.addEventListener('click', () => endStyle(false));
   MENU.addEventListener('click', async e => {
     const b = e.target.closest('[data-mode]'), w = now(), p = w.p; if (!b) return; MENU.hidden = true; const k = b.dataset.mode, back = V.last || p && '#c=' + encodeURIComponent(V.up(p.c));
-    if (k === 'style') startStyle(); const kc = V.cat(V.up(p ? p.c : (w.c || {}).n)), pc = p && V.cat(p.c); if (k === 'edit') pen(p, pc).catch(say); if (k === 'new') (p && kc && kc.k === 'th' ? write(null) : pen(null, kc)).catch(say); if (k === 'cats') sets().then(m => m.catSheet(A, w.c && w.c.n)).catch(say); if (k === 'lists') sets().then(m => m.listSheet(A)).catch(say); if (k === 'mv') move(['p:' + p.id]); if (k === 'flip') flip(p).catch(say); if (k === 'del' && await remove(['p:' + p.id])) location.hash = back;
+    if (k === 'style') startStyle(); const kc = V.cat(V.up(p ? p.c : (w.c || {}).n)), pc = p && V.cat(p.c); if (k === 'edit') pen(p, pc).catch(say); if (k === 'new') (p && kc && kc.k === 'th' ? write(null) : pen(null, kc)).catch(say); if (k === 'cats') sets().then(m => m.catSheet(A, w.c && w.c.n)).catch(say); if (k === 'lists') sets().then(m => m.listSheet(A)).catch(say); if (k === 'mv') move(['p:' + p.id]); if (k === 'tmv') turns(true); if (k === 'flip') flip(p).catch(say); if (k === 'del' && await remove(['p:' + p.id])) location.hash = back;
     if (k === 'ed') edit(true); if (k === 'pics') upload(w.c); if (k === 'hl') hlSheet(); if (k === 'undo') U.undo(); if (k === 'redo') U.redo(); if (k === 'trash') location.href = '/bunny/#trash'; if (k === 'dup') dups().catch(say); if (k === 'tp') tp('setSheet').catch(say);
   });
   document.addEventListener('click', e => { if (!MENU.hidden && !e.target.closest('#lva')) MENU.hidden = true; }, true);
@@ -411,7 +422,7 @@ export async function start(V) {
     load().then(show, say);
   });
   async function load() {
-    const [b, s, h] = await Promise.all([repo.readJSON(PB, null), repo.readJSON(SJ, null), repo.readJSON(HJ, {})]);
+    const jv = L.key === 'javier', [b, s, h, t, tl] = await Promise.all([repo.readJSON(PB, null), repo.readJSON(SJ, null), repo.readJSON(HJ, {}), jv ? repo.readJSON(SD + 'tp.json', null) : null, jv ? TL || import('./tp-list.js?v=1').catch(e => { console.warn('[luvlog] 목록', e); return null; }) : null]); if (jv) { TL = tl; if (!tl) delete X.bk; CFG = Object.assign({ v: 2, groups: [], rooms: {}, days: {} }, t || {}); }
     if (b) PUB = { posts: b.posts, gal: b.gal, cats: b.cats, modes: b.modes }; SEC = Object.assign({ posts: [], gal: [], im: {} }, s || {}); HL = h || {};
   }
   /* 되살린 것 자리 잡기: 휴지통에서 돌아온 줄(b 본문 · nx 원래 자리) → p/ · 찾기 · 원래 순서로 */
@@ -451,7 +462,8 @@ export async function start(V) {
     }
     if (tr.length) Object.assign(json, part(tr)); await commit('luvlog: 열쇠', { [file]: null }, json);
   }
-  X.sec = true; X.drawn(); await Promise.all([load(), sets().then(m => { TH = m.thread(A); }).catch(e => console.warn('[luvlog] 설정', e))]); ready = true; merge(); V.skin(); V.redo(); if (V.tp) tp('receive').catch(async e => { const m = await V.tp; if (m) m.no((e && e.message) || String(e)); });
+  X.sec = true; X.drawn(); await Promise.all([load(), sets().then(m => { TH = m.thread(A); }).catch(e => console.warn('[luvlog] 설정', e))]); ready = true; merge(); V.skin(); V.redo(); if (!V.tp && CFG && CFG.v < 2 && Object.keys(CFG.days).length) K.later(() => line1(async () => { const m = await TP.mod(); if (await m.tidy(TP)) { await load(); show(); } }));   // 예전 백업 글 → 채팅 속 날짜로 (처음 한 번)
+  if (V.tp) tp('receive').catch(async e => { const m = await V.tp; if (m) m.no((e && e.message) || String(e)); });
   await keys().then(() => { if (SEC.posts.length || SEC.gal.length) show(); }).catch(e => console.warn('[luvlog] 열쇠', e)); await tidy().then(() => {}, e => console.warn('[luvlog] 정리', e));
   if (SEC.posts.some(p => p.at && new Date(p.at) <= Date.now())) K.later(due); else due();
 }

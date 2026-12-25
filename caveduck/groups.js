@@ -2,7 +2,7 @@
    묶음 = 기본(지금까지 쓰던 백업) 말고 따로 모으는 곳: white = AU (현대물AU …) · bang = 백업 카테고리
    - 색인 index.json `groups: [{ id, name, at, del?, k? }]` · 방 `rooms[방].g = id` (g 없음 = 기본) · `rooms[방].src` = 케덕 방 uuid
    - 같은 케덕 방을 기본과 묶음에 둘 다 넣어도 안 섞이게, 묶음 방은 (묶음 id + 케덕 uuid)로 만든 방 id 를 씀 (gid) → 턴 · 하트 · 형광펜 · 에피소드 · 시온 기억이 전부 방마다라 저절로 따로
-   - white 메뉴 AU ↳ 이름 (site-settings.js) · 카테고리 편집(#cats)도 이 목록 하나를 같이 씀
+   - 드림홈 카테고리 편집(#cats)도 이 목록 하나를 같이 씀
    - 지우기 = del 표시만 (메뉴 · 목록에서만 빠짐 · 턴은 그대로 · 되살리기 = del 없이 더 새 at · 같은 이름으로 다시 만들어도 되살아남) · 북마클릿과 사이트 어느 쪽에서 고쳐도 at 이 더 새 것으로 맞춤 */
 export const okG = g => typeof g === 'string' && /^[a-z0-9]{1,24}$/.test(g) ? g : '';
 export function gid(g, uuid) {

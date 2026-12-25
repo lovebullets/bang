@@ -114,19 +114,20 @@ function roomFilter(q) {   // 채팅방 목록 찾기 (이름 · 날짜만)
 }
 const groupsNow = l => mergeG(HOST || SRC ? SEEDG : SEED_BANG, l || (st.idx && st.idx.groups));
 const gTag = r => r && r.g ? gName(groupsNow(), r.g) : '';   // 묶음(AU) 이름표
-// 지금 보는 묶음 (메뉴 · #caveduck/묶음): '' 기본만 · 묶음 id 그 묶음만 (EVENT · OOC · AU 큰 칸이면 하위까지) · '@' 묶음 전부 (white AU · bang 은 큰 칸에 안 든 것) — 목록 · 형광펜 · 모은 글 · 타임라인을 다 이걸로 거름
+// 지금 보는 묶음 (메뉴 · #caveduck/묶음): '' 기본만 (토끼굴은 메인 + AU 다 같이 · 같은 달이면 메인 → AU 차례 · 메뉴 AU 없음) · 묶음 id 그 묶음만 (EVENT · OOC · AU 큰 칸이면 하위까지) · '@' 묶음 전부 (white AU · bang 은 큰 칸에 안 든 것) — 목록 · 형광펜 · 모은 글 · 타임라인을 다 이걸로 거름
 let G = '', GOPT = '';
 const grpOf = u => { const r = ((st.idx && st.idx.rooms) || {})[u]; return (r && r.g) || ''; };
 const gOff = g => groupsNow().some(x => x.id === g && x.del);   // 지운 묶음
 const kOf = g => (groupsNow().find(x => x.id === g) || {}).k || '';
 const bigG = g => !HOST && !SRC && !!g && KINDS.some(k => k[0] === g);
-const inGrp = g => g === G ? true : G === '@' ? !!g && !gOff(g) && (HOST || !kOf(g)) : bigG(G) ? kOf(g) === G && !gOff(g) : false;
+const inGrp = g => g === G ? true : HOST && !G ? !gOff(g) : G === '@' ? !!g && !gOff(g) && (HOST || !kOf(g)) : bigG(G) ? kOf(g) === G && !gOff(g) : false;
 const inG = u => inGrp(grpOf(u));
 /* 옮긴 턴 (✎ → 턴 골라 카테고리 바꾸기): 턴은 원래 방 파일 그대로 · 표시만
    방 파일 mv { 묶음: { 달: [턴 id…] } } ('_' = 기본으로) · 색인 rooms[방].mv { 묶음: { 달: 턴 수 } } (목록 카드용 요약) · 색인 hl[].mg · clips[].mg = 그 턴이 옮겨 간 묶음
    → 목록에선 방 하나가 '남은 것' + '옮긴 묶음마다 하나'로 나뉨 (partsOf) · 방 화면은 st.part 쪽 턴만 · 다시 보내도 턴 id 가 같아서 그대로 · 새 턴은 방 자기 묶음 */
 const mgOf = k => k === '_' ? '' : k;
 const itemG = x => x && x.mg != null ? mgOf(x.mg) : grpOf(x && x.room);   // 형광펜 · 모은 글이 지금 있는 묶음
+const auTag = x => HOST && itemG(x) ? esc(gName(groupsNow(), itemG(x))) + ' · ' : '';   // 토끼굴: 메인과 한 화면이라 AU 것에만 이름
 function partsOf(u, r) {
     const sm = Object.assign({}, roomMons(r)), out = []; let left = r.count || 0, moved = 0;
     Object.entries((r && r.mv) || {}).forEach(([k, ms]) => {
@@ -627,11 +628,11 @@ function listen() {
             if (HOST || pk.g) st.idx = null;   // 색인은 다음에 그릴 때 새로 (새 방 · 새 AU)
             job.res = r; job.p = 1;
             tell(job);
-            const sum = (HOST && okG(pk.g) ? `${gName(r.groups, pk.g)}에 따로 저장 · 메인은 그대로 (메뉴 AU 에서 봐요) · ` : '') + (r.none ? '아무것도 안 썼어요 · ' : '') + `새로 ${r.added}턴${r.changed ? ` · 바뀐 ${r.changed}턴` : ''} · 중복 ${r.same}턴${r.dup ? ` · 글이 같은 ${r.dup}턴은 하나로` : ''}${r.ext ? ` · 메인 · 다른 방과 겹쳐서 뺀 ${r.ext}턴` : ''}${r.ooc ? ` · OOC 서랍에 ${r.ooc}개` : ''}`;
+            const sum = (HOST && okG(pk.g) ? `${gName(r.groups, pk.g)}에 따로 저장 · 메인은 그대로 (목록에서 같은 달 메인 밑에 있어요) · ` : '') + (r.none ? '아무것도 안 썼어요 · ' : '') + `새로 ${r.added}턴${r.changed ? ` · 바뀐 ${r.changed}턴` : ''} · 중복 ${r.same}턴${r.dup ? ` · 글이 같은 ${r.dup}턴은 하나로` : ''}${r.ext ? ` · 메인 · 다른 방과 겹쳐서 뺀 ${r.ext}턴` : ''}${r.ooc ? ` · OOC 서랍에 ${r.ooc}개` : ''}`;
             note((r.none ? '이미 다 있어요 · ' : '저장했어요 · ') + sum); card.done(r.none ? '이미 다 있어요' : '저장했어요', sum);
             if (!SRC && !FIX && !HOST && okG(pk.g)) { const h = 'caveduck/' + pk.g; if (location.hash === '#' + h) { G = pk.g; st.room = null; render(); } else location.hash = h; }   // 백업 카테고리로 받음 → 그 목록
             else if (!SRC && !FIX && !HOST) location.hash = 'inbox/' + pk.uuid;   // 받은 방 → 미분류함에서 바로 묶기
-            else if (HOST && okG(pk.g) !== GOPT && !(GOPT === '@' && okG(pk.g))) { G = GOPT; st.room = st.data = null; render().then(gTell, () => {}); }   // 다른 묶음(AU)으로 받음 → 보던 목록(메인) 그대로 · AU 는 메뉴 AU 에서 (예전엔 여기서 AU 목록으로 바뀌어 메인이 사라진 것처럼 보였음)
+            else if (HOST && okG(pk.g) !== GOPT && !(GOPT === '@' && okG(pk.g))) { G = GOPT; st.room = st.data = null; render().then(gTell, () => {}); }   // 다른 묶음(AU)으로 받음 → 보던 목록 그대로 (메인 밑에 AU 카드) (예전엔 여기서 AU 목록으로 바뀌어 메인이 사라진 것처럼 보였음)
             else { st.room = pk.uuid; st.data = null; render().then(gTell, () => {}); }
         } catch (er) {
             job.err = er.message || String(er);
@@ -1042,7 +1043,7 @@ async function render() {
                 <div class="cv-bmv"><b>1 · 최근 턴</b><span>기본 10턴 · 케덕에서 위로 올려 불러온 만큼 · +10 더보기 (평소엔 이걸로)</span><div class="cv-btns"><button data-act="loader" data-v="">북마크 1 복사</button><button data-act="full" data-v="" class="sub">전체 코드 1</button></div></div>
                 <div class="cv-bmv"><b>2 · 대화 전부</b><span>처음 백업 · 빠진 거 채울 때 (턴이 많으면 나눠서 저장 · 몇 분)</span><div class="cv-btns"><button data-act="loader" data-v="all">북마크 2 복사</button><button data-act="full" data-v="all" class="sub">전체 코드 2</button></div></div>
                 <div class="cv-bmv"><b>3 · 새 턴만</b><span>이미 있는 글이 5턴 연속 나오면 그 위는 안 읽어요 · 방이 아니라 글로 봐서 분기 방 · 메인방 · 다른 기기에서 보낸 것도 같은 글에서 멈춤 (보낼 때 사이트에서 이미 있는 턴을 받아 와요)</span><div class="cv-btns"><button data-act="loader" data-v="new">북마크 3 복사</button><button data-act="full" data-v="new" class="sub">전체 코드 3</button></div></div>
-                <p class="cv-hint">북마크 코드는 늘 최신 버전을 불러와요. 케덕이 막으면 전체 코드로 (고칠 때마다 다시 붙여넣기). 둘 다 만들어 두고 이름을 '케덕 백업 1' · '2' · '3'으로.${HOST ? '<br>AU 방은 북마클릿 맨 위 [백업할 곳]에서 골라요 (방마다 기억) · AU 추가 · 이름 · 지우기는 거기나 카테고리 편집에서 (목록은 하나)' : ''}</p>
+                <p class="cv-hint">북마크 코드는 늘 최신 버전을 불러와요. 케덕이 막으면 전체 코드로 (고칠 때마다 다시 붙여넣기). 둘 다 만들어 두고 이름을 '케덕 백업 1' · '2' · '3'으로.${HOST ? '<br>AU 방은 북마클릿 맨 위 [백업할 곳]에서 골라요 (방마다 기억) · AU 추가 · 이름 · 지우기도 거기서' : ''}</p>
             </details>
             <details class="cv-box"><summary>붙여넣기로 넣기</summary>
                 <p class="cv-hint">자동으로 못 보냈을 때 북마클릿의 [백업 내용 복사]를 여기에</p>
@@ -1063,7 +1064,7 @@ async function render() {
     { const g = partNow() ? mgOf(partNow()) : rIdx.g || ''; if ((HOST || (!SRC && !MODE)) && !inGrp(g)) G = g; }   // 다른 묶음 방으로 바로 옴 (형광펜 · 주소) → 뒤로 가면 그 묶음 목록
     const PT = MODE ? null : partsOf(st.room, rIdx).find(p => p.part === partNow());   // 이 화면이 보여 주는 쪽 (남은 것 · 옮긴 묶음)
     if (!st.onlyM) st.onlyM = Object.keys((PT && PT.sm) || roomMons(rIdx)).sort().reverse()[0] || '';
-    const rTitle = () => HOST || WG ? (st.onlyM ? monName(st.onlyM) : (rIdx.char || (st.data && st.data.char) || '케덕 백업')) : FIX ? (st.onlyM ? monName(st.onlyM) : 'MAIN') : (rIdx.memo || rIdx.char || (st.data && st.data.char) || (st.onlyM ? monName(st.onlyM) : '케덕 백업'));   // 방 안 제목 = 채팅방 이름
+    const rTitle = () => HOST || WG ? (st.onlyM ? monName(st.onlyM) + (HOST && PT && PT.g ? ' · ' + gName(groupsNow(), PT.g) : '') : (rIdx.char || (st.data && st.data.char) || '케덕 백업')) : FIX ? (st.onlyM ? monName(st.onlyM) : 'MAIN') : (rIdx.memo || rIdx.char || (st.data && st.data.char) || (st.onlyM ? monName(st.onlyM) : '케덕 백업'));   // 방 안 제목 = 채팅방 이름
     title.textContent = rTitle();
     if (!st.data) {
         main.innerHTML = '<p class="cv-empty">불러오는 중…</p>';
@@ -2171,7 +2172,7 @@ async function delHl(id) {
 }
 // 첫 화면: 형광펜 모음 · 모은 글 상자 → 누르면 메뉴 (턴으로 · 바꾸기 · 삭제)
 function homeHl() {   // 형광펜 모음 (kit.hlBox · white Log 도 같은 상자)
-    return hlBox({ all: ((st.idx && st.idx.hl) || []).filter(h => ONLY || inGrp(itemG(h))), f: st.hlF, open: st.hlOpen, rowOpen: st.rowOpen, sub: h => `${esc(h.char || '')}${h.d && h.d !== '날짜 없음' ? ' · ' + esc(kDate(h.d)) : ''}` });
+    return hlBox({ all: ((st.idx && st.idx.hl) || []).filter(h => ONLY || inGrp(itemG(h))), f: st.hlF, open: st.hlOpen, rowOpen: st.rowOpen, sub: h => `${auTag(h)}${esc(h.char || '')}${h.d && h.d !== '날짜 없음' ? ' · ' + esc(kDate(h.d)) : ''}` });
 }
 function redrawHome(cls, html) { const old = root.querySelector('.' + cls); if (!old) return; const tmp = document.createElement('div'); tmp.innerHTML = html; old.replaceWith(tmp.firstElementChild); }
 async function openTurn(room, tid) {
@@ -2551,7 +2552,7 @@ function homeClips() {
         ${!items ? '<p class="cv-hint">불러오는 중…</p>' : `
         <div class="cv-btns"><button class="sub${ai ? ' busy' : ''}" data-act="clip-ai">AI로 분류${left ? ` · 새로 ${left}개` : ''}</button></div>
         ${ai ? '<p class="cv-hint cv-aiing">AI가 분류하는 중… (1~2분 · 다른 거 해도 돼요)</p>' : ''}
-        ${items.length ? items.map(x => rowHtml('clip:' + x.id, `<p>${esc(snip(x.text, 160))}<br><small>${esc(x.char || '')}${x.d && x.d !== '날짜 없음' ? ' · ' + esc(kDate(x.d)) : ''}${x.tag ? ' · ' + esc(x.tag) : ''}</small></p>`,
+        ${items.length ? items.map(x => rowHtml('clip:' + x.id, `<p>${esc(snip(x.text, 160))}<br><small>${auTag(x)}${esc(x.char || '')}${x.d && x.d !== '날짜 없음' ? ' · ' + esc(kDate(x.d)) : ''}${x.tag ? ' · ' + esc(x.tag) : ''}</small></p>`,
             ICB('clip-go', x.id, SVG.go, '턴으로') + ICB('clip-swap', x.id, SVG.swap, (x.kind || x.want) === 'ex' ? '기억으로' : '대사 예시로') + ICB('clip-del', x.id, SVG.trash, '삭제', 'del'),
             `<em class="cv-badge${x.kind ? ' on' : ''}">${kindL(x)}${x.kind ? '' : ' ?'}</em>`)).join('') : '<p class="cv-hint">방에 들어가서 글을 꾹 눌러 드래그 → 기억 상자 · 대사 예시</p>'}`}
     </details>`;
@@ -3441,11 +3442,11 @@ async function groupMenu(g) {
     catch (er) { return note('저장 못 했어요: ' + (er.message || er)); }
     note('이름을 바꿨어요'); if (!st.room) render(); gTell();
 }
-// AU 화면(전부) 맨 아래: 지운 AU 되살리기 · 추가 · 이름 · 지우기는 카테고리 편집으로
+// 지운 묶음 되살리기 (토끼굴 = 케덕 백업 첫 화면 · 드림홈 = 큰 칸 화면 · 추가 · 이름 · 지우기는 카테고리 편집으로)
 function gBox() {
-    if (G !== '@' && !bigG(G)) return '';
+    if (!HOST && G !== '@' && !bigG(G)) return '';
     const ps = Object.entries((st.idx && st.idx.rooms) || {}).flatMap(([u, r]) => partsOf(u, r)), off = groupsNow().filter(x => x.del && (HOST || (x.k || '') === (G === '@' ? '' : G)));
-    return (!HOST || HOST.cats ? '<button type="button" class="cv-box cv-vbtn" data-act="g-cats"><b>카테고리 편집</b><span>' + (HOST ? 'AU ' : '하위 ') + '추가 · 이름 · 순서 · 지우기</span><i>›</i></button>' : '')
+    return (!HOST ? '<button type="button" class="cv-box cv-vbtn" data-act="g-cats"><b>카테고리 편집</b><span>하위 추가 · 이름 · 순서 · 지우기</span><i>›</i></button>' : '')
         + (off.length ? `<section class="cv-box"><p class="cv-hint">지운 ${HOST ? 'AU' : '하위'} · 저장한 턴은 그대로 있어요</p>${off.map(x => `<button type="button" class="cv-vbtn cv-gback" data-act="g-back" data-v="${esc(x.id)}"><b>${esc(x.name)}</b><span>${tlNum(ps.filter(p => p.g === x.id).reduce((a, p) => a + p.count, 0))}턴</span><i>되살리기</i></button>`).join('')}</section>` : '');
 }
 async function groupBack(g) {
@@ -3896,7 +3897,7 @@ export function init(opt) {
             return note(ok ? `전체 코드 ${{ all: 2, new: 3 }[b.dataset.v] || 1} 복사했어요` : '복사가 안 됐어요');
         }
         if (a === 'wau') { location.hash = 'wau/' + b.dataset.v; return; }
-        if (a === 'g-cats') { if (!HOST) location.hash = 'cats'; else if (HOST.cats) HOST.cats(); return; }
+        if (a === 'g-cats') { location.hash = 'cats'; return; }
         if (a === 'g-back') return work(b, '되살리는 중…', () => groupBack(b.dataset.v));
         if (a === 'paste') {
             const ta = root.querySelector('#cv-paste');

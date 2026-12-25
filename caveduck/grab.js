@@ -5,7 +5,7 @@
    - 범위: 북마크 1 = 최근 턴 (기본 10턴 · 케덕 화면에서 위로 올려 불러온 만큼은 그만큼 · [+10 더보기] 누를 때마다 더) / 북마크 2 = 대화 전부 (window.__cvdMode='all')
      / 북마크 3 = 새 턴만 (window.__cvdMode='new'): 이미 있는 글이 5턴 연속 나오면 그 위(옛날)는 안 읽음
        · '이미 있는 글' = 글 지문(내 말 + 답)으로만 봄 · 방(uuid)은 안 봄 → 분기 방 · 메인방 · 다른 기기에서 보낸 것도 같은 글이면 멈춤
-       · 열 때는 이 기기 기억으로 최근 20턴까지만 읽어 둠 → 보내기 누르면 사이트를 열어 '이미 있는 턴' 지문(그 방 + 드림홈은 메인 · 다른 방 전부)을 먼저 받고 거기서 멈춤
+       · 열면 저절로 5턴 연속 나올 때까지 끝없이 읽음 (이 기기 기억으로 · 처음 보는 방이면 맨 위까지) · 읽는 중에도 보내기 됨 → 보내기 누르면 사이트를 열어 '이미 있는 턴' 지문(그 방 + 드림홈은 메인 · 다른 방 전부)을 먼저 받고 거기서 멈춤
    - 복사 · 드림홈 보내기 · 파일 내보내기 · 구조 확인
    - 백업할 곳 (PICK): 기본 말고 따로 모으는 묶음 (white = 현대물AU … 추가 · 이름 · 삭제) · 패널 '백업할 곳' 줄 → 고르는 창
      · 방마다 기억(이 기기) → 처음 보는 방은 [보내기] 누를 때 한 번 물어봄 · 보낸 기억 · 이미 있는 턴도 묶음마다 따로 → 기본과 겹치는 턴도 묶음에는 전부 감
@@ -87,7 +87,7 @@
     // 북마크 1: 최근 턴만 (기본 10턴 · 화면에 불러온 만큼 · 더보기) / 북마크 2: 대화 전부
     var MODE = window.__cvdMode === 'all' ? 'all' : window.__cvdMode === 'new' ? 'new' : 'recent'; window.__cvdMode = undefined;
     // 보낸 턴 기억 (케이브덕 이 기기 localStorage · 글 지문 = 내 말 + 답 · 방(uuid)이 달라도 글이 같으면 같은 턴)
-    var SIG_BASE = WH ? 'cvd_sent_sigs' : 'cvd_sent_sigs_bang', SIG_KEY = SIG_BASE, STOP_RUN = 5, LOAD_CAP = 20;
+    var SIG_BASE = WH ? 'cvd_sent_sigs' : 'cvd_sent_sigs_bang', SIG_KEY = SIG_BASE, STOP_RUN = 5;
     /* ---------- 백업할 곳 (묶음) ---------- */
     var PICK = true, GCAP = WH ? 1 : 2;   // 고르기 켬 · 사이트가 묶음을 이만큼 알아야 보냄 (ready 의 g)
     var LSG = 'cvd_groups_' + (WH ? 'white' : 'bang'), LSD = 'cvd_dest_' + (WH ? 'white' : 'bang');
@@ -237,7 +237,7 @@
         if (MODE === 'all') await fillAll(); else if (MODE === 'new') await fillNew(); else await fillN(S.want = Math.max(10, S.screen || 0));
         if (!S.userName) try { S.userName = ((await getJson(API + 'chat/chat-session/asker-info/' + S.uuid, 1)) || {}).asker_name || ''; } catch (e) {}
         if (!S.charName) S.charName = findChar();
-        render();
+        render(S.busy);
     }
     // 캐릭터 이름: 대화 속 화자 → 상태창 'C' 칸 → 장면 인물 중 유저 아닌 가장 비중 큰 사람
     function findChar() {
@@ -257,7 +257,8 @@
     }
     // 받은 턴 모아 두기 (최근 → 옛날 순 · 끝까지)
     function poolPut(p) { (p.chats || []).forEach(function (c) { if (!S.seen[c.id]) { S.seen[c.id] = 1; S.pool.push(c); } }); }
-    async function older() {
+    function older() { return S.ol || (S.ol = older1().finally(function () { S.ol = null; })); }   // 한 번에 하나만 (읽던 걸 멈추고 다시 읽을 때 겹치지 않게)
+    async function older1() {
         await sleep(200);
         S.page = await getJson(chatsUrl(S.uuid, S.size, { chat_id: String(S.page.chats[S.page.chats.length - 1].id), direction: 'older' }));
         var n = S.pool.length; poolPut(S.page);
@@ -266,10 +267,10 @@
     // 북마크 1 · 2 · 3 공통: 위(옛날)로 더 읽는 고리 하나 — 모드마다 '언제 멈출지(enough)' · 보일 말(label)만 다름
     // 끝(has_next 없음) · 빈 묶음 · 2만 턴 · 새 턴 안 늘어남(older) 이면 어느 모드든 멈춤
     async function readOlder(enough, label) {
-        var stop, halt = new Promise(function (r) { stop = r; }), own = !S.cut; S.halt = false; S.stop = function () { S.halt = true; stop(); };
+        var stop, halt = new Promise(function (r) { stop = r; }), own = !S.cut, mine = function () { S.halt = true; stop(); }; S.halt = false; S.stop = mine;
         if (own) cancel(S.stop);   // 읽는 중 취소 = 여기까지 받은 것만 (보내는 중이면 그쪽 취소가 같이 멈춤)
         try { while (!enough() && !S.halt && S.page.has_next && S.page.chats.length && S.pool.length < 20000) { say(label()); await Promise.race([older(), halt]); } }
-        finally { S.stop = null; if (own) cancel(null); }
+        finally { if (S.stop === mine) S.stop = null; if (own && S.cut === mine) cancel(null); }
     }
     // 취소 버튼 (받는 중 · 보내는 중에만 보임)
     function cancel(f) { S.cut = f; var b = root && root.querySelector('#cx'); if (b) b.hidden = !f; }
@@ -280,21 +281,24 @@
         S.end = !S.page.has_next && S.pool.length <= n;
     }
     // 3: 새 턴만 — 최근부터 읽다가 이미 있는 글이 STOP_RUN 턴 연속이면 멈춤 (그 위는 이미 사이트에 있음)
-    // full 아님(열 때) = 이 기기 기억으로만 · LOAD_CAP 턴까지 · full(보낼 때) = 사이트가 알려 준 것까지 보고 멈출 때까지
-    async function fillNew(full) {
-        var run = 0, i = 0, stop = false, out = [];
+    // 열 때 = 이 기기 기억으로 · 보낼 때 = 사이트가 알려 준 것(KH · KI)까지 보고 다시 셈 (읽은 건 그대로 씀) · 앞에 읽던 게 있으면 그만두게 하고 이어서
+    function fillNew(over) { if (S.stop) S.stop(); return S.fill = (S.fill || Promise.resolve()).catch(function () {}).then(function () { return fillNew1(over); }); }
+    async function fillNew1(over) {
+        var run = 0, i = 0, stop = false, out = [], seen = [];
+        if (over && over()) return;
         await readOlder(function () {
             for (; i < S.pool.length && !stop; i++) {
                 var c = S.pool[i], sk = known(c);
                 // 같은 턴(id)이 이미 있으면 글이 조금 달라도 (케덕이 저장 뒤 답을 다듬음 · 고침) 있는 턴으로 셈 · 안 보냄 (고친 걸 다시 보내려면 북마크 1)
-                if (sk || KI.has(String(c.id))) { if (++run >= STOP_RUN) stop = true; }
+                if (sk || KI.has(String(c.id))) { seen.push(c); if (++run >= STOP_RUN) stop = true; }
                 else { run = 0; out.push(c); }
             }
-            return stop || (!full && S.pool.length >= LOAD_CAP);
-        }, function () { return '새 턴 찾는 중… ' + out.length + '턴 (읽은 ' + S.pool.length + ')'; });
+            return stop;
+        }, function () { return '새 턴 찾는 중… ' + out.length + '턴 (읽은 ' + S.pool.length + ')' + (S.busy ? '' : ' · 이미 있는 글이 ' + STOP_RUN + '턴 이어지면 멈춰요 · 바로 보내기 눌러도 돼요'); });
+        remember(seen);   // 사이트가 알려 줘서 안 '있는 턴'도 기억 → 다음엔 열자마자 여기서 멈춤
         S.chats = out.reverse();
-        S.part = !stop && !full && !!(S.page.has_next && S.page.chats.length);
-        S.how = S.halt ? '새 턴만 · 취소해서 여기까지만' : stop ? '새 턴만 (이미 있는 ' + STOP_RUN + '턴이 이어져서 멈춤)' : S.part ? '우선 최근 ' + S.pool.length + '턴만 봤어요 · 보내기를 누르면 ' + NAME + '에 이미 있는 글이 ' + STOP_RUN + '턴 이어지는 데까지만 찾아서 새 턴만 보내요' : '새 턴만 (끝까지 읽음)';
+        S.part = !stop && !!(S.page.has_next && S.page.chats.length);
+        S.how = S.halt ? '새 턴만 · 취소해서 여기까지만' : stop ? '새 턴만 (이미 있는 ' + STOP_RUN + '턴이 이어져서 멈춤)' : '새 턴만 (끝까지 읽음)';
         S.end = true;
     }
     async function fillAll() {   // 2: 대화 전부
@@ -430,6 +434,7 @@
             build();
             if (!list.length) { unbusy(); $('msg').innerHTML = esc('보낼 새 턴이 없어요 · ' + skip + '턴 다 이미 ' + NAME + '에 보냈어요') + '<br><button class="m" data-a="force">그래도 다시 보내기</button>'; return; }
         }
+        if (NEWK && S.stop) S.stop();   // 열 때 읽던 건 멈추고, 사이트에 있는 턴을 받은 뒤 이어서
         var phase = NEWK ? 'known' : 'data', readyN = 0, reloaded = false, gotH = false;
         var reAt = 0, done = false, tries = 0, sent = 0, heard = 0, tick = 0, lastSend = 0;
         var w = window.open(WH ? HOME : fresh(), WIN);
@@ -447,7 +452,7 @@
             phase = 'wait';
             (h || []).forEach(function (x) { KH.add(x); }); (ids || []).forEach(function (x) { KI.add(String(x)); }); if (h) { learned(1); gotH = true; }
             say(h ? NAME + '에 이미 있는 턴 ' + h.length + '개 확인 · 새 턴 찾는 중…' : '새 턴 찾는 중…');
-            try { await fillNew(true); }
+            try { await S.loaded; await fillNew(function () { return done; }); }
             catch (er) { if (done) return; done = true; cleanup(); bar(-1); return say('케덕에서 못 읽었어요: ' + (er && er.message || er)); }
             if (done) return; render(); build();
             if (!list.length) { done = true; cleanup(); bar(1); say('보낼 새 턴이 없어요 · 이미 다 ' + NAME + '에 있어요'); try { w.close(); } catch (er) {} return; }
@@ -595,7 +600,7 @@
     var openPick = PICKER.open;
     async function refill() { if (MODE !== 'new' || !S.pool) return; try { await fillNew(); render(); } catch (e) { say('오류: ' + (e && e.message || e)); } }   // 북마크 3: 고른 곳 기준으로 새 턴 다시 셈
     destRow();
-    function render() {
+    function render(quiet) {   // quiet = 보내는 중 (진행 글을 지우지 않게)
         var dates = storyDates().filter(Boolean).sort();
         var range = dates.length ? (dates[0] === dates[dates.length - 1] ? dates[0] : dates[0] + ' ~ ' + dates[dates.length - 1]) : '날짜 정보 없음';
         $('cnt').textContent = S.chats.length;
@@ -605,7 +610,7 @@
         if (MODE === 'recent') ch.innerHTML = '<span>' + (S.screen && S.want === Math.max(10, S.screen) ? '화면에 불러온 만큼' : '최근') + ' ' + S.chats.length + '턴</span>' +
             (S.chats.length > 10 ? '<button data-a="less">−10</button>' : '') +
             (S.end ? '<span>끝까지 받았어요</span>' : '<button data-a="more" class="on">+10 더보기</button>');
-        say('');
+        if (!quiet) say('');
     }
     function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
     root.querySelectorAll('[data-o]').forEach(function (el) {
@@ -629,7 +634,8 @@
             if (a === 'more') { await fillN(S.want = S.chats.length + 10); return render(); }
             if (a === 'less') { await fillN(S.want = Math.max(10, S.chats.length - 10)); return render(); }
             if (a === 'pk') return say((await copyText(JSON.stringify(S.pk))) ? '복사했어요 · ' + NAME + ' → 케덕 백업 → 붙여넣기' : '복사가 안 됐어요');
-            if (a === 'send' && MODE === 'new' && !S.chats.length && !S.part) return say('보낼 새 턴이 없어요 · 이미 다 ' + NAME + '에 있어요');
+            if (a === 'send' && MODE === 'new' && !S.page) return say('대화방 확인 중이에요 · 잠깐만요');
+            if (a === 'send' && MODE === 'new' && !S.stop && !S.chats.length && !S.part) return say('보낼 새 턴이 없어요 · 이미 다 ' + NAME + '에 있어요');
             if (!S.chats.length && !(a === 'send' && MODE === 'new')) return say('받은 대화가 없어요');
             if (a === 'copy') say((await copyText(transcript())) ? '복사했어요 · ' + S.chats.length + '턴' : '복사가 안 됐어요');
             if (a === 'file') await exportFile();
@@ -640,5 +646,5 @@
         finally { if (long && a !== 'send' && a !== 'force') unbusy(); }   // 드림홈 보내기는 저장이 끝날 때까지
     });
     function unbusy() { S.busy = false; if (S.busyBtn) S.busyBtn.classList.remove('busy'); S.busyBtn = null; $('w').classList.remove('busy'); }
-    load().catch(function (err) { $('st').textContent = err.message || String(err); say(''); });
+    (S.loaded = load()).catch(function (err) { $('st').textContent = err.message || String(err); say(''); });
 })();

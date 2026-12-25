@@ -9,7 +9,7 @@
     'use strict';
     var old = document.getElementById('cvd-grab'); if (old) { if (old._off) old._off(); old.remove(); }
     if (!window.__cvdPick) { alert('북마클릿이 예전 것이에요 · 이 화면을 새로고침하고 다시 눌러 주세요'); return; }
-    var MODE = window.__cvdMode === 'all' ? 'all' : window.__cvdMode === 'new' ? 'new' : 'recent', WANT = 10, STOP_RUN = 5, LOAD_CAP = 20, END = false; window.__cvdMode = undefined;
+    var MODE = window.__cvdMode === 'all' ? 'all' : window.__cvdMode === 'new' ? 'new' : 'recent', WANT = 10, STOP_RUN = 5, END = false; window.__cvdMode = undefined;
     var SITE = 'https://xn--oi3b.love', PAGE = SITE + '/javier/luvlog/';
     /* ---------- 읽기 ---------- */
     var TXT = /^(content|contents|text|message|body|msg|value|response|output|answer|markdown|raw|rawContent|originalContent)$/i, BAD = /token|cookie|secret|password|auth|email|phone|session|credential/i;
@@ -147,7 +147,7 @@
     }
     function pickT() { return MODE === 'all' ? turns() : MODE === 'new' ? fresh().t : (function (t) { return cnt(t) > WANT ? t.slice(-WANT) : t; })(turns()); }
     function seenP() { var h = new Set(turns().map(function (x) { return x.k; })); return Array.from(PEND).every(function (k) { return h.has(k); }); }
-    var enough = function () { if (MODE === 'all') return false; if (MODE === 'new') { var f = fresh(); return f.stop || !SENT.size && (PEND.size ? seenP() || f.all >= PEND.size + 60 : f.all >= LOAD_CAP); } return cnt(turns()) > WANT; };
+    var enough = function () { if (MODE === 'all') return false; if (MODE === 'new') { var f = fresh(); return f.stop || !SENT.size && PEND.size > 0 && seenP(); } return cnt(turns()) > WANT; };
     /* 예전 턴: 위로 올리면 티팟이 불러옴 → 더 안 늘 때까지 */
     function scroller() { var lp = listProps(); if (lp && lp.customScrollParent && lp.customScrollParent.scrollHeight) return lp.customScrollParent; var e = boxes()[0]; while (e && e !== document.body) { var s = getComputedStyle(e); if (/auto|scroll/.test(s.overflowY) && e.scrollHeight > e.clientHeight + 40) return e; e = e.parentElement; } return document.scrollingElement; }
     /* 지금 모양: 새 턴이 보이는 순간 바로 다음 것 (30ms 마다 봄) · 부르기 = 맨 위로 올리기 + 티팟의 onStartReached · 첫 턴까지 왔으면 오래 안 기다림 */
@@ -258,7 +258,7 @@
     var LABEL = { recent: '최근 턴', all: '대화 전부', 'new': '새 턴만' }[MODE];
     function draw(msg) {
         var t = pickT(), n = cnt(t), g = t.length > n, l = t.length ? t[0].ms.concat(t.length > 1 ? t[t.length - 1].ms : []) : [], dom = l.length && l[0].h, a = l[0], z = l[l.length - 1], f = MODE === 'new' ? fresh() : null;
-        var how = STUCK ? '티팟이 여기서 더 안 불러와요 · 이어서 불러오기를 누르면 이 위부터 다시 해요' : MODE === 'recent' ? '최근 ' + n + '턴' : MODE === 'all' ? (END ? '대화 전부' : STOP ? '여기까지만 불러왔어요' : '지금까지 불러온 만큼') : f.stop ? '새 턴만 · 보낸 데서 멈췄어요' : END ? '새 턴만 · 처음까지 봤어요' : PEND.size && !SENT.size && seenP() ? '새 턴 + 지난번에 넘긴 턴 · 이미 저장된 건 러브로그에서 빠져요' : '새 턴만 · 이 기기에 보낸 기억이 없어서 최근 ' + f.all + '턴까지만 봤어요 · 처음이면 북마크 2로 해 주세요';
+        var how = STUCK ? '티팟이 여기서 더 안 불러와요 · 이어서 불러오기를 누르면 이 위부터 다시 해요' : MODE === 'recent' ? '최근 ' + n + '턴' : MODE === 'all' ? (END ? '대화 전부' : STOP ? '여기까지만 불러왔어요' : '지금까지 불러온 만큼') : f.stop ? '새 턴만 · 보낸 데서 멈췄어요' : END ? '새 턴만 · 처음까지 봤어요' : PEND.size && !SENT.size && seenP() ? '새 턴 + 지난번에 넘긴 턴 · 이미 저장된 건 러브로그에서 빠져요' : '새 턴만 · 아직 처음까지 못 갔어요 · 최근 ' + f.all + '턴까지 봤어요';
         say(msg || (t.length ? '<b style="color:#111">' + (g ? '도입부' + (n ? ' + ' : '') : '') + (n ? n + '턴' : '') + '</b>' + (a.at ? ' · ' + day(a.at) + (day(a.at) === day(z.at) ? '' : ' ~ ' + day(z.at)) : '') + '<br>' + (dom ? '화면에 보이는 글만 읽혔어요 · 보내기 전에 구조 복사도 Claude 한테 주세요' : how) : MS.size ? '보낼 새 턴이 없어요 · 이미 다 보냈어요' : '대화 글을 못 찾았어요. 대화방을 연 채로 구조 복사를 눌러서 Claude 한테 붙여넣어 주세요.'));
         $('v').hidden = !t.length; if (t.length) $('v').innerHTML = [a].concat(l.length > 1 ? [z] : []).map(function (m) { return '<div><i>' + (g && t[0].ms[0] === m ? '도입부' : { me: '나', ai: '상대' }[rOf(m)] || '?') + '</i><span>' + esc(plain(m.t).slice(0, 80) || '(그림 · 상태창)') + '</span></div>'; }).join('');
         $('n').hidden = MODE !== 'recent' || !n; $('n').innerHTML = '<span>최근 ' + n + '턴</span>' + (n > 10 ? '<button data-a="less">−10</button>' : '') + (STUCK ? '<button data-a="old">이어서</button>' : END && n <= WANT ? '<span>여기가 처음이에요</span>' : '<button data-a="more">+10 더보기</button>');

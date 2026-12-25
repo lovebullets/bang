@@ -14,7 +14,7 @@ const LOCAL = LOC ? LOC.base : 'data/caveduck/', LIDX = LOCAL + 'index.json';   
 let CB = LOCAL, IDX = LIDX;   // MAIN 이면 white 의 minjung/caveduck/ (setSrc)
 const roomPath = uuid => `${CB}${uuid}.json`;
 import { white } from './white.js?v=3';
-import { ask, B as KB, ICB, rowHtml as kRow, rowTap, IC_UNDO, IC_REDO, KSVG, makeHist, undoBar, hlBox, later, FONTS, fontLoad } from './kit.js?v=5';   // 공통 조각 (white Log 도 같이 씀)
+import { ask, B as KB, penHtml, IC_Q, ICB, rowHtml as kRow, rowTap, IC_UNDO, IC_REDO, KSVG, makeHist, undoBar, hlBox, later, FONTS, fontLoad } from './kit.js?v=6';   // 공통 조각 (white Log 도 같이 씀)
 import { mount as noteEdit } from './note-edit.js?v=1';   // 클린룸 노트 글: 보이는 모양 그대로 고치기
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 let root, main, st = { room: null, data: null, idx: null };
@@ -1134,7 +1134,6 @@ let plainTalk = (() => { try { return localStorage.getItem(PLAIN) === '1'; } cat
 // 따옴표 없는 줄 → 대사 ("…" 붙임 · 원본은 그대로 · 고친 글로 저장 · 되돌리기 됨) · 이 턴 / 그 날 / 그 달 / 에피소드
 const plainLine = l => { if (!l.trim() || msgOf(l) != null || EMO.test(l)) return false; const x = lineSplit(l); return !x.role && !isNarr(x.body) && !/^([#>|<`~=+-]|\d+\.\s|```)/.test(x.body) && !/[*"“”「」『』[\]]/.test(x.body); };
 const toTalk = s => s.split('\n').map(l => plainLine(l) ? setRole(l, 'talk', true) : l).join('\n');
-const IC_Q = '<svg class="q" viewBox="0 0 24 24"><path d="M10 6H6a2 2 0 0 0-2 2v5h4v.5A3.5 3.5 0 0 1 4.5 17v2A5.5 5.5 0 0 0 10 13.5V6zM20 6h-4a2 2 0 0 0-2 2v5h4v.5a3.5 3.5 0 0 1-3.5 3.5v2a5.5 5.5 0 0 0 5.5-5.5V6z"/></svg>';
 // 거꾸로: 대사로 바꿨던 줄(원본엔 따옴표 없던 줄)만 따옴표 뺌 · 원래 따옴표 있던 대사는 그대로
 const fromTalk = (s, o) => { const org = new Set(clean(o).split('\n').filter(plainLine).map(l => l.trim())); return s.split('\n').map(l => { if (!l.trim() || msgOf(l) != null) return l; const u = setRole(l, 'talk', false); return u !== l && org.has(u.trim()) && setRole(u, 'talk', true) === l ? u : l; }).join('\n'); };
 // one: 턴 머리 아이콘 = 그 턴에 바로 (안 묻고) · ids: 드래그로 여러 턴 고르면 '선택 범위 · n턴' 도 고를 수 있음
@@ -3384,46 +3383,9 @@ function styleOp(k, val) {
     note('글을 드래그하거나 줄을 먼저 눌러 주세요');
 }
 const BAR = { clip: !!HOST, mem: !!HOST };   // 이 사이트 툴바에 있는 것: 모은 글 상자 · 시온 기억 (bang 은 안 씀)
-/* ---------------- 툴바 (드래그 바 · 꾸미기) ----------------
-   한 곳에서 만듦 → 케덕 백업 · MAIN · 글 본문 어디든 같은 툴바 (하나 고치면 다 바뀜)
-   white 와 bang 은 이 함수가 똑같음 · 다른 건 위 BAR 값만 (bang 은 모은 글 상자 · 시온 기억 없음) */
-const IC_DEL = '<svg viewBox="0 0 24 24"><path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 12.5h9l1-12.5M10.2 10.5v6M13.8 10.5v6"/></svg>';
-function barsHtml() {
-    // a: 'act' (드래그 바 · 바로 저장) / 's' (꾸미기 · ✓ 로 저장) · pre: 키 앞에 붙는 글자 (l = 이 줄 · t = 이 턴 대사 전부)
-    const B = KB;
-    const undo = a => B(a, a === 's' ? 'undo' : 'pundo', IC_UNDO, '', ' aria-label="되돌리기"') + B(a, a === 's' ? 'redo' : 'predo', IC_REDO, '', ' aria-label="다시하기"');
-    const fmt = (pre, hl) => B('s', pre + 'b', '<b>B</b>') + B('s', pre + 'i', '<em>I</em>') + B('s', pre + 'u', '<u>U</u>') + B('s', pre + 's', '<s>S</s>') + '<i></i>' +
-        B('s', pre + 'm', 'M', 'mi', ' data-col="m"') + B('s', pre + 'p', 'P', 'pk', ' data-col="p"') + '<i></i>' +
-        B('s', hl + 'm', '민트 형광', 'mi', ' data-col="hm"') + B('s', hl + 'p', '핑크 형광', 'pk', ' data-col="hp"');
-    const pop = (BAR.mem ? `<div class="cv-sbr" data-ctx="mem">${B('act', 'selmem', '고른 글 시온 기억에 넣기')}</div>` : '') +
-        `<div class="cv-sbr" data-ctx="turn">${undo('act')}<i></i>` +
-        (BAR.clip ? B('act', 'clip', '기억 상자', '', ' data-v="mem"') + B('act', 'clip', '대사 예시', '', ' data-v="ex"') + '<i></i>' : '') +
-        B('act', 'pm', 'M', 'mi', ' data-col="m"') + B('act', 'pp', 'P', 'pk', ' data-col="p"') + '<i></i>' +
-        B('act', 'hlm', '민트 형광', 'mi', ' data-col="hm"') + B('act', 'hlp', '핑크 형광', 'pk', ' data-col="hp"') + '<i></i>' +
-        B('act', 'tplain', IC_Q, 'plc plq', ' aria-label="따옴표 없어도 대사"') + B('act', 'tplainx', IC_Q + IC_UNDO, 'plc plq', ' aria-label="대사 따옴표 빼기"') + B('act', 'theart', '♥', 'hh', ' aria-label="이 턴 하트"') + '</div>';
-    const sb = `<div class="cv-sbr" data-for="none">${undo('s')}<span>글을 드래그하거나 줄을 눌러요 · M P · 형광은 꾹 누르면 색 바꾸기</span></div>
-        <div class="cv-sbr" data-for="sel">${undo('s')}<i></i>
-            ${B('s', 'b', '<b>B</b>')}${B('s', 'i', '<em>I</em>')}${B('s', 'u', '<u>U</u>')}${B('s', 's', '<s>S</s>')}<i></i>
-            ${B('s', 'm', 'M', 'mi', ' data-col="m"')}${B('s', 'p', 'P', 'pk', ' data-col="p"')}${B('s', 'hl', '형광', 'hlb', ' data-col="hl"')}${B('s', 'hlm', '민트 형광', 'mi', ' data-col="hm"')}${B('s', 'hlp', '핑크 형광', 'pk', ' data-col="hp"')}<b class="cv-br"></b>
-            <span class="cv-sbt">색</span><label class="cv-col"><span class="a">A</span><input type="color" data-s="fg" value="#d04978"></label>
-            <label class="cv-col"><span class="bgc"></span><input type="color" data-s="bg" value="#fff3a8"></label><i></i>${B('s', 'clear', '지우개')}
-            ${BAR.clip ? `<b class="cv-br"></b><span class="cv-sbt">넣기</span>${B('s', 'clipmem', '기억 상자')}${B('s', 'clipex', '대사 예시')}` : ''}
-        </div>
-        <div class="cv-sbr" data-for="line">${undo('s')}<i></i>
-            ${B('s', 'nar', '나레')}${B('s', 'mint', '민트', 'mi')}${B('s', 'pink', '핑크', 'pk')}${B('s', 'mob', '모브')}${B('s', 'talk', '대사')}${B('s', 'msg', '메시지')}${B('s', 'plain', '보통')}
-            ${B('s', 'del', IC_DEL, 'del', ' aria-label="이 줄 지우기"')}
-            <b class="cv-br"></b><span class="cv-sbt">이 줄</span>${fmt('l', 'hl')}
-            <b class="cv-br"></b><span class="cv-sbt">이 턴 대사 전부</span>${B('s', 'allmint', '민트로', 'mi')}${B('s', 'allpink', '핑크로', 'pk')}<i></i>${fmt('t', 'thl')}<i></i>${B('act', 'tplain', IC_Q, 'plc plq', ' aria-label="따옴표 없어도 대사"') + B('act', 'tplainx', IC_Q + IC_UNDO, 'plc plq', ' aria-label="대사 따옴표 빼기"')}
-        </div>`;
-    return { pop, sb };
-}
-function barsMount() {
-    const h = barsHtml(), p = root.querySelector('#cv-pop'), s = root.querySelector('#cv-sb');
-    if (p) p.innerHTML = h.pop;
-    if (s) s.innerHTML = h.sb;
-}
+// 툴바(✎ · 메뉴 · 드래그 바 · 꾸미기 바)는 공통 조각 kit.js penHtml
+const PEN = [['style', '꾸미기', '드래그 → 색·형광 · 줄 → 민트/핑크'], ['edit', '글 고치기', '키보드로 직접'], ['ep', '에피소드 만들기', '시작 턴 → 끝 턴'], ['view', '보기 설정', '글자 · 행간 · 대사 모양 · 미리보기']];
 function sbInit() {
-    barsMount();
     const sb = root.querySelector('#cv-sb');
     if (window.ResizeObserver) { const r0 = root; new ResizeObserver(() => r0.style.setProperty('--cv-sbh', (sb.hidden ? 0 : sb.offsetHeight) + 'px')).observe(sb); }
     ['pointerdown', 'mousedown'].forEach(ev => sb.addEventListener(ev, e => { if (e.target.closest('button')) e.preventDefault(); }));   // 드래그한 글 안 풀리게 (색 고르기 칸은 그대로)
@@ -3502,6 +3464,7 @@ export function init(opt) {
     if (FIX) { st.onlyM = (opt && opt.mon) || null; st.openFor = null; }   // #main/2026-01 → 그 달
     if (opt && opt.sendEp) { const i = opt.sendEp.lastIndexOf('/'); st.room = opt.sendEp.slice(0, i); SENDEP = opt.sendEp.slice(i + 1); }   // white 에피소드 → 드림홈 화
     root = document.getElementById('cv'); main = root.querySelector('#cv-main');
+    if (!root.querySelector('#cv-fab')) main.insertAdjacentHTML('afterend', penHtml(PEN, Object.assign({ turn: true }, BAR)));
     root.classList.toggle('cv-pm', !!POST);
     root.classList.toggle('cv-note', !!(POST && POST.post.note));
     if (POST && POST.post.note) {   // 클린룸 노트: ✎ 메뉴 · 키보드 툴바를 노트에 맞게

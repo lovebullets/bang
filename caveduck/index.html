@@ -10,20 +10,7 @@
     <!-- 처리 중 표시: 요청이 끝날 때까지 떠 있음 (그동안 다른 버튼은 안 먹음) -->
     <div class="cv-load" id="cv-load" hidden><i></i><span>저장 중…</span></div>
     <main id="cv-main"></main>
-    <!-- 바로 고치기: 스크롤 따라 떠 있음 · 누르면 화면 가운데 글을 그 자리에서 고침 → ✓ 저장 -->
-    <button class="cv-fabx" id="cv-fabx" type="button" aria-label="고치기 취소" hidden><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
-    <button class="cv-fab" id="cv-fab" type="button" aria-label="고치기" hidden><svg class="pen" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg><svg class="ok" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button>
-    <!-- 턴 글을 드래그하면 뜨는 버튼 -->
-    <div class="cv-sb cv-pop" id="cv-pop" hidden></div>   <!-- 드래그 바: caveduck.js barsHtml 이 채움 -->
-    <!-- ✎ 누르면 뜨는 메뉴 -->
-    <div class="cv-menu" id="cv-menu" hidden>
-        <button type="button" data-mode="style"><b>꾸미기</b><span>드래그 → 색·형광 · 줄 → 민트/핑크</span></button>
-        <button type="button" data-mode="edit"><b>글 고치기</b><span>키보드로 직접</span></button>
-        <button type="button" data-mode="ep"><b>에피소드 만들기</b><span>시작 턴 → 끝 턴</span></button>
-        <button type="button" data-mode="view"><b>보기 설정</b><span>글자 · 행간 · 대사 모양 · 미리보기</span></button>
-    </div>
-    <!-- 꾸미기: 화면 아래 툴바 (키보드 안 뜸) · 드래그하면 글자 서식, 줄을 누르면 줄 종류 -->
-    <div class="cv-sb" id="cv-sb" hidden></div>   <!-- 꾸미기 툴바: caveduck.js barsHtml 이 채움 -->
+    <!-- ✎ · 메뉴 · 드래그 바 · 꾸미기 바 = kit.js penHtml (caveduck.js init 이 넣음) -->
     <!-- 고칠 때 키보드 바로 위 툴바 (글자 기호로 넣음: ** · * · "" · # · *) -->
     <div class="cv-kb" id="cv-kb" hidden>
         <button data-k="undo" aria-label="되돌리기"><svg viewBox="0 0 24 24"><path d="M9 7L5 11l4 4"/><path d="M5 11h9a5 5 0 0 1 0 10h-2"/></svg></button>

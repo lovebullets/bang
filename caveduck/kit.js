@@ -15,6 +15,46 @@ export const isDark = () => document.documentElement.getAttribute('data-theme') 
 
 // 드래그 바 · 꾸미기 툴바 버튼 (a: 'act' 바로 저장 · 's' 꾸미기)
 export const B = (a, k, lbl, cls, extra) => `<button type="button" data-${a}="${k}"${cls ? ` class="${cls}"` : ''}${extra || ''}>${lbl}</button>`;
+/* ---------------- 툴바 (공통 · 하나뿐) ----------------
+   ✎ 동그라미 → 메뉴 → 드래그 바 · 꾸미기 바 — 케덕 백업 · MAIN · 글 본문(caveduck.js) · 러브로그(luvlog/admin.js) 가 같이 씀 → 여기 하나 고치면 다 바뀜
+   새 화면에 툴바가 필요하면 이걸 부를 것 (따로 만들지 말고 · white 글 카테고리 알약 .emb-tb 를 가져다 쓰지도 말 것)
+   - penHtml(메뉴 [[키, 제목, 설명]…], 바 옵션) = 통째로 (.cv 안에 넣음 · id cv-fab · cv-fabx · cv-pop · cv-menu · cv-sb) · menuHtml = 메뉴만
+   - 바 옵션: turn(턴 글: 줄 종류 · 따옴표 · 하트) · clip(기억 상자) · mem(시온 기억) · more(드래그 바 뒤에 더) · hint(꾸미기 안내)
+   - 버튼 값: data-act = 바로 저장 · data-s = 꾸미기 (✓ 로 저장) · data-col = 꾹 누르면 색 바꾸기 */
+export const IC_Q = '<svg class="q" viewBox="0 0 24 24"><path d="M10 6H6a2 2 0 0 0-2 2v5h4v.5A3.5 3.5 0 0 1 4.5 17v2A5.5 5.5 0 0 0 10 13.5V6zM20 6h-4a2 2 0 0 0-2 2v5h4v.5a3.5 3.5 0 0 1-3.5 3.5v2a5.5 5.5 0 0 0 5.5-5.5V6z"/></svg>';
+export const menuHtml = m => m.map(([k, t, s]) => `<button type="button" data-mode="${k}"><b>${t}</b><span>${s}</span></button>`).join('');
+export const penHtml = (m, o) => { const h = barsHtml(o); return `<button class="cv-fabx" id="cv-fabx" type="button" aria-label="고치기 취소" hidden><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    <button class="cv-fab" id="cv-fab" type="button" aria-label="고치기" hidden><svg class="pen" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg><svg class="ok" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button>
+    <div class="cv-sb cv-pop" id="cv-pop" hidden>${h.pop}</div><div class="cv-menu" id="cv-menu" hidden>${menuHtml(m)}</div><div class="cv-sb" id="cv-sb" hidden>${h.sb}</div>`; };
+export function barsHtml(o) {
+    o = o || {};
+    // a: 'act' (드래그 바 · 바로 저장) / 's' (꾸미기 · ✓ 로 저장) · pre: 키 앞에 붙는 글자 (l = 이 줄 · t = 이 턴 대사 전부)
+    const undo = a => B(a, a === 's' ? 'undo' : 'pundo', IC_UNDO, '', ' aria-label="되돌리기"') + B(a, a === 's' ? 'redo' : 'predo', IC_REDO, '', ' aria-label="다시하기"');
+    const fmt = (pre, hl) => B('s', pre + 'b', '<b>B</b>') + B('s', pre + 'i', '<em>I</em>') + B('s', pre + 'u', '<u>U</u>') + B('s', pre + 's', '<s>S</s>') + '<i></i>' +
+        B('s', pre + 'm', 'M', 'mi', ' data-col="m"') + B('s', pre + 'p', 'P', 'pk', ' data-col="p"') + '<i></i>' +
+        B('s', hl + 'm', '민트 형광', 'mi', ' data-col="hm"') + B('s', hl + 'p', '핑크 형광', 'pk', ' data-col="hp"');
+    const pop = (o.mem ? `<div class="cv-sbr" data-ctx="mem">${B('act', 'selmem', '고른 글 시온 기억에 넣기')}</div>` : '') +
+        `<div class="cv-sbr" data-ctx="turn">${undo('act')}<i></i>` +
+        (o.clip ? B('act', 'clip', '기억 상자', '', ' data-v="mem"') + B('act', 'clip', '대사 예시', '', ' data-v="ex"') + '<i></i>' : '') +
+        B('act', 'pm', 'M', 'mi', ' data-col="m"') + B('act', 'pp', 'P', 'pk', ' data-col="p"') + '<i></i>' +
+        B('act', 'hlm', '민트 형광', 'mi', ' data-col="hm"') + B('act', 'hlp', '핑크 형광', 'pk', ' data-col="hp"') + (!o.turn ? (o.more || '') : '<i></i>' +
+        B('act', 'tplain', IC_Q, 'plc plq', ' aria-label="따옴표 없어도 대사"') + B('act', 'tplainx', IC_Q + IC_UNDO, 'plc plq', ' aria-label="대사 따옴표 빼기"') + B('act', 'theart', '♥', 'hh', ' aria-label="이 턴 하트"')) + '</div>';
+    const sb = `<div class="cv-sbr" data-for="none">${undo('s')}<span>${o.hint || '글을 드래그하거나 줄을 눌러요 · M P · 형광은 꾹 누르면 색 바꾸기'}</span></div>
+        <div class="cv-sbr" data-for="sel">${undo('s')}<i></i>
+            ${B('s', 'b', '<b>B</b>')}${B('s', 'i', '<em>I</em>')}${B('s', 'u', '<u>U</u>')}${B('s', 's', '<s>S</s>')}<i></i>
+            ${B('s', 'm', 'M', 'mi', ' data-col="m"')}${B('s', 'p', 'P', 'pk', ' data-col="p"')}${B('s', 'hl', '형광', 'hlb', ' data-col="hl"')}${B('s', 'hlm', '민트 형광', 'mi', ' data-col="hm"')}${B('s', 'hlp', '핑크 형광', 'pk', ' data-col="hp"')}<b class="cv-br"></b>
+            <span class="cv-sbt">색</span><label class="cv-col"><span class="a">A</span><input type="color" data-s="fg" value="#d04978"></label>
+            <label class="cv-col"><span class="bgc"></span><input type="color" data-s="bg" value="#fff3a8"></label><i></i>${B('s', 'clear', '지우개')}
+            ${o.clip ? `<b class="cv-br"></b><span class="cv-sbt">넣기</span>${B('s', 'clipmem', '기억 상자')}${B('s', 'clipex', '대사 예시')}` : ''}
+        </div>
+${o.turn ? `<div class="cv-sbr" data-for="line">${undo('s')}<i></i>
+            ${B('s', 'nar', '나레')}${B('s', 'mint', '민트', 'mi')}${B('s', 'pink', '핑크', 'pk')}${B('s', 'mob', '모브')}${B('s', 'talk', '대사')}${B('s', 'msg', '메시지')}${B('s', 'plain', '보통')}
+            ${B('s', 'del', KSVG.trash, 'del', ' aria-label="이 줄 지우기"')}
+            <b class="cv-br"></b><span class="cv-sbt">이 줄</span>${fmt('l', 'hl')}
+            <b class="cv-br"></b><span class="cv-sbt">이 턴 대사 전부</span>${B('s', 'allmint', '민트로', 'mi')}${B('s', 'allpink', '핑크로', 'pk')}<i></i>${fmt('t', 'thl')}<i></i>${B('act', 'tplain', IC_Q, 'plc plq', ' aria-label="따옴표 없어도 대사"') + B('act', 'tplainx', IC_Q + IC_UNDO, 'plc plq', ' aria-label="대사 따옴표 빼기"')}
+        </div>` : ''}`;
+    return { pop, sb };
+}
 // 줄 (누르면 아래 메뉴 열림) · 메뉴 버튼
 export const ICB = (act, v, svg, lbl, cls) => `<button class="cv-ab${cls ? ' ' + cls : ''}" data-act="${act}" data-v="${esc(v)}">${svg}<span>${lbl}</span></button>`;
 export const rowHtml = (id, body, menu, badge, open) => `<div class="cv-row${open ? ' open' : ''}" data-row="${esc(id)}"><div class="cv-rb">${body}${badge || ''}</div><div class="cv-rm">${menu}</div></div>`;

@@ -4,11 +4,12 @@
    주소: # 첫 화면 · #c=<카테고리> · #<글 id> · #search
    밝은 테마(modes.*.light) = 큰 사진(heroImgs) · 스티커(stk) · 카테고리 그림(catImgs) · 달력 · 들어오는 화면(gate) · 색은 modes.*.v (원래 화면을 재서 넣은 값)
    모드는 몇 개든: D.order 순서로 버튼이 넘어감 · modes.*.set 이 있으면 그 모드는 m 이 같은 글 · 카테고리 · 사진만 (예: 뱅 a · b + 하시온 h)
-   글 줄의 k:1 = 비공개 → 작은 잠금 아이콘 (비공개 글은 이 폴더에 두지 않음) */
+   글 줄의 k:1 = 비공개 → 작은 잠금 아이콘 (방문자가 받는 파일엔 없음 · 토큰 + 비밀번호 있는 기기에서만 admin.js 가 잠긴 것을 풀어 끼워 넣음)
+   관리(툴바 · 글쓰기 · 목록 수정 · 형광펜 · 비공개 글) = admin.js — bang 토큰 있는 기기에서만 불러옴 (X = 거기서 채우는 자리) */
 (async () => {
-  const L = window.LUV, $ = s => document.querySelector(s), H = document.documentElement;
+  const ME = document.currentScript.src, X = {}, L = window.LUV, $ = s => document.querySelector(s), H = document.documentElement;
   const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-  const at = p => new URL(L.base + p, location.href.split('#')[0]).href, img = h => at(`img/${h}.webp`), th = h => at(`img/${h}.t.webp`);
+  const at = p => new URL(L.base + p, location.href.split('#')[0]).href, img = h => X.url && X.url(h) || at(`img/${h}.webp`), th = h => X.url && X.url(h, 1) || at(`img/${h}.t.webp`), hOf = s => (s.match(/img\/(\w+)\.webp/) || [])[1] || X.rev && X.rev(s);
   const ls = { get: k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) { } } };
   const js = async p => { const r = await fetch(at(p), { cache: 'no-cache' }); if (!r.ok) throw Error(r.status); return r.json(); };
   const D = await js('blog.json'), MK = 'lv_mode_' + L.key, PH = matchMedia('(max-width:820px)');
@@ -94,7 +95,7 @@
   }
   /* 첫 화면 맨 아래 사진 줄 (M.strip = 몇 장) · MORE = 이 모드 사진 전부 */
   const strip = () => { const x = M.strip && D.cats.find(c => c.x && mine(c)); return x ? `<div class="stp"><div class="sh"><h2>${esc(x.n)}</h2><a href="#c=${encodeURIComponent(x.n)}">MORE</a></div><div class="gal" style="--gc:${+M.strip}">${D.gal.filter(g => mine(g)).slice(0, M.strip).map(shot).join('')}</div></div>` : ''; };
-  const shot = (x, i) => `<a data-i="${i}"><img src="${th(x.i)}" alt="${esc(x.t)}" loading="lazy"></a>`, shots = g => document.querySelectorAll('.gal a').forEach(a => a.onclick = () => box(g.map(x => x.i), +a.dataset.i));
+  const shot = (x, i) => `<a data-i="${i}" data-g="${esc(x.i)}" data-gc="${esc(x.c)}"><img src="${th(x.i)}" alt="${esc(x.t)}" loading="lazy">${lock(x)}</a>`, shots = g => document.querySelectorAll('.gal a').forEach(a => a.onclick = () => box(g.map(x => x.i), +a.dataset.i));
   const flo = w => `<div class="wfl" style="left:${+w.fx}%;top:${(LT() ? 44 : 48) + +w.fy}px">${widget(w)}</div>`;
   let timers = [];
   function home() {
@@ -146,7 +147,7 @@
     const q = $('#q'); q.value = find.q || ''; if (!PH.matches) q.focus();
     const go = async () => {
       const v = find.q = q.value.trim(), k = v.toLowerCase(), R = $('#res'); if (!k) { R.innerHTML = ''; return; }
-      if (!sea) { R.innerHTML = '<p class="none">찾는 중…</p>'; try { sea = await js('search.json'); } catch (e) { sea = {}; } if (find.q !== v || !$('#res')) return; }
+      if (!sea) { R.innerHTML = '<p class="none">찾는 중…</p>'; try { sea = await js('search.json'); } catch (e) { sea = {}; } if (X.sea) sea = await X.sea(sea); if (find.q !== v || !$('#res')) return; }
       const r = D.posts.map(p => { const T = (p.t + ' ' + (p.s || '')).toLowerCase(), b = sea[p.id] || p.x || '', i = b.toLowerCase().indexOf(k); if (k[0] === '#' ? !(p.g || []).some(t => ('#' + t).toLowerCase().includes(k)) : !T.includes(k) && i < 0) return ''; const h = i < 0 || k[0] === '#' ? '' : `<span class="hit">…${esc(b.slice(Math.max(0, i - 28), i))}<mark>${esc(b.slice(i, i + k.length))}</mark>${esc(b.slice(i + k.length, i + k.length + 60))}…</span>`; return row(p, h); }).filter(Boolean);
       R.innerHTML = r.length ? `<ul id="rows">${r.join('')}</ul>` : '<p class="none">찾는 글이 없어요.</p>'; wire();
     };
@@ -158,7 +159,8 @@
     const key = location.hash, wd = p.h && !LT(), sl = LT() ? sideOf('l') : '', sr = LT() ? sideOf('r') : '', sd = sl || sr, sib = D.posts.filter(x => x.c === p.c), i = sib.indexOf(p), N = sib[i - 1], O = sib[i + 1];
     $('#view').innerHTML = `${sd ? `<div id="board" class="${sl && 'bl'} ${sr && 'br'}">${sl && `<div class="side-w">${sl}</div>`}<div id="main">` : `<div id="board" class="${wd ? 'full' : ''}" style="display:block;${wd ? 'max-width:none' : 'max-width:1000px'}">`}<a class="bk" href="${lastList || '#c=' + encodeURIComponent(up(p.c))}">‹ BACK</a><article class="${wd ? 'wide' : 'post'}">${wd ? '' : `<button class="aa" title="글자 크기">Aa</button><p id="pv-meta">${esc(p.c)} · ${esc(p.d)}</p>`}<h1 id="pv-title">${esc(p.t)}${lock(p)}</h1>${p.s && !wd ? `<p id="pv-subt">${esc(p.s)}</p>` : ''}<div id="pv-body"></div></article><div class="nav">${N ? `<a href="#${N.id}">‹ ${esc(N.t)}</a>` : '<i></i>'}${O ? `<a href="#${O.id}">${esc(O.t)} ›</a>` : ''}</div>${sd ? `</div>${sr && `<div class="side-w">${sr}</div>`}` : ''}</div>`; live();
     $('#dock').innerHTML = `<a href="#"><b>⌂</b>홈</a><a href="${lastList || '#c=' + encodeURIComponent(up(p.c))}"><b>☰</b>목록</a><a data-k="aa"><b>Aa</b>읽기</a><a data-k="up"><b>↑</b>맨 위</a>${O ? `<a href="#${O.id}"><b>→</b>다음 글</a>` : ''}`; $('#dock').classList.add('on');
-    let b; try { b = p.b ?? (await js(`p/${p.id}.json`)).b; } catch (e) { b = '<p>글을 불러오지 못했어요.</p>'; } if (location.hash !== key) return;
+    let b, mk; try { const o = p.b != null ? p : await (X.body ? X.body(p) : js(`p/${p.id}.json`)); b = o.b; mk = o.mk; } catch (e) { b = '<p>글을 불러오지 못했어요.</p>'; } if (location.hash !== key) return;
+    const done = (root, doc) => { if (X.posted) X.posted(p, root, doc, mk); else if (mk) import(new URL('marks.js?v=1', ME)).then(m => m.paint(root, mk, !LT())); };
     b = b.replace(/IMG\/(\w+)\.webp/g, (m, h) => img(h)); const box0 = $('#pv-body');
     const size = d => { const n = Math.max(-2, Math.min(6, d)); ls.set('lv_fz', n); H.style.setProperty('--fz', n + 'px'); const w = $('#pv-body iframe')?.contentDocument; if (w) { w.body.style.zoom = 1 + n * .06; fit(); } };
     let fit = () => { };
@@ -166,11 +168,11 @@
       const f = document.createElement('iframe'); f.title = p.t; f.setAttribute('sandbox', 'allow-same-origin allow-popups allow-popups-to-escape-sandbox'); f.scrolling = 'no';
       f.srcdoc = `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><base target="_blank">${FONTS}<style>body{margin:0;color:${LT() ? M.pvBodyC || '#48484a' : '#d6d6d6'};font:300 ${LT() ? (PH.matches ? '15px/2.05' : (M.postFs || 13) + 'px/2.05') : '14px/1.9'} ${M.font === 'serif' ? '"Noto Serif KR",' : ''}"Pretendard Variable",Pretendard,"Noto Sans KR",sans-serif;word-break:keep-all;overflow-wrap:anywhere}img{max-width:100%;height:auto${LT() ? ';border-radius:10px;margin:8px 0' : ''}}</style>${b}<style>html,body{height:auto!important;min-height:0!important}body{display:flow-root!important}</style>`;
       fit = () => { const w = f.contentDocument; if (!w || !w.body) return; const B = w.body, m = getComputedStyle(B), h = Math.ceil(Math.max(B.getBoundingClientRect().height, B.scrollHeight) + (parseFloat(m.marginTop) || 0) + (parseFloat(m.marginBottom) || 0)); if (Math.abs(h - f.offsetHeight) > 1) f.style.height = Math.max(20, h) + 'px'; };
-      f.onload = () => { const w = f.contentDocument; new ResizeObserver(fit).observe(w.body); w.addEventListener('load', fit, true); w.fonts && w.fonts.ready.then(fit); size(+ls.get('lv_fz') || 0); fit(); w.addEventListener('click', e => pics(e, w)); }; box0.append(f); const wait = setInterval(fit, 120); timers.push(wait); f.addEventListener('load', () => clearInterval(wait));
-    } else { box0.innerHTML = b; box0.addEventListener('click', e => pics(e, box0)); box0.querySelectorAll('a[href]').forEach(a => { a.target = '_blank'; a.rel = 'noopener'; }); }
+      f.onload = () => { const w = f.contentDocument; done(w.body, w); new ResizeObserver(fit).observe(w.body); w.addEventListener('load', fit, true); w.fonts && w.fonts.ready.then(fit); size(+ls.get('lv_fz') || 0); fit(); w.addEventListener('click', e => pics(e, w)); }; box0.append(f); const wait = setInterval(fit, 120); timers.push(wait); f.addEventListener('load', () => clearInterval(wait));
+    } else { box0.innerHTML = b; done(box0, document); box0.addEventListener('click', e => pics(e, box0)); box0.querySelectorAll('a[href]').forEach(a => { a.target = '_blank'; a.rel = 'noopener'; }); }
     const step = () => { const v = (+ls.get('lv_fz') || 0) + 1; size(v > 4 ? -1 : v); }; const aa = $('.post .aa'); if (aa) aa.onclick = step; $('#dock [data-k=aa]').onclick = step; $('#dock [data-k=up]').onclick = () => scrollTo({ top: 0, behavior: 'smooth' });
   }
-  const pics = (e, r) => { if (e.target.tagName !== 'IMG' || e.target.closest('a')) return; const a = [...r.querySelectorAll('img')].map(x => (x.src.match(/img\/(\w+)\.webp/) || [])[1]).filter(Boolean), h = (e.target.src.match(/img\/(\w+)\.webp/) || [])[1]; if (h) box(a, a.indexOf(h)); };
+  const pics = (e, r) => { if (e.target.tagName !== 'IMG' || e.target.closest('a')) return; const a = [...r.querySelectorAll('img')].map(x => hOf(x.src)).filter(Boolean), h = hOf(e.target.src); if (h) box(a, a.indexOf(h)); };
   function box(a, i) {
     const e = document.createElement('div'); e.id = 'lb'; const s = n => { i = (n + a.length) % a.length; e.querySelector('img').src = img(a[i]); }, off = () => { e.remove(); removeEventListener('keydown', k); }, k = x => { if (x.key === 'Escape') off(); if (x.key === 'ArrowLeft') s(i - 1); if (x.key === 'ArrowRight') s(i + 1); };
     e.innerHTML = `<img alt="">${a.length > 1 ? '<button class="p" aria-label="이전">‹</button><button class="n" aria-label="다음">›</button>' : ''}`; document.body.append(e); s(i); addEventListener('keydown', k); box.off = off;
@@ -188,7 +190,7 @@
     const all = D.all && h === 'c=*'; H.classList.toggle('in-home', !p && !cat(c) && !all && h !== 'search');
     if (p) post(p); else if (h.startsWith('c=') && (cat(c) || all)) board(c); else if (h === 'search') find(); else { lastList = ''; home(); }
     document.querySelectorAll('[data-c]').forEach(a => a.classList.toggle('on', a.dataset.c === (h === 'search' ? '\u0000' : c)));
-    document.title = p ? `${p.t} · ${M.name || D.name}` : M.name || D.name; if (!keep) scrollTo(0, 0);
+    document.title = p ? `${p.t} · ${M.name || D.name}` : M.name || D.name; if (!keep) scrollTo(0, 0); if (X.drawn) X.drawn();
   }
   if (D.css) { const s = document.createElement('style'); s.id = 'user-css'; s.textContent = await (await fetch(at('user.css'))).text(); document.head.append(s); }
   /* 들어오는 화면 (글 주소로 바로 오면 건너뜀 · 이 창에서 한 번만) */
@@ -199,4 +201,7 @@
     document.body.append(g); H.classList.add('gated'); g.querySelector('button').onclick = () => { try { sessionStorage.setItem(GK, 1); } catch (e) { } g.classList.add('off'); H.classList.remove('gated'); setTimeout(() => g.remove(), 420); if (!hash()) { timers.forEach(clearInterval); timers = []; home(); } };
   }
   skin(); addEventListener('hashchange', () => draw()); PH.addEventListener('change', () => { extra(); draw(true); }); draw();
+  /* 관리: 이 기기에 bang 토큰이 있을 때만 (#login = 토큰 넣기) */
+  const boss = () => import(new URL('admin.js?v=1', ME)).then(m => m.start({ X, D, L, at, js, esc, ls, draw, has, up, mine, cat, hash, skin, IC, LT, get M() { return M; }, get last() { return lastList; }, redo: () => { sea = null; draw(true); } })).catch(e => console.error('[luvlog]', e));
+  if (ls.get('bang_gh_token') || hash() === 'login') boss(); else addEventListener('hashchange', function f() { if (hash() === 'login') { removeEventListener('hashchange', f); boss(); } });
 })();

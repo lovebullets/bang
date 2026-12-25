@@ -10,7 +10,7 @@
 (function () {
     var ENG = new URL('./', document.currentScript.src).href;
     var SP = window.BANG_SITE || null;
-    var V = { style: 1, site: 29, cvbase: 1, cv: 39, write: 8, gallery: 18, ghdb: 20, text: 3, writeJs: 9, script: 94, kinds: 3, lab: 10, ooc: 25, oocCss: 15, undo: 3, hide: 1 };
+    var V = { style: 1, site: 30, cvbase: 1, cv: 39, write: 8, gallery: 18, ghdb: 20, text: 3, writeJs: 9, script: 95, kinds: 3, lab: 10, ooc: 25, oocCss: 15, undo: 3, hide: 1, bgm: 1 };
     var css = [['style.css', V.style], ['site.css', V.site], ['caveduck/base.css', V.cvbase], ['caveduck/caveduck.css', V.cv], ['write.css', V.write], ['gallery.css', V.gallery], ['ooc.css', V.oocCss], ['lab.css', V.lab]];
     var de = document.documentElement, left = css.length, show = function () { if (--left <= 0) de.style.visibility = ''; };
     de.style.visibility = 'hidden'; setTimeout(function () { left = 0; show(); }, 4000);   // CSS 다 받기 전엔 안 보이게 (깜빡임)
@@ -54,6 +54,7 @@
     var js = [];
     if (!window.ghdb) js.push(['ghdb.js', V.ghdb]);
     js.push(['scroll-hide.js', V.hide], ['kinds.js', V.kinds], ['text.js', V.text], ['write.js', V.writeJs], ['script.js', V.script]);
+    if (!(SP && SP.embed)) js.push(['bgm.js', V.bgm]);   // 브금 (다른 사이트 안에선 그 사이트 것 · 노래 목록 data/bgm.json)
     js.forEach(function (j) { var s = document.createElement('script'); s.src = ENG + j[0] + '?v=' + j[1]; s.async = false; document.body.appendChild(s); });
     window.BANG_ENGINE = ENG; window.BANG_V = V;
     // 되돌리기 · 다시 (공통 엔진 undo.js): 어디서 한 저장이든 · 사이드바 메뉴 ↔ 카테고리 사이 작은 버튼 · 다른 사이트 안(embed)에선 기록만 (버튼은 그 사이트 맨 위 창)

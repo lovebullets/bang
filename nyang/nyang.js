@@ -93,9 +93,9 @@ function layers(p, yaw) {
         L.push({ d: (a[2] + b[2]) / 2 + .15, crease: .55, tone: far ? .87 : 1, fade: [b[1] + (a[1] - b[1]) * .35, b[1] + (a[1] - b[1]) * .75], segs: [seg(a, .4 * lm, k, .34 * lm), seg(k, .34 * lm, b, .3 * lm), seg(b, .3 * lm, c, .3 * lm)] });
     });
     // 꼬리
-    const T = { crease: .8, tone: .97, k: .002, segs: [] }; let q = add(p.hip, [0, .28, -.5]), d = 0;
+    const T = { crease: .8, tone: .97, k: .002, segs: [] }; let q = add(p.hip, [0, .28, -.5]), d = 0;   // 바닥에 가까울수록 눕혀서 꺾이지 않게
     for (let i = 0; i < 16; i++) {
-        const j = i * .56, a = p.tail[1] + p.tail[2] * j, b = p.tail[0] + p.tail[3] * j;
+        const j = i * .56, a = max(p.tail[1] + p.tail[2] * j, -Math.asin(max(0, min(1, (q[1] - .17) / .8)))), b = p.tail[0] + p.tail[3] * j;
         const n = add(q, [cos(a) * sin(b) * .196, sin(a) * .196, -cos(a) * cos(b) * .196]); n[1] = max(.17, n[1]);
         T.segs.push(seg(P(q), .21 - i * .0062, P(n), .2038 - i * .0062, min(1, max(0, (i - 2) / 5)))); d += P(n)[2] / 16; q = n;
     }

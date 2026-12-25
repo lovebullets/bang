@@ -52,7 +52,7 @@
         var S = {   // 지금 고르고 있는 값
             board: p.board, category: p.category || '', date: p.date || C.today(), hidden: old ? !!p.hidden : true, pin: !!p.pin, at: p.at || '',
             tags: (p.tags || []).slice(), chars: JSON.parse(JSON.stringify(p.chars || {})), img: p.img || '', au: p.au || '',
-            html: !!(old && old.file && /\.html$/.test(old.file)), newBoard: null
+            html: !!(old && old.file && /\.html$/.test(old.file)), newBoard: null, ns: !!p.ns, tp: p.tp || null
         };
         var newFiles = {}, dirty = false, saving = false, live = false, phone = false;
         var draftKey = 'bang_draft_' + (C.draft || '') + (old ? old.id : 'new');   // C.draft: 다른 곳(러브로그)에서 부를 때 임시 저장이 안 섞이게
@@ -134,15 +134,25 @@
                 '<div class="wr-sr"><label>표시</label><div class="wr-chips"><button type="button" data-a="pin"' + (S.pin ? ' class="on"' : '') + '>고정</button><button type="button" data-a="sched"' + (S.at ? ' class="on"' : '') + '>시간 지정</button>' +
                     (S.at ? '<input type="datetime-local" class="wr-at" value="' + esc(S.at.slice(0, 16)) + '">' : '') + '</div></div>' +
                 '<div class="wr-sr"><label>태그</label><div class="wr-tags">' + S.tags.map(function (t, i) { return '<span class="wr-tag">#' + esc(t) + '<button type="button" data-a="tagdel" data-i="' + i + '">×</button></span>'; }).join('') +
-                    '<input class="wr-tagin" placeholder="태그 (선택) — 쉼표나 엔터로 추가"></div></div>' +
+                    '<input class="wr-tagin" placeholder="태그 (선택) — 쉼표나 엔터로 추가" autocomplete="off"><div class="wr-tagsg" hidden></div></div></div>' +
                 '<div class="wr-sr top"><label>등장인물</label><div class="wr-chs">' + chRows + '<button type="button" class="wr-chadd" data-a="chadd">' + ic('plus') + '<span>추가</span></button>' +
                     '<small>이름표(민트 · 핑크 · 모브 · 방송…) → 보이는 이름 · 프사 · 프사가 있으면 말풍선 모드에서 말풍선</small></div></div>' +
                 '<div class="wr-sr"><label>목록 사진</label><div class="wr-thumb"><button type="button" class="wr-thumbb" data-a="thumb"' + (S.img ? ' data-bg="' + esc(S.img) + '"' : '') + '>' + (S.img ? '' : ic('img')) + '</button>' +
-                    '<input class="wr-img" value="' + esc(S.img) + '" placeholder="주소 붙여넣기 또는 눌러서 올리기">' + (S.img ? '<button type="button" class="wr-sq" data-a="thumbdel">' + ic('x') + '</button>' : '') + '</div></div>' +
+                    '<input class="wr-img" value="' + esc(S.img) + '" placeholder="주소 붙여넣기 또는 눌러서 올리기">' + (S.img ? '<button type="button" class="wr-sq" data-a="thumbdel">' + ic('x') + '</button>' : '') + '</div>' + (C.thumbOpt ? '<div class="wr-chips wr-tho"><button type="button" data-a="ns"' + (S.ns ? ' class="on"' : '') + '>목록에서 숨기기</button>' + (S.img && !S.ns ? '<label>가로 <input type="range" class="wr-tp" data-i="0" value="' + (S.tp ? S.tp[0] : 50) + '"></label><label>세로 <input type="range" class="wr-tp" data-i="1" value="' + (S.tp ? S.tp[1] : 50) + '"></label>' : '') + '</div>' : '') + '</div>' +
                 '<div class="wr-sr"><label>AU</label><input class="wr-au" value="' + esc(S.au) + '" placeholder="(선택) AU 설정 이름"></div>' +
                 '<div class="wr-sr"><label>형식</label><div class="wr-chips"><button type="button" data-a="fmt"' + (S.html ? ' class="on"' : '') + '>HTML로 쓰기</button><button type="button" data-a="htmlfile">↥ HTML 파일</button></div></div>';
-            fill($('.wr-set'));
+            fill($('.wr-set')); if (C.thumbOpt && S.tp) $('.wr-thumbb').style.backgroundPosition = S.tp[0] + '% ' + S.tp[1] + '%';
         }
+        /* 태그 추천: 쓰던 태그 (많이 쓴 순) · 치는 글자가 들어 있는 것만 */
+        function tagHint() {
+            var ti = $('.wr-tagin'), bx = $('.wr-tagsg'); if (!ti || !bx) return; var q = ti.value.trim().replace(/^#/, '').toLowerCase(), n = {};
+            C.db().posts.forEach(function (p) { (p.tags || []).forEach(function (t) { n[t] = (n[t] || 0) + 1; }); });
+            var l = Object.keys(n).filter(function (t) { return S.tags.indexOf(t) < 0 && t.toLowerCase().indexOf(q) > -1; }).sort(function (a, b) { return n[b] - n[a]; }).slice(0, 10);
+            bx.hidden = !l.length; bx.innerHTML = l.map(function (t) { return '<button type="button" data-a="tagadd" data-t="' + esc(t) + '">#' + esc(t) + '</button>'; }).join('');
+        }
+        W.addEventListener('focusin', function (e) { if (e.target.classList.contains('wr-tagin')) tagHint(); });
+        W.addEventListener('pointerdown', function (e) { if (e.target.closest('.wr-tagsg')) e.preventDefault(); });
+        W.addEventListener('mousedown', function (e) { if (e.target.closest('.wr-tagsg')) e.preventDefault(); });
         function fill(el) { $$('[data-bg]', el).forEach(function (x) { C.imgUrl(x.getAttribute('data-bg')).then(function (u) { if (u) x.style.backgroundImage = 'url("' + u + '")'; }); }); }
 
         /* ---------- 상태 · 임시 저장 ---------- */
@@ -271,6 +281,7 @@
                 if (old && old.file && old.file !== file) files[old.file] = null;
                 var chars = {}; Object.keys(S.chars).forEach(function (k) { var c = S.chars[k] || {}; if (!k.trim()) return; var o = {}; if (c.name) o.name = c.name; if (c.img) o.img = c.img; chars[k.trim()] = o; });
                 var entry = { id: nid, board: board, category: S.category, tags: S.tags, title: title, summary: $('.wr-sum').value.trim(), date: date, img: S.img, au: S.au.trim(), chars: chars, file: file, hidden: S.hidden, pin: S.pin, at: S.at };
+                if (C.thumbOpt) { entry.ns = S.ns; entry.tp = S.img && S.tp && (S.tp[0] !== 50 || S.tp[1] !== 50) ? S.tp : null; }
                 var nb = S.newBoard;
                 var res = await repo.commit((old ? '글' : '새 글') + ': 저장', files, { 'data/posts.json': { fallback: { boards: [], posts: [] }, mutate: function (db) {
                     if (nb && !db.boards.some(function (x) { return x.id === nb.id; })) db.boards.push(nb);
@@ -316,6 +327,8 @@
             if (a === 'pin') { S.pin = !S.pin; setPanel(); line(); return changed(); }
             if (a === 'sched') { if (S.at) S.at = ''; else { var d = new Date(Date.now() + 3600e3), z = function (n) { return ('0' + n).slice(-2); }; S.at = d.getFullYear() + '-' + z(d.getMonth() + 1) + '-' + z(d.getDate()) + 'T' + z(d.getHours()) + ':00'; } setPanel(); line(); return changed(); }
             if (a === 'tagdel') { S.tags.splice(+b.getAttribute('data-i'), 1); setPanel(); line(); return changed(); }
+            if (a === 'tagadd') { var tn = b.getAttribute('data-t'); $('.wr-tagin').value = ''; if (S.tags.indexOf(tn) < 0) S.tags.push(tn); setPanel(); line(); changed(); $('.wr-tagin').focus(); return; }
+            if (a === 'ns') { S.ns = !S.ns; setPanel(); return changed(); }
             if (a === 'newboard') {
                 var nm = prompt('새 게시판 이름'); if (!nm || !nm.trim()) return;
                 var idv = prompt('주소에 쓸 영어 이름 (예: au, ooc)', '') || ''; idv = idv.trim().toLowerCase().replace(/[^a-z0-9_-]/g, '');
@@ -390,6 +403,8 @@
             if (t === ta) { grow(); return changed(); }
             if (t.classList.contains('wr-title') || t.classList.contains('wr-sum')) return changed();
             if (t.classList.contains('wr-img')) { S.img = t.value.trim(); return changed(); }
+            if (t.classList.contains('wr-tagin')) return tagHint();
+            if (t.classList.contains('wr-tp')) { S.tp = S.tp || [50, 50]; S.tp[+t.getAttribute('data-i')] = +t.value; $('.wr-thumbb').style.backgroundPosition = S.tp[0] + '% ' + S.tp[1] + '%'; return changed(); }
             if (t.classList.contains('wr-au')) { S.au = t.value; return changed(); }
             if (t.classList.contains('wr-chn')) { var k = t.closest('.wr-ch').getAttribute('data-k'); S.chars[k] = Object.assign({}, S.chars[k], { name: t.value }); return changed(); }
             if (t.classList.contains('wr-fq')) { var n = t.value ? ta.value.split(t.value).length - 1 : 0; $('.wr-fn').textContent = t.value ? (n ? n + '개' : '없어요') : ''; }

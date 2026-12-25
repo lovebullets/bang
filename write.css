@@ -68,9 +68,9 @@ html[data-theme="dark"] .wr :is(select, .wr-date, .wr-at, .wr-au, .wr-img, .wr-t
 html[data-theme="dark"] .wr-tag { background: #333; }
 .wr-chs { flex: 1; display: flex; flex-direction: column; gap: 8px; }
 .wr-ch { display: flex; gap: 8px; align-items: center; }
-.wr-chav, .wr-thumbb { flex: none; width: 40px; height: 40px; border-radius: 50%; border: 1px dashed #c7c7cc !important; display: flex; align-items: center; justify-content: center; color: #a1a1a6; background: #fafafa center / cover no-repeat !important; }
+.wr .wr-chav, .wr .wr-thumbb { flex: none; width: 40px; height: 40px; border-radius: 50%; border: 1px dashed #c7c7cc !important; display: flex; align-items: center; justify-content: center; color: #a1a1a6; background: #fafafa center / cover no-repeat; }
 .wr-chav[data-bg], .wr-thumbb[data-bg] { border-style: solid !important; }
-.wr-thumbb { border-radius: 10px; width: 56px; }
+.wr .wr-thumbb { border-radius: 10px; width: 56px; }
 .wr-chk { width: 110px; } .wr-chn { flex: 1; }
 .wr-chx { width: 30px; height: 30px; display: flex; align-items: center; justify-content: center; color: #a1a1a6; }
 .wr-chadd { align-self: flex-start; display: inline-flex; align-items: center; gap: 4px; padding: 6px 12px; border-radius: 16px; border: 1px dashed #c7c7cc !important; font-size: 12.5px; color: #6e6e73; }
@@ -123,7 +123,7 @@ html[data-theme="dark"] .wr-tb button { color: #d1d1d6; }
 .wr-galtop { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 14px; font-size: 13px; color: #8e8e93; }
 .wr-galtop button { display: inline-flex; align-items: center; gap: 4px; padding: 8px 14px; border-radius: 18px; border: 1px solid #e0e0e5 !important; color: #48484a; }
 .wr-gal { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 8px; }
-.wr-gi { aspect-ratio: 1; border-radius: 10px; background: #f2f2f4 center / cover no-repeat !important; }
+.wr .wr-gi { aspect-ratio: 1; border-radius: 10px; background: #f2f2f4 center / cover no-repeat; }
 
 /* 아래 막대 */
 .wr-bar { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(16px + env(safe-area-inset-bottom)); z-index: 4; width: min(1110px, calc(100% - 32px)); display: flex; align-items: center; gap: 14px; padding: 8px 8px 8px 22px; border-radius: 30px; background: rgba(255,255,255,.96); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); box-shadow: 0 0 0 1px rgba(0,0,0,.06), 0 10px 30px rgba(0,0,0,.12); }
@@ -223,3 +223,11 @@ html[data-theme="dark"] .wr-helpbox { color: #d1d1d6; } html[data-theme="dark"] 
     .wr-in { padding-top: 34px; padding-bottom: 120px; }
     .wr-bar { bottom: calc(var(--wr-top) + 14px); width: min(1060px, calc(100vw - var(--wr-side) * 2 - 32px)); }
 }
+/* 태그 추천 · 목록 사진 자리 (C.thumbOpt = 러브로그) */
+.wr-tagsg { flex: 0 0 100%; display: flex; flex-wrap: wrap; gap: 4px; padding: 0 2px 4px; }
+.wr-tagsg[hidden] { display: none; }
+.wr-tagsg button { padding: 4px 10px; border-radius: 14px; font-size: 12px; color: #6e6e73; background: #f5f5f7; }
+html[data-theme="dark"] .wr-tagsg button { background: #3a3a3c; color: #d1d1d6; }
+.wr-tho { flex: 0 0 100%; margin-left: 80px; font-size: 12px; color: #8e8e93; }
+.wr-tho label { display: inline-flex; align-items: center; gap: 6px; }
+.wr-tho input[type=range] { width: 96px; margin: 0; accent-color: #8e8e93; }

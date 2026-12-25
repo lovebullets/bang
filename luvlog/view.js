@@ -4,6 +4,8 @@
    주소: # 첫 화면 · #c=<카테고리> · #<글 id> · #search
    밝은 테마(modes.*.light) = 큰 사진(heroImgs) · 스티커(stk) · 카테고리 그림(catImgs) · 달력 · 들어오는 화면(gate) · 색은 modes.*.v (원래 화면을 재서 넣은 값)
    모드는 몇 개든: D.order 순서로 버튼이 넘어감 · modes.*.set 이 있으면 그 모드는 m 이 같은 글 · 카테고리 · 사진만 (예: 뱅 a · b + 하시온 h)
+   카테고리 줄(cats) 설정 = tv 스레드 모양 · ps HTML 목록 모양 · one:0 하나뿐이어도 목록 · tg 태그 줄 [순서대로] · nt {t 글, s 모양, x 닫기} 공지 · ord 직접 정한 글 순서 [id] · dd 하위 줄 보이기
+   글 줄 = pin 고정 · ns 목록 사진 끄기 · tp [가로%, 세로%] 목록 사진 자리 · at 시간 지정(비공개 쪽에만 있음 → 때가 되면 관리 기기가 공개) · 모드(modes.*) = per 한 페이지 글 수 · sort 'old'
    글 줄의 k:1 = 비공개 → 작은 잠금 아이콘 (방문자가 받는 파일엔 없음 · 토큰 + 비밀번호 있는 기기에서만 admin.js 가 잠긴 것을 풀어 끼워 넣음)
    관리(툴바 · 글쓰기 · 목록 수정 · 형광펜 · 비공개 글) = admin.js — bang 토큰 있는 기기에서만 불러옴 (X = 거기서 채우는 자리) */
 (async () => {
@@ -14,7 +16,7 @@
   const js = async p => { const r = await fetch(at(p), { cache: 'no-cache' }); if (!r.ok) throw Error(r.status); return r.json(); };
   const D = await js('blog.json'), MK = 'lv_mode_' + L.key, PH = matchMedia('(max-width:820px)');
   let ORD = D.order || Object.keys(D.modes), next = m => ORD[(ORD.indexOf(m) + 1) % ORD.length], mode = D.modes[ls.get(MK)] ? ls.get(MK) : D.start || 'a', M, sea, lastList = '', tag = '';
-  const LOCK = '<svg class="lk" viewBox="0 0 24 24" aria-label="비공개"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>', lock = p => p.k ? LOCK : '';
+  const LOCK = '<svg class="lk" viewBox="0 0 24 24" aria-label="비공개"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>', CLOCK = '<svg class="lk" viewBox="0 0 24 24" aria-label="시간 지정"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>', lock = p => p.k ? p.at ? CLOCK : LOCK : '';
   const IC = { home: '<path d="M4 11l8-6.5 8 6.5"/><path d="M6.5 9.5V19h11V9.5"/>', gal: '<rect x="4" y="5" width="16" height="14" rx="2.5"/><path d="M4 16l4.5-4.5 4 4 2.5-2.5L20 18"/><circle cx="15.5" cy="9.5" r="1.4"/>', list: '<rect x="5" y="5" width="14" height="14" rx="2.5"/><path d="M9 10h6M9 14h4"/>', all: '<path d="M5 7h14M5 12h14M5 17h9"/>', find: '<circle cx="11" cy="11" r="6"/><path d="M15.5 15.5L20 20"/>' };
   const svg = k => `<svg viewBox="0 0 24 24">${IC[k]}</svg>`;
 
@@ -25,19 +27,20 @@
   const has = (c, p) => p.c === c.n || (c.of || []).includes(p.c), up = n => (D.cats.find(c => (c.of || []).includes(n)) || { n }).n;   // of = 그 안에 통째로 넣은 원래 카테고리 (sub:1 = 메뉴엔 안 나옴 · 글 줄엔 원래 이름)
   const mine = (x, m) => (x.m || '') === ((m || M).set || '');
   const catsIn = m => D.cats.filter(c => mine(c, m) && !c.x && !c.sub && !(m.catHide || []).includes(c.n)), cats = () => catsIn(M), cat = n => D.cats.find(c => c.n === n);
+  const kids = c => c.dd ? (c.of || []).map(cat).filter(Boolean) : [];   // 하위 줄 보이기(dd)
   const count = c => c.k === 'gal' ? D.gal.filter(g => g.c === c.n).length : D.posts.filter(p => has(c, p)).length;
-  const menu = () => `${LM() ? '' : '<p class="label">MENU</p>'}<a data-c="" href="#">${svg('home')}<span class="t">${esc(M.homeName || 'HOME')}</span></a>` + cats().map(c => `<a data-c="${esc(c.n)}" href="#c=${encodeURIComponent(c.n)}">${svg(c.k === 'gal' ? 'gal' : 'list')}<span class="t">${esc(c.n)}</span><span class="n">${count(c)}</span></a>`).join('') + (LM() && D.all ? `<a data-c="*" href="#c=*">${svg('all')}<span class="t">${esc(D.all)}</span><span class="n">${D.posts.filter(p => mine(p)).length}</span></a>` : '');
+  const menu = () => `${LM() ? '' : '<p class="label">MENU</p>'}<a data-c="" href="#">${svg('home')}<span class="t">${esc(M.homeName || 'HOME')}</span></a>` + cats().map(c => `<a data-c="${esc(c.n)}" href="#c=${encodeURIComponent(c.n)}">${svg(c.k === 'gal' ? 'gal' : 'list')}<span class="t">${esc(c.n)}</span><span class="n">${count(c)}</span></a>` + kids(c).map(k => `<a class="m-sub" data-c="${esc(k.n)}" href="#c=${encodeURIComponent(k.n)}">${svg('list')}<span class="t">${esc(k.n)}</span><span class="n">${count(k)}</span></a>`).join('')).join('') + (LM() && D.all ? `<a data-c="*" href="#c=*">${svg('all')}<span class="t">${esc(D.all)}</span><span class="n">${D.posts.filter(p => mine(p)).length}</span></a>` : '');
 
   function skin() {
     M = D.modes[mode]; H.classList.toggle('vhs', M.theme === 'vhs'); H.classList.toggle('mb', LS()); H.classList.toggle('lt', LT()); H.classList.toggle('lm', LM()); H.classList.toggle('bx', LT() && M.tagShape === 'box'); H.classList.toggle('nolab', M.cardSkin === 'nolab'); H.classList.toggle('noth', M.rowThumb === false);
     const S = H.style, set = (k, v) => v ? S.setProperty(k, v) : S.removeProperty(k);
-    set('--pri', M.priColor); set('--tc', M.pvTitleC); set('--bc', M.pvBodyC); set('--lcc', M.listCc); set('--ldc', M.listDc); set('--lda', M.listDc && '50%'); set('--gc', M.galCols); set('--mc', M.memoCols);
+    set('--pri', M.priColor); set('--tc', M.pvTitleC); set('--bc', M.pvBodyC); set('--lcc', M.listCc); set('--ldc', M.listDc); set('--lda', M.listDc && '50%'); set('--gc', M.galCols); set('--mc', M.memoCols); set('--mh', { s: '116px', l: '196px' }[M.memoH]); set('--ml', { s: 4, l: 11 }[M.memoH]);
     set('--veil', M.bgImg ? `rgba(${(M.v || {}).vc || (LT() ? '245,245,245' : '24,22,22')},${(M.bgDim || 0) / 100})` : ''); set('--btn', M.pvBtnC); set('--li', LT() && JSON.stringify((M.labelIcon || '♡') + ' ')); set('--pfs', LT() && (M.postFs || 13) + 'px'); set('--sww', D.swW && D.swW + 'px');
     ['ink', 'hi', 'dim', 'dimm', 'line', 'rl', 'bg', 'card', 'card2', 'ft', 'g1', 'lf', 'font', 'gap', 'gapm', 'cy', 'cp'].forEach(k => set('--' + k, (M.v || {})[k]));
     set('cursor', M.curImg && `url("${img(M.curImg)}") 2 2, auto`); extra(); $('#bgphoto').style.backgroundImage = M.bgImg ? `url("${img(M.bgImg)}")` : '';
     $('#catbar').classList.toggle('hidden', LS() || LM());
     const ci = M.catImgs || {}, cn = (k, n) => ci[k] ? `<img src="${img(ci[k])}" alt="${esc(n)}">` : esc(n);
-    $('#catbar').innerHTML = `<a data-c="" href="#">${cn('home', M.homeName || 'HOME')}</a>` + cats().map(c => `<a data-c="${esc(c.n)}" href="#c=${encodeURIComponent(c.n)}">${cn(c.n, c.n)}</a>`).join('') + (D.all ? `<a data-c="*" class="all" href="#c=*">${esc(D.all)}</a>` : '');
+    $('#catbar').innerHTML = `<a data-c="" href="#">${cn('home', M.homeName || 'HOME')}</a>` + cats().map(c => `<a data-c="${esc(c.n)}" href="#c=${encodeURIComponent(c.n)}">${cn(c.n, c.n)}${kids(c).length ? '<i class="cv">▾</i>' : ''}</a>`).join('') + (D.all ? `<a data-c="*" class="all" href="#c=*">${esc(D.all)}</a>` : '');
     $('#drawer').innerHTML = `<button class="x">✕</button>` + menu();
     $('#sw').innerHTML = M.sw ? `<img src="${img(M.sw)}" alt="">` : ''; $('#sw').classList.toggle('hidden', ORD.length < 2);
     const u = $('#user-css'); if (u) u.disabled = mode !== (D.cssMode || 'a') && !D.cssAll;
@@ -120,16 +123,24 @@
   /* 목록 */
   const md = d => d.slice(5), tags = p => (p.g || []).slice(0, 2).map(t => `<em>#${esc(t)}</em>`).join(' ');
   const byTag = (a, b) => { const o = M.tagOrder || [], i = o.indexOf(a), k = o.indexOf(b); return (i < 0 ? 999 : i) - (k < 0 ? 999 : k) || a.localeCompare(b, 'ko'); };
-  const row = (p, hit) => `<li class="row" data-id="${p.id}"><span class="d">${md(p.d)}</span><span class="t">${esc(p.t)}${lock(p)}</span><span class="c">${(p.g || []).slice(0, 1).map(t => `<span class="g">${esc(t)}</span>`).join('')}${M.rowCat === false ? '' : esc(p.c)}</span>${p.th && M.rowThumb !== false ? `<img class="th" src="${th(p.th)}" alt="" loading="lazy">` : ''}${hit || ''}</li>`;
-  const prof = p => `<a class="pf-it" data-id="${p.id}"><span class="pf-th">${p.th ? `<img class="pf-img" src="${th(p.th)}" alt="" loading="lazy">` : ''}</span><span class="pf-mt"><b>${esc(p.t)}${lock(p)}</b>${p.s ? `<span class="pf-ln">${esc(p.s)}</span>` : ''}<span class="pf-tg">${tags(p)}</span></span></a>`;
-  const mth = p => LT() && p.th && p.ns !== 1;
-  const memo = p => `<a class="memo-card${mth(p) ? ' has-mth' : ''}" data-id="${p.id}">${mth(p) ? `<img class="mth" src="${th(p.th)}" alt="" loading="lazy">` : ''}${M.memoNoTt ? '' : `<b class="mt">${esc(p.t)}${lock(p)}</b>`}<span class="mk">${M.memoNoTt ? lock(p) : ''}</span><p class="mx">${esc(p.x)}</p><span class="mf"><i>${esc(p.d.slice(2))}</i><span>전체 보기 →</span></span></a>`;
+  const row = (p, hit) => `<li class="row" data-id="${p.id}"><span class="d">${md(p.d)}</span><span class="t">${esc(p.t)}${lock(p)}</span><span class="c">${(p.g || []).slice(0, 1).map(t => `<span class="g">${esc(t)}</span>`).join('')}${M.rowCat === false ? '' : esc(p.c)}</span>${M.rowThumb !== false ? T(p, 'th') : ''}${hit || ''}</li>`;
+  const T = (p, c) => p.th && !p.ns ? `<img class="${c}" src="${th(p.th)}" alt="" loading="lazy"${p.tp ? ` style="object-position:${+p.tp[0]}% ${+p.tp[1]}%"` : ''}>` : '';
+  const prof = (p, v) => { const pic = `<span class="pf-th">${T(p, 'pf-img')}</span>`, b = `<b>${esc(p.t)}${lock(p)}</b>`, tg = `<span class="pf-tg">${tags(p)}</span>`, d = `<i class="pf-dt">${md(p.d)}</i>`; return `<a class="pf-it" data-id="${p.id}">${v === 'circle' ? pic + b + tg : v === 'name' ? (T(p, 'pf-img') ? `<span class="pf-sw">${T(p, 'pf-img')}</span>` : '') + b + d : `${pic}<span class="pf-mt">${b}${p.s ? `<span class="pf-ln">${esc(p.s)}</span>` : ''}${tg}</span>${v === 'row' ? d : ''}`}</a>`; };
+  /* 순서: 최신순(그대로) · 오래된순 · 카테고리에서 직접 정한 순서(ord · 새 글은 맨 위) */
+  const lay = (c, l) => { if (M.sort === 'old') l = l.slice().reverse(); if (c.ord) { const o = new Map(c.ord.map((x, i) => [x, i])); l = [...l.filter(p => !o.has(p.id)), ...l.filter(p => o.has(p.id)).sort((a, b) => o.get(a.id) - o.get(b.id))]; } return l; };
+  const pinned = p => `<a class="pin" data-id="${p.id}"><span class="tag">◈ PINNED</span><p class="t">${esc(p.t)}${lock(p)}</p>${p.x ? `<p class="ex">${esc(p.x.replace(/\s+/g, ' ').slice(0, 120))}</p>` : ''}<p class="meta">${esc(p.c)} · ${esc(p.d)}</p></a>`;
+  /* 공지 (모양 s: box · line · pill · center · memo · led) */
+  const line = t => esc(t).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/\[([^\]\n]+)\]\((https?:\/\/[^\s)]+|#[^\s)]*)\)/g, (m, a, u) => `<a href="${u}"${u[0] === '#' ? '' : ' target="_blank" rel="noopener"'}>${a}</a>`).split(/\n+/).map(x => `<p>${x}</p>`).join('');
+  const NK = c => 'lv_cn_' + L.key + '_' + c.n, note = c => { const n = c.nt; if (!n || !n.t || n.x && ls.get(NK(c)) === n.t) return ''; const s = n.s || 'box', tg = { pill: 'NOTICE', center: '✦ NOTICE ✦', led: '● NOTICE' }[s]; return `<div class="cnote cn-${s}">${tg ? `<span class="cn-tag">${tg}</span>` : ''}<div class="cn-tx">${line(n.t)}</div>${n.x ? '<i class="cn-x" role="button" aria-label="공지 닫기">✕</i>' : ''}</div>`; };
+  const subs = c => { const p = c.dd ? c : D.cats.find(x => x.dd && (x.of || []).includes(c.n)); return p ? `<div class="subs">${[p, ...kids(p)].map(k => `<a href="#c=${encodeURIComponent(k.n)}" class="${k === c ? 'on' : ''}">${esc(k === p ? '전체' : k.n)}</a>`).join('')}</div>` : ''; };
+  const mth = p => LT() && p.th && !p.ns;
+  const memo = p => `<a class="memo-card${mth(p) ? ' has-mth' : ''}" data-id="${p.id}">${mth(p) ? T(p, 'mth') : ''}${M.memoNoTt ? '' : `<b class="mt">${esc(p.t)}${lock(p)}</b>`}<span class="mk">${M.memoNoTt ? lock(p) : ''}</span><p class="mx">${esc(p.x)}</p><span class="mf"><i>${esc(p.d.slice(2))}</i><span>전체 보기 →</span></span></a>`;
   /* 스레드 (c.k 'th' · 모양 c.tv: vav 프로필 · c 가운데 · card · sns · min · mag · glass · cmp) — 글 줄: tm 시각 · tx 글(html) · ph 사진 · r 사진 비율(w s v o) · up 이어 쓴 글의 부모 id */
   const ava = b => { const h = M.ava || D.ava || ((M.heroImgs || [])[0] || {}).img, n = M.name || D.name; return `<span class="thr-av${b ? '' : ' s'}">${h ? `<img src="${th(h)}" alt="">` : `<b>${esc([...n][0] || '♥')}</b>`}</span>`; };
   const thrIm = p => { const a = (p.ph || (p.tx == null && p.th ? [p.th] : [])).slice(0, 4); return a.length ? `<div class="thr-im n${a.length} r-${p.r || 'w'}">${a.map((h, i) => `<span class="tti"><img src="${img(h)}" alt="" loading="lazy" data-ph="${p.id}:${i}"></span>`).join('')}</div>` : ''; };
   const thr = (c, p, kids) => {
     const v = c.tv || 'vav', av = b => /^(vav|sns|glass)$/.test(v) ? ava(b) : '', md5 = x => x.d.slice(5), tx = x => `<div class="thr-tx">${x.tx != null ? x.tx : esc(x.x || x.t).replace(/\n/g, '<br>')}</div>`, tg = x => (x.g || []).length ? `<span class="thr-tg">${x.g.slice(0, 4).map(t => '#' + esc(t)).join(' ')}</span>` : '', more = x => X.thrOps ? X.thrOps(x) : '';
-    return `<div class="thr-it" data-id="${p.id}">${av(1)}<div class="thr-bd">${v === 'min' || v === 'cmp' ? `<div class="thr-tm"><b>${esc(p.tm || md5(p))}</b><i>${esc(md5(p))}</i></div>` : ''}<div class="thr-nm"><b>${esc(M.name || D.name)}</b><i>${v === 'sns' ? esc(p.tm || md5(p)) : esc(p.d.slice(2)) + (p.tm ? ' · ' + esc(p.tm) : '')}</i>${lock(p)}</div>${tx(p)}${thrIm(p)}${tg(p)}${kids.map(k => `<div class="thr-sub" data-id="${k.id}">${av(0)}<div class="thr-bd"><div class="thr-nm"><i>${esc(k.tm || md5(k))} · 이어서</i>${lock(k)}</div>${tx(k)}${thrIm(k)}${tg(k)}</div></div>`).join('')}${more(p)}</div></div>`;
+    return `<div class="thr-it" data-id="${p.id}">${av(1)}<div class="thr-bd">${v === 'min' || v === 'cmp' ? `<div class="thr-tm"><b>${esc(p.tm || md5(p))}</b><i>${esc(md5(p))}</i></div>` : ''}<div class="thr-nm"><b>${esc(M.name || D.name)}</b><i>${v === 'sns' ? esc(p.tm || md5(p)) : esc(p.d.slice(2)) + (p.tm ? ' · ' + esc(p.tm) : '')}</i>${lock(p)}</div>${tx(p)}${thrIm(p)}${tg(p)}${kids.map(k => `<div class="thr-sub" data-id="${k.id}">${av(0)}<div class="thr-bd"><div class="thr-nm"><i>${esc(k.tm || md5(k))} · 이어서</i>${lock(k)}</div>${tx(k)}${thrIm(k)}${tg(k)}${X.thrSub ? X.thrSub(k) : ''}</div></div>`).join('')}${more(p)}</div></div>`;
   };
   const sideOf = c => (M.side || []).filter(w => !w.home && !w.hid && !(LM() && w.float) && (w.t !== 'menu' || LM()) && (!c || (w.col || 'c') === c || LM() && c === 'r' && (w.col || 'c') === 'c')).map(widget).join('');
   const shell = (t, body) => `<div id="board" class="${LT() ? `${sideOf('l') ? 'bl' : ''} ${sideOf('r') ? 'br' : ''}` : ''}">${LT() && sideOf('l') ? `<div class="side-w">${sideOf('l')}</div>` : ''}<div id="main"><div class="sh"><h2>${esc(t)}</h2><a href="#">‹ ${esc(M.homeName || 'HOME')}</a></div>${body}</div>${LT() && sideOf('r') ? `<div class="side-w">${sideOf('r')}</div>` : ''}${LS() ? `<div class="side-w">${(M.side || []).filter(w => !w.home && !w.mhide).map(widget).join('')}</div>` : ''}</div>${LM() && !PH.matches ? (M.side || []).filter(w => w.float).map(flo).join('') : ''}`;
@@ -137,15 +148,16 @@
   let pg = 0;
   function board(n, P) {
     pg = P || 0; const pager = k => k > 1 ? `<nav class="pg">${Array.from({ length: k }, (_, i) => `<button class="${i === pg ? 'on' : ''}">${i + 1}</button>`).join('')}</nav>` : '', turn = () => document.querySelectorAll('.pg button').forEach((e, i) => e.onclick = () => board(n, i));
-    const c = n === '*' ? { n: D.all, k: 'list' } : cat(n), end = () => { live(); if (P != null) scrollTo(0, $('#main').offsetTop - 20); }; lastList = '#c=' + encodeURIComponent(n);
-    if (c.k === 'gal') { const g = D.gal.filter(x => c.x ? mine(x) : x.c === n), gp = +M.galRows ? M.galRows * (M.galCols || 3) : 1e9, gn = Math.ceil(g.length / gp); $('#view').innerHTML = shell(c.n, `<div class="gal">${g.slice(pg * gp, pg * gp + gp).map((x, i) => shot(x, pg * gp + i)).join('')}</div>${pager(gn)}`); turn(); shots(g); end(); return; }
-    const all = n === '*' ? D.posts.filter(p => mine(p)) : D.posts.filter(p => has(c, p));
-    if (c.k === 'prof' && all.length === 1) { lastList = '#'; return post(all[0]); }
-    if (c.k === 'th') { const ids = new Set(all.map(p => p.id)), rt = all.filter(p => !p.up || !ids.has(p.up)), per = D.per || 1e9; $('#view').innerHTML = shell(c.n, (rt.length ? `<div class="thr thr-${c.tv || 'vav'}">${rt.slice(pg * per, pg * per + per).map(p => thr(c, p, all.filter(k => k.up === p.id).reverse())).join('')}</div>` : '<p class="none">아직 글이 없습니다.</p>') + pager(Math.ceil(rt.length / per))); turn(); wire(); end(); return; }
-    const tg = c.k === 'memo' ? [] : [...new Set(all.flatMap(p => p.g || []))]; if (LT()) tg.sort(byTag); else tg.sort((a, b) => a.localeCompare(b, 'ko')); if (!tg.includes(tag)) tag = '';
-    const fa = tag ? all.filter(p => (p.g || []).includes(tag)) : all, per = c.k === 'memo' && +M.memoRows ? M.memoRows * (M.memoCols || 3) : D.per || 1e9, np = Math.ceil(fa.length / per), a = fa.slice(pg * per, pg * per + per);
-    const b = !a.length ? '<p class="none">아직 글이 없습니다.</p>' : c.k === 'prof' ? `<div class="pf-list pf-card" data-cat="${esc(n)}">${a.map(prof).join('')}</div>` : c.k === 'memo' ? `<div class="memo-grid">${a.map(memo).join('')}</div>` : `<ul id="rows">${a.map(p => row(p)).join('')}</ul>`;
-    $('#view').innerHTML = shell(c.n, (tg.length ? `<div id="tags">${['', ...tg].map(t => `<span data-t="${esc(t)}" class="${t === tag ? 'on' : ''}">${esc(t || '전체')}</span>`).join('')}</div>` : '') + b + pager(np));
+    const c = n === '*' ? { n: D.all, k: 'list' } : cat(n), hd = note(c) + subs(c), end = () => { live(); const x = $('.cn-x'); if (x) x.onclick = () => { ls.set(NK(c), c.nt.t); x.parentNode.remove(); }; if (X.board) X.board(c); if (P != null) scrollTo(0, $('#main').offsetTop - 20); }; lastList = '#c=' + encodeURIComponent(n);
+    if (c.k === 'gal') { const g = D.gal.filter(x => c.x ? mine(x) : x.c === n), gp = +M.galRows ? M.galRows * (M.galCols || 3) : 1e9, gn = Math.ceil(g.length / gp); $('#view').innerHTML = shell(c.n, hd + `<div class="gal">${g.slice(pg * gp, pg * gp + gp).map((x, i) => shot(x, pg * gp + i)).join('')}</div>${pager(gn)}`); turn(); shots(g); end(); return; }
+    let all = lay(c, n === '*' ? D.posts.filter(p => mine(p)) : D.posts.filter(p => has(c, p))); const top = all.filter(p => p.pin), per0 = +M.per || D.per || 1e9; if (top.length) all = [...top, ...all.filter(p => !p.pin)];
+    if (c.k === 'prof' && all.length === 1 && c.one !== 0) { lastList = '#'; return post(all[0]); }
+    if (c.k === 'th') { const ids = new Set(all.map(p => p.id)), rt = all.filter(p => !p.up || !ids.has(p.up)), per = per0; $('#view').innerHTML = shell(c.n, hd + (X.thTop ? X.thTop(c) : '') + (rt.length ? `<div class="thr thr-${c.tv || 'vav'}">${rt.slice(pg * per, pg * per + per).map(p => thr(c, p, all.filter(k => k.up === p.id).sort((a, b) => (a.d + (a.tm || '')).localeCompare(b.d + (b.tm || ''))))).join('')}</div>` : '<p class="none">아직 글이 없습니다.</p>') + pager(Math.ceil(rt.length / per))); turn(); wire(); end(); return; }
+    const ts = c.k === 'memo' ? [] : [...new Set(all.flatMap(p => p.g || []))], tg = c.tg ? c.tg.filter(t => ts.includes(t)) : ts; if (c.tg); else if (LT()) tg.sort(byTag); else tg.sort((a, b) => a.localeCompare(b, 'ko')); if (!tg.includes(tag)) tag = '';
+    const ps = c.ps || 'card', flat = c.k === 'list' || ps === 'list' && c.k === 'prof', ph = flat && !tag ? top.map(pinned).join('') : '';
+    const fa = tag ? all.filter(p => (p.g || []).includes(tag)) : ph ? all.filter(p => !p.pin) : all, per = c.k === 'memo' && +M.memoRows ? M.memoRows * (M.memoCols || 3) : per0, np = Math.ceil(fa.length / per), a = fa.slice(pg * per, pg * per + per);
+    const b = !a.length ? ph ? '' : '<p class="none">아직 글이 없습니다.</p>' : c.k === 'prof' && !flat ? `<div class="pf-list pf-${ps}" data-cat="${esc(n)}">${a.map(p => prof(p, ps)).join('')}</div>` : c.k === 'memo' ? `<div class="memo-grid">${a.map(memo).join('')}</div>` : `<ul id="rows">${a.map(p => row(p)).join('')}</ul>`;
+    $('#view').innerHTML = shell(c.n, hd + (tg.length ? `<div id="tags">${['', ...tg].map(t => `<span data-t="${esc(t)}" class="${t === tag ? 'on' : ''}">${esc(t || '전체')}</span>`).join('')}</div>` : '') + ph + b + pager(np));
     turn();
     document.querySelectorAll('#tags span').forEach(e => e.onclick = () => { tag = e.dataset.t; board(n); }); wire(); end();
   }
@@ -211,6 +223,6 @@
   }
   skin(); addEventListener('hashchange', () => draw()); PH.addEventListener('change', () => { extra(); draw(true); }); draw();
   /* 관리: 이 기기에 bang 토큰이 있을 때만 (#login = 토큰 넣기) */
-  const boss = () => import(new URL('admin.js?v=4', ME)).then(m => m.start({ X, D, L, at, js, esc, ls, draw, has, up, mine, cat, hash, skin, IC, LT, get M() { return M; }, get last() { return lastList; }, redo: () => { sea = null; draw(true); } })).catch(e => console.error('[luvlog]', e));
+  const boss = () => import(new URL('admin.js?v=5', ME)).then(m => m.start({ X, D, L, at, js, esc, ls, draw, has, up, mine, cat, hash, skin, IC, LT, ava, hOf, get M() { return M; }, get last() { return lastList; }, redo: () => { sea = null; draw(true); } })).catch(e => console.error('[luvlog]', e));
   if (ls.get('bang_gh_token') || hash() === 'login') boss(); else addEventListener('hashchange', function f() { if (hash() === 'login') { removeEventListener('hashchange', f); boss(); } });
 })();

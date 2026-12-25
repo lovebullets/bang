@@ -195,23 +195,35 @@
       f.srcdoc = `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><base target="_blank">${FONTS}<style>body{margin:0;color:${LT() ? M.pvBodyC || '#48484a' : '#d6d6d6'};font:300 ${LT() ? (PH.matches ? '15px/2.05' : (M.postFs || 13) + 'px/2.05') : '14px/1.9'} ${M.font === 'serif' ? '"Noto Serif KR",' : ''}"Pretendard Variable",Pretendard,"Noto Sans KR",sans-serif;word-break:keep-all;overflow-wrap:anywhere}img{max-width:100%;height:auto${LT() ? ';border-radius:10px;margin:8px 0' : ''}}</style>${b}<style>html,body{height:auto!important;min-height:0!important}body{display:flow-root!important}</style>`;
       fit = () => { const w = f.contentDocument; if (!w || !w.body) return; const B = w.body, m = getComputedStyle(B), h = Math.ceil(Math.max(B.getBoundingClientRect().height, B.scrollHeight) + (parseFloat(m.marginTop) || 0) + (parseFloat(m.marginBottom) || 0)); if (Math.abs(h - f.offsetHeight) > 1) f.style.height = Math.max(20, h) + 'px'; };
       f.onload = () => { const w = f.contentDocument; done(w.body, w); new ResizeObserver(fit).observe(w.body); w.addEventListener('load', fit, true); w.fonts && w.fonts.ready.then(fit); size(+ls.get('lv_fz') || 0); fit(); w.addEventListener('click', e => pics(e, w)); }; box0.append(f); const wait = setInterval(fit, 120); timers.push(wait); f.addEventListener('load', () => clearInterval(wait));
-    } else { box0.innerHTML = b; done(box0, document); box0.addEventListener('click', e => pics(e, box0)); box0.querySelectorAll('a[href]').forEach(a => { a.target = '_blank'; a.rel = 'noopener'; }); }
+    } else { box0.innerHTML = b; wideHtml(box0); done(box0, document); box0.addEventListener('click', e => pics(e, box0)); box0.querySelectorAll('a[href]').forEach(a => { a.target = '_blank'; a.rel = 'noopener'; }); }
     dock(p.h ? () => { const v = (+ls.get('lv_fz') || 0) + 1; size(v > 4 ? -1 : v); } : reading(p, box0));
   }
   const dock = f => { const aa = $('.post .aa'), k = $('#dock [data-k=aa]'); if (aa) { aa.onclick = f; aa.hidden = !f; } k.onclick = f; k.hidden = !f; $('#dock [data-k=up]').onclick = () => scrollTo({ top: 0, behavior: 'smooth' }); };
   /* 읽기 (html 아닌 글): 보기 설정 카드 = 케덕 엔진 readView 그대로 · 이 블로그 글 전부 · 이 기기에만 (localStorage lv_rv_<블로그> = 기본과 다른 칸만) */
+  /* 티팟 백업 글 안 html (배경 · 테두리 · 자기 여백이 있는 덩어리) = html 글처럼 양옆 끝까지 (폰 = 화면 끝 · 넓은 화면 = 카드 끝) · 상태창 카드와 맨 글자 html 은 그대로 */
+  function wideHtml(r) {
+    r.querySelectorAll('.tp-t .html-block').forEach(b => {
+      const e = [...b.querySelectorAll(':scope>*')].flatMap(x => /^tp-s/.test(x.className) ? [...x.children] : [x]).filter(x => x.tagName !== 'STYLE'); if (!e.length || e.some(x => /^(apl|apg|pp|pg)$/.test(x.className) || x.tagName === 'DETAILS' && /color-mix/.test(x.getAttribute('style') || ''))) return;
+      if (e.some(x => { const c = getComputedStyle(x); return c.backgroundImage !== 'none' || !/^(transparent|rgba\(.*, 0\))$/.test(c.backgroundColor) || parseFloat(c.paddingLeft) > 7 || parseFloat(c.borderLeftWidth) > 0 && c.borderLeftStyle !== 'none'; })) b.classList.add('tp-w');
+    });
+    r.querySelectorAll('.tp-me').forEach(m => { if (m.children.length && [...m.children].every(x => x.classList.contains('tp-w'))) m.classList.add('tp-mw'); });
+  }
   const RV = 'lv_rv_' + L.key;
   function reading(p, e) {
     H.style.removeProperty('--fz'); const def = { fs: Math.round(parseFloat(getComputedStyle(e).fontSize) * 2) / 2 || 14, lh: 2.05, ls: 0, gn: p.w ? .7 : 1, gp: 1, sx: 0, ff: 'sans', ta: 'left' };
-    let v = {}; try { v = JSON.parse(ls.get(RV) || '{}') || {}; } catch (x) { }
+    let base = {}; try { base = JSON.parse(ls.get(RV) || '{}') || {}; } catch (x) { } const own = !!X.saveVw && !!p.k && (cat(p.c) || {}).k === 'bk';   // own = ♥(백업) 글: 드림홈처럼 기본 + 이 글만 (저장소에 잠가서)
+    if (own && X.vw()) base = X.vw(); let only = p.vw || {}, v = Object.assign({}, base, only);
     const wear = async () => {
-      const S = e.style, u = (k, t) => v[k] == null ? '' : v[k] + t; e.classList.toggle('rv', Object.keys(v).length > 0); S.fontSize = u('fs', 'px'); S.lineHeight = u('lh', ''); S.letterSpacing = u('ls', 'em'); S.textAlign = v.ta || ''; S.paddingLeft = S.paddingRight = u('sx', 'px'); S.color = v.nc || '';
+      const S = e.style, u = (k, t) => v[k] == null ? '' : v[k] + t; e.classList.toggle('rv', Object.keys(v).length > 0); S.fontSize = u('fs', 'px'); S.lineHeight = u('lh', ''); S.letterSpacing = u('ls', 'em'); S.textAlign = v.ta || ''; S.paddingLeft = S.paddingRight = u('sx', 'px'); S.setProperty('--r-sx', u('sx', 'px') || '0px'); S.color = v.nc || '';
       ['gn', 'gp'].forEach(k => S.setProperty('--r-' + k, (v[k] == null ? def[k] : v[k]) + 'em')); S.fontFamily = ''; if (v.ff && v.ff !== 'sans') { const K = await import(new URL('../caveduck/kit.js?v=6', ME)); if (K.FONTS[v.ff]) { K.fontLoad(v.ff); S.fontFamily = K.FONTS[v.ff][1]; } }
     }; wear();
     return async () => {
-      if (document.querySelector('.cv-vw')) return; H.dataset.theme = LT() ? 'light' : 'dark'; const css = h => document.querySelector(`link[href*="${h}"]`) ? 0 : new Promise(ok => { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = new URL('../' + h + '?v=lv1', ME); l.onload = l.onerror = ok; document.head.append(l); });
-      const none = !window.ghdb && (window.ghdb = { repo: () => ({ readJSON: async (a, f) => f }), makeRepo: () => ({}), hasToken: () => false }), [m] = await Promise.all([import(new URL('../caveduck/caveduck.js?v=lv1', ME)), css('caveduck/base.css'), css('caveduck/caveduck.css')]); if (none && window.ghdb === none) delete window.ghdb;
-      m.readView({ title: '보기 설정', sub: '이 블로그 글 전부 · 이 기기에만', def, v, done: d => { v = d; if (Object.keys(d).length) ls.set(RV, JSON.stringify(d)); else ls.set(RV, ''); wear(); } });
+      if (document.querySelector('.cv-vw')) return; H.dataset.theme = LT() ? 'light' : 'dark'; const css = h => document.querySelector(`link[href*="${h}"]`) ? 0 : new Promise(ok => { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = new URL('../' + h + '?v=lv2', ME); l.onload = l.onerror = ok; document.head.append(l); });
+      const none = !window.ghdb && (window.ghdb = { repo: () => ({ readJSON: async (a, f) => f }), makeRepo: () => ({}), hasToken: () => false }), [m] = await Promise.all([import(new URL('../caveduck/caveduck.js?v=lv2', ME)), css('caveduck/base.css'), css('caveduck/caveduck.css')]); if (none && window.ghdb === none) delete window.ghdb;
+      if (!own) return m.readView({ title: '보기 설정', sub: '이 블로그 글 전부 · 이 기기에만', def, v: base, done: d => { base = d; v = Object.assign({}, base, only); if (Object.keys(d).length) ls.set(RV, JSON.stringify(d)); else ls.set(RV, ''); wear(); } });
+      // 이 글만 ↔ 기본: 단추로 오가는 동안 바꾼 것은 둘 다 들고 있다가 저장 누르면 같이 저장
+      const now = { post: only, base }, open = k => { const eq = (a, b) => JSON.stringify(a) === JSON.stringify(b); m.readView({ title: k === 'post' ? '이 글 보기 설정' : '기본 보기 설정', sub: k === 'post' ? '이 글만 · 다른 글은 기본 그대로' : p.c + ' 글 전부 · 이 글만 따로 바꾼 칸은 그대로', tabs: [['post', '이 글만', k === 'post'], ['base', '기본', k === 'base']], def: k === 'post' ? Object.assign({}, def, now.base) : def, v: now[k],
+        tab: (n, d) => { now[k] = d; open(n); }, done: async d => { now[k] = d; const o = {}; if (!eq(now.post, only)) o.post = now.post; if (!eq(now.base, base)) o.base = now.base; if (!o.post && !o.base) return; only = now.post; base = now.base; v = Object.assign({}, base, only); wear(); await X.saveVw(p.id, o); } }); }; open('post');
     };
   }
   const pics = (e, r) => { if (e.target.tagName !== 'IMG' || e.target.closest('a')) return; const a = [...r.querySelectorAll('img')].map(x => hOf(x.src)).filter(Boolean), h = hOf(e.target.src); if (h) box(a, a.indexOf(h)); };
@@ -245,7 +257,7 @@
   }
   skin(); addEventListener('hashchange', () => draw()); PH.addEventListener('change', () => { extra(); draw(true); }); draw();
   /* 관리: 이 기기에 bang 토큰이 있을 때만 (#login = 토큰 넣기) */
-  const boss = () => import(new URL('admin.js?v=12', ME)).then(m => m.start({ X, tp: TP, D, L, at, js, esc, ls, draw, has, up, mine, cat, hash, skin, IC, LT, ava, hOf, get M() { return M; }, get last() { return lastList; }, redo: () => { sea = null; draw(true); } })).catch(e => { console.error('[luvlog]', e); if (TP) TP.then(m => m && m.no('러브로그를 못 열었어요 · ' + (e && e.message || e), { b: '새로고침', f: () => location.reload() })); });
+  const boss = () => import(new URL('admin.js?v=13', ME)).then(m => m.start({ X, tp: TP, D, L, at, js, esc, ls, draw, has, up, mine, cat, hash, skin, IC, LT, ava, hOf, get M() { return M; }, get last() { return lastList; }, redo: () => { sea = null; draw(true); } })).catch(e => { console.error('[luvlog]', e); if (TP) TP.then(m => m && m.no('러브로그를 못 열었어요 · ' + (e && e.message || e), { b: '새로고침', f: () => location.reload() })); });
   { const s = document.createElement('script'); s.src = new URL('../scroll-hide.js?v=2', ME); document.head.append(s); }   // 아래 줄(#dock)도 스크롤 내리면 숨김
   if (ls.get('bang_gh_token') || hash() === 'login') boss(); else { if (TP) TP.then(m => m && m.no('이 기기는 러브로그 로그인이 안 돼 있어요', { b: '로그인', f: () => { location.hash = 'login'; } })); addEventListener('hashchange', function f() { if (hash() === 'login') { removeEventListener('hashchange', f); boss(); } }); }
 })();

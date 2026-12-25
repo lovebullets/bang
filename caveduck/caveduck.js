@@ -3061,13 +3061,12 @@ export async function noteView(k, name, tag) {
         if (POST && POST.post.vk === k && !st.editing && !st.styling) { const y = window.scrollY; await render(); window.scrollTo(0, y); }
     } });
 }
-// 다른 화면(러브로그 글 '읽기')에서 같은 보기 설정 카드 쓰기: o = { title, sub, def: 그 화면 기본값, v: 지금 바꾼 것, done(기본과 다른 칸만) } · 저장 · 입히기는 부른 쪽에서 (색인 · 저장소 안 씀)
+// 다른 화면(러브로그 글 '읽기')에서 같은 보기 설정 카드 쓰기: o = { title, sub, def: 그 화면 기본값, v: 지금 바꾼 것, done(기본과 다른 칸만), tabs: [[값, 글자, 켜짐]] · tab(값, 지금까지 바꾼 것) = 위 단추로 다른 자리 (이 글만 ↔ 기본) } · 저장 · 입히기는 부른 쪽에서 (색인 · 저장소 안 씀)
 export function readView(o) {
     const was = VIEW, back = () => { NOTEV = false; LOCALV = false; VIEW = was; };
     NOTEV = true; LOCALV = true; VIEW = Object.assign({}, o.def, o.v);
-    viewSheet({ note: true, title: o.title, sub: o.sub, reset: o.def, cancel: back, done: v => {
-        back(); const d = {}; ['fs', 'ff', 'ta', 'nc', 'lh', 'ls', 'gn', 'gp', 'sx'].forEach(k => { const a = v[k] == null ? o.def[k] : v[k]; if (String(a == null ? '' : a) !== String(o.def[k] == null ? '' : o.def[k])) d[k] = a; }); o.done(d);
-    } });
+    const diff = v => { const d = {}; ['fs', 'ff', 'ta', 'nc', 'lh', 'ls', 'gn', 'gp', 'sx'].forEach(k => { const a = v[k] == null ? o.def[k] : v[k]; if (String(a == null ? '' : a) !== String(o.def[k] == null ? '' : o.def[k])) d[k] = a; }); return d; };
+    viewSheet({ note: true, title: o.title, sub: o.sub, reset: o.def, cancel: back, tabs: o.tabs, tab: k => { const d = diff(VIEW); back(); o.tab(k, d); }, done: v => { back(); return o.done(diff(v)); } });
 }
 function postBase(post) {
     const v = JSON.parse(JSON.stringify((post && post.vk && vRead(vIdx(), post.vk)) || (POST ? POST.keep : VIEW))), c = (post && post.chars) || {};
@@ -3187,6 +3186,7 @@ function viewSheet(o = {}) {
     const draw = () => {
         const y = (w.querySelector('.cv-vbody') || {}).scrollTop || 0;
         w.innerHTML = `<div class="cv-vwh"><b>${esc(o.title || '보기 설정')}</b><span>${esc(o.sub || '원본은 그대로 · 보이는 모양만 · 저장 눌러야 반영')}</span></div>
+            ${o.tabs ? `<div class="cv-vseg" style="margin:0 0 10px">${o.tabs.map(([v, t, on]) => `<button type="button" data-tab="${v}"${on ? ' class="on"' : ''}>${t}</button>`).join('')}</div>` : ''}
             <div class="cv-vprev cv${o.note ? ' cv-post' : ''}">${o.note ? vprevNote() : vprevIn()}</div>
             <div class="cv-vbody">${o.note ? `
                 <h4>글자</h4>
@@ -3258,6 +3258,7 @@ function viewSheet(o = {}) {
     };
     const away = e => { if (!w.contains(e.target) && !e.target.closest('.cv-crop, .cv-ipk, .cv-ask')) close(false); };
     w.addEventListener('click', e => {
+        const tb = e.target.closest('[data-tab]'); if (tb) { if (tb.classList.contains('on')) return; document.removeEventListener('pointerdown', away, true); w.remove(); return o.tab(tb.dataset.tab); }
         const sb = e.target.closest('[data-set]'); if (sb) return setAct(sb.dataset.set, sb.dataset.id, draw);
         const pk = e.target.closest('[data-pick]'); if (pk) return imgPicker(pk.dataset.pick, vOf('pre'), src => { const av = Object.assign({}, VIEW.av || {}); av[vOf('pre')] = Object.assign({}, av[vOf('pre')] || {}, { [pk.dataset.pick]: src }); put('av', av); draw(); });
         const b = e.target.closest('button[data-k]');

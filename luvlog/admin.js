@@ -145,6 +145,8 @@ export async function start(V) {
     let b = FRESH[p.id].b; for (const u of new Set([...b.matchAll(/https:\/\/(?:firebasestorage\.googleapis\.com|[\w-]+\.supabase\.co)\/[^\s"'<>)]+/g)].map(m => m[0]))) { try { const r = await fetch(u.replace(/&amp;/g, '&'), { referrerPolicy: 'no-referrer' }); if (r.ok) b = b.split(u).join('IMG/' + await shrink(await r.blob()) + W); } catch (e) {} }
     await putPost(p, { t: p.t, s: p.s, c: p.c, d: p.d, g: p.g, img: p.th ? 'lv-' + p.th + W : '', chars: p.ch, html: true, soft: !p.h, src: b, hid: true });
   }
+  /* ♥(백업) 글 보기 설정: 기본 = SJ 의 vw · 이 글만 = 그 줄의 vw (기본과 다른 칸만) · 잠긴 파일이라 어느 기기나 같이 */
+  X.vw = () => SEC.vw; X.saveVw = async (id, o) => { const put = d => { if (o.base) d.vw = o.base; if (o.post) { const p = d.posts.find(x => x.id === id); if (p) { if (Object.keys(o.post).length) p.vw = o.post; else delete p.vw; } } return d; }; await commit('luvlog: 보기 설정', null, { [SJ]: { fallback: { posts: [], gal: [], im: {} }, mutate: put } }); put(SEC); const r = D.posts.find(x => x.id === id); if (r && o.post) { if (Object.keys(o.post).length) r.vw = o.post; else delete r.vw; } };
   X.sea = async s => { const m = SEC.posts.length ? await repo.readJSON(SS, {}).catch(() => ({})) : {}; return Object.assign({}, s, m); };
   // 방금 올려서 아직 사이트에 없는 사진 → 저장소 원본에서
   document.addEventListener('error', e => { const i = e.target; if (!i || i.tagName !== 'IMG' || i.dataset.raw) return; const m = (i.src || '').match(/\/img\/(\w+(?:\.t)?\.webp)$/); if (m) { i.dataset.raw = 1; i.src = repo.rawUrl(DIR + 'img/' + m[1]); } }, true);

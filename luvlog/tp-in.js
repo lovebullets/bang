@@ -1,8 +1,8 @@
 /* 티팟 백업 받는 자리 — 북마클릿(caveduck/teapot.js)이 연 창(?tp=번호)에서 view.js 가 맨 처음 부름 (하비에르만)
-   - 글은 주소 # 뒤에 통째로 실려 옴 (view.js 가 읽고 지움 → window.__tpRaw) → 티팟 탭이 잠들거나 새로고침돼도 상관없음 · 끝날 때까지 이 탭(sessionStorage)에 둬서 새로고침해도 이어서
-     안 실려 왔으면(너무 큰 백업) 예전처럼 창끼리 주고받음 → 저장은 tp.js receive
+   - 글은 주소 # 뒤와 창 이름에 통째로 실려 옴 (view.js 가 읽고 지움 → window.__tpRaw · __tpRaw2) → 티팟 탭이 잠들거나 새로고침돼도 상관없음 · 끝날 때까지 이 탭(sessionStorage)에 둬서 새로고침해도 이어서
+     안 실려 왔으면 창끼리 주고받기 → 6초 안에 안 되면 멈추고 '붙여넣어 받기' → 저장은 tp.js receive
    - 취소 = 언제든 · 1분 동안 그대로면 알려 주고 '다시 하기' · arm() = 한 번 해 보기 { say, run(약속) } — 취소하면 run 이 바로 끝나고 say.stop() 이 true (ghdb 가 저장 단계마다 봄)
-   - 진행 = 위 카드(톡 = 닫기) + ♥ 목록 맨 위 줄(카드를 닫아도 · 다른 데 갔다 와도 끝날 때까지 그대로) · 실패하면 '다시 하기' (받은 글로 다시)
+   - 진행 = 위 카드(톡 = 닫기) + ♥ 목록 맨 위 줄(카드를 닫으면 나옴 · · 다른 데 갔다 와도 끝날 때까지 그대로) · 실패하면 '다시 하기' (받은 글로 다시)
    say(글자, 0~1) · ok(글자, 아는 지문, 간 곳) · no(글자, {b 단추, f 할 일}) · data() = 받은 것 · at(♥ 이름) */
 const OK = /^https:\/\/([\w-]+\.)?teapotchat\.com$/, rid = new URLSearchParams(location.search).get('tp') || '', op = window.opener, T0 = Date.now();
 const S = { m: '티팟에서 받는 중…', p: .04, k: '', act: null, t1: 0, tu: Date.now(), quit: null, cut: false, slow: false, cat: '', shut: false, seen: null, end: null }; let src = null, org = '', got = null, wake = null; const box = new Promise(r => { wake = r; });
@@ -39,7 +39,7 @@ function paint() {
   if (S.gone) { card.remove(); line.remove(); return; }
   if (S.shut || S.k === 'ok' && old > 7000) card.remove(); else if (!card.isConnected && document.body) document.body.append(card);
   let h = ''; try { h = decodeURIComponent(location.hash.slice(1)); } catch (e) { }
-  const sh = S.cat && (h + '/').startsWith('c=' + S.cat + '/') && document.querySelector('#main .sh'); if (!sh || S.k === 'ok' && old > 12000) line.remove(); else if (sh.nextSibling !== line) sh.after(line);
+  const sh = S.cat && (h + '/').startsWith('c=' + S.cat + '/') && document.querySelector('#main .sh'); if (!sh || card.isConnected || S.k === 'ok' && old > 12000) line.remove(); else if (sh.nextSibling !== line) sh.after(line);
 }
 addEventListener('message', e => {
   const d = e.data; if (!OK.test(e.origin) || !d || typeof d !== 'object' || op && e.source !== op || !rid || d.rid !== rid) return; src = e.source; org = e.origin;
@@ -48,15 +48,20 @@ addEventListener('message', e => {
 });
 function take(d) { got = d; const n = new Set(d.ms.filter(m => m && !m.g).map(m => String(m.i).replace(/-q$/, ''))).size; say(`티팟에서 ${n ? n + '턴' : '도입부'} 받았어요 · 여는 중…`, .1); wake(d); }
 // 주소에 실려 온 글 풀기: <어디로 · 길이>.<z 줄인 것 | j 그냥>
-let raw = window.__tpRaw || SS.get() || ''; delete window.__tpRaw;
-if (raw) (async () => {
-  try {
-    const un = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0)), txt = u => new TextDecoder().decode(u), [a, z] = raw.split('.'), to = JSON.parse(txt(un(a))); if (z.length !== to.n) throw Error('잘림'); const u = un(z.slice(1));
-    const t = z[0] === 'z' ? await new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('gzip'))).text() : txt(u), d = Object.assign(JSON.parse(t), to); if (!Array.isArray(d.ms)) throw Error('모양'); SS.set(raw); if (!got) take(d);
-  } catch (e) { console.warn('[tp] 주소', e); SS.del(); } raw = '';   // 못 읽음 → 아래 hi 가 티팟 탭에 달라고 함
-})();
+const un = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+async function unpack(s) {
+  const txt = u => new TextDecoder().decode(u), [a, z] = s.trim().replace(/^TP1:/, '').split('.'), to = JSON.parse(txt(un(a))); if (z.length !== to.n) throw Error('잘림'); const u = un(z.slice(1));
+  const d = Object.assign(JSON.parse(z[0] === 'z' ? await new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('gzip'))).text() : txt(u)), to); if (!Array.isArray(d.ms)) throw Error('모양'); SS.set(s); if (!got) take(d);
+}
+let raws = [window.__tpRaw, window.__tpRaw2, SS.get()].filter(Boolean), raw = raws.length, why = raw ? '글이 잘렸어요' : '글이 안 실려 왔어요'; delete window.__tpRaw; delete window.__tpRaw2;
+if (raw) (async () => { for (const s of raws) { try { await unpack(s); break; } catch (e) { console.warn('[tp] 실려 온 글', e); } } if (!got) SS.del(); raw = 0; raws = null; })();   // 못 읽음 → 아래 hi 가 티팟 탭에 달라고 함
+// 마지막 길: 티팟 북마크 창 '글 복사' → 여기 '붙여넣어 받기' (탭 · 주소와 상관없이 됨)
+const paste = { b: '붙여넣어 받기', f: async () => {
+  let t = ''; try { t = await navigator.clipboard.readText(); } catch (e) { } if (!/^\s*TP1:/.test(t)) return no('복사된 티팟 글이 없어요 · 티팟에서 북마크 → 글 복사를 누르고 와서 다시 눌러 주세요', paste);
+  try { await unpack(t); } catch (e) { no('복사한 글이 잘렸어요 · 티팟에서 글 복사를 다시 눌러 주세요', paste); }
+} };
 const iv = setInterval(() => {
   if (!S.k && got && !S.slow && Date.now() - S.tu > 60000) { S.slow = true; S.m = S.quit ? '1분째 그대로예요 · 인터넷이 끊겼을 수 있어요 · 다시 하기를 눌러 주세요 (받은 글은 그대로 있어요)' : '아직 러브로그가 안 열렸어요 · 잠금이 걸려 있으면 먼저 풀어 주세요'; }
   paint(); if (S.k === 'ok' && Date.now() - S.t1 > 15000) clearInterval(iv); }, 250); paint();
 // 티팟에 먼저 '받을 준비 됐어요' (티팟 탭은 뒤로 가면 시계가 멈출 수 있어서 이쪽에서 부름)
-{ let k = 0; const hi = () => { if (got) return; if (raw) return setTimeout(hi, 200); if (op) try { op.postMessage({ type: 'tp-ready', rid, cap: 2 }, '*'); } catch (e) { } if (++k === 24) no('티팟에서 글이 안 넘어왔어요 · 티팟에서 북마크를 다시 눌러 주세요', { b: '닫기', f: close }); setTimeout(hi, 500); }; hi(); }
+{ let k = 0; const hi = () => { if (got) return; if (raw) return setTimeout(hi, 200); if (op) try { op.postMessage({ type: 'tp-ready', rid, cap: 2 }, '*'); } catch (e) { } if (++k === 12) no(why + ' · 티팟에서 북마크를 다시 눌러 보내거나, 북마크 창의 글 복사를 누르고 와서 붙여넣어 받기를 눌러 주세요', paste); setTimeout(hi, 500); }; hi(); }

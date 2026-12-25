@@ -520,7 +520,7 @@ function tone(el, im) {
         el.classList.toggle('lt', L / 36 > 170);
     } catch (e) {}
 }
-function thumbOf(it) {
+export function thumbOf(it) {   // 러브로그 중복 지우기(luvlog/dups.js)도 씀
     if (LOCALT[it.id]) return Promise.resolve(LOCALT[it.id]);
     if (!it.tp || !it.tl) return fullUrl(it);
     return THUMB[it.id] || (THUMB[it.id] = packOf(it).then(p => URL.createObjectURL(new Blob([p.subarray(it.to, it.to + it.tl)], { type: it.tt || 'image/webp' })))

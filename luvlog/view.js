@@ -211,6 +211,6 @@
   }
   skin(); addEventListener('hashchange', () => draw()); PH.addEventListener('change', () => { extra(); draw(true); }); draw();
   /* 관리: 이 기기에 bang 토큰이 있을 때만 (#login = 토큰 넣기) */
-  const boss = () => import(new URL('admin.js?v=3', ME)).then(m => m.start({ X, D, L, at, js, esc, ls, draw, has, up, mine, cat, hash, skin, IC, LT, get M() { return M; }, get last() { return lastList; }, redo: () => { sea = null; draw(true); } })).catch(e => console.error('[luvlog]', e));
+  const boss = () => import(new URL('admin.js?v=4', ME)).then(m => m.start({ X, D, L, at, js, esc, ls, draw, has, up, mine, cat, hash, skin, IC, LT, get M() { return M; }, get last() { return lastList; }, redo: () => { sea = null; draw(true); } })).catch(e => console.error('[luvlog]', e));
   if (ls.get('bang_gh_token') || hash() === 'login') boss(); else addEventListener('hashchange', function f() { if (hash() === 'login') { removeEventListener('hashchange', f); boss(); } });
 })();

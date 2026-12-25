@@ -222,12 +222,12 @@ export async function start(V) {
     ED.sel.clear(); show(); if (Object.keys(json).length) K.later(() => commit(`luvlog: ${ks.length}개 옮김`, null, json));
   }
   let USE = null; const uses = async () => USE || (USE = await repo.readJSON(PU, {}).catch(() => ({})));
-  async function remove(ks) {
+  async function remove(ks, sure) {
     const S2 = new Set(ks), ps = D.posts.filter(p => S2.has('p:' + p.id)), gs = D.gal.filter(g => S2.has(gk(g)));
-    if (!await K.ask({ msg: `${ks.length}개 지울까요?\n휴지통에 30일 있어요.`, ok: '삭제', danger: true })) return false;
+    if (!sure && !await K.ask({ msg: `${ks.length}개 지울까요?\n휴지통에 30일 있어요.`, ok: '삭제', danger: true })) return false;
     const nxt = (l, x, id) => { const n = l[l.indexOf(x) + 1]; return n ? id(n) : ''; }, nxp = new Map(ps.map(p => [p.id, nxt(D.posts, p, x => x.id)])), nxg = new Map(gs.map(g => [gk(g), nxt(D.gal, g, x => x.i + '|' + x.c)]));
     const bodies = new Map(), im = cl(SEC.im), rows = new Map([...PUB.posts, ...SEC.posts].map(p => [p.id, cl(p)])), modes = JSON.stringify(D.modes), get = ps.map(p => p.k ? null : X.body(p).then(b => bodies.set(p.id, b)));
-    const json = plan(d => { d.posts = d.posts.filter(x => !S2.has('p:' + x.id)); d.gal = d.gal.filter(x => !S2.has(gk(x))); }, {}), left = JSON.stringify([PUB.gal, SEC.gal, PUB.posts.map(p => p.th), SEC.posts.map(p => p.th)]);
+    const json = plan(d => { d.posts = d.posts.filter(x => !S2.has('p:' + x.id)); d.gal = d.gal.filter(x => !S2.has(gk(x))); }, {}), left = JSON.stringify([PUB.gal, SEC.gal, PUB.posts.map(p => p.th), SEC.posts.map(p => [p.th, p.im])]);
     ED.sel.clear(); show();
     K.later(async () => {
       await Promise.all(get); const u = Object.assign({}, await uses()), files = {}; ps.forEach(p => delete u[p.id]); const rest = JSON.stringify(u), alone = h => h && !left.includes(h) && !rest.includes(h) && !modes.includes(h), paths = h => im[h] ? im[h] : [DIR + 'img/' + h + W, DIR + 'img/' + h + T];
@@ -315,6 +315,10 @@ export async function start(V) {
     i.click();
   }
 
+  /* 중복 지우기 = dups.js (갠홈 것은 읽기만 · 지우기는 위 remove) */
+  const PIC = {}, pic = h => SEC.im && SEC.im[h] ? pull(h, true) : PIC[h] || (PIC[h] = (async () => { const u = V.at('img/' + h + T); let r = await fetch(u).catch(() => null); if (!r || !r.ok) r = await fetch(repo.rawUrl(DIR + 'img/' + h + T)); if (!r.ok) throw Error('404'); return URL.createObjectURL(await r.blob()); })().catch(e => { delete PIC[h]; throw e; }));
+  async function dups() { const m = await import('./dups.js?v=1'); while (!ready) await new Promise(r => setTimeout(r, 200)); await m.open({ D, DIR, repo, gk, pic, strip, remove, sea: X.sea }); }
+
   /* ---------- 툴바 버튼 ---------- */
   const now = () => { const h = V.hash(), p = D.posts.find(x => x.id === h), c = !p && h.startsWith('c=') ? V.cat(h.slice(2)) : null; if (p) return { p }; const one = c && c.k === 'prof' && D.posts.filter(x => V.has(c, x)); return one && one.length === 1 ? { p: one[0] } : { c, list: h === 'c=*' || h === 'search' || !!c }; };
   X.drawn = () => { const w = now(); theme(); MENU.hidden = true; if (!w.p) { CUR = null; POP.hidden = true; } if (ST) { ST = null; sbMode(''); on(false); } if (!w.list) { if (ED.on) edit(false); } else if (ED.on) [...ED.sel].forEach(k => { if (!items().some(e => keyOf(e) === k)) ED.sel.delete(k); }); paintEd(); requestAnimationFrame(place); setTimeout(place, 400); };
@@ -325,14 +329,14 @@ export async function start(V) {
     if (w.list) m.push(['ed', '목록 수정', '꾹 눌러서 옮기기 · 삭제']);
     if (w.c && w.c.k === 'gal') m.push(['pics', '사진 올리기', '이 갤러리에 · 여러 장']); m.push(['new', '글쓰기', c && c.k !== 'gal' && !c.x ? esc(c.n) + '에' : '새 글']);
     if (!p && u.undo) m.push(['undo', '되돌리기', esc(u.label || '')]); if (!p && u.redo) m.push(['redo', '다시', esc(u.rlabel || '')]);
-    if (n) m.push(['hl', '형광펜 모음', n + '개']); if (!p) m.push(['trash', '휴지통', '되살리기']); return K.menuHtml(m);
+    if (n) m.push(['hl', '형광펜 모음', n + '개']); if (!p) m.push(['dup', '중복 지우기', '갠홈에도 있는 사진 · 글'], ['trash', '휴지통', '되살리기']); return K.menuHtml(m);
   }
   FAB.addEventListener('click', () => { if (ST) return endStyle(true); if (ED.on) return edit(false); if (MENU.hidden) MENU.innerHTML = menu(); MENU.hidden = !MENU.hidden; });
   FABX.addEventListener('click', () => endStyle(false));
   MENU.addEventListener('click', async e => {
     const b = e.target.closest('[data-mode]'), w = now(), p = w.p; if (!b) return; MENU.hidden = true; const k = b.dataset.mode, back = V.last || p && '#c=' + encodeURIComponent(V.up(p.c));
     if (k === 'style') startStyle(); if (k === 'edit') write(p).catch(say); if (k === 'new') write(null).catch(say); if (k === 'mv') move(['p:' + p.id]); if (k === 'flip') flip(p).catch(say); if (k === 'del' && await remove(['p:' + p.id])) location.hash = back;
-    if (k === 'ed') edit(true); if (k === 'pics') upload(w.c); if (k === 'hl') hlSheet(); if (k === 'undo') U.undo(); if (k === 'redo') U.redo(); if (k === 'trash') location.href = '/bunny/#trash';
+    if (k === 'ed') edit(true); if (k === 'pics') upload(w.c); if (k === 'hl') hlSheet(); if (k === 'undo') U.undo(); if (k === 'redo') U.redo(); if (k === 'trash') location.href = '/bunny/#trash'; if (k === 'dup') dups().catch(say);
   });
   document.addEventListener('click', e => { if (!MENU.hidden && !e.target.closest('#lva')) MENU.hidden = true; }, true);
   U.on(c => { box.querySelectorAll('[data-act$=undo]').forEach(b => { b.disabled = !c.undo; }); box.querySelectorAll('[data-act$=redo]').forEach(b => { b.disabled = !c.redo; }); });

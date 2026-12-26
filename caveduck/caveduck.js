@@ -362,7 +362,7 @@ async function mainSigs(onProg) {
     MAING = g; MAINI = ids;
     return (MAINS = new Set(h));
 }
-/* (예전 북마클릿 3 · pk.kh 없을 때만) '이미 있는 턴'을 알게: 저장 뒤 이 방 턴 전부 (드림홈은 + 메인) 의 지문을 북마클릿 해시(grab.js hash)로 돌려줌
+/* (북마크 1 · 2 로 이 기기에서 처음 보낸 방 · 예전 북마클릿 3 = pk.kh 없을 때만) '이미 있는 턴'을 알게: 저장 뒤 이 방 턴 전부 (드림홈은 + 메인) 의 지문을 북마클릿 해시(grab.js hash)로 돌려줌
    → 케덕 이 기기 localStorage 에만 기억 (저장소엔 아무것도 더 안 씀) */
 function gsh(str) { let h1 = 0x811c9dc5, h2 = 5381; for (let i = 0; i < str.length; i++) { const c = str.charCodeAt(i); h1 = Math.imul(h1 ^ c, 16777619); h2 = (Math.imul(h2, 33) + c) | 0; } return (h1 >>> 0).toString(36) + (h2 >>> 0).toString(36); }
 const gOf = t => { const g = sigOf(t); return g ? gsh(g) : ''; };
@@ -709,7 +709,7 @@ function loaderCode(mode) {
 let FULL = '';   // 전체 코드는 미리 받아 둠 (아이폰은 버튼 누른 뒤 기다렸다 복사하면 막힘)
 async function fullCode(u) {
     const src = await (await fetch((u || grabUrl()) + '?t=' + Date.now(), { cache: 'no-store' })).text();
-    const slim = src.replace(/^\/\*[\s\S]*?\*\/\s*/, '').split('\n').map(l => l.trim()).filter(l => l && !l.startsWith('//')).join('\n');
+    const slim = src.replace(/^[ \t]*\/\*[\s\S]*?\*\/[ \t]*$/gm, '').split('\n').map(l => l.replace(/\s{2,}\/\/ .*$/, '').trim()).filter(l => l && !l.startsWith('//')).join('\n');   // 설명 글은 다 빼고 (줄 끝 설명은 앞에 빈칸 둘 이상)
     return slim;
 }
 const fullOf = mode => 'javascript:' + encodeURIComponent(siteJs() + (mode === 'all' || mode === 'new' ? "window.__cvdMode='" + mode + "';" : '') + FULL);
@@ -1057,7 +1057,7 @@ async function render() {
                 <div class="cv-bmv"><b>1 · 최근 턴</b><span>기본 10턴 · 케덕에서 위로 올려 불러온 만큼 · +10 더보기 (평소엔 이걸로)</span><div class="cv-btns"><button data-act="loader" data-v="">북마크 1 복사</button><button data-act="full" data-v="" class="sub">전체 코드 1</button></div></div>
                 <div class="cv-bmv"><b>2 · 대화 전부</b><span>처음 백업 · 빠진 거 채울 때 (턴이 많으면 나눠서 저장 · 몇 분)</span><div class="cv-btns"><button data-act="loader" data-v="all">북마크 2 복사</button><button data-act="full" data-v="all" class="sub">전체 코드 2</button></div></div>
                 <div class="cv-bmv"><b>3 · 새 턴만</b><span>이미 있는 글이 5턴 연속 나오면 그 위는 안 읽어요 · 방이 아니라 글로 봐서 분기 방 · 메인방 · 다른 기기에서 보낸 것도 같은 글에서 멈춤 (보낼 때 사이트에서 이미 있는 턴을 받아 와요)</span><div class="cv-btns"><button data-act="loader" data-v="new">북마크 3 복사</button><button data-act="full" data-v="new" class="sub">전체 코드 3</button></div></div>
-                <p class="cv-hint">북마크 코드는 늘 최신 버전을 불러와요. 케덕이 막으면 전체 코드로 (고칠 때마다 다시 붙여넣기). 둘 다 만들어 두고 이름을 '케덕 백업 1' · '2' · '3'으로.${HOST ? '<br>AU 방은 북마클릿 맨 위 [백업할 곳]에서 골라요 (방마다 기억) · AU 추가 · 이름 · 지우기도 거기서' : ''}</p>
+                <p class="cv-hint">북마크 코드는 늘 최신 버전을 불러와요. 케덕이 막으면 전체 코드로 (고칠 때마다 다시 붙여넣기). 셋 다 만들어 두고 이름을 '케덕 백업 1' · '2' · '3'으로.${HOST ? '<br>AU 방은 북마클릿 맨 위 [백업할 곳]에서 골라요 (방마다 기억) · AU 추가 · 이름 · 지우기도 거기서' : ''}</p>
             </details>
             <details class="cv-box"><summary>붙여넣기로 넣기</summary>
                 <p class="cv-hint">자동으로 못 보냈을 때 북마클릿의 [백업 내용 복사]를 여기에</p>

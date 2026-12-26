@@ -153,7 +153,7 @@
     // 백업할 곳 바꾸기: 갠홈은 보낸 기억 · 이미 있는 턴도 그 묶음 것만 (기본에 있는 턴이라고 빼지 않게)
     function setDest(id, save) {
         DEST = id || '';
-        if (WH) { SIG_KEY = SIG_BASE + (DEST ? ':' + DEST : ''); SENT = readSent(); KH = new Set(); KI = new Set(); }   // 드림홈은 어디로 보내든 중복은 똑같이 빼니까 기억도 하나 (따로 두면 고른 곳마다 새 턴 수가 다르게 나옴)
+        if (WH) { SIG_KEY = SIG_BASE + (DEST ? ':' + DEST : ''); SENT = readSent(); readKH(); }   // 드림홈은 어디로 보내든 중복은 똑같이 빼니까 기억도 하나 (따로 두면 고른 곳마다 새 턴 수가 다르게 나옴)
         if (save && S.uuid) { PICKED = true; var m = lsJson(LSD, {}); m[S.uuid] = DEST; try { localStorage.setItem(LSD, JSON.stringify(m)); } catch (e) {} }
     }
     function hash(str) {
@@ -185,6 +185,13 @@
         return out;
     }
     var SENT = readSent();
+    // 사이트가 알려 준 '이미 있는 턴' 전부를 이 기기에 둠 → 다음엔 어느 방이든 열자마자 중복을 빼고 세고, 이미 있는 데서 멈춤 (드림홈 = 모든 방 것이 한 번에 옴 · 갠홈 = 방마다 옴)
+    function readKH() { var k = lsJson(SIG_KEY + '_kh', {}) || {}; KH = new Set(k.h || []); KI = new Set(k.i || []); }
+    function keepKH(h, ids) {
+        KH = new Set(WH ? Array.from(KH).concat(h) : h); ids.forEach(function (x) { KI.add(String(x)); });
+        try { localStorage.setItem(SIG_KEY + '_kh', JSON.stringify({ h: Array.from(KH), i: Array.from(KI) })); } catch (e) {}
+    }
+    readKH();
     // 사이트에게 이 방 '이미 있는 턴' 지문을 받은 적 있나 (방마다 한 번 · 그 뒤론 보낸 것만 더함)
     function learned(set) {
         var k = SIG_KEY + '_rooms', r = lsJson(k, {});
@@ -321,7 +328,7 @@
         var was = S.uuid, m = root.querySelector('#memo'), auto = S.auto, on = ((location.href.match(UUID_RE) || []).join(' ')).toLowerCase();
         if (m && (m.value.trim() === (auto || '') || on.indexOf(was) < 0)) m.value = '';   // 직접 친 이름은 그대로 (방이 바뀌었으면 비움)
         S = Object.assign(blank(), { busy: S.busy, busyBtn: S.busyBtn }); $('cnt').textContent = '…';
-        SENT = readSent(); $('pg').hidden = true;
+        SENT = readSent(); readKH(); $('pg').hidden = true;
         await (S.loaded = load()); say('');   // 처리 중(S.busy)이라 render 가 '읽는 중' 글을 안 지움
     }
     // 캐릭터 이름: 대화 속 화자 → 상태창 'C' 칸 → 장면 인물 중 유저 아닌 가장 비중 큰 사람
@@ -379,7 +386,8 @@
     // 열 때 = 이 기기 기억으로 · 보낼 때 = 사이트가 알려 준 것(KH · KI)까지 보고 다시 셈 (읽은 건 그대로 씀) · 앞에 읽던 게 있으면 그만두게 하고 이어서
     function fillNew(over) { if (S.stop) S.stop(); return S.fill = (S.fill || Promise.resolve()).catch(function () {}).then(function () { return fillNew1(over); }); }
     async function fillNew1(over) {
-        var run = 0, i = 0, stop = false, out = [], seen = [];
+        var run = 0, i = 0, stop = false, out = [], seen = [], un = !S.asked && !learned() && (WH || !KH.size);   // un = 이 기기가 사이트랑 아직 안 맞춰 봄 → 뭐가 중복인지 몰라서 끝까지 읽게 됨 → 읽지 말고 '중복 확인' 먼저
+        S.un = false;
         if (over && over()) return;
         await readOlder(function () {
             for (; i < S.pool.length && !stop; i++) {
@@ -388,11 +396,12 @@
                 if (sk || KI.has(String(c.id))) { seen.push(c); if (++run >= STOP_RUN) stop = true; }
                 else { run = 0; out.push(c); }
             }
-            return stop;
+            if (un && !seen.length) S.un = true;
+            return stop || S.un;
         }, function () { return '새 턴 찾는 중… ' + out.length + '턴 (읽은 ' + S.pool.length + ')' + (S.busy ? '' : ' · 이미 있는 글이 ' + STOP_RUN + '턴 이어지면 멈춰요 · 바로 보내기 눌러도 돼요'); });
         remember(seen);   // 사이트가 알려 줘서 안 '있는 턴'도 기억 → 다음엔 열자마자 여기서 멈춤
         S.chats = out.reverse();
-        S.how = S.halt ? '새 턴만 · 취소해서 여기까지만' : stop ? '새 턴만 (이미 있는 ' + STOP_RUN + '턴이 이어져서 멈춤)' : '새 턴만 (끝까지 읽음)' + (seen.length || KH.size ? '' : ' · 이 기기가 처음 보는 방이라 전부 세요 · 보낼 때 겹치는 턴은 빼요');
+        S.how = S.un ? '이 기기는 ' + NAME + '이랑 아직 안 맞춰 봤어요 · 중복 확인을 누르면 이미 있는 턴을 빼고 새 턴만 세요 (기기마다 처음 한 번)' : S.halt ? '새 턴만 · 취소해서 여기까지만' : stop ? '새 턴만 (이미 있는 ' + STOP_RUN + '턴이 이어져서 멈춤)' : '새 턴만 (끝까지 읽음 · 겹치는 턴이 이어진 데가 없어요)';
         S.end = true;
     }
     async function fillAll() {   // 2: 대화 전부
@@ -517,7 +526,7 @@
         // 북마크 3: 먼저 사이트를 열어 '이미 있는 턴' 지문을 받고 (phase known) → 거기서 멈출 때까지 더 읽고 → 보냄 (phase data)
         // 방(uuid)이 아니라 글로 보니까 처음 보는 분기 방 · 메인방 · 다른 기기에서 보낸 것도 이미 있는 데서 멈춤
         var force = S.force; S.force = false;
-        var NEWK = MODE === 'new' && !force;
+        var NEWK = MODE === 'new' && !force, peek = NEWK && !!S.un;   // peek = 처음 쓰는 기기: 보내기 전에 중복부터 확인
         if (!NEWK && !S.chats.length) { unbusy(); return; }
         var rid = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);   // 이번 보내기 번호: 사이트가 같은 걸 두 번 저장하지 않게 · 중간에 사라지면 다시 보냄
         var list = [], skip = 0, skipTxt = '', pk = null;
@@ -548,7 +557,13 @@
         // 사이트가 알려 준 지문 받음 (h 없음 = 예전 사이트 → 이 기기 기억으로만)
         async function gotKnown(h, src, origin, ids) {
             phase = 'wait';
-            (h || []).forEach(function (x) { KH.add(x); }); (ids || []).forEach(function (x) { KI.add(String(x)); }); if (h) { learned(1); gotH = true; }
+            if (h) { keepKH(h, ids || []); learned(1); gotH = true; } else S.asked = true;
+            if (peek) {   // 중복 확인만: 사이트 창은 닫고 돌아와서 → 이미 있는 데까지만 읽고 새 턴을 보여 줌 (보내기는 그다음에 누름)
+                done = true; cleanup(); try { w.close(); } catch (er) {}
+                try { say('새 턴 찾는 중…'); await S.loaded; await newest().catch(function () {}); await fillNew(); render(); say(S.chats.length ? '중복 확인했어요 · 새 턴 ' + S.chats.length + '개만 보내면 돼요' : '새 턴이 없어요 · 이미 다 ' + NAME + '에 있어요'); }
+                catch (er) { say('케덕에서 못 읽었어요: ' + (er && er.message || er)); }
+                return;
+            }
             say(h ? NAME + '에 이미 있는 턴 ' + h.length + '개 확인 · 새 턴 찾는 중…' : '새 턴 찾는 중…');
             try { await S.loaded; await newest().catch(function () {}); await fillNew(function () { return done; }); }
             catch (er) { if (done) return; done = true; cleanup(); bar(-1); return say('케덕에서 못 읽었어요: ' + (er && er.message || er)); }
@@ -666,7 +681,7 @@
         '</style><div class="w" id="w"><button class="dot" data-a="unfold" aria-label="케덕 백업 펼치기">' + I.send + '<em id="cnt">…</em></button><div class="p">' +
         '<div class="h"><b>케덕 백업</b><button class="r re" data-a="re" aria-label="새로고침 (새 턴 다시 읽기)">' + I.re + '</button><button class="r" data-a="fold" aria-label="접기">' + I.fold + '</button><button class="r" data-a="x" aria-label="닫기">' + I.x + '</button></div>' +
         '<button class="ds" id="ds" data-a="dest"></button><div class="st" id="st">준비 중…</div><div class="ch" id="ch" hidden></div>' +
-        '<div class="ic"><button data-a="copy"><i>' + I.copy + '</i>복사</button><button data-a="send" class="main"><i>' + I.send + '</i>' + NAME + ' 보내기</button><button data-a="file"><i>' + I.file + '</i>파일</button><button data-a="probe"><i>' + I.probe + '</i>구조 확인</button></div>' +
+        '<div class="ic"><button data-a="copy"><i>' + I.copy + '</i>복사</button><button data-a="send" class="main"><i>' + I.send + '</i><span id="sl">' + NAME + ' 보내기</span></button><button data-a="file"><i>' + I.file + '</i>파일</button><button data-a="probe"><i>' + I.probe + '</i>구조 확인</button></div>' +
         (WH ? '' : '<input id="memo" type="text" placeholder="채팅방 이름 (케덕 방 이름이 저절로)" style="display:block;width:100%;box-sizing:border-box;margin:8px 0 0;padding:8px 10px;border:1px solid rgba(0,0,0,.12);border-radius:10px;font:inherit;font-size:16px;background:transparent;color:inherit">') +
         '<div class="msg" id="msg"></div><div class="pg" id="pg" hidden><i></i></div><button class="m cx" id="cx" data-a="cx" hidden>취소</button>' +
         '<details><summary>옵션 ›</summary>' +
@@ -705,8 +720,8 @@
     function render(quiet) {   // quiet = 보내는 중 (진행 글을 지우지 않게)
         var dates = storyDates().filter(Boolean).sort();
         var range = dates.length ? (dates[0] === dates[dates.length - 1] ? dates[0] : dates[0] + ' ~ ' + dates[dates.length - 1]) : '날짜 정보 없음';
-        $('cnt').textContent = S.chats.length;
-        $('st').innerHTML = '<b>' + S.chats.length + '턴</b>' + (S.charName ? ' <span style="color:#8a8a8e">· ' + esc(S.charName) + '</span>' : '') + '<small>' + esc(range) + ' · ' + S.how + ' · 날짜는 상태창 기준</small>';
+        $('cnt').textContent = S.un ? '?' : S.chats.length; $('sl').textContent = S.un ? '중복 확인' : NAME + ' 보내기';
+        $('st').innerHTML = '<b>' + (S.un ? '중복 확인 전' : S.chats.length + '턴') + '</b>' + (S.charName ? ' <span style="color:#8a8a8e">· ' + esc(S.charName) + '</span>' : '') + '<small>' + (S.un ? S.how : esc(range) + ' · ' + S.how + ' · 날짜는 상태창 기준') + '</small>';
         var ch = $('ch'); ch.hidden = MODE !== 'recent';
         if (MODE === 'recent') ch.innerHTML = '<span>' + (S.screen && S.want === Math.max(10, S.screen) ? '화면에 불러온 만큼' : '최근') + ' ' + S.chats.length + '턴</span>' +
             (S.chats.length > 10 ? '<button data-a="less">−10</button>' : '') +
@@ -739,6 +754,7 @@
             if (a === 'less') { await fillN(S.want = Math.max(10, S.chats.length - 10)); return render(); }
             if (a === 'pk') return say((await copyText(JSON.stringify(S.pk))) ? '복사했어요 · ' + NAME + ' → 케덕 백업 → 붙여넣기' : '복사가 안 됐어요');
             if (a === 'send' && MODE === 'new' && !S.page) return say('대화방 확인 중이에요 · 잠깐만요');
+            if (S.un && (a === 'copy' || a === 'file' || a === 'pk')) return say('아직 중복을 안 뺐어요 · 중복 확인을 먼저 눌러 주세요');
             if (!S.chats.length && !(a === 'send' && MODE === 'new')) return say(S.stop ? '아직 읽는 중이에요 · 아래 취소를 누르면 여기까지만 쓸 수 있어요' : S.uuid && !S.how ? '대화방 확인 중이에요 · 잠깐만요' : '받은 대화가 없어요');
             if (a === 'copy') say((await copyText(transcript())) ? '복사했어요 · ' + S.chats.length + '턴' : '복사가 안 됐어요');
             if (a === 'file') await exportFile();

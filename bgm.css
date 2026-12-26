@@ -258,6 +258,11 @@
 .bgm-pick .edb svg { width: 100%; height: 100%; display: block; }
 .bgm-ed .esave { flex: none; height: 28px; padding: 0 12px; border-radius: 999px; background: var(--gp-ink); color: var(--color-bg, #fff); font-size: 12px; font-weight: 600; }
 .bgm-ed .esave:disabled { background: var(--gp-fill); color: var(--gp-sub); box-shadow: inset 0 0 0 1px var(--gp-line); opacity: 1; }
+.bgm-ed .esave { transition: background-color .22s ease, color .22s ease, transform .14s cubic-bezier(.23, 1, .32, 1); }
+.bgm-ed .esave.busy:disabled { color: var(--gp-ink); animation: bgm-sv 1.1s ease-in-out infinite alternate; }
+.bgm-ed .esave.ok, .bgm-ed .esave.ok:disabled { background: var(--color-primary, #2EA66B); color: #fff; box-shadow: none; }
+@keyframes bgm-sv { to { opacity: .55; } }
+@media (prefers-reduced-motion: reduce) { .bgm-ed .esave.busy:disabled { animation: none; } }
 /* 사이트 기본 모양(svg 색 · 버튼 줄어듦)이 브금 창에 안 섞이게 */
 :is(.bgm, .bgm-pick, .bgm-ed) :where(button, span, i) > svg { color: inherit; }
 .bgm .ctl { min-width: 0; } .bgm .ctl button { flex: none; }

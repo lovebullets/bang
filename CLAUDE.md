@@ -91,6 +91,7 @@ GitHub Pages 정적 사이트 (lovebullets.github.io/bang). 빌드·테스트 �
   - 저장 = 끊김 · GitHub 잠깐 오류 · 다른 기기와 겹침은 스스로 다시 (이미 들어갔는지 먼저 확인) · 바꾸는 함수가 던진 에러는 다시 안 함 · 이어서 저장하면 앞 커밋을 기억해서 세 번만 물음
 - `data/posts.json` — 글 목록 (형식은 `data/README.md`) · `data/post/<게시판>/<id>.txt` — 본문 (글 기호, 형식은 README) · `data/images/` — 사진
 - `caveduck/` — 케덕 백업 엔진 (bang · white 같이 · `#caveduck` · 데이터 `data/caveduck/`) · 보기 설정 `#view` (말풍선 너비 bw · 상태창 sg · 내 인풋 ig · 마크다운 mg 여백(위=아래) · 글별은 바뀐 칸만 posts.json view, 나머지는 메뉴 설정 따름) · 상태창 `#skins`
+  - **떠올릴 단어 (white 시온 기억 턴)** = caveduck.js `kwPick`(처음 채움 = 제목에서 이름 · 흔한 말 · 서술어 뺀 것 3개까지 · 제목이 본문 앞부분이면 빈칸) · `kwOf`(쉼표로만 나눔) ↔ white `letter.py kw_hits` · `KW_STOP`(두 곳 같게) · `cave_mem[].kv:2` = 새 규칙(하나만 나와도) · 없으면 예전 것(넷 이상이면 둘 나와야)
   - **bang 만** (white = HOST 는 예전 달 카드 · 제목 달 그대로): 케덕 백업 첫 화면 카드 = 채팅방마다 하나 (오른쪽 위 돋보기 = 이름 · 날짜 찾기 · 방 안 제목도 채팅방 이름 · 기본 오래된 순) (`homeCards`): 제목 = 채팅방 이름(index.json rooms[].memo · 북마클릿 '채팅방 이름' 칸 · 그 방은 기기에 기억해서 다음에 자동으로 채움 · 없으면 캐릭터 이름) · 밑 = 만든 날짜(first) · 턴 수 · 꾹(`roomPress`) = 이름 바꾸기 · 목록에서 빼기(rooms[].hide · 턴 · 글 그대로 · 다시 보내면 돌아옴)
   - **글 화면도 같은 틀**: `.txt` 본문은 `caveduck.js postMount` 로 케덕 틀(#cv) 안에 그림 → 떠 있는 ✎ · 꾸미기 · 고치기 · 드래그 형광펜 · 되돌리기 공유 (한 곳 고치면 다 같이). 형광펜은 `data/caveduck/index.json` hl (room `p:<글id>`).
   - 카테고리 편집 `#cats` (posts.json boards · 순서 · 하위↔카테고리 · fold)

@@ -2482,9 +2482,9 @@ async function memAct(a, b) {
     if (a === 'ltm-edit' || a === 'had-edit') {
         const x = (st.cm || []).find(y => y.key === key);
         if (a === 'had-edit' && x && x.type === 'turns') {
-            const r = await ask({ title: '시온 기억 고치기', fields: [{ label: '제목', value: x.title || '', hint: '시온이가 늘 아는 한 줄' }, { label: '떠올릴 단어', value: (x.kw || []).join(', '), hint: '쉼표로' }, { label: '메모', value: x.memo || '', hint: '제목 옆에 늘 붙는 한 줄 · 비워도 돼요' }, { label: '결산 지시사항', value: x.note || '', ph: '안 넣으면 비워 두기', hint: NOTE_HINT }], ok: '저장' });
+            const r = await ask({ title: '시온 기억 고치기', fields: [{ label: '제목', value: x.title || '', hint: '시온이가 늘 아는 한 줄' }, { label: '떠올릴 단어', value: (x.kw || []).join(', '), hint: '쉼표로 · 이 이야기에만 나오는 말로 두세 개면 충분 · 비우면 그 날짜 얘기할 때만' }, { label: '메모', value: x.memo || '', hint: '제목 옆에 늘 붙는 한 줄 · 비워도 돼요' }, { label: '결산 지시사항', value: x.note || '', ph: '안 넣으면 비워 두기', hint: NOTE_HINT }], ok: '저장' });
             if (!r) return; const [title, kw, memo, nt] = r;
-            return work(b, '저장 중…', async () => { await memPut(key, Object.assign(bare(x), { title: title.trim() || x.title, kw: kwOf(kw), memo: memo.trim(), note: (nt || '').trim() }), title.trim() || x.title); redrawMem(); });
+            return work(b, '저장 중…', async () => { await memPut(key, Object.assign(bare(x), { title: title.trim() || x.title, kw: kwOf(kw), kv: 2, memo: memo.trim(), note: (nt || '').trim() }), title.trim() || x.title); redrawMem(); });
         }
         st.rowEdit = (a === 'ltm-edit' ? 'ltm:' : 'had:') + key; st.rowOpen = st.rowEdit; redrawMem();
         const p = root.querySelector('.cv-mems .cv-row.open p.ed'); if (p) { if (p.contentEditable !== 'plaintext-only') p.contentEditable = 'true'; p.focus(); }
@@ -2600,15 +2600,24 @@ function turnsText(ts) {
     return out.join('\n').trim() + '\n';
 }
 const NOTE_HINT = '비우면 안 넣어요 · 적으면 그날 하루 결산에 <이 글> 그대로 들어가고 시온이가 감안해서 이어가요 (예: 어제까진 부대였어도 오늘 같이 지내는 게 자연스럽게)';
-const kwOf = s => [...new Set(String(s || '').split(/[,\s·/]+/).map(w => w.trim()).filter(w => w.length >= 2))].slice(0, 12);
+// 떠올릴 단어: 대화에 나오면 이 턴 원문을 시온이가 읽음 (white letter.py cave_recall ↔ 규칙 같이 볼 것)
+//   kwOf = 적은 그대로 (쉼표로만 나눔 → '바다 여행' 은 한 단어 · 두 글자부터 · 8개까지)
+//   kwPick = 처음 채워 주는 것: 제목에서 이름 · 흔한 말 · 서술어 · 조사를 빼고 3개까지 (제목이 본문 앞부분일 뿐이면 안 채움)
+const kwOf = s => [...new Set(String(s || '').split(/[,，·/\n]+/).map(w => w.replace(/\s+/g, ' ').trim()).filter(w => w.length >= 2))].slice(0, 8);
+const KW_STOP = new Set('오늘 어제 내일 그날 이날 아침 점심 저녁 새벽 오전 오후 하루 지금 이제 다시 같이 함께 서로 둘이 혼자 우리 자기 여보 너무 정말 진짜 계속 조금 모두 전부 처음 마지막 다음 그리고 그러나 하지만 때문 사람 시간 생각 마음 이야기 얘기 대화 시작 이후 이전 위해 대해 대한 위로 아래로 모습 상황 사이 순간 하고 보고 가고 오고 먹고 자고 울고 웃고 안고 보러 하러 먹으러 하며 보며'.split(' '));
+function kwPick(title) {
+    const names = [st.data && st.data.user, st.data && st.data.char, '민정', '시온'].filter(Boolean).flatMap(n => [n, /^[가-힣]{3}$/.test(n) ? n.slice(1) : n]);
+    return [...new Set(String(title || '').split(/[^0-9A-Za-z가-힣]+/).map(w => w.replace(/^([가-힣]{2,}?)(에서|에게|한테|으로|까지|부터|의|을|를|은|는|에|와|과)$/, '$1'))
+        .filter(w => w.length >= 2 && !/^\d+$/.test(w) && !KW_STOP.has(w) && !names.some(n => w.startsWith(n)) && !/^[가-힣]+(다|요|며|면서|고|서|는|던|한|된|할|하게|지만|니까)$/.test(w.length > 2 ? w : '')))].slice(0, 3);
+}
 // 제목(늘 아는 한 줄) · 떠올릴 단어(대화에 나오면 원문 읽음) 묻고 넣기
 async function putTurns(key, ts, defTitle, memo) {
     if (!ts.length) return;
-    const r = await ask({ title: '시온 기억에 넣기', fields: [{ label: '제목', value: defTitle || '', hint: '시온이가 늘 아는 한 줄' }, { label: '떠올릴 단어', value: kwOf(defTitle).join(', '), hint: '쉼표로 · 대화에 이 단어나 그 날짜가 나오면 이 턴들 원문을 읽어요' }, { label: '결산 지시사항 (넣을 때만)', value: '', ph: '안 넣으면 비워 두기', hint: NOTE_HINT }], ok: '넣기' });
+    const r = await ask({ title: '시온 기억에 넣기', fields: [{ label: '제목', value: defTitle || '', hint: '시온이가 늘 아는 한 줄' }, { label: '떠올릴 단어', value: (key.startsWith('ep:') || ltmLine(ts[0]) ? kwPick(defTitle) : []).join(', '), ph: '예: 바다 여행, 반지', hint: '쉼표로 · 이 중 하나가 대화에 나오면 원문을 읽어요 · 이 이야기에만 나오는 말로 두세 개면 충분 · 비우면 그 날짜 얘기할 때만' }, { label: '결산 지시사항 (넣을 때만)', value: '', ph: '안 넣으면 비워 두기', hint: NOTE_HINT }], ok: '넣기' });
     if (!r || !r[0].trim()) return; const [title, kw, nt] = r;
     const days = chatDays(st.data.turns), dm = new Map(st.data.turns.map((t, i) => [t, days[i]]));
     const ds = ts.map(t => dm.get(t)).filter(d => d && d !== '날짜 없음').sort();
-    await memPut(key, { type: 'turns', d: ds[0] || '', d2: ds[ds.length - 1] || '', title: title.trim(), memo: memo || '', kw: kwOf(kw), note: (nt || '').trim(), n: ts.length, ids: ts.map(t => String(t.id)) }, title.trim(), turnsText(ts));
+    await memPut(key, { type: 'turns', d: ds[0] || '', d2: ds[ds.length - 1] || '', title: title.trim(), memo: memo || '', kw: kwOf(kw), kv: 2, note: (nt || '').trim(), n: ts.length, ids: ts.map(t => String(t.id)) }, title.trim(), turnsText(ts));
 }
 async function mselPut() {
     const ts = st.data.turns.filter(t => st.msel.has(String(t.id)));

@@ -1,14 +1,16 @@
 /* ==========================================================================
    write.js — 글쓰기 · 글 수정 (화면 통째 · 흰 바탕)
    - 위: [새 글 | 갤러리] 탭 · 이름 · 한 줄 소개 · 요약 줄 + [발행 설정] (누가 · 어디 · 표시 · 태그 · 등장인물 · 목록 사진 · 형식)
-   - 툴바 두 줄: ① 보면서 쓰기 · B I U S · 글자 크기 · 글자색 · 형광 · 제목 · 상자 · 목록 · 사진 · 노래 · 접기 · 링크 · 메시지 · 대사 · 발췌 · ···
+   - 툴바 두 줄: ① 보면서 쓰기 ⇄ 마크다운으로 보기 · B I U S · 글자 크기 · 글자색 · 형광 · 제목 · 상자 · 목록 · 사진 · 노래 · 접기 · 링크 · 메시지 · 대사 · 발췌 · ···
                  ② 표 · 구분선 · 정렬 · 장식 · HTML | 폰 폭 · 정리 · 찾기 · ?
    - 아래 막대: 저장 상태(이 기기에 임시 저장) · 글자 수 · 수정 취소 · 발행
-   - 글은 글 기호 그대로 저장 (data/README.md) · 미리보기는 글 화면과 같은 엔진(caveduck.js postRender)
+   - 글은 글 기호 그대로 저장 (data/README.md)
+   - 보면서 쓰기(기본) = write-live.js (E) · 마크다운으로 보기 = 글칸(ta) · 고른 쪽은 기기에 기억(bang_wr_md) · 어느 쪽이든 원문은 늘 ta.value (sync)
+     → 넣기 도구는 put · wrap · block · eachLine 이 두 쪽을 같이 봄 · HTML 글은 글칸만 (단추 = 미리보기)
    script.js 가 window.bangWrite.open(id, core) 로 부름 (core: DB · 저장 · 사진 등 script.js 안 기능)
    ========================================================================== */
 (function () {
-    var C = null, W = null;
+    var C = null, W = null, ENG = new URL('./', document.currentScript.src).href, LIVE = null;   // LIVE = 열려 있는 '보면서 쓰기' 닫기
     function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
     function $(s, el) { return (el || W).querySelector(s); }
     function $$(s, el) { return Array.prototype.slice.call((el || W).querySelectorAll(s)); }
@@ -36,6 +38,7 @@
         clear: '<path d="M4 6h12M4 10h9M4 14h6"/><path d="m15 14 5 5M20 14l-5 5"/>',
         find: '<circle cx="11" cy="11" r="6"/><path d="m20 20-4.5-4.5"/>',
         set: '<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>',
+        undo: '<path d="M9 7 5 11l4 4"/><path d="M5 11h9a5 5 0 0 1 0 10h-2"/>', redo: '<path d="m15 7 4 4-4 4"/><path d="M19 11h-9a5 5 0 0 0 0 10h2"/>',
         x: '<path d="M6 6l12 12M18 6 6 18"/>',
         plus: '<path d="M12 5v14M5 12h14"/>'
     };
@@ -57,6 +60,7 @@
         var newFiles = {}, dirty = false, saving = false, live = false, phone = false;
         var draftKey = 'bang_draft_' + (C.draft || '') + (old ? old.id : 'new');   // C.draft: 다른 곳(러브로그)에서 부를 때 임시 저장이 안 섞이게
 
+        if (LIVE) LIVE();
         if (W) W.remove();
         W = document.createElement('div');
         W.className = 'wr';
@@ -71,10 +75,11 @@
                 '<div class="wr-set" hidden></div>' +
                 '<div class="wr-tb">' +
                     '<div class="wr-tb1">' +
-                        '<button type="button" class="wr-live" data-a="live">' + ic('pen') + '<span>보면서 쓰기</span></button>' +
+                        '<button type="button" class="wr-live" data-a="live"><i></i><span></span></button>' +
+                        '<button type="button" data-a="undo" class="wr-un" title="되돌리기">' + ic('undo') + '</button><button type="button" data-a="redo" class="wr-un" title="다시">' + ic('redo') + '</button>' +
                         '<button type="button" data-a="b" title="굵게"><b>B</b></button><button type="button" data-a="i" title="기울임"><i class="ser">I</i></button>' +
                         '<button type="button" data-a="u" title="밑줄"><u>U</u></button><button type="button" data-a="s" title="취소선"><s>S</s></button><b class="sep"></b>' +
-                        '<button type="button" data-a="size" title="글자 크기">' + ic('size') + '</button><button type="button" data-a="size" class="dd" title="글자 크기">' + ic('down') + '</button>' +
+                        '<button type="button" data-a="size" title="글자 크기">' + ic('size') + '</button><button type="button" data-a="size" class="wr-dd" title="글자 크기">' + ic('down') + '</button>' +
                         '<button type="button" data-a="color" title="글자색"><span class="ca">A</span><i class="bar" style="background:' + COLORS[0] + '"></i></button>' +
                         '<button type="button" data-a="hl" title="형광펜"><i class="hlb"></i></button><b class="sep"></b>' +
                         '<button type="button" data-a="h" title="소제목">' + ic('h') + '</button><button type="button" data-a="quote" title="상자 (상태창 · 포스트잇)">' + ic('quote') + '</button>' +
@@ -99,7 +104,7 @@
                     '</div>' +
                     '<div class="wr-find" hidden><input class="wr-fq" placeholder="찾기"><input class="wr-fr" placeholder="바꾸기"><button type="button" data-a="fnext">다음</button><button type="button" data-a="frep">바꾸기</button><button type="button" data-a="fall">모두</button><span class="wr-fn"></span></div>' +
                 '</div>' +
-                '<div class="wr-body"><textarea class="wr-ta" spellcheck="false" placeholder="불러오는 중…"></textarea><div class="wr-prev" hidden></div></div>' +
+                '<div class="wr-body"><textarea class="wr-ta" spellcheck="false" placeholder="불러오는 중…"></textarea><div class="wr-rich" hidden></div><div class="wr-prev" hidden></div></div>' +
             '</div>' +
             '<div class="wr-pane" data-pane="gal" hidden><div class="wr-galtop"><span>저장소에 올린 사진 · 누르면 글에 넣어요</span><button type="button" data-a="galup">' + ic('plus') + '<span>올리기</span></button></div><div class="wr-gal"></div></div>' +
             '</div>' +
@@ -107,7 +112,7 @@
             '<div class="wr-pop" hidden></div>';
         document.body.appendChild(W);
         document.documentElement.classList.add('wr-open');
-        var ta = $('.wr-ta'), prev = $('.wr-prev');
+        var ta = $('.wr-ta'), prev = $('.wr-prev'), rich = $('.wr-rich'), E = null, tp = null, syncT = 0;   // E = 보면서 쓰기 편집기 (없으면 글칸)
 
         /* ---------- 요약 줄 · 발행 설정 ---------- */
         var boards = function () { return DB.boards.concat(S.newBoard ? [S.newBoard] : []); };
@@ -159,42 +164,48 @@
         var st = $('.wr-state');
         function state(t, cls) { st.className = 'wr-state' + (cls ? ' ' + cls : ''); st.querySelector('b').textContent = t; }
         var draftT = 0;
+        function saveDraft() { try { localStorage.setItem(draftKey, JSON.stringify({ t: $('.wr-title').value, s: $('.wr-sum').value, b: ta.value, S: S, at: Date.now() })); } catch (e) {} }
         function changed() {
             dirty = true; state('저장 전', 'dirty');
             $('.wr-cnt').textContent = ta.value.replace(/\s/g, '').length.toLocaleString() + '자';
             clearTimeout(draftT);
             draftT = setTimeout(function () {
-                try { localStorage.setItem(draftKey, JSON.stringify({ t: $('.wr-title').value, s: $('.wr-sum').value, b: ta.value, S: S, at: Date.now() })); } catch (e) {}
-                var d = new Date(); state('이 기기에 임시 저장 ' + d.getHours() + ':' + ('0' + d.getMinutes()).slice(-2), 'draft');
+                saveDraft(); var d = new Date(); state('이 기기에 임시 저장 ' + d.getHours() + ':' + ('0' + d.getMinutes()).slice(-2), 'draft');
             }, 800);
             if (live) livePrev();
         }
-        function grow() { ta.style.height = 'auto'; ta.style.height = Math.max(ta.scrollHeight + 2, window.innerHeight * .45) + 'px'; }
+        function sync() { clearTimeout(syncT); syncT = 0; if (!E) return; var v = E.value(); if (v !== ta.value) { ta.value = v; changed(); } }   // 보면서 쓴 것 → 원문
+        function grow() { if (E) return; ta.style.height = 'auto'; ta.style.height = Math.max(ta.scrollHeight + 2, window.innerHeight * .45) + 'px'; }
 
         /* ---------- 본문 넣기 도구 ---------- */
         function sel() { return { a: ta.selectionStart, b: ta.selectionEnd, v: ta.value }; }
         function put(text, a, b, selA, selB) {
+            if (E) { E.type(text); return; }
             ta.focus(); ta.setSelectionRange(a, b);
             if (!document.execCommand || !document.execCommand('insertText', false, text)) ta.setRangeText(text, a, b, 'end');   // execCommand: 되돌리기(⌘Z)가 됨
             if (selA != null) ta.setSelectionRange(selA, selB);
             grow(); changed();
         }
         function wrap(l, r, ph) {
+            if (E) { E.keep(); var sp = /^<span style="([\w-]+):([^"]*)">$/.exec(l), k = { '**': 'b', '<i>': 'i', '++': 'u', '~~': 's', '==': 'hl' }[l]; if (sp) E.css(sp[1], sp[2]); else if (k) E.act(k); return; }
             var x = sel(), t = x.v.slice(x.a, x.b) || ph || '';
             if (x.v.slice(x.a - l.length, x.a) === l && x.v.slice(x.b, x.b + r.length) === r) return put(t, x.a - l.length, x.b + r.length, x.a - l.length, x.a - l.length + t.length);   // 이미 감싸져 있으면 벗기기
             put(l + t + r, x.a, x.b, x.a + l.length, x.a + l.length + t.length);
         }
         function lineRange() { var x = sel(), a = x.v.lastIndexOf('\n', x.a - 1) + 1, e = x.v.indexOf('\n', x.b); if (e < 0) e = x.v.length; return { a: a, b: e, t: x.v.slice(a, e) }; }
-        function eachLine(fn) { var r = lineRange(), out = r.t.split('\n').map(fn).join('\n'); put(out, r.a, r.b, r.a, r.a + out.length); }
-        function block(t) {   // 줄 단위 덩어리: 앞뒤 빈 줄 맞춰서
+        function eachLine(fn) { if (E) { E.keep(); return E.lines(fn); } var r = lineRange(), out = r.t.split('\n').map(fn).join('\n'); put(out, r.a, r.b, r.a, r.a + out.length); }
+        function block(t, edit) {   // 줄 단위 덩어리: 앞뒤 빈 줄 맞춰서 · edit = 넣고 바로 원문 고치기 (카드)
+            if (E) { E.keep(); var bl = E.insert(t); if (edit) E.edit(bl); return; }
             var x = sel(), pre = x.a > 0 && x.v[x.a - 1] !== '\n' ? '\n\n' : (x.a > 1 && x.v[x.a - 2] !== '\n' ? '\n' : ''), post = x.v[x.b] && x.v[x.b] !== '\n' ? '\n\n' : '\n';
             put(pre + t + post, x.a, x.b, x.a + pre.length + t.length, x.a + pre.length + t.length);
         }
         function role(k) {
             eachLine(function (l) {
                 if (!l.trim()) return l;
-                var lead = (/^\s*/.exec(l) || [''])[0], body = l.trim().replace(/^(민트|핑크|모브)\s*[:：]\s*/, '');
+                var lead = (/^\s*/.exec(l) || [''])[0], body = l.trim().replace(/^(#{1,3}|>|[-•])\s+/, '').replace(/^(민트|핑크|모브)\s*[:：]\s*/, '');
                 if (/^\*[^*]+\*$/.test(body)) body = body.slice(1, -1);
+                if (tp) body = body.replace(/^(?:\*\*[^*|]+\*\*|[^*|"“”]{1,40}?)\s*\|\s*(?=["“])/, '');
+                if (k.slice(0, 3) === 'dl:') return lead + k.slice(3) + ' | ' + (/^["“]/.test(body) ? body : '"' + body + '"');   // 하비에르: 이름 | "대사"
                 if (k === 'nar') return lead + '*' + body + '*';
                 if (k === 'plain') return lead + body.replace(/^["“「『]([\s\S]*)["”」』]$/, '$1');
                 if (k === 'talk') return lead + (/^["“「『]/.test(body) ? body : '"' + body + '"');   // 기본 대사 = 따옴표 (이름 없이)
@@ -223,13 +234,38 @@
         }
         var livePrevT = 0;
         function livePrev() { clearTimeout(livePrevT); livePrevT = setTimeout(function () { C.mount(prev, S.html ? '```\n' + ta.value + '\n```' : ta.value, { chars: S.chars, view: p.view }); }, 250); }
-        function setLive(on) {
-            live = on; W.classList.toggle('live', on); $('.wr-live').classList.toggle('on', on);
-            prev.hidden = !on; if (on) livePrev();
+        function setLive(on) {   // HTML 글 미리보기
+            live = on; W.classList.toggle('live', on); prev.hidden = !on; if (on) livePrev(); face();
+        }
+        /* ---------- 보면서 쓰기 ⇄ 마크다운으로 보기 ---------- */
+        function face() {
+            var b = $('.wr-live'), t = S.html ? ['pen', '미리보기'] : E ? ['code', '마크다운으로 보기'] : ['pen', '보면서 쓰기로'];
+            b.innerHTML = ic(t[0]) + '<span>' + t[1] + '</span>'; b.classList.toggle('on', live); W.classList.toggle('rich', !!E);
+        }
+        function shutLive() { clearTimeout(syncT); if (E) { E.close(); E = null; } rich.hidden = true; LIVE = null; }
+        async function setRich(on) {
+            var me = W; if (on === !!E) return face();
+            if (!on) { sync(); shutLive(); ta.hidden = false; face(); grow(); return; }
+            var M; try { var z = await Promise.all([import(ENG + 'write-live.js?v=1'), C.live && !tp ? C.live() : tp]); M = z[0]; tp = z[1] || null; } catch (er) { console.error('[write]', er); if (W === me) { face(); grow(); state('보면서 쓰기를 못 불러왔어요 · 마크다운으로 써 주세요', 'err'); } return; }
+            if (W !== me || E || S.html) return;
+            if (live) setLive(false);
+            rich.hidden = false; ta.hidden = true;
+            E = M.open({ box: rich, wr: W, src: ta.value, chars: function () { return S.chars; }, img: C.imgUrl, tp: tp, note: function (t) { state(t, 'dirty'); }, change: function () { clearTimeout(syncT); syncT = setTimeout(sync, 120); }, items: ITEMS, pick: pickItem,
+                color: function (b, k) { run(k === 'h' ? 'hl' : 'color', b); }, link: function () { run('link'); } });
+            LIVE = shutLive; face();
+        }
+        var ITEMS = [['img', '사진', 'image'], ['msg', '메시지 [이름: …]', '대화 카톡 문자 chat'], ['role:talk', '대사 "…"', '따옴표'], ['role:nar', '나레이션 (기울임)', '지문'], ['role:민트', '민트 대사', ''], ['role:핑크', '핑크 대사', ''], ['role:모브', '모브 대사', ''],
+            ['line:# ', '제목 크게', 'h1'], ['line:## ', '제목 중간', 'h2'], ['line:### ', '제목 작게', 'h3'], ['line:> ', '상자 · 인용', 'quote 상태창 포스트잇'], ['line:- ', '목록', 'list'], ['hr', '구분선', 'line'], ['fold', '접기', 'fold 더보기'], ['table', '표', 'table'],
+            ['line:@@ ', '가운데 작은 글', '캡션 caption 정렬'], ['line:@@> ', '오른쪽 작은 글', '읽음 정렬'], ['bgm', '노래 · 영상', 'music youtube bgm'], ['html', 'HTML', 'code']];
+        function pickItem(k, at) {   // '/' 메뉴에서 고른 것
+            if (k.slice(0, 3) === 'dl:') return role(k); if (k.slice(0, 5) === 'role:') return role(k.slice(5));
+            if (k.slice(0, 5) === 'line:') return eachLine(function (l) { return k.slice(5) + l; });
+            run(k, { getBoundingClientRect: at.getBoundingClientRect, getAttribute: function () { return null; }, classList: { toggle: function () {} } });
         }
         // 찾기
         function find(dir) {
             var q = $('.wr-fq').value; if (!q) return;
+            if (E) { var en = E.find(q, 1); $('.wr-fn').textContent = en ? en + '개' : '없어요'; return; }
             var v = ta.value, from = ta.selectionEnd, i = v.indexOf(q, from); if (i < 0) i = v.indexOf(q);
             var n = v.split(q).length - 1; $('.wr-fn').textContent = n ? n + '개' : '없어요';
             if (i > -1) { ta.focus(); ta.setSelectionRange(i, i + q.length); }
@@ -258,7 +294,8 @@
         async function close(force) {
             if (!force && dirty && !await bangAsk.yes('쓰던 글을 닫을까요?\n(이 기기에 임시 저장돼 있어서 다음에 열면 이어 쓸 수 있어요)')) return;
             if (!W) return;
-            W.remove(); W = null; document.documentElement.classList.remove('wr-open');
+            if (syncT) { sync(); if (dirty) { clearTimeout(draftT); saveDraft(); } }
+            shutLive(); W.remove(); W = null; document.documentElement.classList.remove('wr-open');
             window.removeEventListener('beforeunload', guard);
             C.back(old ? '#p=' + old.id : '#');
         }
@@ -268,7 +305,7 @@
             if (saving) return;
             var repo; try { repo = await C.repo(); } catch (er) { return bangAsk.say(er.message); }
             if (!repo || saving || !W) return;
-            saving = true; W.classList.add('busy'); state('발행 중…', 'busy');
+            sync(); saving = true; W.classList.add('busy'); state('발행 중…', 'busy');
             try {
                 var title = $('.wr-title').value.trim() || '(제목 없음)', board = S.board, date = S.date || C.today();
                 var nid = old ? old.id : (function () {
@@ -300,7 +337,7 @@
                 } } }, function (s) { state('GitHub 대기 ' + s + '초…', 'busy'); }, text);
                 C.saved(res['data/posts.json'], file, text[file]);
                 try { localStorage.removeItem(draftKey); } catch (e) {}
-                dirty = false; saving = false;
+                dirty = false; saving = false; clearTimeout(draftT); shutLive();
                 W.remove(); W = null; document.documentElement.classList.remove('wr-open'); window.removeEventListener('beforeunload', guard);
                 C.back('#p=' + nid);
             } catch (er) {
@@ -319,7 +356,11 @@
             }
             if (t) return tab(t.getAttribute('data-tab'));
             var b = e.target.closest('[data-a]'); if (!b) return;
-            var a = b.getAttribute('data-a'), x;
+            return run(b.getAttribute('data-a'), b);
+        });
+        async function run(a, b) {
+            var x;
+            b = b || $('.wr-live');
             if (a === 'close') return close();
             if (a === 'pub') return publish();
             if (a === 'set') { var sp = $('.wr-set'); sp.hidden = !sp.hidden; b.classList.toggle('on', !sp.hidden); if (!sp.hidden) setPanel(); return; }
@@ -341,37 +382,42 @@
             if (a === 'chimg') { var ck = b.closest('.wr-ch').getAttribute('data-k'); return pickFiles('image/*', false, function (fs) { upload(fs.slice(0, 1)).then(function (ps) { if (ps[0]) { S.chars[ck] = Object.assign({}, S.chars[ck], { img: ps[0] }); setPanel(); changed(); } }).catch(function (er) { state('사진 실패: ' + er.message, 'err'); }); }); }
             if (a === 'thumb') return pickFiles('image/*', false, function (fs) { upload(fs.slice(0, 1)).then(function (ps) { if (ps[0]) { S.img = ps[0]; setPanel(); changed(); } }).catch(function (er) { state('사진 실패: ' + er.message, 'err'); }); });
             if (a === 'thumbdel') { S.img = ''; setPanel(); return changed(); }
-            if (a === 'fmt') { S.html = !S.html; W.classList.toggle('html', S.html); setPanel(); line(); if (live) livePrev(); return changed(); }
-            if (a === 'htmlfile') return pickFiles('.html,.htm,text/html', false, function (fs) { if (!fs[0]) return; fs[0].text().then(function (t) { S.html = true; W.classList.add('html'); ta.value = t; grow(); setPanel(); line(); changed(); }); });
+            if (a === 'fmt') { S.html = !S.html; W.classList.toggle('html', S.html); setPanel(); line(); if (live) setLive(false); await setRich(!S.html && !MD()); return changed(); }
+            if (a === 'htmlfile') return pickFiles('.html,.htm,text/html', false, function (fs) { if (!fs[0]) return; fs[0].text().then(async function (t) { S.html = true; await setRich(false); W.classList.add('html'); ta.value = t; grow(); setPanel(); line(); changed(); }); });
             // 툴바 ①
-            if (a === 'live') return setLive(!live);
+            if (a === 'live') { if (S.html) return setLive(!live); try { if (E) localStorage.setItem('bang_wr_md', '1'); else localStorage.removeItem('bang_wr_md'); } catch (er) {} await setRich(!E); if (E) E.focus(); else ta.focus({ preventScroll: true }); return; }
+            if (a === 'undo' || a === 'redo') { if (E) return E.act(a); ta.focus(); document.execCommand(a); return; }
             if (a === 'b') return wrap('**', '**', '굵게');
             if (a === 'i') return wrap('<i>', '</i>', '기울임');
             if (a === 'u') return wrap('++', '++', '밑줄');
             if (a === 's') return wrap('~~', '~~', '취소선');
-            if (a === 'size') return pop(b, '<div class="wr-menu">' + SIZES.map(function (z) { return '<button type="button" data-v="' + z[1] + '" style="font-size:' + (z[1] || '1em') + '">' + z[0] + '</button>'; }).join('') + '</div>', function (v) { if (v) wrap('<span style="font-size:' + v + '">', '</span>', '글자'); });
+            if (a === 'size') return pop(b, '<div class="wr-menu">' + SIZES.map(function (z) { return '<button type="button" data-v="' + z[1] + '" style="font-size:' + (z[1] || '1em') + '">' + z[0] + '</button>'; }).join('') + '</div>', function (v) { if (v || E) wrap('<span style="font-size:' + v + '">', '</span>', '글자'); });
             if (a === 'color') return pop(b, '<div class="wr-sw">' + COLORS.map(function (c) { return '<button type="button" data-v="' + c + '" style="background:' + c + '"></button>'; }).join('') + '<label class="wr-swc"><input type="color" value="' + lastColor + '"><span>직접</span></label></div>', function (v) {
                 lastColor = v; $('.wr-tb1 .bar').style.background = v; wrap('<span style="color:' + v + '">', '</span>', '글자');
             }) || setTimeout(function () { var ci = $('.wr-swc input'); if (ci) ci.onchange = function () { closePop(); lastColor = ci.value; $('.wr-tb1 .bar').style.background = ci.value; wrap('<span style="color:' + ci.value + '">', '</span>', '글자'); }; }, 0);
             if (a === 'hl') return pop(b, '<div class="wr-sw">' + '<button type="button" data-v="==" class="wr-swhl">==</button>' + HLS.map(function (c) { return '<button type="button" data-v="' + c + '" style="background:' + c + '"></button>'; }).join('') + '</div>', function (v) {
                 if (v === '==') wrap('==', '==', '형광'); else wrap('<span style="background-color:' + v + '">', '</span>', '형광');
             });
+            if (a === 'h' && E) { E.keep(); return E.act('h'); }
+            if (a === 'list' && E) { E.keep(); return E.act('l'); }
             if (a === 'h') return eachLine(function (l) { var m = /^(#{1,3})\s+/.exec(l); if (!m) return '# ' + l; if (m[1].length >= 3) return l.slice(m[0].length); return '#' + l; });
             if (a === 'quote') return eachLine(function (l) { return /^>\s?/.test(l) ? l.replace(/^>\s?/, '') : '> ' + l; });
             if (a === 'list') return eachLine(function (l) { return /^[-•]\s+/.test(l) ? l.replace(/^[-•]\s+/, '') : (l.trim() ? '- ' + l : l); });
             if (a === 'img') return pickFiles('image/*', true, function (fs) { upload(fs).then(function (ps) { if (ps.length) block(ps.map(function (y) { return '![](' + y + ')'; }).join('\n')); }).catch(function (er) { state('사진 실패: ' + er.message, 'err'); }); });
             if (a === 'bgm') { var bg = await bangAsk.ask({ title: '노래 · 영상 넣기', fields: [{ label: '주소 (유튜브 등)', ph: 'https://', raw: 1 }, { label: '제목', ph: 'BGM' }], ok: '넣기' }), u = bg && bg[0]; if (!u || !/^https?:\/\//.test(u.trim())) return; var tt = bg[1].trim() || 'BGM'; return block('♪ ' + tt + ' | ' + u.trim()); }
+            if (a === 'fold' && E) { var ft = await bangAsk.get('접기 제목', '더 보기', { ok: '넣기' }); if (ft == null) return; E.keep(); var fw = function (t) { return '+++ ' + (ft.trim() || '더 보기') + '\n' + t + '\n+++'; }; if (!E.say().trim() || !E.hug(fw)) block(fw('접힌 글'), 1); return; }
             if (a === 'fold') { x = sel(); var inner = x.v.slice(x.a, x.b) || '접힌 글'; var ttl = await bangAsk.get('접기 제목', '더 보기', { ok: '넣기' }); if (ttl == null) return; return put('+++ ' + (ttl || '더 보기') + '\n' + inner + '\n+++', x.a, x.b); }
-            if (a === 'link') { var lu = await bangAsk.get('링크 주소', '', { ph: 'https://', raw: 1, ok: '넣기' }); if (!lu || !/^https?:\/\//.test(lu.trim())) return; x = sel(); return put((x.v.slice(x.a, x.b) ? x.v.slice(x.a, x.b) + ' ' : '') + lu.trim(), x.a, x.b); }
+            if (a === 'link') { var lu = await bangAsk.get('링크 주소', '', { ph: 'https://', raw: 1, ok: '넣기' }); if (!lu || !/^https?:\/\//.test(lu.trim())) return; if (E) { var lt = E.say(); return E.type((lt && !/\s$/.test(lt) ? ' ' : '') + lu.trim()); } x = sel(); return put((x.v.slice(x.a, x.b) ? x.v.slice(x.a, x.b) + ' ' : '') + lu.trim(), x.a, x.b); }
             if (a === 'msg') {
                 var names = ['민트', '핑크'].map(function (k) { return (S.chars[k] && S.chars[k].name) || ({ 민트: '하시온', 핑크: '김민정' })[k]; });
                 return pop(b, '<div class="wr-menu">' + names.map(function (n) { return '<button type="button" data-v="' + esc(n) + '">[' + esc(n) + ': …]</button>'; }).join('') + '</div>', function (n) {
+                    if (E) { var mw = function (t) { return '[' + n + ': ' + t + ']'; }; if (!E.say().trim() || !E.hug(mw)) block(mw('메시지'), 1); return; }
                     x = sel(); var body = x.v.slice(x.a, x.b) || '메시지'; var tx = '[' + n + ': ' + body + ']'; var pre = x.a > 0 && x.v[x.a - 1] !== '\n' ? '\n' : '';
                     put(pre + tx, x.a, x.b, x.a + pre.length + n.length + 3, x.a + pre.length + n.length + 3 + body.length);
                 });
             }
-            if (a === 'talk') return pop(b, '<div class="wr-menu">' + [['talk', '대사 "…" (기본)'], ['nar', '나레이션 *…*'], ['민트', '민트: 대사'], ['핑크', '핑크: 대사'], ['모브', '모브: 대사']].concat(Object.keys(S.chars).filter(function (k) { return !/^(민트|핑크|모브)$/.test(k); }).map(function (k) { return [k, k + ': 대사']; })).concat([['plain', '보통 줄로']]).map(function (r) { return '<button type="button" data-v="' + esc(r[0]) + '">' + esc(r[1]) + '</button>'; }).join('') + '</div>', function (v) { role(v); });
-            if (a === 'cut') { x = sel(); var c = x.v.slice(x.a, x.b).replace(/\s+/g, ' ').trim(); if (!c) return state('본문에서 글을 고르고 눌러요 → 한 줄 소개로', 'dirty'); $('.wr-sum').value = c.slice(0, 120); return changed(); }
+            if (a === 'talk') return pop(b, '<div class="wr-menu">' + [['talk', '대사 "…" (기본)'], ['nar', '나레이션 *…*'], ['민트', '민트: 대사'], ['핑크', '핑크: 대사'], ['모브', '모브: 대사']].concat(Object.keys(S.chars).filter(function (k) { return !/^(민트|핑크|모브)$/.test(k); }).map(function (k) { return [k, k + ': 대사']; })).concat([['plain', '보통 줄로']], tp ? tp.names.map(function (n) { return ['dl:' + n, n + ' | "대사"']; }) : []).map(function (r) { return '<button type="button" data-v="' + esc(r[0]) + '">' + esc(r[1]) + '</button>'; }).join('') + '</div>', function (v) { role(v); });
+            if (a === 'cut') { x = sel(); var c = (E ? E.say() : x.v.slice(x.a, x.b)).replace(/\s+/g, ' ').trim(); if (!c) return state('본문에서 글을 고르고 눌러요 → 한 줄 소개로', 'dirty'); $('.wr-sum').value = c.slice(0, 120); return changed(); }
             if (a === 'more') { W.classList.toggle('tb2', !W.classList.contains('tb2')); return; }
             // 툴바 ②
             if (a === 'table') return block('```\n<table style="width:100%;border-collapse:collapse">\n<tr><th style="border:1px solid #ddd;padding:6px">제목</th><th style="border:1px solid #ddd;padding:6px">제목</th></tr>\n<tr><td style="border:1px solid #ddd;padding:6px">내용</td><td style="border:1px solid #ddd;padding:6px">내용</td></tr>\n</table>\n```');
@@ -385,20 +431,29 @@
                 if (v === 'meta') return block('@@ 2026년 1월 1일\n@@> 읽음');
                 if (v === 'hr') return block('---');
             });
-            if (a === 'html') return block('```\n<div>\n\n</div>\n```');
-            if (a === 'phone') { phone = !phone; W.classList.toggle('phone', phone); b.classList.toggle('on', phone); if (phone && !live) setLive(true); return; }
+            if (a === 'html') return block('```\n<div>\n\n</div>\n```', 1);
+            if (a === 'phone') { phone = !phone; W.classList.toggle('phone', phone); b.classList.toggle('on', phone); grow(); return; }
+            if (a === 'clear' && E) { E.keep(); return E.css(); }
             if (a === 'clear') { x = sel(); if (x.a === x.b) return state('지울 글을 고르고 눌러요', 'dirty'); var cl = x.v.slice(x.a, x.b).replace(/<\/?(span|i|b|u|s|strong|em)[^>]*>/gi, '').replace(/\*\*|\+\+|~~|==/g, ''); return put(cl, x.a, x.b, x.a, x.a + cl.length); }
-            if (a === 'find') { var fb = $('.wr-find'); fb.hidden = !fb.hidden; b.classList.toggle('on', !fb.hidden); if (!fb.hidden) $('.wr-fq').focus(); return; }
+            if (a === 'find') { var fb = $('.wr-find'); fb.hidden = !fb.hidden; b.classList.toggle('on', !fb.hidden); if (!fb.hidden) $('.wr-fq').focus(); else if (E) E.unmark(); return; }
             if (a === 'fnext') return find();
+            if (a === 'frep' && E) { if ($('.wr-fq').value) $('.wr-fn').textContent = (E.swap1($('.wr-fq').value, $('.wr-fr').value) || 0) + '개 남음'; return; }
             if (a === 'frep') { var q = $('.wr-fq').value; x = sel(); if (q && x.v.slice(x.a, x.b) === q) put($('.wr-fr').value, x.a, x.b); return find(); }
-            if (a === 'fall') { var q2 = $('.wr-fq').value; if (!q2) return; var n = ta.value.split(q2).length - 1; if (!n) return; put(ta.value.split(q2).join($('.wr-fr').value), 0, ta.value.length, 0, 0); $('.wr-fn').textContent = n + '개 바꿈'; return; }
+            if (a === 'fall') { var q2 = $('.wr-fq').value; if (!q2) return; sync(); var n = ta.value.split(q2).length - 1; if (!n) return; if (E) { E.set(ta.value.split(q2).join($('.wr-fr').value)); E.unmark(); $('.wr-fn').textContent = n + '개 바꿈'; return; } put(ta.value.split(q2).join($('.wr-fr').value), 0, ta.value.length, 0, 0); $('.wr-fn').textContent = n + '개 바꿈'; return; }
             if (a === 'help') return pop(b, '<div class="wr-helpbox">' +
                 '<p><b>그냥 글</b> 나레이션 · <code>*나레이션*</code> 기울인 나레이션</p><p><code>민트: 대사</code> <code>핑크: 대사</code> <code>모브: 대사</code> · 등장인물 이름표도</p>' +
                 '<p><code>"대사"</code> 따옴표 대사 · <code>[이름: 내용]</code> 메시지 (] 까지 여러 줄)</p><p><code>**굵게**</code> <code>&lt;i&gt;기울임&lt;/i&gt;</code> <code>++밑줄++</code> <code>~~취소~~</code> <code>==형광==</code></p>' +
                 '<p><code># 소제목</code> <code>---</code> <code>&gt; 상자</code> <code>- 목록</code> <code>@@ 가운데</code> <code>@@&gt; 오른쪽</code></p><p><code>+++ 제목</code> … <code>+++</code> 접기 · <code>![설명](사진)</code> · <code>♪ 제목 | 주소</code></p><p><code>```</code> 사이는 HTML (그대로 그려짐)</p></div>', function () {});
             if (a === 'galup') return pickFiles('image/*', true, function (fs) { upload(fs).then(gallery).catch(function (er) { state('사진 실패: ' + er.message, 'err'); }); });
-            if (a === 'galpick') { tab('write'); ta.focus(); return block('![](' + b.getAttribute('data-p') + ')'); }
-        });
+            if (a === 'galpick') { tab('write'); if (!E) ta.focus(); return block('![](' + b.getAttribute('data-p') + ')'); }
+        }
+        W.addEventListener('mousedown', function (e) { if (E && e.target.closest('.wr-tb button, .wr-pop button')) e.preventDefault(); });   // 툴바를 눌러도 고른 글이 안 풀리게
+        // 사진 붙여넣기 · 끌어다 놓기
+        function photos(l) { return Array.prototype.filter.call(l || [], function (f) { return /^image\//.test(f.type); }); }
+        function drop(e, fs) { if (!fs.length || !e.target.closest('.wr-body') || S.html) return; e.preventDefault(); upload(fs).then(function (ps) { if (ps.length) block(ps.map(function (y) { return '![](' + y + ')'; }).join('\n')); }).catch(function (er) { state('사진 실패: ' + er.message, 'err'); }); }
+        W.addEventListener('paste', function (e) { var d = e.clipboardData; if (d && !d.getData('text/plain')) drop(e, photos(d.files)); });
+        W.addEventListener('dragover', function (e) { if (e.dataTransfer && Array.prototype.indexOf.call(e.dataTransfer.types, 'Files') > -1) e.preventDefault(); });
+        W.addEventListener('drop', function (e) { if (e.dataTransfer && e.dataTransfer.files.length) { e.preventDefault(); drop(e, photos(e.dataTransfer.files)); } });
         W.addEventListener('input', function (e) {
             var t = e.target;
             if (t === ta) { grow(); return changed(); }
@@ -408,7 +463,7 @@
             if (t.classList.contains('wr-tp')) { S.tp = S.tp || [50, 50]; S.tp[+t.getAttribute('data-i')] = +t.value; $('.wr-thumbb').style.backgroundPosition = S.tp[0] + '% ' + S.tp[1] + '%'; return changed(); }
             if (t.classList.contains('wr-au')) { S.au = t.value; return changed(); }
             if (t.classList.contains('wr-chn')) { var k = t.closest('.wr-ch').getAttribute('data-k'); S.chars[k] = Object.assign({}, S.chars[k], { name: t.value }); return changed(); }
-            if (t.classList.contains('wr-fq')) { var n = t.value ? ta.value.split(t.value).length - 1 : 0; $('.wr-fn').textContent = t.value ? (n ? n + '개' : '없어요') : ''; }
+            if (t.classList.contains('wr-fq')) { if (E) { var en = E.find(t.value); $('.wr-fn').textContent = t.value ? (en ? en + '개' : '없어요') : ''; return; } var n = t.value ? ta.value.split(t.value).length - 1 : 0; $('.wr-fn').textContent = t.value ? (n ? n + '개' : '없어요') : ''; }
         });
         W.addEventListener('change', function (e) {
             var t = e.target;
@@ -428,6 +483,7 @@
                 setPanel(); line(); changed(); var ti = $('.wr-tagin'); if (ti) ti.focus(); return;
             }
             if (e.target.classList.contains('wr-fq') && e.key === 'Enter') { e.preventDefault(); return find(); }
+            if ((e.metaKey || e.ctrlKey) && E && rich.contains(e.target) && e.key.toLowerCase() === 's') { e.preventDefault(); return publish(); }
             if ((e.metaKey || e.ctrlKey) && e.target === ta) {
                 var k = e.key.toLowerCase();
                 if (k === 'b') { e.preventDefault(); return wrap('**', '**', '굵게'); }
@@ -440,7 +496,8 @@
         W.addEventListener('focusout', function (e) { if (e.target.classList.contains('wr-tagin') && e.target.value.trim()) { var v = e.target.value.trim().replace(/^#/, ''); if (S.tags.indexOf(v) < 0) S.tags.push(v); setTimeout(function () { setPanel(); line(); changed(); }, 0); } });
 
         /* ---------- 본문 불러오기 · 임시 저장 이어쓰기 ---------- */
-        line();
+        var MD = function () { try { return localStorage.getItem('bang_wr_md') === '1'; } catch (e) { return false; } };
+        line(); face();
         W.classList.toggle('html', S.html);
         if (window.matchMedia('(min-width: 900px)').matches) W.classList.add('tb2');
         (async function () {
@@ -453,10 +510,11 @@
             if (W !== me) return;   // 그 사이 닫음
             ta.value = body; ta.placeholder = '본문 — 그냥 쓰면 나레이션 · 민트: 대사 · **굵게** ++밑줄++ ~~취소~~ ==형광== (? 에 다 있어요)';
             grow(); $('.wr-cnt').textContent = ta.value.replace(/\s/g, '').length.toLocaleString() + '자';
+            if (!S.html && !MD()) await setRich(true); if (W !== me) return; face();
             if (!old) $('.wr-title').focus();
         })();
     }
     // 뒤로 가기 등으로 다른 화면이 되면 그냥 닫음 (임시 저장은 남아 있음)
-    function shut() { if (!W) return; W.remove(); W = null; document.documentElement.classList.remove('wr-open'); }
+    function shut() { if (!W) return; if (LIVE) LIVE(); W.remove(); W = null; document.documentElement.classList.remove('wr-open'); }
     window.bangWrite = { open: open, shut: shut, isOpen: function () { return !!W; } };
 })();

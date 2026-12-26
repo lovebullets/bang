@@ -1129,7 +1129,7 @@
     /* ---------------- 길 찾기 ---------------- */
     /* ---------------- 케덕 백업 (white category/caveduck 복사본 · caveduck/) ---------------- */
     var CVK = [['event', 'EVENT', 'star'], ['ooc', 'OOC', 'chat'], ['au', 'AU', 'box']];   // 케덕 백업 큰 칸 셋 (groups.js KINDS 와 같게 · 아이콘)
-    var CAVE_V = 80, caveFrag = null, CIDX = null;
+    var CAVE_V = 81, caveFrag = null, CIDX = null;
     function loadCidx() {
         if (!window.ghdb) return;
         return window.ghdb.repo().readJSON('data/caveduck/index.json', { rooms: {} }).then(function (x) { CIDX = x || { rooms: {} }; renderSide(); markSide(parseHash().route); }).catch(function () {});

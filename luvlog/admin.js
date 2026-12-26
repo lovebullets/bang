@@ -327,7 +327,7 @@ export async function start(V) {
   }
   { const v = document.querySelector('meta[name=viewport]'); if (v && !/maximum-scale/.test(v.content)) v.content += ',maximum-scale=1'; }   // 관리 기기만: 글 넣는 칸 누를 때 아이폰이 확대하지 않게
   let tx0 = null; const textJs = () => tx0 || (tx0 = js('text.js?v=3'));   // 본문 그리기만 (예약 공개 · 비공개/공개 바꾸기)
-  let wr = null; const writer = () => wr || (wr = Promise.all([css('write.css?v=8'), textJs(), js('write.js?v=10')]));
+  let wr = null; const writer = () => wr || (wr = Promise.all([css('write.css?v=9'), textJs(), js('write.js?v=11')]));
   async function write(old) {
     await writer(); H.classList.add('lva-w'); let gone = '', nth = 0; CV = null;
     const im = h => h ? 'data/images/lv-' + h + W : '', today = () => { const d = new Date(), z = n => String(n).padStart(2, '0'); return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}`; };
@@ -338,6 +338,10 @@ export async function start(V) {
       imgUrl: async p => { const h = (p.match(/lv-(\w+)\.webp/) || [])[1]; return h ? X.url(h, 1) || V.at('img/' + h + T) : p; },
       loadText: async () => { const o = await X.body(old); return o.w != null && old.w ? o.w : o.b; },
       mount: async (box, t, p) => { const k = ++nth, m = /^```\n([\s\S]*)\n```$/.exec(t), b = real(ref(m ? m[1] : await bodyHtml(t, p.chars).catch(e => (console.warn('[luvlog] 변환', e), toHtml(t, p.chars))))); if (k !== nth) return; if (!m) { box.innerHTML = `<div id="pv-body" style="border:0;margin:0;padding:0">${b}</div>`; return; } const f = document.createElement('iframe'); f.setAttribute('sandbox', 'allow-same-origin'); f.style.cssText = 'width:100%;border:0;min-height:300px'; f.srcdoc = `<meta charset="utf-8"><style>img{max-width:100%;height:auto}</style>${b}`; f.onload = () => { f.style.height = f.contentDocument.documentElement.scrollHeight + 'px'; }; box.replaceChildren(f); },
+      live: L.key !== 'javier' ? null : async () => {   // 보면서 쓰기: 대사 색 · 상태창 카드도 발행한 모습으로 (write-live.js tp)
+        const R = await import('./tp-read.js?v=4'), c = await TP.mod().then(m => m.conf(TP)), mob = new Map();
+        return { names: (c.people || []).map(p => p.n), color: n => { const p = R.who(n, c); if (p) return p.c; if (!mob.has(n)) mob.set(n, R.PAL[mob.size % R.PAL.length]); return mob.get(n); }, card: async (s, w) => /^\s*```/.test(s) || !R.isTp(w + '\n' + s) ? null : real(clean(R.auto(s, c))) };
+      },
       repo: () => ({ api: async () => [], putImage: async file => ({ path: im(await shrink(file)), sha: '' }), commit: async (msg, files, json, wait, text) => {
         const r = json['data/posts.json'].mutate(cl(db)), e = r.posts.find(p => old ? p.id === old.id : !db.posts.some(x => x.id === p.id)), nb = r.boards.find(b => !db.boards.some(x => x.id === b.id)), f = Object.keys(text)[0], nc = nb && nb.id === e.board ? Object.assign({ n: nb.name, k: 'list' }, V.M.set ? { m: V.M.set } : {}) : null;
         const miss = new Set(); gone = await putPost(old, { miss, t: old && old.au && e.title === old.t ? '' : e.title, s: e.summary || '', c: e.board, nc, d: e.date.replace(/-/g, '.'), g: e.tags || [], img: e.img || '', chars: e.chars || {}, html: /\.html$/.test(f), src: text[f].replace(/\s+$/, ''), hid: !!e.hidden, pin: !!e.pin, at: e.at || '', ns: !!e.ns, tp: e.tp }, wait); if (miss.size) say(`그림이 없는 키워드라 뺐어요: ${[...miss].join(', ')}\n글 목록 ✎ → 티팟 백업 설정에 그림을 넣고 글을 다시 발행하면 보여요.`); return { 'data/posts.json': r };

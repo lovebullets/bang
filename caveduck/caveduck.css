@@ -27,6 +27,14 @@
 .cv .cv-hfind .cv-ls svg { width: 14px; height: 14px; transition: transform .25s; }
 .cv .cv-hfind .cv-ls.old svg { transform: scaleY(-1); }
 .cv .cv-hroom[hidden], .cv .cv-hfind input[hidden] { display: none; }
+/* 꾹 눌러 순서 바꾸기 (reorder.js): 누르는 동안 살짝 눌림 → 떠오름 → 다른 카드가 비켜 줌 → 놓으면 빈자리로 */
+.cv .cv-hroom { -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; transition: scale .3s cubic-bezier(.2,.8,.2,1), box-shadow .3s; }
+.cv .cv-hroom:active { scale: .985; }
+.cv .cv-slide { transition: transform .32s cubic-bezier(.2,.8,.2,1); scale: 1; }
+.cv .cv-lift, .cv .cv-lift:active { position: relative; z-index: 5; scale: .98; cursor: grabbing; will-change: transform; background: var(--cw-color-content, #fff); box-shadow: 0 1px 3px rgba(0,0,0,.06), 0 16px 24px -12px rgba(0,0,0,.26); }   /* 커지면 .cv 의 overflow-x: clip 에 양옆이 잘려서 살짝 작게 */
+.cv .cv-lift.cv-drop, .cv .cv-lift.cv-drop:active { scale: 1; box-shadow: none; transition: transform .26s cubic-bezier(.2,.8,.2,1), scale .26s, box-shadow .26s; }
+.cv .cv-hfind .cv-ls.my { opacity: .8; }
+@media (prefers-reduced-motion: reduce) { .cv .cv-hroom, .cv .cv-slide, .cv .cv-lift.cv-drop { transition: none; } .cv .cv-hroom:active { scale: 1; } }
 .cv-box { border-top: 1px solid var(--line); padding: 10px 0; }
 .cv-box summary, .cv-day summary { cursor: pointer; padding: 4px 0; }
 .cv-box ol { margin: 8px 0; padding-left: 20px; font-size: .9em; }

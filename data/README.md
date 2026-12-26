@@ -69,6 +69,9 @@
 - 올린 파일(MP3 · 영상) 줄 = `{ id:'bf…', type:'file', kind:'audio'|'video', title, creator, date, time, at, mime, sz, du(초), f:{ o 계정, r 저장소, d 폴더, n 조각 수, k 열쇠, t 표지 } }` · 파일 자체는 사진 저장소에 잠긴 조각으로
 - 공유 목록(두 사이트 같이) = white 저장소 `data/bgm-share.json` `{ lists: [{ id, name, ids }], songs: [노래 줄 그대로], refs: { 폴더: [계정] } }`
 
+## caveduck/index.json — ord (채팅방 카드 차례)
+`ord: { "<묶음 id · _ = 기본>": ["<방 id>" 또는 "<방 id>|<옮긴 묶음>", …] }` · 안 적힌 방은 맨 위 · 화면에서 꾹 눌러 끌면 그 목록 통째로 다시 씀
+
 ## caveduck/index.json — log (작업 타임라인 · caveduck.js tlBox)
 - `log: [{ t, u, f?, v, n, a, c, d, k1?, k2?, tot?, nm?, z? }]` 백업 저장 한 번에 한 줄 · 최근 100줄만 · 방 정보 커밋에 같이 (따로 커밋 없음)
 - t 저장한 때 · k1/k2 받은 턴 처음/끝 (UTC `YYYY-MM-DDTHH:MM`) · u 방 · f 분기 방 · v `r|a|n` 북마크 1·2·3 · `p`(+원래 북마크) 붙여넣기 · n 받은 턴 · a 새로 · c 바뀐 · d 중복 · tot 저장 뒤 방 전체 턴 · nm 그때 방 이름 · z 이미 다 있음 (커밋 0개라 기기 localStorage `cvd_tlq:<색인>` 에 두었다가 다음 저장 때 같이)

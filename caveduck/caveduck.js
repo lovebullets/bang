@@ -16,7 +16,8 @@ const roomPath = uuid => `${CB}${uuid}.json`;
 import { white } from './white.js?v=3';
 import { saved as whiteAus, keep as keepAus } from './white-au.js?v=1';   // 토끼굴 AU → 드림홈 AU 하위 (#wau/묶음)
 import { ask, penHtml, glassBar, IC_Q, ICB, rowHtml as kRow, rowTap, IC_UNDO, IC_REDO, makeHist, undoBar, hlBox, later, FONTS, fontLoad } from './kit.js?v=12';   // 공통 조각 (white Log 도 같이 씀)
-import { monName, monthCards, roomCards, monthBar, tagHtml, sortBtn, listFlip } from './cards.js?v=4';   // 목록 카드(달 · 채팅방) = 공통 하나 · 모양은 거기서
+import { lift, lifting } from './reorder.js?v=1';   // 꾹 눌러 순서 바꾸기
+import { monName, monthCards, roomCards, monthBar, tagHtml, sortBtn, listOld, listFlip } from './cards.js?v=5';   // 목록 카드(달 · 채팅방) = 공통 하나 · 모양은 거기서
 import { okG, gid, merge as mergeG, nameOf as gName, worth, edit as editG, KINDS, SEED as SEEDG, SEED_BANG } from './groups.js?v=5';
 import * as MV from './move.js?v=1';   // 턴 · 채팅방 옮기기 = 공통 하나 (러브로그 티팟 백업도 같이)   // 백업 묶음 (AU · 백업 카테고리)
 import { mount as noteEdit } from './note-edit.js?v=1';   // 클린룸 노트 글: 보이는 모양 그대로 고치기
@@ -148,11 +149,22 @@ const mvOf = id => mvMap().get(String(id)) || '';
 const gTell = () => { if (HOST && HOST.onGroups && st.idx) try { HOST.onGroups(groupsNow()); } catch (e) {} if (!HOST && !SRC) window.dispatchEvent(new Event('bang-cave')); };   // 부른 사이트 메뉴도 같은 목록으로
 // 메인 방 = 기본 묶음에서 턴 제일 많은 방 (AU 방은 메인이 될 수 없음)
 const topRoom = idx => Object.entries((idx && idx.rooms) || {}).filter(([, r]) => !(r && r.g)).sort((a, b) => (b[1].count || 0) - (a[1].count || 0))[0];
+/* 채팅방 차례 (드림홈 · 카드를 꾹 눌러 끌기 = reorder.js): 색인 ord { 묶음 id('_' = 기본): [방 열쇠…] } → 어느 기기든 같이 · 안 적힌 방(새로 온 방)은 맨 위
+   차례 아이콘으로 최신순 · 날짜순으로 잠깐 볼 수 있음 (이 기기만 · cvd_lmy = '0') */
+const ordKey = () => G || '_', cardKey = (u, part) => u + (part ? '|' + part : '');
+const ordNow = () => { const o = !HOST && !SRC && st.idx && st.idx.ord && st.idx.ord[ordKey()]; return Array.isArray(o) && o.length ? o : null; };
+const myOff = v => { try { if (v === undefined) return localStorage.getItem('cvd_lmy') === '0'; if (v) localStorage.setItem('cvd_lmy', '0'); else localStorage.removeItem('cvd_lmy'); } catch (e) { return false; } };
+const byOrd = ps => { const o = ordNow(); if (!o || myOff()) return ps; const at = new Map(o.map((k, i) => [k, i])), n = p => { const i = at.get(cardKey(p.u, p.part)); return i == null ? -1 : i; }; return ps.slice().sort((a, b) => n(a) - n(b)); };
+function saveOrd(els) {   // 화면은 이미 바뀜 → 저장은 뒤에서
+    const k = ordKey(), v = els.map(b => cardKey(b.dataset.room, b.dataset.part)), had = !!ordNow() && !myOff(); myOff(false);
+    saveIdx(cur => { cur.ord = Object.assign({}, cur.ord, { [k]: v }); return cur; }, '케덕 방 차례').catch(er => { note('저장 못 했어요: ' + (er.message || er)); if (!st.room) render(); });
+    if (!had) { const b = root.querySelector('.cv-lw [data-act="list-sort"]'); if (b) b.outerHTML = sortBtn(true); }
+}
 function homeCards(ps) {   // 그리는 건 cards.js (공통) · ps = partsOf 들
     // white · 드림홈 MAIN: 방 가리지 않고 달(채팅한 날) 카드
     if (HOST || SRC) return monthCards(ps.map(p => ({ room: p.u, char: p.r.char, count: p.count, sm: p.sm, g: p.g, part: p.part, tag: gTag(p) })));
     // 드림홈: 채팅방 제목 카드 (하위 묶음 이름표는 큰 칸 화면에서만)
-    return roomCards(ps.filter(p => !p.r.hide).map(p => ({ room: p.u, part: p.part, title: roomName(p.r), cls: 'cv-hroom', tag: p.g && p.g !== G ? gTag(p) : '', q: (roomName(p.r) + ' ' + roomMade(p.r) + ' ' + (p.r.first || '').slice(0, 10) + ' ' + gTag(p)).toLowerCase(), sub: [roomMade(p.r), p.count + '턴'] })));
+    return roomCards(ps.filter(p => !p.r.hide).map(p => ({ room: p.u, part: p.part, title: roomName(p.r), cls: 'cv-hroom', tag: p.g && p.g !== G ? gTag(p) : '', q: (roomName(p.r) + ' ' + roomMade(p.r) + ' ' + (p.r.first || '').slice(0, 10) + ' ' + gTag(p)).toLowerCase(), sub: [roomMade(p.r), p.count + '턴'] })), !!ordNow() && !myOff());
 }
 // 드림홈 AU 화면: 토끼굴 AU 카드 (누르면 #wau/묶음 · 데이터는 white)
 const wauCards = () => HOST || SRC || G !== 'au' ? '' : whiteAus().map(x => `<button type="button" class="cv-room" data-act="wau" data-v="${esc(x.id)}"><b>${esc(x.name)}</b><span>${tagHtml('토끼굴')} · ${x.n}턴</span></button>`).join('');
@@ -161,8 +173,8 @@ function homeList() {
     let rooms = Object.entries((st.idx && st.idx.rooms) || {}).sort((a, b) => (b[1].at || '') < (a[1].at || '') ? -1 : 1);
     if (FIX) rooms = [topRoom(st.idx)].filter(Boolean);
     const ps = rooms.flatMap(([u, r]) => partsOf(u, r)).filter(p => FIX ? !p.part : inGrp(p.g));
-    const html = ps.length ? homeCards(ps) : '', n = (html.match(/class="cv-room/g) || []).length;
-    return `<div class="cv-lw">${html && G && !HOST && !SRC ? '<div class="cv-ibh"><span></span><button type="button" class="sub" data-act="ibx-clean">중복 정리</button></div>' : ''}${n > 1 ? `<div class="cv-hfind">${HOST || SRC ? '' : `<input type="search" placeholder="이름 · 날짜" hidden><button type="button" class="cv-ic" data-act="room-find" aria-label="찾기">${SVG.find}</button>`}${sortBtn()}</div>` : ''}
+    const html = ps.length ? homeCards(byOrd(ps)) : '', n = (html.match(/class="cv-room/g) || []).length;
+    return `<div class="cv-lw">${html && G && !HOST && !SRC ? '<div class="cv-ibh"><span></span><button type="button" class="sub" data-act="ibx-clean">중복 정리</button></div>' : ''}${n > 1 ? `<div class="cv-hfind">${HOST || SRC ? '' : `<input type="search" placeholder="이름 · 날짜" hidden><button type="button" class="cv-ic" data-act="room-find" aria-label="찾기">${SVG.find}</button>`}${sortBtn(ordNow() ? !myOff() : undefined)}</div>` : ''}
             <section class="cv-list">${html || wauCards() ? wauCards() + html : (SRC ? '<p class="cv-empty">아직 백업이 없어요.<br>토끼굴 북마클릿 [백업할 곳]에서 고르고 보내 주세요.</p>' : G ? '<p class="cv-empty">아직 백업이 없어요.<br>북마클릿 맨 위 [백업할 곳]에서 고르고 보내 주세요.</p>' : '<p class="cv-empty">아직 백업이 없어요.<br>아래 [북마크 만들기]부터 해 주세요.</p>')}</section></div>`;
 }
 
@@ -3398,12 +3410,19 @@ function fabScroll() {
     if (fabOn) return; fabOn = true;   // 한 번만 (화면을 다시 그려도 root 만 바뀜)
     document.addEventListener('sc-hide', e => { if (root && root.isConnected) root.classList.toggle('cv-sdown', e.detail.off && !(st.styling || st.editing || root.classList.contains('cv-popon'))); });
 }
+// 채팅방 카드 꾹: 끌면 차례 바꾸기 · 안 끌고 떼면 메뉴 (이름 · 옮기기 · 빼기) · 찾는 중이거나 카드가 하나면 메뉴만
+function roomLift(b, y) {
+    const all = [...b.parentElement.querySelectorAll('.cv-hroom')], menu = () => roomMenu(b.dataset.room);
+    if (all.length < 2 || all.some(x => x.hidden)) return menu();
+    lift(b, all, y, { tap: menu, done: saveOrd });
+}
 function roomPress() {
+    root.addEventListener('touchmove', e => { if (lifting() && e.cancelable) e.preventDefault(); }, { passive: false });   // 끄는 동안 화면이 같이 안 밀리게
     let tm = null, x0 = 0, y0 = 0, fired = false;
     root.addEventListener('pointerdown', e => {
         const b = e.target.closest('.cv-hroom, .cv-room[data-g], .cv-tli'); if (!b) return;
         fired = false; x0 = e.clientX; y0 = e.clientY; clearTimeout(tm);
-        tm = setTimeout(() => { fired = true; try { navigator.vibrate && navigator.vibrate(8); } catch (er) {} if (b.classList.contains('cv-tli')) tlOpen(b.dataset.v); else if (b.dataset.g) groupMenu(b.dataset.g); else roomMenu(b.dataset.room); }, 450);
+        tm = setTimeout(() => { fired = true; try { navigator.vibrate && navigator.vibrate(8); } catch (er) {} if (b.classList.contains('cv-tli')) tlOpen(b.dataset.v); else if (b.dataset.g) groupMenu(b.dataset.g); else roomLift(b, y0); }, 450);
     });
     const stop = () => clearTimeout(tm);
     root.addEventListener('pointermove', e => { if (Math.abs(e.clientX - x0) + Math.abs(e.clientY - y0) > 10) stop(); });
@@ -3893,7 +3912,10 @@ export function init(opt) {
         if (a === 'mv-off') { st.mvs = null; return markMv(); }
         if (a === 'mv-go') return mvGo();
         if (a === 'part-go') { st.part = b.dataset.v ? { room: st.room, k: b.dataset.v } : null; st.onlyM = null; st.openFor = null; st.mvs = null; await render(); return window.scrollTo(0, 0); }
-        if (a === 'list-sort') { listFlip(); return redrawHome('cv-lw', homeList()); }
+        if (a === 'list-sort') {
+            if (!ordNow()) listFlip(); else if (!myOff()) { myOff(true); if (listOld()) listFlip(); } else if (listOld()) { listFlip(); myOff(false); } else listFlip();   // 내 순서 → 최신순 → 날짜순
+            return redrawHome('cv-lw', homeList());
+        }
         if (a === 'room-find') { const w = b.parentNode, i = w.querySelector('input'); i.hidden = !i.hidden; if (i.hidden) { i.value = ''; roomFilter(''); } else i.focus(); return; }
         if (a === 'sort') { try { localStorage.setItem('cvd_sort', sortOld() ? 'new' : 'old'); } catch (er) {} return again(); }
         if (a === 'del-day') { const ts = (st.groups && st.groups.get(b.dataset.v)) || []; if (!ts.length || !await ask(`${b.dataset.v} 의 ${ts.length}턴을 지울까요?`)) return; return work(b, '지우는 중…', async () => { endEdit(true); await delTurns(ts.map(t => t.id)); await again(); }); }

@@ -6,7 +6,8 @@ import { esc } from './common.js?v=2';
 // 목록 차례 (작고 옅은 아이콘 하나): 최신순(기본) ↔ 날짜순(오래된 것부터) · 이 기기에 기억 · 모든 목록 같이
 export const listOld = () => { try { return localStorage.getItem('cvd_lsort') === 'old'; } catch (e) { return false; } };
 export const listFlip = () => { try { localStorage.setItem('cvd_lsort', listOld() ? 'new' : 'old'); } catch (e) {} };
-export const sortBtn = () => { const now = listOld() ? '날짜순' : '최신순', to = listOld() ? '최신순' : '날짜순'; return `<button type="button" class="cv-ic cv-ls${listOld() ? ' old' : ''}" data-act="list-sort" aria-label="${now} · ${to}으로 바꾸기" title="${now}"><svg viewBox="0 0 24 24"><path d="M5 7h9M5 12h6M5 17h3"/><path d="M17.5 6v12M14.5 15l3 3 3-3"/></svg></button>`; };
+// my = 이 목록에 꾹 눌러 정한 차례가 있을 때 (true 그 차례로 보는 중 · false 잠깐 다른 차례로) → 누를 때마다 내 순서 → 최신순 → 날짜순
+export const sortBtn = my => { if (my) return `<button type="button" class="cv-ic cv-ls my" data-act="list-sort" aria-label="내 순서 · 최신순으로 바꾸기" title="내 순서"><svg viewBox="0 0 24 24"><path d="M5 9h14M5 15h14"/><path d="M9.5 5.5 12 3l2.5 2.5M9.5 18.5 12 21l2.5-2.5"/></svg></button>`; const now = listOld() ? '날짜순' : '최신순', to = listOld() ? (my === false ? '내 순서' : '최신순') : '날짜순'; return `<button type="button" class="cv-ic cv-ls${listOld() ? ' old' : ''}" data-act="list-sort" aria-label="${now} · ${to}${to === '내 순서' ? '로' : '으로'} 바꾸기" title="${now}"><svg viewBox="0 0 24 24"><path d="M5 7h9M5 12h6M5 17h3"/><path d="M17.5 6v12M14.5 15l3 3 3-3"/></svg></button>`; };
 
 export const monName = m => m === '날짜 없음' ? m : `${+m.slice(0, 4)}년 ${+m.slice(5, 7)}월`;
 // 묶음(AU · 백업 카테고리) 이름표: 연회색 알약 밑줄
@@ -27,6 +28,6 @@ export function monthCards(list) {
     return all.sort((a, b) => a[0] !== b[0] ? ((a[0] < b[0]) === !old ? 1 : -1) : (a[1] ? 1 : 0) - (b[1] ? 1 : 0)).map(x => x[2]).join('');
 }
 // 채팅방 카드 목록: list = [{ room, title, tag, sub, q, cls, g }]
-export const roomCards = list => (listOld() ? list.slice().reverse() : list).map(card).join('');
+export const roomCards = (list, my) => (!my && listOld() ? list.slice().reverse() : list).map(card).join('');
 // 방 안 달 막대
 export const monthBar = (ms, on) => ms.length > 1 ? `<div class="cv-mons cv-mbar">${ms.map(m => `<button data-mon="${esc(m)}"${m === on ? ' class="on"' : ''}>${m === '날짜 없음' ? m : `${m.slice(2, 4)}.${+m.slice(5, 7)}월`}</button>`).join('')}</div>` : '';

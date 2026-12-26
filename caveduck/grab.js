@@ -173,22 +173,21 @@
     }
     // 20자 안 되는 짧은 턴은 글이 우연히 같을 수 있어서 턴 id 까지 같이 (안 하면 볼 때마다 새 턴으로 셈)
     function sigOf(c) { var t = sigStr(c); if (t) return hash(t); var x = textOf(c); return c.id == null ? '' : '#' + c.id + hash(x.q + '\u0001' + x.a); }
+    var KH_NOW = false;   // 이번에 사이트랑 맞춰 봤나
     var KH = new Set(), KI = new Set();   // 사이트가 보내기 전에 알려 준 '이미 있는 턴' (KH = 글 지문 hsh · KI = 턴 id)
     function known(c) { var t = sigStr(c); return SENT.has(sigOf(c)) || !!t && KH.has(hsh(t)); }
     function readSent() {
-        var out = new Set(lsJson(SIG_KEY, [])), old = [];
-        if (!WH) try {   // 예전에 카테고리마다 따로 두던 기억 → 하나로 합치고 지움
-            old = Object.keys(localStorage).filter(function (k) { return k.indexOf(SIG_BASE + ':') === 0; });
-            old.forEach(function (k) { var v = lsJson(k, []); if (Array.isArray(v)) v.forEach(function (g) { out.add(g); }); });
-            if (old.length) { localStorage.setItem(SIG_KEY, JSON.stringify(Array.from(out))); old.forEach(function (k) { localStorage.removeItem(k); }); }
-        } catch (e) {}
+        var out = new Set(lsJson(SIG_KEY, []));
+        if (!WH) try { Object.keys(localStorage).forEach(function (k) { if (k.indexOf(SIG_BASE + ':') === 0) localStorage.removeItem(k); }); } catch (e) {}   // 카테고리마다 따로 두던 예전 기억은 버림 (드림홈은 하나)
         return out;
     }
+    // 드림홈: 예전 기억엔 드림홈에서 이미 지운 턴도 '보냄'으로 남아 있어서 한 번 비움 → 다음 보내기 때 드림홈에 지금 있는 것으로 새로 채움
+    if (!WH) try { if (localStorage.getItem(SIG_KEY + '_v') !== '3') { ['', '_rooms', '_kh'].forEach(function (x) { localStorage.removeItem(SIG_KEY + x); }); localStorage.setItem(SIG_KEY + '_v', '3'); } } catch (e) {}
     var SENT = readSent();
     // 사이트가 알려 준 '이미 있는 턴' 전부를 이 기기에 둠 → 다음엔 어느 방이든 열자마자 중복을 빼고 세고, 이미 있는 데서 멈춤 (드림홈 = 모든 방 것이 한 번에 옴 · 갠홈 = 방마다 옴)
     function readKH() { var k = lsJson(SIG_KEY + '_kh', {}) || {}; KH = new Set(k.h || []); KI = new Set(k.i || []); }
     function keepKH(h, ids) {
-        KH = new Set(WH ? Array.from(KH).concat(h) : h); ids.forEach(function (x) { KI.add(String(x)); });
+        KH = new Set(WH ? Array.from(KH).concat(h) : h); if (!WH) KI = new Set(); ids.forEach(function (x) { KI.add(String(x)); });
         try { localStorage.setItem(SIG_KEY + '_kh', JSON.stringify({ h: Array.from(KH), i: Array.from(KI) })); } catch (e) {}
     }
     readKH();
@@ -403,7 +402,7 @@
         remember(seen);   // 사이트가 알려 줘서 안 '있는 턴'도 기억 → 다음엔 열자마자 여기서 멈춤
         if (un && !seen.length) S.un = true;
         S.chats = out.reverse();
-        S.how = S.un ? '보내기 한 번이면 돼요 · ' + NAME + '에 이미 있는 턴은 빼고 새 턴만 저장해요 · 이 기기로는 처음이라 몇 턴인지는 보낼 때 나와요' : S.halt ? '새 턴만 · 취소해서 여기까지만' : stop ? '새 턴만 (이미 있는 ' + STOP_RUN + '턴이 이어져서 멈춤)' : '새 턴만 (끝까지 읽음 · 겹치는 턴이 이어진 데가 없어요)';
+        S.how = S.un ? '보내기 한 번이면 돼요 · ' + NAME + '에 이미 있는 턴은 빼고 새 턴만 저장해요 · 이 기기로는 처음이라 몇 턴인지는 보낼 때 나와요' : S.halt ? '새 턴만 · 취소해서 여기까지만' : stop ? '새 턴만 (이미 있는 ' + STOP_RUN + '턴이 이어져서 멈춤)' + (WH || S.chats.length || KH_NOW ? '' : ' · ' + NAME + '에서 지운 턴이 있으면 보내기를 누르면 다시 맞춰 봐요') : '새 턴만 (끝까지 읽음 · 겹치는 턴이 이어진 데가 없어요)';
         S.end = true;
     }
     async function fillAll() {   // 2: 대화 전부
@@ -528,7 +527,7 @@
         // 북마크 3: 먼저 사이트를 열어 '이미 있는 턴' 지문을 받고 (phase known) → 거기서 멈출 때까지 더 읽고 → 보냄 (phase data)
         // 방(uuid)이 아니라 글로 보니까 처음 보는 분기 방 · 메인방 · 다른 기기에서 보낸 것도 이미 있는 데서 멈춤
         var force = S.force; S.force = false;
-        var NEWK = MODE === 'new' && !force;
+        var NEWK = MODE === 'new' && !force, ASK = NEWK || !force && !WH;   // ASK = 지금 사이트에 있는 턴부터 물어봄 (드림홈은 북마크 1 · 2 도 · 기기 기억만 믿으면 드림홈에서 지운 턴을 계속 중복으로 침)
         if (!NEWK && !S.chats.length) { unbusy(); return; }
         var rid = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);   // 이번 보내기 번호: 사이트가 같은 걸 두 번 저장하지 않게 · 중간에 사라지면 다시 보냄
         var list = [], skip = 0, skipTxt = '', pk = null;
@@ -539,16 +538,16 @@
             skipTxt = skip ? ' · 이미 보낸 ' + skip + '턴은 뺐어요' : '';
             pk = packet(list); pk.rid = rid; if (gotH) pk.kh = 1;
         }
-        if (!NEWK) {
+        if (!ASK) {
             build();
             if (!list.length) { unbusy(); $('msg').innerHTML = esc('보낼 새 턴이 없어요 · ' + skip + '턴 다 이미 ' + NAME + '에 보냈어요') + '<br><button class="m" data-a="force">그래도 다시 보내기</button>'; return; }
         }
         if (NEWK && S.stop) S.stop();   // 열 때 읽던 건 멈추고, 사이트에 있는 턴을 받은 뒤 이어서
-        var phase = NEWK ? 'known' : 'data', readyN = 0, reloaded = false, gotH = false;
+        var phase = ASK ? 'known' : 'data', readyN = 0, reloaded = false, gotH = false;
         var reAt = 0, done = false, tries = 0, sent = 0, heard = 0, tick = 0, lastSend = 0;
         var w = window.open(fresh(), WIN);
         if (!w) { unbusy(); say('새 창이 막혔어요. 다시 눌러 주세요.'); return; }
-        $('pg').firstChild.style.width = '0'; say(NAME + ' 여는 중… (잠금이 있으면 풀어 주세요)' + (NEWK ? ' · 이미 있는 턴부터 확인해요' : ' · 저장될 때까지 기다려 주세요')); bar(0.02);
+        $('pg').firstChild.style.width = '0'; say(NAME + ' 여는 중… (잠금이 있으면 풀어 주세요)' + (ASK ? ' · 이미 있는 턴부터 확인해요' : ' · 저장될 때까지 기다려 주세요')); bar(0.02);
         function post(src, origin) { lastSend = Date.now(); if (!sent) Object.assign(pk, info()); src.postMessage(pk, origin); say(NAME + (DEST ? ' · ' + destName(DEST) : '') + '에 ' + list.length + '턴 보내는 중…' + (sent++ ? ' (다시 보냄)' : '') + skipTxt + ' · 저장될 때까지 기다려 주세요'); bar(0.05); }
         // 묶음(AU)을 모르는 예전 화면: 그대로 보내면 기본에 섞이니까 안 보내고 한 번 새로 엶 → 그래도면 멈춤
         function stale() {
@@ -557,14 +556,15 @@
             done = true; cleanup(); bar(-1); say(NAME + '이 아직 예전 화면이라 안 보냈어요 · ' + destName(DEST) + ' 턴이 기본에 섞이지 않게요 · 그 창을 새로고침하고 다시 눌러 주세요');
         }
         // 사이트가 알려 준 지문 받음 (h 없음 = 예전 사이트 → 이 기기 기억으로만)
-        async function gotKnown(h, src, origin, ids) {
+        async function gotKnown(h, src, origin, ids, cap) {
             phase = 'wait';
+            if (h && !WH && cap >= 3) { SENT = new Set(); KH_NOW = true; remember([]); }   // 드림홈이 지금 있는 턴을 전부 알려 줌 → 예전 기억은 버림 (지운 턴이 다시 들어가게)
             if (h) { keepKH(h, ids || []); learned(1); gotH = true; } else S.asked = true;
             say(h ? NAME + '에 이미 있는 턴 ' + h.length + '개 확인 · 새 턴 찾는 중…' : '새 턴 찾는 중…');
-            try { await S.loaded; await newest().catch(function () {}); await fillNew(function () { return done; }); }
+            if (NEWK) try { await S.loaded; await newest().catch(function () {}); await fillNew(function () { return done; }); }
             catch (er) { if (done) return; done = true; cleanup(); bar(-1); return say('케덕에서 못 읽었어요: ' + (er && er.message || er)); }
-            if (done) return; render(); build();
-            if (!list.length) { done = true; cleanup(); bar(1); say('보낼 새 턴이 없어요 · 이미 다 ' + NAME + '에 있어요'); try { w.close(); } catch (er) {} return; }
+            if (done) return; if (NEWK) render(); build();
+            if (!list.length) { done = true; cleanup(); bar(1); say('보낼 새 턴이 없어요 · 이미 다 ' + NAME + '에 있어요'); if (!NEWK) $('msg').innerHTML += '<br><button class="m" data-a="force">그래도 다시 보내기</button>'; try { w.close(); } catch (er) {} return; }
             phase = 'data'; heard = Date.now(); post(src, origin);
         }
         function onMsg(e) {
@@ -576,7 +576,7 @@
                 if (phase !== 'known') return;
                 if (d.type === 'cvd-progress' && d.kh && ((d.g || '') !== DEST || (DEST && !WH && !(d.cap >= GCAP)))) return stale();
                 if (d.type === 'cvd-progress' && d.kh && d.groups) syncG(d.groups);
-                if (d.type === 'cvd-progress' && d.kh) return gotKnown(Array.isArray(d.h) ? d.h : [], e.source, e.origin, Array.isArray(d.ids) ? d.ids : []);
+                if (d.type === 'cvd-progress' && d.kh) return gotKnown(Array.isArray(d.h) ? d.h : [], e.source, e.origin, Array.isArray(d.ids) ? d.ids : [], d.cap);
                 if (d.type === 'cvd-progress') { tries = 0; return say(d.msg); }
                 // 예전 사이트는 물어봐도 ready 만 함 (처음 열릴 때 한 번 오는 ready 말고 또 오면)
                 if (d.type === 'cvd-ready' && ++readyN >= 3) {

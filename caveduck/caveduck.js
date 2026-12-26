@@ -336,17 +336,18 @@ const save = (pk, onProg) => saveIn(pk, onProg);
 const sigOf = t => { const x = textOf(t.data || {}), s = ((x.q || '') + '\u0001' + (x.a || '')).replace(/\s+/g, ' ').trim(); return s.length >= 20 ? s : ''; };
 /* ---------------- 중복 막기 (드림홈) ----------------
    새로 받은 턴 중 MAIN(갠홈 메인 방) · 토끼굴 AU · 다른 드림홈 방에 글이 똑같은 게 있으면 아예 안 넣음 (진짜 삭제) — 어디로 받든 (기본 · EVENT · OOC · AU · 하위) 똑같이
-   다른 방 것: data/caveduck/sigs.json {rooms:{uuid:[해시]}} · 갠홈 것: 메인 방 · AU 방 달 파일을 전부 읽어 이 기기에 기억 (달 턴 수가 바뀌면 다시) */
-const SIGS = LOCAL + 'sigs.json';
+   드림홈 방 · 갠홈 메인 방 · AU 방 = 지금 있는 달 파일을 읽어서 견줌 (바뀐 방만 다시 · 이 기기에 기억) → 지운 턴 · 지운 방 · 목록에서 뺀 방 것은 중복으로 안 침
+   (예전 sigs.json 표는 지워도 안 줄어서 없는 글을 중복으로 쳤음 → 안 씀 · 다시 만들지 말 것) */
 function hsh(s) { let a = 0x811c9dc5, b = 0x9747b28c; for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); a = Math.imul(a ^ c, 16777619); b = Math.imul(b ^ c, 0x5bd1e995); b ^= b >>> 13; } return (a >>> 0).toString(36) + (b >>> 0).toString(36); }
 const hOf = t => { const g = sigOf(t); return g ? hsh(g) : ''; };
+const shown = idx => Object.entries((idx && idx.rooms) || {}).filter(([, r]) => !(r && r.hide)).map(([u]) => u);   // 목록에서 뺀 방은 없는 걸로 (다시 보내면 돌아옴)
 let MAINS = null, MAINI = [];   // MAINI = 메인 방 턴 id (북마크 3: 케덕이 나중에 글을 다듬어 지문이 달라져도 같은 턴으로)
 async function mainSigs(onProg) {
     if (MAINS) return MAINS;
     if (!await white.ready()) throw new Error('메인이랑 겹치는 턴을 빼야 해서 MAIN 잠금을 먼저 풀어 주세요 (사이드바 MAIN → 갠홈 비밀번호)');
     const r = white.repo, b = white.base;
     const idx = await r.readJSON(b + 'index.json', { rooms: {} });
-    const us = Object.keys((idx && idx.rooms) || {}).sort();   // 메인 + 토끼굴 AU 방 전부 (드림홈에선 #wau 로 같이 보임)
+    const us = shown(idx).sort();   // 메인 + 토끼굴 AU 방 전부 (드림홈에선 #wau 로 같이 보임)
     if (!us.length) return (MAINS = new Set());
     const rs = await Promise.all(us.map(async u => [u, (await r.readJSON(b + u + '.json', {})) || {}]));
     const key = rs.map(([u, x]) => u + '|' + JSON.stringify(x.months || {}) + '|' + (Array.isArray(x.turns) ? x.turns.length : '')).join('\n');
@@ -386,13 +387,18 @@ async function knownOf(uuid, onProg) {
     return [...out];
 }
 /* 북마크 3 (새 턴만) 이 보내기 전에 묻는 '이미 있는 턴' — 방(uuid)이 아니라 글 지문(hsh)으로:
-   이 방(분기면 묶일 방) 턴 전부 + 드림홈은 메인 방 · 다른 방(sigs.json) 전부 → 처음 보는 분기 방 · 메인방도 이미 있는 데서 멈춤
+   이 방(분기면 묶일 방) 턴 전부 + 드림홈은 메인 방 · 다른 방(locSigs) 전부 → 처음 보는 분기 방 · 메인방도 이미 있는 데서 멈춤
    북마클릿은 같은 hsh 로 견줌 (grab.js hsh) · 저장소엔 아무것도 안 씀 */
 async function knownH(d, onProg) {   // → { h: 글 지문, ids: 턴 id } (id = 같은 턴인데 케덕이 저장 뒤 글을 다듬었거나 고친 것도 '있는 턴'으로)
     if (!UUID.test(d.uuid || '')) throw new Error('케덕 방 정보가 없어요');
     const grp = {}, br = await branchOf({ uuid: d.uuid, charName: d.charName || '', g: d.g }, true, grp), to = br.uuid;
-    const repo = await R(), out = new Set(), ids = new Set();
-    const room = (await repo.readJSON(roomPath(to), {}).catch(() => ({}))) || {};
+    const out = new Set(), ids = new Set(), done = () => ({ h: [...out], ids: [...ids], g: okG(d.g), groups: grp.list || [] });
+    if (!SRC && !HOST) {   // 드림홈: 모든 방 + 메인 (메인 잠겨 있으면 여기서 막힘 · 저장도 어차피 못 함)
+        MAINS = null; (await mainSigs(onProg)).forEach(h => out.add(h)); MAINI.forEach(i => ids.add(i));
+        Object.values(await locSigs(onProg)).forEach(x => { x.h.forEach(h => out.add(h)); x.i.forEach(i => ids.add(i)); });
+        return done();
+    }
+    const repo = await R(), room = (await repo.readJSON(roomPath(to), {}).catch(() => ({}))) || {};
     let turns = Array.isArray(room.turns) ? room.turns : [];
     const ms = Object.keys(room.months || {});
     for (let i = 0; i < ms.length; i += 6) {
@@ -401,13 +407,29 @@ async function knownH(d, onProg) {   // → { h: 글 지문, ids: 턴 id } (id =
         ds.forEach(x => { turns = turns.concat((x && x.turns) || []); });
     }
     turns.forEach(t => { const h = hOf(t); if (h) out.add(h); if (t.id != null) ids.add(String(t.id)); });
-    if (!SRC && !HOST) { MAINS = null; (await extSigs(to, onProg)).forEach(h => out.add(h)); MAINI.forEach(i => ids.add(i)); }   // 메인 잠겨 있으면 여기서 막힘 (저장도 어차피 못 함)
-    return { h: [...out], ids: [...ids], g: okG(d.g), groups: grp.list || [] };
+    return done();
+}
+// 드림홈 방마다 지금 있는 턴 → { uuid: { k, h: [글 지문], i: [턴 id] } } · k(달 요약)가 그대로인 방은 이 기기에 기억한 것 (못 읽으면 멈춤 = 모르고 두 번 넣지 않게)
+let LOCS = null;
+async function locSigs(onProg) {
+    const repo = await LR(), us = shown(await repo.readJSON(LOCAL + 'index.json', { rooms: {} })), out = {}, todo = [];
+    if (!LOCS) try { LOCS = JSON.parse(localStorage.getItem('bang_loc_sigs') || '{}') || {}; } catch (e) { LOCS = {}; }
+    const put = (o, ts) => ts.forEach(t => { const h = hOf(t); if (h) o.h.push(h); if (t.id != null) o.i.push(String(t.id)); });
+    for (let i = 0; i < us.length; i += 8) await Promise.all(us.slice(i, i + 8).map(async u => {
+        const x = (await repo.readJSON(LOCAL + u + '.json', {})) || {}, old = Array.isArray(x.turns) ? x.turns : [], k = (x.updated_at || '') + '|' + JSON.stringify(x.months || {}) + '|' + old.length;
+        if (LOCS[u] && LOCS[u].k === k) { out[u] = LOCS[u]; return; }
+        const o = out[u] = { k, h: [], i: [] }; put(o, old); Object.keys(x.months || {}).forEach(m => todo.push([o, LOCAL + u + '/' + m + '.json']));
+    }));
+    for (let i = 0; i < todo.length; i += 6) {
+        if (onProg) { const n = Math.min(i + 6, todo.length); onProg(`이미 있는 턴 확인 중 ${n}/${todo.length}`, n / todo.length); }
+        (await Promise.all(todo.slice(i, i + 6).map(([, p]) => repo.readJSON(p, { turns: [] })))).forEach((d, n) => put(todo[i + n][0], (d && d.turns) || []));
+    }
+    LOCS = out; try { localStorage.setItem('bang_loc_sigs', JSON.stringify(out)); } catch (e) {}
+    return out;
 }
 async function extSigs(uuid, onProg) {
     const o = new Set(await mainSigs(onProg));
-    const sg = await (await LR()).readJSON(SIGS, { rooms: {} }).catch(() => ({ rooms: {} }));
-    Object.entries(Object.assign({}, sg && sg.off, sg && sg.rooms)).forEach(([u, hs]) => { if (u !== uuid) (hs || []).forEach(x => o.add(x)); });
+    Object.entries(await locSigs(onProg)).forEach(([u, x]) => { if (u !== uuid) x.h.forEach(h => o.add(h)); });
     return o;
 }
 // 진행 0~1 을 큰 단계 안 a~b 로 (받는 화면 막대 · 북마클릿 막대)
@@ -533,11 +555,6 @@ async function saveIn(pk, onProg) {
         cur.log = tlPush(cur.log, tlq.concat([tl]));   // 작업 타임라인
         return cur;
     } };
-    if (!SRC && !HOST) j[SIGS] = { fallback: { rooms: {} }, mutate(cur) {
-        cur = cur && cur.rooms ? cur : { rooms: {} };
-        cur.rooms[uuid] = [...new Set((cur.rooms[uuid] || []).concat(inc.map(hOf).filter(Boolean)))];
-        return cur;
-    } };
     if (!metaSame) { await repo.commit('케덕 백업 ' + (pk.charName || uuid.slice(0, 8)) + ' · 방 정보', {}, j, onProg && onProg.wait); if (tlq.length) tlQSet([]); }
     else { const r0 = ((st.idx && st.idx.rooms) || {})[uuid]; if (r0 && r0.count) tl.tot = r0.count; tlQSet(tlq.concat([tl])); }   // 커밋 0개 → 이 기기에 두었다가 다음 저장 때 같이
     // OOC 서랍: 새로 들어온 턴의 내 인풋 중 OOC: 지시 (ooc.js · 실패해도 백업은 그대로)
@@ -610,7 +627,7 @@ function listen() {
         // 북마크 3: 보내기 전에 '이미 있는 턴' 물어봄 (hello 에 ask · rid 마다 한 번만 셈 · 물을 때마다 진행/결과 · 답도 progress 에 실어서 — white 바깥 창 중계가 아는 형식 그대로)
         if (e.data.type === 'cvd-hello' && e.data.ask === 'known' && rid && !J) {
             let k = KNOWN[rid];
-            const say = () => reply(k.h ? { type: 'cvd-progress', rid, kh: 1, cap: 2, h: k.h, ids: k.ids, g: k.g, groups: k.groups, msg: '이미 있는 턴 ' + k.h.length + '개' } : k.err ? { type: 'cvd-error', rid, msg: k.err } : { type: 'cvd-progress', rid, msg: k.msg, p: null });
+            const say = () => reply(k.h ? { type: 'cvd-progress', rid, kh: 1, cap: 3, h: k.h, ids: k.ids, g: k.g, groups: k.groups, msg: '이미 있는 턴 ' + k.h.length + '개' } : k.err ? { type: 'cvd-error', rid, msg: k.err } : { type: 'cvd-progress', rid, msg: k.msg, p: null });
             if (!k) {
                 k = KNOWN[rid] = { msg: '이미 있는 턴 확인 중…' }; note(k.msg);
                 knownH(e.data, m => { k.msg = m; }).then(r => { k.h = r.h; k.ids = r.ids; k.g = r.g; k.groups = r.groups; note(''); }, er => { k.err = er.message || String(er); note('확인 실패: ' + k.err); }).then(say);
@@ -949,25 +966,24 @@ async function bundleRest() {
     let i1 = i0; while (i1 + 1 < all.length && !inRanges(all[i1 + 1], rs)) i1++;
     return bundleTurns(all[i0], all[i1]);
 }
-// 중복 정리: 드림홈 방들 (기본 방 → 묶음 방 · 오래된 방부터) 에서 메인 · 토끼굴 AU · 앞 방과 글이 같은 턴 지움 (고친 턴 · 하트 · 화에 묶인 턴은 남김) · sigs.json 새로
+// 중복 정리: 드림홈 방들 (기본 방 → 묶음 방 · 오래된 방부터) 에서 메인 · 토끼굴 AU · 앞 방과 글이 같은 턴 지움 (고친 턴 · 하트 · 화에 묶인 턴은 남김)
 async function cleanDups() {
     MAINS = null; const ms = await mainSigs(m => note(m));
     const repo = await R(), idx = await repo.readJSON(IDX, { rooms: {} });
-    const rooms = Object.entries(idx.rooms || {}).sort((a, b) => (a[1].g ? 1 : 0) - (b[1].g ? 1 : 0) || ((a[1].first || '9') < (b[1].first || '9') ? -1 : 1));
-    const seen = new Set(ms), out = {}; let gone = 0;
+    const rooms = Object.entries(idx.rooms || {}).filter(([, r]) => !(r && r.hide)).sort((a, b) => (a[1].g ? 1 : 0) - (b[1].g ? 1 : 0) || ((a[1].first || '9') < (b[1].first || '9') ? -1 : 1));
+    const seen = new Set(ms); let gone = 0;
     for (let i = 0; i < rooms.length; i++) {
         const u = rooms[i][0]; note(`중복 찾는 중 ${i + 1}/${rooms.length}`);
         const room = await repo.readJSON(roomPath(u), null); if (!room || Array.isArray(room.turns)) continue;
-        const hearts = room.hearts || {}, rs = caveRanges(u), keep = [], drop = {}, mvd = new Set(Object.values(room.mv || {}).flatMap(ms => Object.values(ms).flat()).map(String));   // 카테고리를 옮긴 턴은 안 지움
+        const hearts = room.hearts || {}, rs = caveRanges(u), drop = {}, mvd = new Set(Object.values(room.mv || {}).flatMap(ms => Object.values(ms).flat()).map(String));   // 카테고리를 옮긴 턴은 안 지움
         for (const m of Object.keys(room.months || {}).sort()) {
             const d = await repo.readJSON(monthPath(u, m), { turns: [] });
             ((d && d.turns) || []).slice().sort((a, b) => tKey(a) < tKey(b) ? -1 : 1).forEach(t => {
                 const h = hOf(t); if (!h) return;
                 if (seen.has(h) && !t.edit && !hearts[t.id] && !mvd.has(String(t.id)) && !inRanges(t, rs)) (drop[m] = drop[m] || []).push(String(t.id));
-                else { seen.add(h); keep.push(h); }
+                else seen.add(h);
             });
         }
-        out[u] = keep;
         const n = Object.values(drop).reduce((a, x) => a + x.length, 0); if (!n) continue;
         gone += n; note(`중복 ${n}턴 지우는 중 ${i + 1}/${rooms.length}`);
         const j = {}, sums = {};
@@ -979,7 +995,6 @@ async function cleanDups() {
             [IDX]: { fallback: { rooms: {} }, mutate: cur => { if (cur && cur.rooms && cur.rooms[u]) { Object.assign(cur.rooms[u], tot); if (!tot.count) cur.rooms[u].hide = 1; } return cur; } }
         });
     }
-    await repo.commit('케덕 백업: 중복 표', {}, { [SIGS]: { fallback: { rooms: {} }, mutate: () => ({ rooms: out }) } });
     window.dispatchEvent(new Event('bang-cave'));
     return gone;
 }

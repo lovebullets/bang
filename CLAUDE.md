@@ -118,7 +118,7 @@ GitHub Pages 정적 사이트 (lovebullets.github.io/bang). 빌드·테스트 �
   - white 에서 AU 로 백업을 받아도 보던 목록(메인)은 그대로 (`G = GOPT`) — 목록을 바꾸면 메인이 사라진 것처럼 보임 · 화면 묶음은 주소(메뉴)로만 바꿀 것
   - 목록 모양 (`homeCards`): MAIN · white · white AU = 달 카드(`monthCards`) · bang 의 EVENT · OOC · AU 와 하위 = 채팅방 제목 카드(`roomCards`)
   - **MAIN** (`#main` · `#main/YYYY-MM`) = white 저장소 `minjung/caveduck/` 메인 방을 직접 읽고 씀 · `#main` = 달 카드 목록 · 달을 누르면 `#main/달` (`caveduck/white.js` · white 비밀번호로 푼 키는 기기 IndexedDB · white 토큰 `white_gh_token`). 복사본 없음 → 양쪽 동기화. 보기 설정 · 색은 bang 색인.
-  - **미분류함** (`#inbox` · `#inbox/<방>`): 북마클릿 → 드림홈 보내기 (메모 · 메인/다른 방과 같은 턴은 안 받음, `data/caveduck/sigs.json`) → 남은 턴 오래된 순 → ✎ 화로 묶기 (시작 턴 → 끝 턴 · 제목 · 시리즈 · 카테고리). 화 = posts.json 글 `{cave:{room,k1,k2,from,to,n}, series, no}` (본문 파일 없음 · `#p=` 에서 같은 틀로 그 턴만). 시리즈 = posts.json `series`. 카테고리 ⊃ 시리즈 ⊃ 화 · 태그 따로. 글 주소 = `#카테고리/고유번호` (위 '글 고유번호' · 예전 `#카테고리/(시리즈/)YYMMDD-번호` · `#p=<id>` 도 열림).
+  - **미분류함** (`#inbox` · `#inbox/<방>`): 북마클릿 → 드림홈 보내기 (메모 · 메인/다른 방과 같은 턴은 안 받음 = `locSigs` · **지금 있는 달 파일만 보고 견줌** · 지운 턴 · 지운 방 · 목록에서 뺀 방은 중복으로 안 침 · 따로 적어 둔 표(예전 `sigs.json`)로 견주지 말 것) → 남은 턴 오래된 순 → ✎ 화로 묶기 (시작 턴 → 끝 턴 · 제목 · 시리즈 · 카테고리). 화 = posts.json 글 `{cave:{room,k1,k2,from,to,n}, series, no}` (본문 파일 없음 · `#p=` 에서 같은 틀로 그 턴만). 시리즈 = posts.json `series`. 카테고리 ⊃ 시리즈 ⊃ 화 · 태그 따로. 글 주소 = `#카테고리/고유번호` (위 '글 고유번호' · 예전 `#카테고리/(시리즈/)YYMMDD-번호` · `#p=<id>` 도 열림).
 - `.github/workflows/vault.yml` + `.github/scripts/vault.py` — 외부 사진 옮기기 · 메타데이터 제거 · 암호화
 - `cave-ai.yml` (AI 제안) 도 VAULT_KEY 로 잠긴 방 파일을 풀어 읽고 결과도 잠가서 씀 (vault.py 사용).
 

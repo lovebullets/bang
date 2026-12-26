@@ -310,7 +310,7 @@
         if (m && (m.value.trim() === (auto || '') || on.indexOf(was) < 0)) m.value = '';   // 직접 친 이름은 그대로 (방이 바뀌었으면 비움)
         S = { uuid: '', chats: [], oldest: null, size: 20, how: '', userName: '', charName: '', others: [], busy: S.busy, busyBtn: S.busyBtn };
         SENT = readSent(); $('pg').hidden = true;
-        await (S.loaded = load());
+        await (S.loaded = load()); say('');   // 처리 중(S.busy)이라 render 가 '읽는 중' 글을 안 지움
     }
     // 캐릭터 이름: 대화 속 화자 → 상태창 'C' 칸 → 장면 인물 중 유저 아닌 가장 비중 큰 사람
     function findChar() {

@@ -162,7 +162,7 @@ function homeList() {
     if (FIX) rooms = [topRoom(st.idx)].filter(Boolean);
     const ps = rooms.flatMap(([u, r]) => partsOf(u, r)).filter(p => FIX ? !p.part : inGrp(p.g));
     const html = ps.length ? homeCards(ps) : '', n = (html.match(/class="cv-room/g) || []).length;
-    return `<div class="cv-lw">${n > 1 ? `<div class="cv-hfind">${HOST || SRC ? '' : `<input type="search" placeholder="이름 · 날짜" hidden><button type="button" class="cv-ic" data-act="room-find" aria-label="찾기">${SVG.find}</button>`}${sortBtn()}</div>` : ''}
+    return `<div class="cv-lw">${html && G && !HOST && !SRC ? '<div class="cv-ibh"><span></span><button type="button" class="sub" data-act="ibx-clean">중복 정리</button></div>' : ''}${n > 1 ? `<div class="cv-hfind">${HOST || SRC ? '' : `<input type="search" placeholder="이름 · 날짜" hidden><button type="button" class="cv-ic" data-act="room-find" aria-label="찾기">${SVG.find}</button>`}${sortBtn()}</div>` : ''}
             <section class="cv-list">${html || wauCards() ? wauCards() + html : (SRC ? '<p class="cv-empty">아직 백업이 없어요.<br>토끼굴 북마클릿 [백업할 곳]에서 고르고 보내 주세요.</p>' : G ? '<p class="cv-empty">아직 백업이 없어요.<br>북마클릿 맨 위 [백업할 곳]에서 고르고 보내 주세요.</p>' : '<p class="cv-empty">아직 백업이 없어요.<br>아래 [북마크 만들기]부터 해 주세요.</p>')}</section></div>`;
 }
 
@@ -321,8 +321,8 @@ const save = (pk, onProg) => saveIn(pk, onProg);
 // 글이 똑같은 턴 (이어하기 방에 예전 대화가 또 들어온 것 등) → 하나만
 const sigOf = t => { const x = textOf(t.data || {}), s = ((x.q || '') + '\u0001' + (x.a || '')).replace(/\s+/g, ' ').trim(); return s.length >= 20 ? s : ''; };
 /* ---------------- 중복 막기 (드림홈) ----------------
-   새로 받은 턴 중 MAIN(갠홈 메인 방) · 다른 드림홈 방에 글이 똑같은 게 있으면 아예 안 넣음 (진짜 삭제)
-   다른 방 것: data/caveduck/sigs.json {rooms:{uuid:[해시]}} · 메인 것: 메인 방 달 파일을 읽어 이 기기에 기억 (달 턴 수가 바뀌면 다시) */
+   새로 받은 턴 중 MAIN(갠홈 메인 방) · 토끼굴 AU · 다른 드림홈 방에 글이 똑같은 게 있으면 아예 안 넣음 (진짜 삭제) — 어디로 받든 (기본 · EVENT · OOC · AU · 하위) 똑같이
+   다른 방 것: data/caveduck/sigs.json {rooms:{uuid:[해시]}} · 갠홈 것: 메인 방 · AU 방 달 파일을 전부 읽어 이 기기에 기억 (달 턴 수가 바뀌면 다시) */
 const SIGS = LOCAL + 'sigs.json';
 function hsh(s) { let a = 0x811c9dc5, b = 0x9747b28c; for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); a = Math.imul(a ^ c, 16777619); b = Math.imul(b ^ c, 0x5bd1e995); b ^= b >>> 13; } return (a >>> 0).toString(36) + (b >>> 0).toString(36); }
 const hOf = t => { const g = sigOf(t); return g ? hsh(g) : ''; };
@@ -332,17 +332,16 @@ async function mainSigs(onProg) {
     if (!await white.ready()) throw new Error('메인이랑 겹치는 턴을 빼야 해서 MAIN 잠금을 먼저 풀어 주세요 (사이드바 MAIN → 갠홈 비밀번호)');
     const r = white.repo, b = white.base;
     const idx = await r.readJSON(b + 'index.json', { rooms: {} });
-    const top = topRoom(idx);
-    if (!top) return (MAINS = new Set());
-    const room = (await r.readJSON(b + top[0] + '.json', {})) || {};
-    const key = top[0] + '|' + JSON.stringify(room.months || {}) + '|' + (Array.isArray(room.turns) ? room.turns.length : '');
+    const us = Object.keys((idx && idx.rooms) || {}).sort();   // 메인 + 토끼굴 AU 방 전부 (드림홈에선 #wau 로 같이 보임)
+    if (!us.length) return (MAINS = new Set());
+    const rs = await Promise.all(us.map(async u => [u, (await r.readJSON(b + u + '.json', {})) || {}]));
+    const key = rs.map(([u, x]) => u + '|' + JSON.stringify(x.months || {}) + '|' + (Array.isArray(x.turns) ? x.turns.length : '')).join('\n');
     try { const c = JSON.parse(localStorage.getItem('bang_main_sigs') || 'null'); if (c && c.k === key && c.g && c.i) { MAING = c.g; MAINI = c.i; return (MAINS = new Set(c.h)); } } catch (e) {}
-    let turns = Array.isArray(room.turns) ? room.turns : [];
-    const ms = Object.keys(room.months || {});
-    for (let i = 0; i < ms.length; i++) {
-        if (onProg) onProg(`메인 턴 확인 중 ${i + 1}/${ms.length}`, (i + 1) / ms.length);
-        const d = await r.readJSON(b + top[0] + '/' + ms[i] + '.json', { turns: [] });
-        turns = turns.concat((d && d.turns) || []);
+    let turns = rs.flatMap(([, x]) => Array.isArray(x.turns) ? x.turns : []);
+    const ms = rs.flatMap(([u, x]) => Object.keys(x.months || {}).map(m => b + u + '/' + m + '.json'));
+    for (let i = 0; i < ms.length; i += 4) {
+        const n = Math.min(i + 4, ms.length); if (onProg) onProg(`메인 · 토끼굴 AU 턴 확인 중 ${n}/${ms.length}`, n / ms.length);
+        (await Promise.all(ms.slice(i, i + 4).map(p => r.readJSON(p, { turns: [] })))).forEach(d => { turns = turns.concat((d && d.turns) || []); });
     }
     const h = [...new Set(turns.map(hOf).filter(Boolean))], g = [...new Set(turns.map(gOf).filter(Boolean))], ids = [...new Set(turns.map(t => String(t.id)))];
     try { localStorage.setItem('bang_main_sigs', JSON.stringify({ k: key, h, g, i: ids })); } catch (e) {}
@@ -354,7 +353,7 @@ async function mainSigs(onProg) {
 function gsh(str) { let h1 = 0x811c9dc5, h2 = 5381; for (let i = 0; i < str.length; i++) { const c = str.charCodeAt(i); h1 = Math.imul(h1 ^ c, 16777619); h2 = (Math.imul(h2, 33) + c) | 0; } return (h1 >>> 0).toString(36) + (h2 >>> 0).toString(36); }
 const gOf = t => { const g = sigOf(t); return g ? gsh(g) : ''; };
 let MAING = null;
-async function knownOf(uuid, onProg, g) {
+async function knownOf(uuid, onProg) {
     const repo = await R(), out = new Set();
     const room = (await repo.readJSON(roomPath(uuid), {}).catch(() => ({}))) || {};
     let turns = Array.isArray(room.turns) ? room.turns : [];
@@ -365,7 +364,7 @@ async function knownOf(uuid, onProg, g) {
         turns = turns.concat((d && d.turns) || []);
     }
     turns.forEach(t => { const g = gOf(t); if (g) out.add(g); });
-    if (!SRC && !HOST && !g) {
+    if (!SRC && !HOST) {
         if (!MAING) try { const c = JSON.parse(localStorage.getItem('bang_main_sigs') || 'null'); if (c && c.g) MAING = c.g; } catch (e) {}
         if (!MAING) { MAINS = null; await mainSigs(onProg).catch(() => {}); }
         (MAING || []).forEach(g => out.add(g));
@@ -388,13 +387,13 @@ async function knownH(d, onProg) {   // → { h: 글 지문, ids: 턴 id } (id =
         ds.forEach(x => { turns = turns.concat((x && x.turns) || []); });
     }
     turns.forEach(t => { const h = hOf(t); if (h) out.add(h); if (t.id != null) ids.add(String(t.id)); });
-    if (!SRC && !HOST && !okG(br.g)) { MAINS = null; (await extSigs(to, onProg)).forEach(h => out.add(h)); MAINI.forEach(i => ids.add(i)); }   // 메인 잠겨 있으면 여기서 막힘 (저장도 어차피 못 함)
+    if (!SRC && !HOST) { MAINS = null; (await extSigs(to, onProg)).forEach(h => out.add(h)); MAINI.forEach(i => ids.add(i)); }   // 메인 잠겨 있으면 여기서 막힘 (저장도 어차피 못 함)
     return { h: [...out], ids: [...ids], g: okG(d.g), groups: grp.list || [] };
 }
 async function extSigs(uuid, onProg) {
     const o = new Set(await mainSigs(onProg));
     const sg = await (await LR()).readJSON(SIGS, { rooms: {} }).catch(() => ({ rooms: {} }));
-    Object.entries((sg && sg.rooms) || {}).forEach(([u, hs]) => { if (u !== uuid) (hs || []).forEach(x => o.add(x)); });
+    Object.entries(Object.assign({}, sg && sg.off, sg && sg.rooms)).forEach(([u, hs]) => { if (u !== uuid) (hs || []).forEach(x => o.add(x)); });
     return o;
 }
 // 진행 0~1 을 큰 단계 안 a~b 로 (받는 화면 막대 · 북마클릿 막대)
@@ -415,9 +414,9 @@ async function saveIn(pk, onProg) {
     const old = await repo.readJSON(roomPath(uuid), null).catch(() => null);
     // 받은 것 안에서 글이 똑같은 턴은 먼저 하나만 (오래된 것 남김)
     { const seen = new Set(), keep = []; inc.sort((a, b) => tKey(a) < tKey(b) ? -1 : 1).forEach(t => { const g = sigOf(t); if (g && seen.has(g)) { dupN++; return; } if (g) seen.add(g); keep.push(t); }); inc.length = 0; inc.push(...keep); }
-    // 메인 · 다른 드림홈 방에 이미 있는 글 → 안 넣음
+    // 메인 · 토끼굴 AU · 다른 드림홈 방에 이미 있는 글 → 안 넣음 (묶음으로 받아도 똑같이 · 사용자가 정함: 중복은 맨 먼저 뺌)
     let extN = 0;
-    if (!SRC && !HOST && !g) {   // 백업 카테고리(묶음)는 겹쳐도 전부 넣음
+    if (!SRC && !HOST) {
         const ext = await extSigs(uuid, subProg(onProg, .04, .15));
         const keep = inc.filter(t => { const h = hOf(t); if (h && ext.has(h)) { extN++; return false; } return true; });
         inc.length = 0; inc.push(...keep);
@@ -520,7 +519,7 @@ async function saveIn(pk, onProg) {
         cur.log = tlPush(cur.log, tlq.concat([tl]));   // 작업 타임라인
         return cur;
     } };
-    if (!SRC && !HOST && !g) j[SIGS] = { fallback: { rooms: {} }, mutate(cur) {
+    if (!SRC && !HOST) j[SIGS] = { fallback: { rooms: {} }, mutate(cur) {
         cur = cur && cur.rooms ? cur : { rooms: {} };
         cur.rooms[uuid] = [...new Set((cur.rooms[uuid] || []).concat(inc.map(hOf).filter(Boolean)))];
         return cur;
@@ -622,7 +621,7 @@ function listen() {
             prog('케덕에서 ' + e.data.turns.length + '턴 받았어요 · 저장 준비 중…', .03);
             const pk = await branchOf(e.data);
             const r = await save(pk, prog);
-            if (!e.data.kh && (e.data.want || e.data.mode === 'new')) try { r.known = await knownOf(pk.uuid, subProg(prog, .93, .99), okG(pk.g)); } catch (er) {}   // 북마클릿 3: 이 방 이미 있는 턴 지문
+            if (!e.data.kh && (e.data.want || e.data.mode === 'new')) try { r.known = await knownOf(pk.uuid, subProg(prog, .93, .99)); } catch (er) {}   // 북마클릿 3: 이 방 이미 있는 턴 지문
             return [pk, r]; })()]);
             if (!r.groups) r.groups = groupsNow();
             if (pk.mvg != null) r.mvg = pk.mvg;   // 방째 옮긴 방 → 북마클릿 '백업할 곳'도 따라오게
@@ -926,7 +925,7 @@ async function renderInbox() {
     main.innerHTML = `<div class="cv-ibh"><span>${rooms.length}방 · ${total}턴 남음</span><button type="button" class="sub" data-act="ibx-clean">중복 정리</button></div>` +
         (rooms.length ? `<section class="cv-list">${roomCards(rooms.map(([u, r, n]) => ({ room: u, cls: 'cv-ibr', title: roomName(r), sub: [r.memo && r.char ? r.char : '', n + '턴 남음' + dr(r)] })))}</section>`
             : '<p class="cv-empty">미분류가 없어요<br>케덕에서 북마클릿 → 드림홈 보내기로 받으면 여기 모여요</p>') +
-        '<p class="cv-hint">방을 누르면 오래된 순으로 쭉 · ✎ → 화로 묶기 (시작 턴 → 끝 턴) · 중복 정리 = 메인 · 다른 방과 글이 같은 턴 지우기</p>';
+        '<p class="cv-hint">방을 누르면 오래된 순으로 쭉 · ✎ → 화로 묶기 (시작 턴 → 끝 턴) · 중복 정리 = 메인 · 토끼굴 AU · 다른 방과 글이 같은 턴 지우기</p>';
     applyCols(); applyView();
 }
 // 방 안 미분류 첫 덩어리 (다음 묶인 턴 전까지) → 한 화로
@@ -936,11 +935,11 @@ async function bundleRest() {
     let i1 = i0; while (i1 + 1 < all.length && !inRanges(all[i1 + 1], rs)) i1++;
     return bundleTurns(all[i0], all[i1]);
 }
-// 중복 정리: 드림홈 방들 (오래된 방부터) 에서 메인 · 앞 방과 글이 같은 턴 지움 (고친 턴 · 하트 · 화에 묶인 턴은 남김) · sigs.json 새로
+// 중복 정리: 드림홈 방들 (기본 방 → 묶음 방 · 오래된 방부터) 에서 메인 · 토끼굴 AU · 앞 방과 글이 같은 턴 지움 (고친 턴 · 하트 · 화에 묶인 턴은 남김) · sigs.json 새로
 async function cleanDups() {
-    const ms = await mainSigs(m => note(m));
+    MAINS = null; const ms = await mainSigs(m => note(m));
     const repo = await R(), idx = await repo.readJSON(IDX, { rooms: {} });
-    const rooms = Object.entries(idx.rooms || {}).filter(([, r]) => !r.g).sort((a, b) => (a[1].first || '9') < (b[1].first || '9') ? -1 : 1);
+    const rooms = Object.entries(idx.rooms || {}).sort((a, b) => (a[1].g ? 1 : 0) - (b[1].g ? 1 : 0) || ((a[1].first || '9') < (b[1].first || '9') ? -1 : 1));
     const seen = new Set(ms), out = {}; let gone = 0;
     for (let i = 0; i < rooms.length; i++) {
         const u = rooms[i][0]; note(`중복 찾는 중 ${i + 1}/${rooms.length}`);
@@ -963,7 +962,7 @@ async function cleanDups() {
         let tot = {};
         await repo.commit('케덕 백업: 중복 정리 · 방 정보', {}, {
             [roomPath(u)]: { fallback: null, mutate: cur => { if (!cur) return cur; cur.months = Object.assign({}, cur.months || {}, sums); tot = totOf(cur.months); return cur; } },
-            [IDX]: { fallback: { rooms: {} }, mutate: cur => { if (cur && cur.rooms && cur.rooms[u]) Object.assign(cur.rooms[u], tot); return cur; } }
+            [IDX]: { fallback: { rooms: {} }, mutate: cur => { if (cur && cur.rooms && cur.rooms[u]) { Object.assign(cur.rooms[u], tot); if (!tot.count) cur.rooms[u].hide = 1; } return cur; } }
         });
     }
     await repo.commit('케덕 백업: 중복 표', {}, { [SIGS]: { fallback: { rooms: {} }, mutate: () => ({ rooms: out }) } });
@@ -3419,7 +3418,6 @@ async function moveRoom(u, r) {
         const unmv = o => { if (o && o.mv && o.mv[key]) { delete o.mv[key]; if (!Object.keys(o.mv).length) delete o.mv; } };   // 거기로 먼저 옮겨 둔 턴은 다시 한 덩어리로
         const j = { [IDX]: { fallback: none, mutate: cur => { cur = cur || { rooms: {} }; const x = (cur.rooms || {})[u]; if (x) { x.src = x.src || u; x.was = [...new Set([...(x.was || []), x.g || ''])].filter(y => y !== g); if (g) x.g = g; else delete x.g; unmv(x); } (cur.hl || []).forEach(h => { if (h && h.room === u && h.mg === key) delete h.mg; }); if (d.add.length) cur.groups = mergeG(cur.groups, d.add); return cur; } } };
         if (r.mv && r.mv[key]) j[roomPath(u)] = { fallback: null, mutate: cur => { cur = cur || { uuid: u }; unmv(cur); return cur; } };
-        if (!own || !g) j[SIGS] = { fallback: none, mutate: cur => { cur = cur && cur.rooms ? cur : { rooms: {} }; const [a, b] = own ? ['off', 'rooms'] : ['rooms', 'off']; if ((cur[a] || {})[u]) { cur[b] = cur[b] || {}; cur[b][u] = cur[a][u]; delete cur[a][u]; } return cur; } };   // 묶음 방은 '다른 방과 겹치는 턴' 표에서 빠짐
         st.idx = (await (await R()).commit('케덕 채팅방 카테고리 바꿈', {}, j))[IDX];
         note(`「${roomName(r)}」 ${g ? gName(groupsNow(), g) : BASEN()}(으)로 옮겼어요`); await render(); gTell(); window.dispatchEvent(new Event('bang-cave'));
     });
@@ -3898,7 +3896,7 @@ export function init(opt) {
         if (a === 'sort') { try { localStorage.setItem('cvd_sort', sortOld() ? 'new' : 'old'); } catch (er) {} return again(); }
         if (a === 'del-day') { const ts = (st.groups && st.groups.get(b.dataset.v)) || []; if (!ts.length || !await ask(`${b.dataset.v} 의 ${ts.length}턴을 지울까요?`)) return; return work(b, '지우는 중…', async () => { endEdit(true); await delTurns(ts.map(t => t.id)); await again(); }); }
         if (a === 'ibx-all') return bundleRest();   // 카드 먼저 · 저장할 때 로딩 (bundleTurns)
-        if (a === 'ibx-clean') { if (!await ask({ title: '중복 정리', msg: '드림홈 방들을 오래된 방부터 훑어서, 메인이나 앞 방과 글이 똑같은 턴을 지워요.\n(고친 턴 · 하트 턴 · 화에 묶인 턴은 남겨요)', ok: '정리하기', danger: true })) return; return work(b, '중복 찾는 중…', async () => { const n = await cleanDups(); await render(); note(n ? `겹친 ${n}턴을 지웠어요` : '겹친 턴이 없어요'); }); }
+        if (a === 'ibx-clean') { if (!await ask({ title: '중복 정리', msg: '드림홈 방들을 오래된 방부터 훑어서, 메인 · 토끼굴 AU · 앞 방과 글이 똑같은 턴을 지워요. (EVENT · OOC · AU 방도)\n(고친 턴 · 하트 턴 · 화에 묶인 턴은 남겨요)', ok: '정리하기', danger: true })) return; return work(b, '중복 찾는 중…', async () => { const n = await cleanDups(); await render(); note(n ? `겹친 ${n}턴을 지웠어요` : '겹친 턴이 없어요'); }); }
         if (a === 'ibx-ai') return work(b, 'AI 한테 부탁하는 중…', aiAsk);
         if (a === 'ai-ok' || a === 'ai-no') return aiAct(a, b.dataset.v);
         if (a === 'del-room') { if (!await ask('이 방 백업을 전부 지울까요? (케덕에서 다시 보내면 다시 생겨요)')) return; return work(b, '지우는 중…', async () => { endEdit(true); await delRoom(); await render(); }); }

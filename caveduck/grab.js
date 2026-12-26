@@ -303,6 +303,15 @@
         S.auto = (title || S.charName).slice(0, 60);
         var m = root.querySelector('#memo'); if (m && !m.value && S.auto) m.value = S.auto;
     }
+    // 새로고침 (머리 줄 ↻): 페이지는 그대로 두고 이 방을 처음부터 다시 읽음 · 그새 다른 대화방으로 옮겼으면 그 방으로
+    async function reload() {
+        if (S.stop) S.stop(); await Promise.resolve(S.loaded).catch(function () {}); await Promise.resolve(S.fill).catch(function () {}); await Promise.resolve(S.ol).catch(function () {});
+        var was = S.uuid, m = root.querySelector('#memo'), auto = S.auto, on = ((location.href.match(UUID_RE) || []).join(' ')).toLowerCase();
+        if (m && (m.value.trim() === (auto || '') || on.indexOf(was) < 0)) m.value = '';   // 직접 친 이름은 그대로 (방이 바뀌었으면 비움)
+        S = { uuid: '', chats: [], oldest: null, size: 20, how: '', userName: '', charName: '', others: [], busy: S.busy, busyBtn: S.busyBtn };
+        SENT = readSent(); $('pg').hidden = true;
+        await (S.loaded = load());
+    }
     // 캐릭터 이름: 대화 속 화자 → 상태창 'C' 칸 → 장면 인물 중 유저 아닌 가장 비중 큰 사람
     function findChar() {
         var d = S.chats.map(function (c) { return (c.content && c.content.data) || {}; }).reverse();
@@ -591,6 +600,7 @@
         send: '<svg viewBox="0 0 24 24"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M12 19v-7M9 15l3-3 3 3"/></svg>',
         file: '<svg viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5"/><path d="M5 19h14"/></svg>',
         probe: '<svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/></svg>',
+        re: '<svg viewBox="0 0 24 24"><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3L19.5 9M19.5 4.5V9H15"/></svg>',
         fold: '<svg viewBox="0 0 24 24"><path d="M6 12h12"/></svg>',
         pen: '<svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>', bin: '<svg viewBox="0 0 24 24"><path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 12.5h9l1-12.5"/></svg>', ok: '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>', down: '<svg viewBox="0 0 24 24"><path d="M7 10l5 5 5-5"/></svg>',
         plus: '<svg viewBox="0 0 24 24"><path d="M12 6v12M6 12h12"/></svg>', x: '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>'
@@ -620,6 +630,7 @@
         'code{background:rgba(127,127,127,.12);border-radius:5px;padding:0 4px;font-size:11px;font-family:ui-monospace,monospace}' +
         '.dot{display:none;position:relative;width:52px;height:52px;border-radius:50%;background:#111;color:#fff;box-shadow:0 0 0 1px rgba(0,0,0,.06),0 6px 20px rgba(0,0,0,.18);align-items:center;justify-content:center;animation:in .26s cubic-bezier(.23,1,.32,1)}' +
         '.dot svg{width:22px;height:22px}.dot em{position:absolute;right:-4px;top:-4px;min-width:20px;height:20px;padding:0 5px;border-radius:99px;background:#fff;color:#111;font:700 10.5px/20px Pretendard,-apple-system,sans-serif;font-style:normal;box-shadow:0 0 0 1px rgba(0,0,0,.08)}' +
+        '.r svg{width:16px;height:16px}.re.busy svg{animation:sp .8s linear infinite}' +
         '.fold .p{display:none}.fold .dot{display:flex}' +
         '.busy button:not(.busy):not(.r):not(.dot):not(.cx){opacity:.45}.cx{margin:2px 0 8px;background:rgba(127,127,127,.14);color:#111}.cx[hidden]{display:none}.ic button.busy i{position:relative}.ic button.busy i svg{opacity:0}' +
         '.ic button.busy i::after,.m.busy::after,.dot::before{content:"";position:absolute;width:18px;height:18px;border-radius:50%;border:2px solid rgba(127,127,127,.3);border-top-color:currentColor;animation:sp .7s linear infinite}' +
@@ -629,7 +640,7 @@
         '.ds{display:flex;align-items:center;width:100%;gap:8px;padding:9px 12px;margin:0 0 10px;border-radius:12px;background:rgba(127,127,127,.1);font-size:12.5px;text-align:left}.ds:active{transform:scale(.98)}.ds span{color:#8a8a8e}.ds b{flex:1;text-align:right;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ds svg{width:14px;height:14px;color:#8a8a8e;flex:none}' +
         PK.css +
         '</style><div class="w" id="w"><button class="dot" data-a="unfold" aria-label="케덕 백업 펼치기">' + I.send + '<em id="cnt">…</em></button><div class="p">' +
-        '<div class="h"><b>케덕 백업</b><button class="r" data-a="fold" aria-label="접기">' + I.fold + '</button><button class="r" data-a="x" aria-label="닫기">' + I.x + '</button></div>' +
+        '<div class="h"><b>케덕 백업</b><button class="r re" data-a="re" aria-label="새로고침 (새 턴 다시 읽기)">' + I.re + '</button><button class="r" data-a="fold" aria-label="접기">' + I.fold + '</button><button class="r" data-a="x" aria-label="닫기">' + I.x + '</button></div>' +
         (PICK ? '<button class="ds" id="ds" data-a="dest"></button>' : '') + '<div class="st" id="st">준비 중…</div><div class="ch" id="ch" hidden></div>' +
         '<div class="ic"><button data-a="copy"><i>' + I.copy + '</i>복사</button><button data-a="send" class="main"><i>' + I.send + '</i>' + NAME + ' 보내기</button><button data-a="file"><i>' + I.file + '</i>파일</button><button data-a="probe"><i>' + I.probe + '</i>구조 확인</button></div>' +
         (WH ? '' : '<input id="memo" type="text" placeholder="채팅방 이름 (케덕 방 이름이 저절로)" style="display:block;width:100%;box-sizing:border-box;margin:8px 0 0;padding:8px 10px;border:1px solid rgba(0,0,0,.12);border-radius:10px;font:inherit;font-size:16px;background:transparent;color:inherit">') +
@@ -691,10 +702,11 @@
         if (S.busy && a !== 'fold' && a !== 'unfold') return say('앞에 누른 게 아직 처리 중이에요 · 잠깐만요');
         if (a === 'dest') return S.uuid ? openPick() : say('대화방 확인 중이에요 · 잠깐만요');
         if (PICK && !PICKED && (a === 'send' || a === 'force')) return S.uuid ? openPick(function () { root.querySelector('[data-a="send"]').click(); }) : null;   // 처음 보는 방: 어디로 보낼지 먼저
-        var long = a === 'n' || a === 'more' || a === 'less' || a === 'send' || a === 'force' || a === 'copy' || a === 'file' || a === 'pk' || a === 'probe';
+        var long = a === 'n' || a === 'more' || a === 'less' || a === 'send' || a === 'force' || a === 'copy' || a === 'file' || a === 'pk' || a === 'probe' || a === 're';
         if (long) { S.busy = true; S.busyBtn = b; b.classList.add('busy'); $('w').classList.add('busy'); }
         try {
             if (a === 'fold' || a === 'unfold') { var f = a === 'fold'; $('w').classList.toggle('fold', f); try { localStorage.setItem('cvd_grab_fold', f ? '1' : ''); } catch (er) {} return; }
+            if (a === 're') { try { await reload(); } catch (er) { $('st').textContent = er.message || String(er); say(''); } return; }
             if (a === 'n') { await fillN(S.want = +b.dataset.n); return render(); }
             if (a === 'more') { await fillN(S.want = S.chats.length + 10); return render(); }
             if (a === 'less') { await fillN(S.want = Math.max(10, S.chats.length - 10)); return render(); }

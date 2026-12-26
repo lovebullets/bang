@@ -3,13 +3,13 @@
    setSheet(T)  = 인물 · 이미지 키워드 설정 (추가 · 고치기 · 지우기 · 링크 또는 사진) → 저장하면 이미 백업한 글도 다시 그림
    moveTurns · moveAll · editG · tidy = 턴 · 날짜 · 채팅방째 옮기기, 채팅방 이름, 예전 글 날짜 맞추기
    data/luvlog/tp.json (잠김) { v 2, people, imgs:{키워드:{u|h}}, z, nc,
-     groups:[{id, name, at, k, del?}]  = MAIN🃏 · MAIN🌼 · OOC ↳ 채팅방 · AU ↳ 채팅방 (모양 · 합치기 = caveduck/groups.js KINDS_TP)
+     mt 1 (마테오를 넣어 줬음), groups:[{id, name, at, k, del?}]  = MAIN🃏 · MAIN🌼 · OOC ↳ 채팅방 · AU ↳ 채팅방 (모양 · 합치기 = caveduck/groups.js KINDS_TP)
      rooms:{티팟 방:{g 새 턴이 갈 곳, at 정한 때, sd 채팅 속 날짜를 씀}},
      days:{글id:{r 방, g 있는 곳, d 에피소드 날짜(채팅 속), q [처음, 끝] 실제 채팅한 때, f 원문 파일, bh 넣은 본문 지문, k:[턴 지문], n 턴 수, z 원문 크기, w:[쓴 키워드]}} }
    data/luvlog/tp/<무작위>.json (잠김) { ms:[{i, r, t, at, h?}] } = 그 글의 원문 → 설정이 바뀌면 여기서 다시 그림 (글 모양 = tp-read.js · 날짜 = tp-date.js)
    지킬 것: 이미 있는 턴은 다시 안 넣음(어디로 옮겨 뒀든) · 사람이 고친 글(본문 지문이 다름)은 새 턴만 끝에 붙이고 손대지 않음 · 지운 글은 되살리지 않음 · ♥ 밖으로 옮긴 글은 안 건드림 */
 import { putSec, clean } from './secret.js?v=3';
-import { page, parts, kw, esc } from './tp-read.js?v=3';
+import { page, parts, kw, esc, who } from './tp-read.js?v=4';
 import { days as epDays } from './tp-date.js?v=1';
 import { sheet } from './settings.js?v=3';
 import { merge as mergeG, SEED_TP } from '../caveduck/groups.js?v=5';
@@ -35,7 +35,8 @@ export async function preset() {
   if (!people.length) people.push({ n: 'Javier', al: ['javier', '하비에르'], c: '#ffb07c' }, { n: 'Ines', al: ['ines', '이네스'], c: '#9ec5fe' });
   return { imgs, people };
 }
-async function conf(T) { const c = Object.assign(none(), await T.repo.readJSON(CF, null)); if (!c.people || !Object.keys(c.imgs).length) { const p = await preset(); if (!c.people) c.people = p.people; c.imgs = Object.assign(p.imgs, c.imgs); c.fresh = 1; } return c; }
+const MATEO = { n: 'Mateo Rojas', al: ['mateo', '마테오'], c: '#8edba5' };   // 나중에 더한 기본 인물 (설정을 저장하면 mt 1 → 지워도 다시 안 생김)
+export async function conf(T) { const c = Object.assign(none(), await T.repo.readJSON(CF, null)); if (!c.people || !Object.keys(c.imgs).length) { const p = await preset(); if (!c.people) c.people = p.people; c.imgs = Object.assign(p.imgs, c.imgs); c.fresh = 1; } if (!c.mt && !who(MATEO.n, c)) { c.people.push(cl(MATEO)); c.mtNew = 1; } return c; }
 const rawOf = async (T, f) => { try { return (await T.repo.readJSON(f, null)).ms || []; } catch (e) { throw Error('예전 원문을 못 읽었어요 · 다시 해 주세요'); } };
 const sortMs = ms => ms.map((m, i) => [m, i]).sort((a, b) => a[0].at < b[0].at ? -1 : a[0].at > b[0].at ? 1 : a[1] - b[1]).map(x => x[0]);
 const html = (ms, c, st) => clean(page(ms, c, st));
@@ -165,7 +166,7 @@ export async function receive(T) {
 
 /* ---------- 설정 ---------- */
 export async function setSheet(T) {
-  css(); const { A } = T, S = sheet(A, '티팟 백업 설정'); S.b.innerHTML = '<small>불러오는 중…</small>'; const c = await conf(T), was = JSON.stringify([c.people, c.imgs, c.z, c.nc]), hs = []; let op = null;
+  css(); const { A } = T, S = sheet(A, '티팟 백업 설정'); S.b.innerHTML = '<small>불러오는 중…</small>'; const c = await conf(T), was = JSON.stringify([c.mtNew ? c.people.slice(0, -1) : c.people, c.imgs, c.z, c.nc]), hs = []; let op = null;
   const dirty = () => JSON.stringify([c.people, c.imgs, c.z, c.nc]) !== was, src = v => v.h ? A.th(v.h) : v.u || '', miss = () => [...new Set(Object.values(c.days).flatMap(d => d.w || []))].filter(k => !c.imgs[k]);
   const f = (l, h) => `<div class="lvs-l"><span>${l}</span><div class="w">${h}</div></div>`, X = '<svg viewBox="0 0 24 24"><path d="M7 7l10 10M17 7L7 17"/></svg>';
   const draw = () => {
@@ -197,7 +198,7 @@ export async function setSheet(T) {
     S.off(); const pw = JSON.parse(was), P = JSON.stringify(pw[0]) !== JSON.stringify(c.people) || pw[2] !== c.z || pw[3] !== c.nc, ks = new Set([...Object.keys(pw[1]), ...Object.keys(c.imgs)].filter(k => JSON.stringify(pw[1][k]) !== JSON.stringify(c.imgs[k])));
     T.K.later(() => T.line(async () => {
       const keep = hs.filter(h => Object.values(c.imgs).some(v => v.h === h)), bk = A.D.cats.find(x => x.k === 'bk');
-      const set = x => { const now = Object.assign(none(), x); return Object.assign(now, { people: cl(c.people), imgs: cl(c.imgs), z: c.z, nc: c.nc }); };
+      const set = x => { const now = Object.assign(none(), x); return Object.assign(now, { people: cl(c.people), imgs: cl(c.imgs), z: c.z, nc: c.nc, mt: 1 }); };
       await T.pics('luvlog: 티팟 설정', keep, { [CF]: { fallback: none(), mutate: set } }, JSON.stringify(pw[0]) !== JSON.stringify(c.people) ? T.penOf(c.people) : null);   // 하비 · 이네스 색 = 형광펜 색도 따라감
       // 이미 백업한 글 다시 그리기: 손 안 댄 글 = 원문에서 전부 · 고친 글 = 그림 자리만
       const jobs = []; for (const [id, day] of Object.entries((await conf(T)).days)) {

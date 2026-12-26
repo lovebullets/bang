@@ -4,7 +4,7 @@
 import { status } from './tp-status.js?v=1';
 export const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 export const kw = k => String(k || '').trim().toLowerCase();
-export const PAL = ['#b8e6c9', '#d7b8f5', '#ffc6d9', '#f6dd8f', '#ffb3c6', '#a8e6cf'];   // 등록 안 한 인물
+export const PAL = ['#d7b8f5', '#ffc6d9', '#f6dd8f', '#a9dfe8', '#ffb3c6', '#d9cbb8'];   // 등록 안 한 인물 (초록은 마테오 것이라 뺌)
 const DLG = /^\s*(?:\*\*(.+?)\*\*|(\p{L}[^|｜│"“”‘’*\n<>]{0,40}?))\s*[|｜│]\s*(.*)$/u, TR = [/^\s*\(([\s\S]*)\)\s*$/, /^\s*\{\{\d+:\{\{#[0-9a-f]{3,8}:\*\*([\s\S]*?)\*\*\}\}\}\}\s*$/i];
 const BLK = 'div|section|article|details|table|figure|center|aside|header|footer|main|svg|style|dl|ul|ol|blockquote|p|h[1-6]|pre|fieldset|marquee|video|audio', IMG = /\{\{\s*img\s*::\s*([^{}]+?)\s*\}\}|!\[[^\]\n]*\]\(\s*<?(https?:\/\/[^\s)>]+)>?[^)\n]*\)/gi;
 /* 줄 맨 앞에서 시작하는 html 덩어리: 같은 태그가 다 닫힐 때까지 한 덩어리 */
@@ -37,6 +37,7 @@ export function parts(src) {
       if ((m = l.match(/^\s*(?:[-•]|\*(?=\s))\s+(.*)$/)) && tr == null) { const p = out[out.length - 1]; if (p && p.t === 'li') p.a.push(m[1]); else out.push({ t: 'li', a: [m[1]] }); continue; }
       if ((m = l.match(/^\s*>\s?(.*)$/))) { out.push({ t: 'q', l: m[1], tr }); continue; }
       l = l.trim(); if (/^\*[^*]/.test(l) && !/\*$/.test(l) && (l.match(/\*/g) || []).length % 2) l = l.replace(/^\*\s*/, '');   // 닫히지 않은 * 하나
+      if (/^\*(?!\*\*)/.test(l) && /^\*[^*]+\*$/.test(l.replace(/\*\*([^*]+)\*\*/g, '$1'))) l = l.slice(1, -1);   // *나레이션 **굵게** 나레이션*
       out.push({ t: 'n', l: l.replace(/^\*([^*]+)\*$/, '$1').replace(/^_([^_]+)_$/, '$1'), tr });
     }
   }
@@ -66,8 +67,8 @@ export function block(h, cfg) {
 export function draw(src, cfg, st) {
   st = st || {}; st.mob = st.mob || new Map(); st.css = st.css || new Set(); const color = n => { const p = who(n, cfg); if (p) return p; if (!st.mob.has(n)) st.mob.set(n, PAL[st.mob.size % PAL.length]); return { n, c: st.mob.get(n) }; }, z = cfg.z || 12;
   return parts(src).map(b => {
-    if (b.t === 'd') { const p = color(b.n); return `<p><b>${esc(p.n)}</b> | ${inline(b.l)}${b.tr != null ? trans(b.tr, p.c, p.z || z) : ''}</p>`; }
-    if (b.t === 'n') return `<p>${inline(b.l)}${b.tr != null ? trans(b.tr, cfg.nc || '#86868b', z) : ''}</p>`;
+    if (b.t === 'd') { const p = color(b.n); return `<p><b>${esc(cfg.asIs ? b.n : p.n)}</b> | ${inline(b.l)}${b.tr != null ? trans(b.tr, p.c, p.z || z) : ''}</p>`; }
+    if (b.t === 'n') return `<p>${inline(b.l)}${b.tr != null ? trans(b.tr, cfg.asIs && /^["“]/.test(b.l) ? color('Javier').c : cfg.nc || '#86868b', z) : ''}</p>`;
     if (b.t === 'im') return image(b.k, cfg, b.u);
     if (b.t === 'st') { const h = status(b), m = /^<style>[\s\S]*?<\/style>/.exec(h); if (!m) return `<div class="html-block">${h}</div>`; const had = st.css.has(m[0]); st.css.add(m[0]); return `<div class="html-block">${had ? h.slice(m[0].length) : h}</div>`; }
     if (b.t === 'tag') return `<div class="html-block"><details style="border:1px solid color-mix(in srgb,currentColor 18%,transparent);border-radius:14px;padding:10px 14px;font-size:12px;line-height:1.6"><summary style="cursor:pointer;font-weight:600">${esc(b.n)}</summary>${b.d.map(([k, v]) => `<div style="margin-top:8px"><div style="opacity:.5;font-size:10px">${esc(k)}</div>${inline(v.replace(/&#10;/g, '\n')).replace(/\n/g, '<br>')}</div>`).join('')}</details></div>`;
@@ -84,4 +85,22 @@ export function draw(src, cfg, st) {
 export function page(ms, cfg, st) {
   const T = []; ms.forEach(m => { const i = String(m.i).replace(/-q$/, ''), t = T[T.length - 1]; if (t && i && t.i === i) t.a.push(m); else T.push({ i, a: [m] }); });
   return T.map(t => `<div class="tp-t" data-tp="${esc(t.i)}">${t.a.map(m => { const h = m.h ? block(m.t, cfg) : draw(m.t, cfg, st); return m.r === 'me' ? `<div class="tp-me" style="margin:0 0 1em;padding:12px 16px 1px;border-radius:14px;background:color-mix(in srgb,currentColor 6%,transparent)">${h}</div>` : h; }).join('')}</div>`).join('<p class="pgap"></p>');
+}
+/* 하비에르 글쓰기(admin.js bodyHtml): 이름 | "대사" · {{img::키워드}} · 상태창이 들어 있으면 저절로 변환 (이름은 쓴 그대로 · 원문은 따로 남아서 고칠 때 원문이 열림)
+   글쓰기 툴바 것(사진 · 노래 · 접기 · 메시지 · @@)은 글 기호(bangText) 그대로 섞어 씀 */
+export const isTp = s => /^\s*(?:\*\*[^*\n]+\*\*|\p{L}[^|｜│"“”‘’*\n<>:]{0,40}?)\s*[|｜│]\s*["“]/mu.test(s) || /\{\{\s*img\s*::/i.test(s) || /<(Apogee\d*|Petalpink|Petalglass)\b/i.test(s);
+export function auto(src, cfg) {
+  cfg = Object.assign({}, cfg, { asIs: 1 }); const st = {}, out = []; let buf = [], fold = 0;
+  const go = () => { const t = buf.join('\n'); buf = []; if (t.trim()) out.push(draw(t, cfg, st)); }, tx = t => window.bangText.render(t).html.replace(/data-src="/g, 'loading="lazy" src="'), wrap = t => `<div class="tx" style="margin:0 0 1em">${tx(t)}</div>`;
+  String(src || '').replace(/\r\n?/g, '\n').split(/(```[\s\S]*?```|<[A-Z][A-Za-z0-9]*\s(?:"[^"]*"|[^">])*\/?>)/).forEach((c, k) => {
+    if (k % 2) { buf.push(c); return; }   // 상태창 · html 은 통째로
+    const L = c.split('\n'); for (let i = 0; i < L.length; i++) {
+      const l = L[i], t = l.trim(); let m;
+      if (/^\[[^:\]\n]{1,20}[:：]/.test(t)) { go(); const a = [l]; while (!/\]\s*$/.test(a[a.length - 1]) && i + 1 < L.length) a.push(L[++i]); for (let j; (j = i + 1) < L.length;) { while (j < L.length && !L[j].trim()) j++; if (!/^(\[[^:\]\n]{1,20}[:：].*\]\s*$|@@)/.test((L[j] || '').trim())) break; a.push(L[j]); i = j; } out.push(wrap(a.join('\n'))); }
+      else if (/^(@@|♪\s)/.test(t) || /^!\[[^\]]*\]\([^)\s]+\)$/.test(t)) { go(); out.push(wrap(t)); }
+      else if ((m = /^\+\+\+(?:\s+(\S.*))?$/.exec(t))) { go(); if (m[1]) { fold++; out.push(`<div class="tx" style="margin:0 0 1em"><details class="tx-fold"><summary>${inline(m[1])}</summary><div class="tx-fold-in">`); } else if (fold) { fold--; out.push('</div></details></div>'); } }
+      else buf.push(/^<|^\+[+\-\s]*$/.test(t) ? l : l.replace(/\+\+(?=\S)(.+?)\+\+/g, '<u>$1</u>').replace(/==(?=\S)(.+?)==/g, '<mark>$1</mark>'));
+    }
+  });
+  go(); while (fold-- > 0) out.push('</div></details></div>'); return `<div class="tp-t">${out.join('')}</div>`;
 }

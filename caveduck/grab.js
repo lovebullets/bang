@@ -8,7 +8,7 @@
        · 열면 저절로 5턴 연속 나올 때까지 끝없이 읽음 (이 기기 기억으로 · 처음 보는 방이면 맨 위까지) · 읽는 중에도 보내기 됨 → 보내기 누르면 사이트를 열어 '이미 있는 턴' 지문(그 방 + 드림홈은 메인 · 다른 방 전부)을 먼저 받고 거기서 멈춤
    - 복사 · 드림홈 보내기 · 파일 내보내기 · 구조 확인
    - 백업할 곳 (PICK): 기본 말고 따로 모으는 묶음 (white = 현대물AU … 추가 · 이름 · 삭제) · 패널 '백업할 곳' 줄 → 고르는 창
-     · 방마다 기억(이 기기) → 처음 보는 방은 [보내기] 누를 때 한 번 물어봄 · 보낸 기억은 묶음마다 따로 · 이미 있는 턴 = 갠홈은 묶음마다 따로, 드림홈은 어디로 보내든 메인 · 토끼굴 AU · 다른 방 전부와 견줘서 뺌
+     · 방마다 기억(이 기기) → 처음 보는 방은 [보내기] 누를 때 한 번 물어봄 · 보낸 기억 · 이미 있는 턴 = 갠홈은 묶음마다 따로, 드림홈은 기억 하나 · 어디로 보내든 메인 · 토끼굴 AU · 다른 방 전부와 견줘서 뺌
      · 드림홈: 기본 이름 = bang (보통 여기 · 처음부터 골라져 있음) · EVENT · OOC · AU 와 그 하위 = bunny 사이드바 그 칸 (북마클릿 · 카테고리 편집 어느 쪽에서 추가해도 같이)
      · 사이트가 묶음을 모르는 예전 화면이면(ready 에 g 없음) 안 보내고 새로 엶 — 묶음 턴이 기본에 섞이지 않게
    - 글은 고치지 않음: 드림홈으로는 케이브덕이 준 원본(content.data)을 그대로 보냄
@@ -151,8 +151,8 @@
     function destName(id) { var g = GROUPS.find(function (x) { return x.id === id; }); return id ? (g ? g.name : id) : BASE.name; }
     // 묶음 바꾸기: 보낸 기억 · 이미 있는 턴은 그 묶음 것만 (기본에 있는 턴이라고 빼지 않게)
     function setDest(id, save) {
-        DEST = id || ''; SIG_KEY = SIG_BASE + (DEST ? ':' + DEST : '');
-        SENT = readSent(); KH = new Set(); KI = new Set();
+        DEST = id || '';
+        if (WH) { SIG_KEY = SIG_BASE + (DEST ? ':' + DEST : ''); SENT = readSent(); KH = new Set(); KI = new Set(); }   // 드림홈은 어디로 보내든 중복은 똑같이 빼니까 기억도 하나 (따로 두면 고른 곳마다 새 턴 수가 다르게 나옴)
         if (save && S.uuid) { PICKED = true; var m = lsJson(LSD, {}); m[S.uuid] = DEST; try { localStorage.setItem(LSD, JSON.stringify(m)); } catch (e) {} }
     }
     function hash(str) {
@@ -173,7 +173,11 @@
     function sigOf(c) { var t = sigStr(c); return t ? hash(t) : ''; }
     var KH = new Set(), KI = new Set();   // 사이트가 보내기 전에 알려 준 '이미 있는 턴' (KH = 글 지문 hsh · KI = 턴 id)
     function known(c) { var t = sigStr(c); return !!t && (SENT.has(hash(t)) || KH.has(hsh(t))); }
-    function readSent() { try { return new Set(JSON.parse(localStorage.getItem(SIG_KEY) || '[]')); } catch (e) { return new Set(); } }
+    function readSent() {
+        var one = function (k) { try { return JSON.parse(localStorage.getItem(k) || '[]'); } catch (e) { return []; } }, out = new Set(one(SIG_KEY));
+        if (!WH) try { Object.keys(localStorage).forEach(function (k) { if (k.indexOf(SIG_BASE + ':') === 0 && !/_rooms$/.test(k)) one(k).forEach(function (g) { out.add(g); }); }); } catch (e) {}   // 예전에 카테고리마다 따로 두던 기억도 같이
+        return out;
+    }
     var SENT = readSent();
     // 사이트에게 이 방 '이미 있는 턴' 지문을 받은 적 있나 (방마다 한 번 · 그 뒤론 보낸 것만 더함)
     function learned(set) {
@@ -358,7 +362,7 @@
         remember(seen);   // 사이트가 알려 줘서 안 '있는 턴'도 기억 → 다음엔 열자마자 여기서 멈춤
         S.chats = out.reverse();
         S.part = !stop && !!(S.page.has_next && S.page.chats.length);
-        S.how = S.halt ? '새 턴만 · 취소해서 여기까지만' : stop ? '새 턴만 (이미 있는 ' + STOP_RUN + '턴이 이어져서 멈춤)' : '새 턴만 (끝까지 읽음)';
+        S.how = S.halt ? '새 턴만 · 취소해서 여기까지만' : stop ? '새 턴만 (이미 있는 ' + STOP_RUN + '턴이 이어져서 멈춤)' : '새 턴만 (끝까지 읽음)' + (seen.length || KH.size ? '' : ' · 이 기기가 처음 보는 방이라 전부 세요 · 보낼 때 겹치는 턴은 빼요');
         S.end = true;
     }
     async function fillAll() {   // 2: 대화 전부

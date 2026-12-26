@@ -3429,19 +3429,19 @@ async function roomMenu(u) {
     const c = await ask({ title: roomName(r), choices: [['ren', '이름 바꾸기'], ...(HOST || SRC ? [] : [['mv', '카테고리 옮기기 (채팅방째)']]), ['hide', '목록에서 빼기']] });
     if (!c) return;
     if (c === 'mv') return moveRoom(u, r);
-    const save = async (fn, msg) => {
-        try { st.idx = await (await R()).commit('케덕 방 목록', {}, { [IDX]: { fallback: { rooms: {} }, mutate(cur) { cur = cur || {}; cur.rooms = cur.rooms || {}; if (cur.rooms[u]) fn(cur.rooms[u]); return cur; } } }).then(x => x[IDX]); }
+    const save = async fn => {   // 화면 먼저 바꾸고 저장은 뒤에서 (saveIdx → 유리 알약 '저장 중…') — 저장을 기다렸다 다시 읽으면 GitHub 이 잠깐 옛 목록을 줘서 새로고침해야 바뀐 것처럼 보였음
+        try { await saveIdx(cur => { const x = (cur.rooms || {})[u]; if (x) fn(x); return cur; }, '케덕 방 목록'); }
         catch (er) { return note('저장 못 했어요: ' + (er.message || er)); }
-        note(msg); if (!st.room) render();
+        if (!st.room) render();
     };
     if (c === 'ren') {
         const v = await ask({ title: '채팅방 이름', fields: [{ value: r.memo || '', ph: r.char || '채팅방 이름' }], ok: '저장' });
         if (!v) return; const n = String(v[0] || '').trim().slice(0, 60);
-        return save(x => { if (n) x.memo = n; else delete x.memo; }, '이름을 바꿨어요');
+        return save(x => { if (n) x.memo = n; else delete x.memo; });
     }
     if (c === 'hide') {
         if (!await ask({ title: '목록에서 뺄까요?', msg: '카드만 빠져요 · 턴 · 미분류함 · 카테고리 글은 그대로 · 이 방을 다시 보내면 돌아와요', ok: '빼기', danger: true })) return;
-        return save(x => { x.hide = 1; }, '목록에서 뺐어요');
+        return save(x => { x.hide = 1; });
     }
 }
 async function saveGroup(e, msg) {
@@ -3452,9 +3452,9 @@ async function saveGroup(e, msg) {
 async function groupMenu(g) {
     const v = await ask({ title: HOST ? 'AU 이름' : '백업 카테고리 이름', fields: [{ value: gName(groupsNow(), g), ph: '이름', hint: '달 카드 · 메뉴 전부 같이 바뀌어요' }], ok: '저장' });
     const n = v && String(v[0] || '').trim().slice(0, 20); if (!n) return;
-    try { await saveGroup(editG(groupsNow(), { id: g, name: n }), '케덕 AU 이름'); }
+    try { const e = editG(groupsNow(), { id: g, name: n }); await saveIdx(cur => { cur.groups = mergeG(cur.groups, [e]); return cur; }, '케덕 AU 이름'); }
     catch (er) { return note('저장 못 했어요: ' + (er.message || er)); }
-    note('이름을 바꿨어요'); if (!st.room) render(); gTell();
+    if (!st.room) render(); gTell();
 }
 // 지운 묶음 되살리기 (토끼굴 = 케덕 백업 첫 화면 · 드림홈 = 큰 칸 화면 · 추가 · 이름 · 지우기는 카테고리 편집으로)
 function gBox() {

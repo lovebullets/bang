@@ -1948,7 +1948,10 @@ function skinBar() {
 const mounted = [];
 let io = null;
 function unmountSkins() { while (mounted.length) { try { mounted.pop().unmount(); } catch (e) {} } if (io) io.disconnect(); }
+// 러브로그에 올린 턴이면 턴 끝에 그 글 링크 (luv-link.js · 드림홈만 · 볼 때 견주기만 하고 저장은 안 함)
+function luvLinks(box) { if (!HOST && box) import('./luv-link.js?v=1').then(async m => m.mark(box, await LR())).catch(() => {}); }
 function watchStatus() {
+    root.querySelectorAll('.cv-day[open]').forEach(luvLinks);
     io = 'IntersectionObserver' in window ? new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { io.unobserve(e.target); drawStatus(e.target); } }), { rootMargin: '600px 0px' }) : null;
     root.querySelectorAll('.cv-day[open] .cv-st').forEach(el => io ? io.observe(el) : drawStatus(el));
 }
@@ -3779,6 +3782,7 @@ export function init(opt) {
         if (d.classList.contains('cv-day')) { if (d.open) st.open.add(d.dataset.day); else st.open.delete(d.dataset.day); }
         if (d.classList.contains('cv-day') && d.open) {
             d.querySelectorAll('.cv-st').forEach(el => io ? io.observe(el) : drawStatus(el));
+            luvLinks(d);
             if (st.editing) d.querySelectorAll('.cv-t .cv-x:not([contenteditable])').forEach(editable);
         }
         if (d.classList.contains('cv-bm') && d.open && !FULL) fullCode().then(c => { FULL = c; }, () => {});   // 전체 코드는 이 칸 열 때 미리 받아 둠

@@ -825,3 +825,9 @@ html[data-theme="dark"] .cv-vd-color .cv-x .t-p { color: #f3a5c3; }
 @keyframes emb-fade { from { opacity: 0; } }
 @keyframes emb-up { from { transform: translateY(24px); opacity: 0; } }
 .emb-shx svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+/* 러브로그에도 올린 턴: 턴 맨 끝 글 링크 (luv-link.js) */
+.cv-luv { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; margin: 10px 0 var(--cv-ig, 18px); -webkit-user-select: none; user-select: none; }
+.cv-luv a { display: inline-flex; align-items: baseline; gap: 6px; max-width: 100%; box-sizing: border-box; padding: 6px 12px; border-radius: 999px; background: var(--fill); color: inherit; font-size: 12px; line-height: 1.4; text-decoration: none; }
+.cv-luv small { flex: none; font-size: 11px; color: var(--ink-2); }
+.cv-luv span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cv-editing .cv-luv { display: none; }

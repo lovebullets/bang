@@ -234,10 +234,30 @@
         // 같은 턴은 드림홈에서 하나로 합쳐지니까 겹쳐 받아도 괜찮음
         S.page = f.first; S.pool = []; S.seen = {};
         poolPut(f.first);
+        var names = WH ? null : roomNames().catch(function () {});   // 갠홈은 캐릭터 이름으로 분기 방을 합치니까 예전 그대로
         if (MODE === 'all') await fillAll(); else if (MODE === 'new') await fillNew(); else await fillN(S.want = Math.max(10, S.screen || 0));
         if (!S.userName) try { S.userName = ((await getJson(API + 'chat/chat-session/asker-info/' + S.uuid, 1)) || {}).asker_name || ''; } catch (e) {}
+        await names;
         if (!S.charName) S.charName = findChar();
         render(S.busy);
+    }
+    /* 채팅방 이름 = 케덕 방 이름(title · 케덕에서 바꾼 이름) 을 저절로 · 비었으면 캐릭터 이름 (캐릭터 정보 API)
+       → 이름 칸에 채움 (직접 친 이름 · 이 기기에 기억한 이름이 있으면 그게 먼저) · 못 받으면 예전처럼 */
+    async function roomNames() {
+        var str = function (x) { return typeof x === 'string' ? x.replace(/\s+/g, ' ').trim() : ''; }, r = null;
+        try { r = await getJson(API + 'chat/chat-session/' + S.uuid, 1); } catch (e) {}
+        S.info = r;
+        var at = [r, r && r.chat_session, r && r.session, r && r.data].filter(function (x) { return x && typeof x === 'object' && !Array.isArray(x); });
+        var title = at.map(function (x) { return str(x.title); }).find(Boolean) || '', ids = [];
+        at.forEach(function (x) { ids.push(x.character_uuid, x.character && x.character.uuid); });
+        S.pool.forEach(function (c) { ids.push(textOf(c).cuuid); });
+        ids = ids.concat(S.others).filter(function (x, i, a) { return typeof x === 'string' && /^[0-9a-f-]{36}$/i.test(x) && a.indexOf(x) === i; }).slice(0, 4);
+        for (var i = 0; i < ids.length && !S.charName; i++) try {
+            var ch = await getJson(API + 'character/' + ids[i] + '?locale=ko', 1);
+            S.charName = str(ch && ch.details && ch.details.char_name) || str(ch && ch.name);
+        } catch (e) {}
+        S.auto = (title || S.charName).slice(0, 60);
+        var m = root.querySelector('#memo'); if (m && !m.value && S.auto) m.value = S.auto;
     }
     // 캐릭터 이름: 대화 속 화자 → 상태창 'C' 칸 → 장면 인물 중 유저 아닌 가장 비중 큰 사람
     function findChar() {
@@ -387,7 +407,7 @@
     }
     function probe() {
         var c = S.chats[S.chats.length - 1], g = S.chats.find(function (x) { return textOf(x).greeting; });
-        return JSON.stringify({ url: location.pathname, turns: S.chats.length, how: S.how, latest: shape(c, 0), greeting: g ? shape(g, 0) : null }, null, 1);
+        return JSON.stringify({ url: location.pathname, turns: S.chats.length, how: S.how, session: shape(S.info, 0), latest: shape(c, 0), greeting: g ? shape(g, 0) : null }, null, 1);
     }
 
     /* ---------- 드림홈으로 보내기 ---------- */
@@ -404,7 +424,7 @@
         return Object.assign(PICK ? { g: DEST, groups: GROUPS } : {}, {
             type: 'cvd-data', v: 1, uuid: S.uuid, url: location.href, mode: MODE, want: KH.size || learned() ? 0 : 1,
             charName: opts.charName.trim() || S.charName, userName: opts.userName.trim() || S.userName,
-            memo: (function () { var m = root.querySelector('#memo'), v = m ? m.value.trim() : ''; try { if (v && S.uuid) localStorage.setItem('cvd_room_' + S.uuid, v); } catch (e) {} return v; })(),   // 채팅방 이름 (드림홈 카드 제목 · 이 방은 다음에 자동으로 채움)
+            memo: (function () { var m = root.querySelector('#memo'), v = m ? m.value.trim() : ''; try { if (v && v !== S.auto && S.uuid) localStorage.setItem('cvd_room_' + S.uuid, v); } catch (e) {} return v; })(), memoAuto: (function () { var m = root.querySelector('#memo'); return m && S.auto && m.value.trim() === S.auto ? 1 : 0; })(),   // 채팅방 이름 (드림홈 카드 제목 · 이 방은 다음에 자동으로 채움)
             grabbed_at: new Date().toISOString(),
             // 상태창 틀(HTML 2만 자 · 매 턴 같음)은 턴마다 넣지 않고 가장 최근 것 하나만 따로 · 상태창 값은 턴에 그대로
             widget: list.reduce(function (w, c) { var d = c.content && c.content.data; return d && d.player_widget_template ? { template: d.player_widget_template, labels: d.player_widget_template_labels || null } : w; }, null),
@@ -568,7 +588,7 @@
         '<div class="h"><b>케덕 백업</b><button class="r" data-a="fold" aria-label="접기">' + I.fold + '</button><button class="r" data-a="x" aria-label="닫기">' + I.x + '</button></div>' +
         (PICK ? '<button class="ds" id="ds" data-a="dest"></button>' : '') + '<div class="st" id="st">준비 중…</div><div class="ch" id="ch" hidden></div>' +
         '<div class="ic"><button data-a="copy"><i>' + I.copy + '</i>복사</button><button data-a="send" class="main"><i>' + I.send + '</i>' + NAME + ' 보내기</button><button data-a="file"><i>' + I.file + '</i>파일</button><button data-a="probe"><i>' + I.probe + '</i>구조 확인</button></div>' +
-        (WH ? '' : '<input id="memo" type="text" placeholder="채팅방 이름 (비우면 전에 쓴 이름 그대로)" style="display:block;width:100%;box-sizing:border-box;margin:8px 0 0;padding:8px 10px;border:1px solid rgba(0,0,0,.12);border-radius:10px;font:inherit;font-size:16px;background:transparent;color:inherit">') +
+        (WH ? '' : '<input id="memo" type="text" placeholder="채팅방 이름 (케덕 방 이름이 저절로)" style="display:block;width:100%;box-sizing:border-box;margin:8px 0 0;padding:8px 10px;border:1px solid rgba(0,0,0,.12);border-radius:10px;font:inherit;font-size:16px;background:transparent;color:inherit">') +
         '<div class="msg" id="msg"></div><div class="pg" id="pg" hidden><i></i></div><button class="m cx" id="cx" data-a="cx" hidden>취소</button>' +
         '<details><summary>옵션 ›</summary>' +
         '<label>유저 이름<input type="text" data-o="userName" placeholder="비우면 페르소나"></label>' +

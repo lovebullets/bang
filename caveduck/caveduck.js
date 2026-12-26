@@ -317,6 +317,8 @@ function mergeInto(cur, list, now, res) {
     dedupeLtm(cur.turns);
     return cur;
 }
+// 채팅방 이름: 직접 쓴 이름은 그대로 덮고, 저절로 읽은 케덕 방 이름(memoAuto)은 여기서 바꾼 이름을 안 덮음 (mauto = 지난번에 저절로 넣은 이름)
+const memoOf = (o, pk) => { const v = String(pk.memo || '').slice(0, 60), was = (o && o.memo) || ''; return !v || (pk.memoAuto && was && was !== o.mauto) ? was : v; };
 const save = (pk, onProg) => saveIn(pk, onProg);
 // 글이 똑같은 턴 (이어하기 방에 예전 대화가 또 들어온 것 등) → 하나만
 const sigOf = t => { const x = textOf(t.data || {}), s = ((x.q || '') + '\u0001' + (x.a || '')).replace(/\s+/g, ' ').trim(); return s.length >= 20 ? s : ''; };
@@ -480,7 +482,7 @@ async function saveIn(pk, onProg) {
     if (!touched) {
         const i0 = (await repo.readJSON(IDX, { rooms: {} }).catch(() => null)) || {}, r0 = i0.rooms || {};
         const o = r0[uuid];
-        metaSame = !!o && !o.hide && (!pk.memo || o.memo === String(pk.memo).slice(0, 60)) && (!pk.charName || o.char === pk.charName)
+        metaSame = !!o && !o.hide && memoOf(o, pk) === (o.memo || '') && (!pk.charName || o.char === pk.charName)
             && JSON.stringify(mergeG(i0.groups, worth(pk.groups, g))) === JSON.stringify(mergeG(i0.groups, []));   // 묶음 이름을 북마클릿에서 바꿨으면 그건 저장
     }
     if (onProg) onProg(metaSame ? '이미 다 있어요 · 아무것도 안 써요' : '방 정보 · 메모리 저장 중…', .86);
@@ -512,7 +514,7 @@ async function saveIn(pk, onProg) {
         if (pk.url) r.url = pk.url;
         if (g) { r.g = g; if (pk.src) r.src = pk.src; }   // 묶음(AU) 방
         { const gs = mergeG(cur.groups, worth(pk.groups, g)); if (gs.length) cur.groups = gs; res.groups = groupsNow(gs); }   // 북마클릿 목록도 이걸로 맞춤
-        if (pk.memo) r.memo = String(pk.memo).slice(0, 60);   // 북마클릿에 쓴 채팅방 이름 (비우면 그대로)
+        if (pk.memo) { r.memo = memoOf(r, pk); if (pk.memoAuto) r.mauto = String(pk.memo).slice(0, 60); }   // 북마클릿에 쓴 채팅방 이름 (비우면 그대로)
         delete r.hide;   // 목록에서 뺐던 방도 다시 보내면 돌아옴
         Object.assign(r, total, { at: now });   // 달 파일 → 방 파일 순서로 합친 뒤라 턴 수 · 날짜 범위가 들어 있음
         if (total.count) tl.tot = total.count;

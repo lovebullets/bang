@@ -600,6 +600,7 @@
     function ctl(big) {
         return '<div class="ctl"><button type="button" class="sk" data-b="prev" aria-label="이전">' + I.prev + '</button><button type="button" class="pp" data-b="pp" aria-label="' + (playing ? '멈춤' : '재생') + '">' + (playing ? I.pause : I.play) + '</button><button type="button" class="sk" data-b="next" aria-label="다음">' + I.next + '</button></div>';
     }
+    function strip() { return list.slice(0, 30).map(function (y, i) { return '<button type="button" data-b="i" data-i="' + i + '" class="' + (i === cur ? 'on' : '') + '" title="' + esc(y.title || '') + '">' + art(y) + '</button>'; }).join(''); }
     var force = false;   // 설정 열려 있어도 창을 새로 그림 (노래를 넣었을 때)
     function draw() {
         if (!S.on) { if (card) card.hidden = true; screen(); var s0 = document.getElementById('sb-bgm'); if (s0) s0.hidden = true; markBtn(); return; }
@@ -612,6 +613,8 @@
         if (keep) {
             [['.tt', tt], ['.ar', ar]].forEach(function (v) { var e = card.querySelector('.info ' + v[0]); if (e && e.innerHTML !== v[1]) e.innerHTML = v[1]; });
             var pe = card.querySelector('.art'), tmp = document.createElement('i'); tmp.innerHTML = pic; if (pe && !pe.closest('.strip') && pe.innerHTML !== tmp.firstChild.innerHTML) pe.innerHTML = tmp.firstChild.innerHTML;
+            var sp = card.querySelector('.strip'), k = list.slice(0, 30).map(function (y) { return y.id; }).join();
+            if (sp && sp.dataset.k !== k) { sp.innerHTML = strip(); sp.dataset.k = k; }   // 지운 · 뺀 · 순서 바꾼 노래도 바로 (자리 번호가 어긋나면 다른 노래가 나옴)
             card.querySelectorAll('.strip [data-i]').forEach(function (b) { b.classList.toggle('on', +b.dataset.i === cur); });
             var yb = card.querySelector('.yt'); if (yb) yb.style.visibility = (yb.classList.contains('vd') ? isF(x) && isV(x) : !isF(x)) ? '' : 'hidden';
             card.classList.toggle('playing', playing); markBtn(); media(); return;
@@ -623,7 +626,7 @@
         else {
             card.innerHTML = '<div class="top">' + pic + '<div class="info"><b class="tt">' + tt + '</b><span class="ar">' + ar + '</span>' + ctl() + '</div>' +
                 (isF(x) ? (isV(x) ? '<button type="button" class="yt vd" data-b="v" aria-label="영상으로 보기" title="영상으로 보기">' + I.vid + '</button>' : '') : '<button type="button" class="yt" data-b="yt" aria-label="유튜브에서 열기">' + I.yt + '</button>') + '</div>' +
-                (list.length > 1 ? '<div class="strip">' + list.slice(0, 30).map(function (y, i) { return '<button type="button" data-b="i" data-i="' + i + '" class="' + (i === cur ? 'on' : '') + '" title="' + esc(y.title || '') + '">' + art(y) + '</button>'; }).join('') + '</div>' : '');
+                (list.length > 1 ? '<div class="strip">' + strip() + '</div>' : '');
             var st = card.querySelector('.strip'), on = st && st.querySelector('.on');   // 지금 곡 썸네일이 보이게 (페이지는 안 움직임)
             if (on) st.scrollLeft = on.offsetLeft - st.clientWidth / 2 + on.offsetWidth / 2;
         }

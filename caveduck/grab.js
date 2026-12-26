@@ -78,6 +78,46 @@
     PK.merge = mergeG; PK.icons = { pen: '<svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>', bin: '<svg viewBox="0 0 24 24"><path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 12.5h9l1-12.5"/></svg>', ok: '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>', plus: '<svg viewBox="0 0 24 24"><path d="M12 6v12M6 12h12"/></svg>', x: '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>', down: '<svg viewBox="0 0 24 24"><path d="M6 9.5l6 6 6-6"/></svg>' };
     window.__cvdPick = PK;   // teapot.js 가 씀
     // 티팟이면 티팟 파일로 (같은 북마크 · 드림홈 쪽만)
+    /* 패널 끌어서 옮기기 (마우스 · 손가락 같이 · 케덕 · 티팟 공통): grips = 잡는 곳 (머리 줄 · 접은 동그라미)
+       자리는 이 기기에 기억 — 가까운 쪽 벽(왼 · 오른)에서 잰 거리라 접고 펴도 그쪽에 붙어 있음 · 화면 밖으로는 안 나감 */
+    function DRAG(host, grips) {
+        var K = 'cvd_grab_pos', G = 6, pos = null;
+        try { pos = JSON.parse(localStorage.getItem(K) || 'null'); } catch (e) {}
+        if (!pos || !isFinite(pos.x) || !isFinite(pos.y)) pos = null;
+        function fit() {
+            if (!pos || !host.isConnected) return;
+            var r = host.getBoundingClientRect(), W = document.documentElement.clientWidth || innerWidth, lim = function (v, m) { return Math.max(G, Math.min(v, m - G)) + 'px'; };
+            host.style.top = lim(pos.y, innerHeight - r.height);
+            host.style[pos.l ? 'left' : 'right'] = lim(pos.x, W - r.width); host.style[pos.l ? 'right' : 'left'] = 'auto';
+        }
+        function put(x, y) {
+            var r = host.getBoundingClientRect(), W = document.documentElement.clientWidth || innerWidth, l = x + r.width / 2 < W / 2;
+            pos = { l: l ? 1 : 0, x: Math.round(l ? x : W - x - r.width), y: Math.round(y) }; fit();
+        }
+        grips.forEach(function (g) {
+            var d = null, moved = false;
+            g.style.touchAction = 'none'; g.style.userSelect = g.style.webkitUserSelect = 'none';
+            g.addEventListener('pointerdown', function (e) {
+                moved = false; if (e.button || (e.target.closest('button') && e.target.closest('button') !== g)) return;   // 접기 · 닫기는 그대로
+                var r = host.getBoundingClientRect(); d = { id: e.pointerId, x: e.clientX, y: e.clientY, dx: e.clientX - r.left, dy: e.clientY - r.top };
+                try { g.setPointerCapture(d.id); } catch (er) {}   // 누르자마자 잡음 (마우스를 빨리 끌면 밖으로 나가서 놓침)
+            });
+            g.addEventListener('pointermove', function (e) {
+                if (!d || e.pointerId !== d.id) return;
+                if (!moved) { if (Math.abs(e.clientX - d.x) + Math.abs(e.clientY - d.y) < 6) return; moved = true; }
+                e.preventDefault(); put(e.clientX - d.dx, e.clientY - d.dy);
+            });
+            function end(e) {
+                if (!d || e.pointerId !== d.id) return; d = null; if (!moved) return;
+                var r = host.getBoundingClientRect(); put(r.left, r.top);   // 벽에 막힌 만큼 뺀 진짜 자리
+                try { localStorage.setItem(K, JSON.stringify(pos)); } catch (er) {}
+            }
+            g.addEventListener('pointerup', end); g.addEventListener('pointercancel', end);
+            g.addEventListener('click', function (e) { if (moved) { moved = false; e.preventDefault(); e.stopPropagation(); } }, true);   // 끌고 놓은 건 누른 걸로 안 침
+        });
+        addEventListener('resize', fit); if (window.ResizeObserver) new ResizeObserver(fit).observe(host); fit();
+    }
+    window.__cvdDrag = DRAG;
     if (/(^|\.)teapotchat\.com$/.test(location.hostname)) { var tp = document.createElement('script'); tp.src = 'https://xn--oi3b.love/caveduck/teapot.js?' + Date.now(); tp.onerror = function () { alert('티팟이 막아서 못 불러왔어요.'); }; document.body.appendChild(tp); return; }
     var API = location.origin + '/api/';
     var UUID_RE = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;
@@ -557,7 +597,7 @@
         'button{appearance:none;border:0;background:none;color:inherit;padding:0;margin:0;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:transform .14s cubic-bezier(.23,1,.32,1)}button:active{transform:scale(.92)}' +
         '.p{width:min(288px,calc(100vw - 20px));background:#fff;color:#111;border-radius:22px;box-shadow:0 0 0 1px rgba(0,0,0,.06),0 6px 20px rgba(0,0,0,.10);padding:14px;font-size:13px;line-height:1.4;animation:in .26s cubic-bezier(.23,1,.32,1)}' +
         '@keyframes in{from{opacity:.4;transform:scale(.94)}}' +
-        '.h{display:flex;align-items:center;gap:6px;margin-bottom:10px}.h b{flex:1;font-size:14px;font-weight:700}' +
+        '.h{display:flex;align-items:center;gap:6px;margin:-14px -14px 0;padding:14px 14px 10px;cursor:grab}.h:active{cursor:grabbing}.h b{flex:1;font-size:14px;font-weight:700}' +
         '.r{width:26px;height:26px;padding:5px;border-radius:50%;color:#8a8a8e}.r:active{background:rgba(127,127,127,.12)}' +
         '.st{padding:0 2px 10px}.st b{font-size:20px;font-weight:700;letter-spacing:-.02em}.st small{display:block;color:#8a8a8e;font-size:11px;margin-top:1px}' +
         '.ch{display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin:-4px 0 10px}.ch button{padding:4px 10px;border-radius:99px;background:rgba(127,127,127,.12);color:#111;font-size:11.5px;font-weight:600}.ch button.on{background:#111;color:#fff}.ch[hidden]{display:none}.ch span{font-size:11px;color:#8a8a8e;padding-left:4px}.ch button.busy{opacity:.5}' +
@@ -602,6 +642,7 @@
         '</details></div></div><div id="pk" class="pk" hidden style="display:none"></div>';
     document.body.appendChild(host);
     try { if (localStorage.getItem('cvd_grab_fold')) root.querySelector('#w').classList.add('fold'); } catch (e) {}
+    DRAG(host, [root.querySelector('.h'), root.querySelector('.dot')]);
     var $ = function (id) { return root.querySelector('#' + id); };
     function say(t) { $('msg').textContent = t || ''; }
     // 보내기 진행 막대 (사이트가 알려 주는 0~1 · -1 = 실패)

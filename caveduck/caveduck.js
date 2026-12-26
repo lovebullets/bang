@@ -15,7 +15,7 @@ let CB = LOCAL, IDX = LIDX;   // MAIN 이면 white 의 minjung/caveduck/ (setSrc
 const roomPath = uuid => `${CB}${uuid}.json`;
 import { white } from './white.js?v=3';
 import { saved as whiteAus, keep as keepAus } from './white-au.js?v=1';   // 토끼굴 AU → 드림홈 AU 하위 (#wau/묶음)
-import { ask, penHtml, glassBar, IC_Q, ICB, rowHtml as kRow, rowTap, IC_UNDO, IC_REDO, makeHist, undoBar, hlBox, later, FONTS, fontLoad } from './kit.js?v=12';   // 공통 조각 (white Log 도 같이 씀)
+import { ask, penHtml, glassBar, IC_Q, ICB, rowHtml as kRow, rowTap, IC_UNDO, IC_REDO, makeHist, undoBar, hlBox, later, FONTS, fontLoad } from './kit.js?v=13';   // 공통 조각 (white Log 도 같이 씀)
 import { lift, lifting } from './reorder.js?v=1';   // 꾹 눌러 순서 바꾸기
 import { monName, monthCards, roomCards, monthBar, tagHtml, sortBtn, listOld, listFlip } from './cards.js?v=5';   // 목록 카드(달 · 채팅방) = 공통 하나 · 모양은 거기서
 import { okG, gid, merge as mergeG, nameOf as gName, worth, edit as editG, KINDS, SEED as SEEDG, SEED_BANG } from './groups.js?v=5';
@@ -1009,7 +1009,7 @@ async function render() {
         back.hidden = true; root.querySelector('#cv-fab').hidden = true;
         title.textContent = { view: '보기 설정', hl: '형광펜 · 하트', hearts: '형광펜 · 하트' }[ONLY] || '상태창';
         main.innerHTML = '<p class="cv-empty">불러오는 중…</p>';
-        if (/^(hl|hearts)$/.test(ONLY) && !window.BANG_SITE) { const M = await import('./mark-all.js?v=3'), at = main; applyCols(); applyView(); if (ONLY && at.isConnected) await M.open(at, { only: ONLY, note, forget }); return; }   // 글 · 케덕 · MAIN · 러브로그 · Log 한 목록
+        if (/^(hl|hearts)$/.test(ONLY) && !window.BANG_SITE) { const M = await import('./mark-all.js?v=4'), at = main; applyCols(); applyView(); if (ONLY && at.isConnected) await M.open(at, { only: ONLY, note, forget }); return; }   // 글 · 케덕 · MAIN · 러브로그 · Log 한 목록
         st.idx = await (await R()).readJSON(IDX, { rooms: {} }).catch(() => ({ rooms: {} }));
         if (ONLY === 'view') { const S = window.BANG_SITE, two = S && S.listMode; VK = two === 'b' ? 'b' : ''; VIEW = vRead(st.idx, VK) || VIEW; viewLoaded = Promise.resolve(); applyView.mine = true; applyView(); main.innerHTML = ''; viewSheet(two ? { page: main, title: '보기 설정 · ' + two.toUpperCase(), sub: 'A · B 따로 저장돼요 · 클린룸 노트는 그 카테고리의 조절 아이콘에서' } : { page: main }); return; }
         if (ONLY === 'hl' || ONLY === 'hearts') { st.hlOpen = true; main.innerHTML = homeHl(); applyCols(); applyView(); return; }

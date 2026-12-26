@@ -66,7 +66,9 @@ ${o.turn ? `<div class="cv-sbr" data-for="line">${undo('s')}${G(T('nar', '나레
 /* 진짜 유리 (vendor/liquid-glass · MIT): 바가 처음 뜰 때 엔진을 받아서 보이는 묶음(.cv-g)만 유리로 · 못 받거나 WebGL2 가 없으면 css 알약 그대로
    바를 만들고 한 번 glassBar(바) — 숨기고 보이기 · 안을 새로 그리기는 알아서 따라감 */
 let GL = null, THEME = '', THT = 0; const BARS = new Set();
-const SLOW = 'cv_glass_slow', slow = () => { try { return Date.now() - (+localStorage.getItem(SLOW) || 0) < 12096e5; } catch (e) { return false; } };
+// 컴퓨터(마우스)에서는 유리를 안 켬: 엔진이 셰이더를 만드는 동안 그래픽카드가 잡혀서 드래그할 때마다 컴퓨터째 몇 분 멈췄음 → css 알약 (다시 켜지 말 것)
+const PC = matchMedia('(hover: hover) and (pointer: fine)').matches;
+const SLOW = 'cv_glass_slow', slow = () => { if (PC) return true; try { return Date.now() - (+localStorage.getItem(SLOW) || 0) < 12096e5; } catch (e) { return false; } };
 let wt = 0;   // 유리가 뜬 채로 스크롤이 버벅이는 기기 → 그 자리에서 css 알약으로 (2주 뒤 다시 해 봄)
 function watchSlow(L) {
     if (wt) return; wt = 1; let busy = false;
@@ -79,7 +81,7 @@ function watchSlow(L) {
 }
 const glassLib = () => GL || (GL = import(new URL('../vendor/liquid-glass/glass4.js?v=1', import.meta.url).href).catch(() => { setTimeout(() => { GL = null; }, 3e4); return null; }));
 export function glassBar(el) {
-    if (!el || el.cvGlass || !window.ResizeObserver) return; el.cvGlass = 1;
+    if (PC || !el || el.cvGlass || !window.ResizeObserver) return; el.cvGlass = 1;
     const go = () => {
         if (!el.isConnected) { BARS.delete(go); if (GL) GL.then(L => L && L.sweep()); return; }
         if (el.offsetHeight && !slow()) glassLib().then(L => { if (!L || !L.ok || slow()) return; watchSlow(L); L.sweep(); el.querySelectorAll('.cv-g').forEach(g => { if (g.offsetWidth) L.mount(g); }); });

@@ -7,7 +7,7 @@
      luvlog/k/ = 밖에서 이 기기만 열 수 있게 잠가 올린 것: 처음 열 때 만드는 열쇠 쌍(luvlog/lock.json = 잠그는 열쇠 · data/luvlog/key.json = 여는 열쇠, 잠김) → k/in.json(봉투) 이 있으면 풀어서 목록에 넣음
    - 설정(카테고리 · 목록) · 메모 창 · 스레드 쓰는 칸 = settings.js (아래 A 를 넘김) · 시간 지정 글 = 비공개 쪽에 at 과 같이 두었다가 때가 되면 관리 기기에서 공개(due)
    - 형광펜 = data/luvlog/hl.json (나만 보임) · 굵게 · 밑줄 등 꾸미기 = p/<id>.json mk (모두 보임) · 자리 찾기 marks.js */
-import * as K from '../caveduck/kit.js?v=12';
+import * as K from '../caveduck/kit.js?v=13';
 import * as U from '../undo.js?v=4';
 import { part } from '../trash.js?v=3';
 import { grab, paint, put, wipe, isHl, names, penSet, penOf, penVars } from './marks.js?v=2';

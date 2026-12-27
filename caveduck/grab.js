@@ -674,7 +674,7 @@
         '@keyframes in{from{opacity:.4;transform:scale(.94)}}' +
         '.h{display:flex;align-items:center;gap:6px;margin:-14px -14px 0;padding:14px 14px 10px;cursor:grab}.h:active{cursor:grabbing}.h b{flex:1;font-size:14px;font-weight:700}' +
         '.r{width:26px;height:26px;padding:5px;border-radius:50%;color:#8a8a8e}.r:active{background:rgba(127,127,127,.12)}' +
-        '.wh{display:flex;flex-direction:column;gap:4px;margin:0 0 10px;font-size:11px;color:#8a8a8e}.wh[hidden]{display:none}.wh span{padding:0 2px}.wh a{display:flex;align-items:center;gap:8px;padding:7px 10px;border-radius:10px;background:rgba(127,127,127,.1);color:inherit;text-decoration:none}.wh b{flex:1;min-width:0;color:#111;font-size:12px;font-weight:600;overflow-wrap:anywhere}.wh em{flex:none;font-style:normal}' +
+        '.wh{display:flex;flex-direction:column;gap:4px;max-height:200px;overflow-y:auto;overscroll-behavior:contain;margin:0 0 10px;font-size:11px;color:#8a8a8e}.wh[hidden]{display:none}.wh span{padding:0 2px}.wh a{flex:none;display:flex;align-items:center;gap:8px;padding:7px 10px;border-radius:10px;background:rgba(127,127,127,.1);color:inherit;text-decoration:none}.wh b{flex:1;min-width:0;color:#111;font-size:12px;font-weight:600;overflow-wrap:anywhere}.wh em{flex:none;font-style:normal}' +
         '.st{padding:0 2px 10px}.st b{font-size:20px;font-weight:700;letter-spacing:-.02em}.st small{display:block;color:#8a8a8e;font-size:11px;margin-top:1px}' +
         '.ch{display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin:-4px 0 10px}.ch button{padding:4px 10px;border-radius:99px;background:rgba(127,127,127,.12);color:#111;font-size:11.5px;font-weight:600}.ch button.on{background:#111;color:#fff}.ch[hidden]{display:none}.ch span{font-size:11px;color:#8a8a8e;padding-left:4px}.ch button.busy{opacity:.5}' +
         '.ic{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:6px}.ic button{display:flex;flex-direction:column;align-items:center;gap:5px;font-size:10.5px;color:#111}' +
@@ -756,13 +756,13 @@
     function drawWhere() {
         var el = $('wh'); if (!el) return;
         var list = MODE === 'new' ? S.dup || [] : (S.chats || []).filter(function (c) { var t = sigStr(c); return t && KH.has(hsh(t)); }), by = {};
-        list.forEach(function (c) { var t = sigStr(c), a = t && KW.get(hsh(t)) || KW.get('#' + c.id) || [], got = {}; a.forEach(function (v) { if (got[v[0]]) return; got[v[0]] = 1; (by[v[0]] = by[v[0]] || { n: 0, id: v[1] }).n++; }); });
+        list.forEach(function (c) { var t = sigStr(c), a = (t && KW.get(hsh(t)) || []).concat(KW.get('#' + c.id) || []), got = {}; a.forEach(function (v) { if (got[v[0]]) return; got[v[0]] = 1; (by[v[0]] = by[v[0]] || { n: 0, id: v[1] }).n++; }); });
         var ks = Object.keys(by).sort(function (a, b) { return by[b].n - by[a].n; });
         el.hidden = !ks.length; if (!ks.length) return;
-        el.innerHTML = '<span>겹치는 곳</span>' + ks.slice(0, 6).map(function (k) {
+        el.innerHTML = '<span>겹치는 곳' + (ks.length > 1 ? ' ' + ks.length + '군데' : '') + '</span>' + ks.map(function (k) {
             var p = KP[k], x = '<b>' + esc(p.n) + '</b><em>' + by[k].n + '턴</em>';
             return p.r ? '<a href="' + esc(HOME.replace(/#.*/, '#cvt=' + p.r + by[k].id)) + '" target="_blank" rel="noopener">' + x + '</a>' : '<a>' + x + '</a>';
-        }).join('') + (ks.length > 6 ? '<span>그 밖에 ' + (ks.length - 6) + '곳</span>' : '');
+        }).join('');
     }
     function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
     root.querySelectorAll('[data-o]').forEach(function (el) {

@@ -408,7 +408,7 @@ function render() {
     const n = Object.keys(S.db.items).length, uses = Object.values(S.db.items).reduce((s, it) => s + it.n, 0);
     try { if (localStorage.getItem(LS + 'ooc_n') !== String(n || '')) { localStorage.setItem(LS + 'ooc_n', String(n || '')); window.dispatchEvent(new Event('bang-ooc')); } } catch (e) {}
     const y = window.scrollY, keep = $('.oc-toast', el), xs = $$('.oc-tabs, .oc-kws', el).map(x => x.scrollLeft);
-    el.innerHTML = `<div class="oc${S.selecting ? ' oc-selecting' : ''}">
+    const open = $('.oc-sheet:not([hidden])', el), html = `<div class="oc${S.selecting ? ' oc-selecting' : ''}">
       <div class="oc-head"><div class="oc-kicker">OOC</div><h2 class="oc-title">OOC 서랍</h2><div class="oc-meta"><b>${n}</b>개<i class="oc-dot">·</i>${uses}번 씀${S.busy ? `<i class="oc-dot">·</i><span class="oc-busy">${esc(S.busy)}</span>` : ''}${S.mainLocked ? '<i class="oc-dot">·</i><a href="#main">MAIN 잠김 (열면 같이 모아요)</a>' : ''}</div></div>
       <div class="oc-bar">
         <button type="button" data-a="find" class="${S.findOn ? 'on' : ''}" aria-label="찾기" title="찾기">${ic('search')}</button>
@@ -432,6 +432,10 @@ function render() {
     <div class="oc-selbar"${S.selecting ? '' : ' hidden'}><div class="oc-sbh"><b>${S.sel.size}개 골랐어요</b><button type="button" data-a="sel-all">전부</button><button type="button" data-a="sel-30">30개씩</button><button type="button" data-a="sel-none">해제</button><button type="button" class="oc-sbo" data-a="openall" aria-label="${allOpen() ? '전부 접기' : '전부 펼치기'}" title="${allOpen() ? '전부 접기' : '전부 펼치기'}">${ic(allOpen() ? 'fold' : 'unfold')}</button><button type="button" class="oc-sbx" data-a="sel-close" aria-label="닫기">${ic('x')}</button></div>
       <div class="oc-sbb">${[['sel-copy', 'copy', '복사'], ['sel-cat', 'folder', '분류'], ['sel-kw', 'tag', '키워드'], ['sel-ser', 'stack', '시리즈'], ['sel-merge', 'merge', '묶기']].concat(S.tab === 'cand' ? [['sel-keep', 'keep', '남기기']] : []).concat([['sel-del', 'trash', '삭제']]).map(([a, i, l]) => `<button type="button" data-a="${a}"${S.sel.size ? '' : ' disabled'}${a === 'sel-del' ? ' class="oc-del"' : ''}>${ic(i)}<span>${l}</span></button>`).join('')}</div></div>
     <div class="oc-sheet" hidden></div><div class="oc-toast" hidden></div>`;
+    if (open) {   // 열어 둔 창(설정 · 분류 · 키워드 …)은 건드리지 않고 나머지만 다시 그림 (저장 · 모으기가 끝날 때마다 창이 꺼지던 것 · 치던 글 · 자판도 그대로)
+        const t = document.createElement('template'); t.innerHTML = html; t.content.querySelector('.oc-sheet').remove();
+        [...el.childNodes].forEach(x => { if (x !== open) x.remove(); }); el.insertBefore(t.content, open);
+    } else el.innerHTML = html;
     if (keep) $('.oc-toast', el).replaceWith(keep);   // 알림은 다시 그려도 그대로
     $$('.oc-tabs, .oc-kws', el).forEach((x, i) => { if (xs[i]) x.scrollLeft = xs[i]; });   // 탭 줄 옆으로 넘긴 자리 그대로
     window.scrollTo(0, y);
@@ -458,7 +462,7 @@ function undoRedo(back) {
     to.push(JSON.stringify(S.db)); S.db = JSON.parse(from.pop());
     S.sim = null; S.dirty = true; clearTimeout(S.saveT); S.saveT = setTimeout(flush, 1200);
     for (const id of [...S.sel]) if (!S.db.items[id]) S.sel.delete(id);
-    render(); toast(back ? '되돌렸어요' : '다시 했어요');
+    render(); sheetAgain(); toast(back ? '되돌렸어요' : '다시 했어요');
 }
 // 저장: 그 사이 백업으로 새로 들어온 것(다른 기기 · 백업)은 살려서 합침
 const marks = db => new Set(Object.keys(db.gone).concat(Object.keys(db.done)));
@@ -589,17 +593,18 @@ function purge(db, all) {
 const keepIt = it => { if (it && why(it)) { it.keep = 1; delete it.j; return 1; } return 0; };
 
 /* ---------------- 시트 (분류 · 키워드 · 정렬 · 고르기) ---------------- */
-function sheet(html, quiet) {
-    const sh = $('.oc-sheet', S.el); if (!sh) return;
+function sheet(html, quiet, again) {   // again = 되돌리기 뒤 새 값으로 다시 그리는 함수
+    const sh = $('.oc-sheet', S.el); if (!sh) return; const top = quiet && sh.firstChild ? sh.firstChild.scrollTop : 0; S.shf = again || null;
     sh.innerHTML = `<div class="oc-shb">${html}</div>`; sh.hidden = false;
-    const b = $('.oc-shb', sh); if (!quiet) b.animate([{ transform: 'translateY(30px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 320, easing: EASE });
+    const b = $('.oc-shb', sh); if (top) b.scrollTop = top; if (!quiet) b.animate([{ transform: 'translateY(30px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 320, easing: EASE });
     const i = $('input:not([type=hidden])', sh); if (i && !('ontouchstart' in window)) i.focus();
 }
 const closeSheet = () => { const sh = S.el && $('.oc-sheet', S.el); if (sh) { sh.hidden = true; sh.innerHTML = ''; } };
+const sheetAgain = () => { const sh = S.el && $('.oc-sheet', S.el); if (sh && !sh.hidden && S.shf) S.shf(1); };
 function catsSheet(q) {
     sheet(`<h3>분류 편집</h3><p class="oc-hint">이름 바꾸면 바로 · 지우면 그 분류 글은 미분류로 · 눈 끄면 '전체'에 안 나오고 그 분류 탭에서만 보여요</p>` +
         S.db.cats.map((c, i) => `<div class="oc-er oc-cr"><input data-f="cat-name" data-v="${c.id}" value="${esc(c.name)}"><button type="button" class="oc-out${c.out ? ' off' : ''}" data-a="cat-out" data-v="${c.id}" aria-label="${c.out ? '전체에 넣기' : '전체에서 빼기'}" title="${c.out ? '전체에 안 나옴 · 누르면 넣기' : '전체에 나옴 · 누르면 빼기'}">${ic(c.out ? 'eyeoff' : 'eye')}</button><button type="button" class="oc-hr${c.hrt ? ' on' : ''}" data-a="cat-hrt" data-v="${c.id}" aria-label="${c.hrt ? '하트 줄에서 빼기' : '하트 줄로'}" title="${c.hrt ? '하트 줄에 나옴 · 누르면 아래 줄로' : '누르면 하트 · 북마크 줄로'}">${ic('heart')}</button>${i ? `<button type="button" data-a="cat-up" data-v="${c.id}" aria-label="위로">${ic('up')}</button>` : ''}<button type="button" class="oc-del" data-a="cat-del" data-v="${c.id}" aria-label="지우기">${ic('trash')}</button></div>`).join('') +
-        `<form class="oc-er oc-cr" data-f="cat-add"><input placeholder="새 분류 이름" enterkeyhint="done"><button type="submit">추가</button></form><button type="button" class="oc-shx" data-a="sheet-x">닫기</button>`, q);
+        `<form class="oc-er oc-cr" data-f="cat-add"><input placeholder="새 분류 이름" enterkeyhint="done"><button type="submit">추가</button></form><button type="button" class="oc-shx" data-a="sheet-x">닫기</button>`, q, catsSheet);
 }
 function optSheet(q) {
     const o = opt();
@@ -609,12 +614,12 @@ function optSheet(q) {
         <form class="oc-er oc-cr" data-f="opt-sim"><span class="oc-ol">글자 수</span><input type="number" inputmode="numeric" min="4" max="500" value="${o.sim}"><span class="oc-ol">자 넘게 겹침</span><button type="submit">저장</button></form>
         <p class="oc-hint" style="margin-top:14px">이 글이 들어가면 삭제 후보 (대소문자 같게)</p>` +
         o.words.map((w, i) => `<div class="oc-er oc-cr"><input value="${esc(w)}" readonly><button type="button" class="oc-del" data-a="opt-wdel" data-v="${i}" aria-label="지우기">${ic('trash')}</button></div>`).join('') +
-        `<form class="oc-er oc-cr" data-f="opt-word"><input placeholder="예: 날씨, 오늘은" enterkeyhint="done"><button type="submit">추가</button></form><button type="button" class="oc-shx" data-a="sheet-x">닫기</button>`, q);
+        `<form class="oc-er oc-cr" data-f="opt-word"><input placeholder="예: 날씨, 오늘은" enterkeyhint="done"><button type="submit">추가</button></form><button type="button" class="oc-shx" data-a="sheet-x">닫기</button>`, q, optSheet);
 }
 function kwsSheet(q) {
     sheet(`<h3>키워드</h3><p class="oc-hint">글에 낱말이 들어 있으면 자동으로 붙어요 (대소문자 같게) · 여러 낱말을 쉼표로 = 한 키워드 (예: 룩북, 이미지, 프롬프트)</p>` +
         S.db.kws.map(k => `<div class="oc-er oc-kr"><input data-f="kw-name" data-v="${k.id}" value="${esc(k.name)}" placeholder="이름"><input data-f="kw-w" data-v="${k.id}" value="${esc((k.w || []).join(', '))}" placeholder="같이 볼 낱말 (쉼표)"><button type="button" class="oc-del" data-a="kw-del" data-v="${k.id}" aria-label="지우기">${ic('trash')}</button></div>`).join('') +
-        `<form class="oc-er oc-kr" data-f="kw-add"><input name="n" placeholder="새 키워드 (예: NSFW)"><input name="w" placeholder="같이 볼 낱말 (쉼표)"><button type="submit">추가</button></form><button type="button" class="oc-shx" data-a="sheet-x">닫기</button>`, q);
+        `<form class="oc-er oc-kr" data-f="kw-add"><input name="n" placeholder="새 키워드 (예: NSFW)"><input name="w" placeholder="같이 볼 낱말 (쉼표)"><button type="submit">추가</button></form><button type="button" class="oc-shx" data-a="sheet-x">닫기</button>`, q, kwsSheet);
 }
 function pickSheet(kind) {
     const db = S.db, L = { cat: ['분류로 옮기기', db.cats, '새 분류 이름'], kw: ['키워드 붙이기', db.kws, '새 키워드'], ser: ['시리즈에 넣기 (고른 순서대로)', db.sers, '새 시리즈 이름'] }[kind];
@@ -859,6 +864,7 @@ function wire(el) {
         ['pointerup', 'pointercancel', 'pointermove'].forEach(t => r.addEventListener(t, stop));
     });
     el.addEventListener('click', e => { if (refHeld && e.target.closest('.oc-ref')) { e.preventDefault(); e.stopPropagation(); refHeld = false; } }, true);
+    el.addEventListener('pointerdown', () => { const a = document.activeElement; typing = 'ontouchstart' in window && !!a && a.matches('input:not([readonly]), textarea') && !!a.closest('.oc-sheet'); }, true);
     el.addEventListener('click', onClick);
     el.addEventListener('input', e => { if (e.target.classList.contains('oc-ta')) { e.target.style.height = 'auto'; e.target.style.height = e.target.scrollHeight + 'px'; } });   // 수정 칸 = 글 길이만큼
     selWatch();
@@ -867,10 +873,11 @@ function wire(el) {
     el.addEventListener('input', e => { if (e.target.id === 'oc-q') { S.q = e.target.value; S.lim = 200; clearTimeout(S.qT); S.qT = setTimeout(() => { const l = $('.oc-list', el); if (l) l.innerHTML = bodyHtml(); }, 160); } });
     el.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('[data-f="kw"]')) { e.preventDefault(); onChange({ target: e.target }); } });
 }
+let typing = false;   // 바깥을 누르는 순간 창 안 칸에 글을 치고 있었나 (누르고 나면 이미 풀려 있어서 미리 봄)
 function onClick(e) {
     const b = e.target.closest('[data-a]');
     if (b) return onAct(b.dataset.a, b, e);
-    if (e.target.closest('.oc-sheet') && !e.target.closest('.oc-shb')) return closeSheet();
+    if (e.target.closest('.oc-sheet') && !e.target.closest('.oc-shb')) { if (typing) { typing = false; if (document.activeElement) document.activeElement.blur(); return; } return closeSheet(); }   // 글 치던 중 바깥 톡 = 자판만 내림 · 한 번 더 = 닫기
     const c = e.target.closest('.oc-it'); if (!c || e.target.closest('a, input, textarea, select, details')) return;
     if (pressed) { pressed = false; return; }
     const id = c.dataset.id;
@@ -1022,7 +1029,7 @@ export async function mount(el, opt) {
             const d = e.detail || {}, p = d.paths || [];
             if (!S.el || !S.el.isConnected || !p.length || p.some(x => x !== PATH) || d.base !== repo().base) return;
             e.preventDefault(); clearTimeout(S.saveT); S.dirty = false;
-            repo().readJSON(PATH, null).then(x => { S.db = fix(x); S.marks = marks(S.db); S.seen = new Set(Object.keys(S.db.items)); S.undo = []; S.redo = []; S.sim = null; render(); }).catch(() => {});
+            repo().readJSON(PATH, null).then(x => { S.db = fix(x); S.marks = marks(S.db); S.seen = new Set(Object.keys(S.db.items)); S.undo = []; S.redo = []; S.sim = null; render(); sheetAgain(); }).catch(() => {});
         });
         window.addEventListener('scroll', () => { if (!pressed) unpress(); }, true); window.addEventListener('beforeunload', () => { if (S.dirty) flush(); }); }
     render();

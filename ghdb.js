@@ -128,26 +128,6 @@
     var WTK = 'white_gh_token';
     function wTok() { try { return localStorage.getItem(WTK) || ''; } catch (e) { return ''; } }
     function setWTok(t) { try { t ? localStorage.setItem(WTK, t) : localStorage.removeItem(WTK); } catch (e) {} }
-    // 토큰이 어느 계정 것인지 · 그 저장소에 정말 쓸 수 있는지 (빈 blob 만 만들어 봄 = 파일 · 커밋은 안 생김) → 'ok' · 'no' · '' (모름)
-    function tq(path, t, body) { return nfetch('https://api.github.com' + path, { method: body ? 'POST' : 'GET', headers: Object.assign({ 'Accept': 'application/vnd.github+json', 'Authorization': 'Bearer ' + t }, body ? { 'Content-Type': 'application/json' } : {}), body: body ? JSON.stringify(body) : undefined }); }
-    async function tokWho(t) { try { var r = await tq('/user', t); return r.ok ? (await r.json()).login || '' : r.status === 401 ? '-' : ''; } catch (e) { return ''; } }   // '-' = 만료 · 잘못된 토큰
-    async function tokCan(full, t) { try { var r = await tq('/repos/' + full + '/git/blobs', t, { content: '', encoding: 'utf-8' }), m = r.ok ? '' : await r.text(); return r.ok ? 'ok' : r.status === 404 || r.status === 403 && /not accessible/i.test(m) ? 'no' : ''; } catch (e) { return ''; } }
-    async function tokCheck(el, t, owner, repos) {   // 자물쇠 창: 칸 아래 한 줄
-        if (!el || !t) return;
-        el.textContent = '확인 중…';
-        var who = await tokWho(t), same = who.toLowerCase() === owner.toLowerCase();
-        if (who === '-') { el.textContent = '만료됐거나 잘못된 토큰이에요. 새로 넣어 주세요.'; return; }
-        var list = await repos().catch(function () { return []; }), can = await Promise.all(list.map(function (n) { return tokCan(owner + '/' + n, t); }));
-        var no = list.filter(function (n, i) { return can[i] === 'no'; }), un = list.filter(function (n, i) { return !can[i]; });
-        el.textContent = (who ? who + ' 계정 토큰' + (same ? '' : ' · ' + owner + ' 계정 토큰이어야 해요') : '계정은 확인 못 함') + ' · ' +
-            (no.length ? '저장 막힘: ' + no.join(', ') + (no.length < list.length ? ' (나머지는 돼요)' : '') : un.length ? '확인 못 함: ' + un.join(', ') : '저장 전부 돼요');
-    }
-    // 드림홈 토큰이 쓰는 저장소 전부 = 이 저장소 + 목적별 데이터 저장소 (지금 번호)
-    async function tokRepos() {
-        var S = await window.ghdb.repo().readJSON0(STORES, null), out = [REPO];
-        Object.keys((S && S.kinds) || {}).forEach(function (k) { var d = S.kinds[k]; if (d && d.prefix && d.cur) out.push(d.prefix + d.cur); });
-        return out.filter(function (n, i) { return out.indexOf(n) === i; });
-    }
     function tokPanel() {
         var old = document.getElementById('gh-key-panel'); if (old) old.remove();
         var bg = document.createElement('div');
@@ -162,7 +142,7 @@
                     '<span style="flex:1;min-width:0;height:30px;overflow:hidden;border-radius:8px;background:rgba(120,120,128,.12)"><input data-in="' + k + '" type="password" autocomplete="off" placeholder="' + (t ? '새 토큰으로 바꾸기' : '토큰 붙여 넣기') + '" style="display:block;width:calc(100% / .8125);height:calc(30px / .8125);padding:0 12px;border:0;background:transparent;color:inherit;font:inherit;font-size:16px;outline:none;transform:scale(.8125);transform-origin:0 0"></span>' +
                     '<button data-k="save-' + k + '" style="flex:none;height:30px;padding:0 12px;border:0;border-radius:8px;background:currentColor;cursor:pointer"><span style="color:var(--back-color,#fff);font-size:12px;font-weight:600">저장</span></button>' +
                     (t ? '<button data-k="off-' + k + '" style="flex:none;height:30px;padding:0 8px;border:0;background:none;color:inherit;opacity:.6;font:inherit;font-size:11.5px;cursor:pointer">해제</button>' : '') +
-                '</div><div data-ck="' + k + '" style="font-size:11px;line-height:1.5;opacity:.7;margin-top:6px;overflow-wrap:anywhere"></div></div>';
+                '</div></div>';
         };
         bg.innerHTML =
             '<div style="background:var(--back-color,#fff);color:var(--main-color,#333);border-radius:12px;padding:18px 18px 12px;max-width:340px;width:100%;box-shadow:0 14px 40px rgba(0,0,0,.14);font-size:13px">' +
@@ -176,8 +156,6 @@
               '</div>' +
             '</div>';
         document.body.appendChild(bg);
-        tokCheck(bg.querySelector('[data-ck="bang"]'), getToken(), OWNER, tokRepos);
-        if (!SITE_P) tokCheck(bg.querySelector('[data-ck="white"]'), wTok(), 'usagiarchiving', async function () { return ['white']; });
         bg.addEventListener('click', async function (e) {
             var b = e.target.closest ? e.target.closest('[data-k]') : null, k = b && b.getAttribute('data-k');
             if (e.target === bg || k === 'close') return bg.remove();
@@ -230,11 +208,7 @@
         var msg = '';
         try { msg = (await res.json()).message || ''; } catch (e) {}
         if (res.status === 401) { if (this.c.onBadToken) this.c.onBadToken(); else { setToken(''); updateKeyIcon(); } msg = this.label + ' 토큰이 올바르지 않거나 만료됐어요. 다시 넣어 주세요.'; }
-        else if (res.status === 403 && /not accessible by personal access token/i.test(msg)) {
-            var who = await tokWho(this.tok());   // 어느 계정 토큰이 거절됐는지부터 (다른 계정 토큰이 든 것과 이 저장소만 빠진 것을 가름)
-            msg = who && who !== '-' ? (who.toLowerCase() !== this.owner.toLowerCase() ? '지금 들어 있는 토큰이 ' + who + ' 계정 거예요. ' + this.owner + ' 계정 토큰을 넣어야 해요. ' : who + ' 계정 토큰은 맞는데 GitHub 에서 이 저장소 쓰기가 막혀 있어요. ') : '';
-            msg += (this.c.denyMsg || (SITE_P || this.name !== REPO) && '이 토큰엔 ' + this.name + ' 저장소 쓰기 권한이 없어요. GitHub 토큰 설정에서 ' + this.name + ' 에 Contents 읽기/쓰기를 넣어 주세요.' || '이 토큰엔 bang 저장소 쓰기 권한이 없어요. 자물쇠 → 드림홈 칸에 lovebullets 계정에서 만든 토큰(저장소 bang · Contents 읽기/쓰기)을 넣어 주세요. (갠홈 토큰은 갠홈 칸에)');
-        }
+        else if (res.status === 403 && /not accessible by personal access token/i.test(msg)) msg = this.c.denyMsg || (SITE_P || this.name !== REPO) && '이 토큰엔 ' + this.name + ' 저장소 쓰기 권한이 없어요. GitHub 토큰 설정에서 ' + this.name + ' 에 Contents 읽기/쓰기를 넣어 주세요.' || '이 토큰엔 bang 저장소 쓰기 권한이 없어요. 자물쇠 → 드림홈 칸에 lovebullets 계정에서 만든 토큰(저장소 bang · Contents 읽기/쓰기)을 넣어 주세요. (갠홈 토큰은 갠홈 칸에)';
         var e = new Error(what + ' 실패 (' + res.status + ') ' + msg);
         e.status = res.status;
         return e;

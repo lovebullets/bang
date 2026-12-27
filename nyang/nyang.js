@@ -3,7 +3,9 @@
    new Nyang({ size }).roam()        : 화면을 돌아다니는 뱅냥이
    좌표: 1 = 머리 반지름 · x 오른쪽 · y 위 · z 앞 · 바닥 y = 0 */
 
-import { pawPoses, LONG } from './paw.js?v=1';
+import { pawPoses, LONG as LONG1 } from './paw.js?v=2';
+import { moves, LONG2, PLAY } from './moves.js?v=1';   // 놀이 모션 (점프 · 콩콩 · 인사 · 박수 …)
+const LONG = { ...LONG1, ...LONG2 }, any = a => a[Math.floor(Math.random() * a.length)];
 
 /* 생김새. 값을 바꾸면 바로 적용 */
 export const LOOK = { body: '#8e9e9b', inner: '#f4b4c0', eye: '#5b6f61', line: '#ffffff', eyeGap: .63, eyeY: -.1, eyeSize: .24, lid: .46, slant: 0, pink: 1, fat: .8, limb: .89, rim: .15, size: 65 };
@@ -59,7 +61,7 @@ export const POSES = {
         p.feet[0] = [-.42, .28, 1.95]; p.feet[1] = [.42, .28, 1.95]; p.tail = [.5, .8, .16, .05]; p.lid = .85 + .15 * k; return p;
     },
     purr(t) { const p = stand(), k = sin(t * 3); p.chest[0] = k * .08; p.head[0] = k * .16; p.turn = [k * .2, .04, k * .2]; p.lid = 1; p.happy = 1; p.tail = [.5 + k * .2, .7, .18, .06 + k * .05]; p.head[1] += abs(k) * .05; return p; },
-    ...pawPoses(stand, sit),
+    ...pawPoses(stand, sit), ...moves(stand, sit),
 };
 
 /* ---------- 뼈대 → 화면 조각 ---------- */
@@ -186,7 +188,7 @@ export class Rig {
     constructor(pose = 'idle') { this.name = pose; this.t = 0; this.u = 0; this.from = null; this.k = 1; this.blink = 2; this.now = POSES[pose](0, 0); }
     set(name, dur = .35) { if (name === this.name) return; const wrap = a => a - TAU * Math.round(a / TAU); this.from = { ...this.now, yaw: wrap(this.now.yaw), pitch: wrap(this.now.pitch) }; this.k = 0; this.dur = dur; this.name = name; this.t = 0; }
     step(dt, speed = 0) {
-        this.t += dt; if (this.name === 'walk') this.u += speed * dt / 1.6; if (this.name === 'run') this.u += speed * dt / 4.75; if (this.name === 'trot') this.u += speed * dt / 2.1; if (this.name === 'dash') this.u += speed * dt / 5.26;
+        this.t += dt; if (this.name === 'walk') this.u += speed * dt / 1.6; if (this.name === 'run') this.u += speed * dt / 4.75; if (this.name === 'trot') this.u += speed * dt / 2.1; if (this.name === 'dash') this.u += speed * dt / 5.26; if (this.name === 'skate') this.u += speed * dt / 5.4;
         let p = POSES[this.name](this.t, this.u);
         if (this.k < 1) { this.k = min(1, this.k + dt / this.dur); p = mix(this.from, p, ease(this.k)); }
         this.now = p;
@@ -209,9 +211,9 @@ export class Nyang {
     scale(size = this.size) { this.size = size; const w = min(this.parent.clientWidth, this.parent.clientHeight * 1.6), s = this.S = size / 4.3 * max(1, min(1.8, 1 + (w - 500) * .0006)); this.w = s * 8.4; this.h = s * 8; this.foot = s * 1.6; this.el.style.width = this.w + 'px'; this.el.style.height = this.h + 'px'; return this; }
     act(n, times = 1) { this.goal = null; this.rig.set(n, .2); this.wait = LONG[n] * times + .02; }
     bounds() { const s = this.S; return [s * 2.6, s * 5, this.parent.clientWidth - s * 2.6, this.parent.clientHeight - s * 1.6]; }
-    go(x, y, run) { const [a, b, c, d] = this.bounds(); this.goal = [max(a, min(c, x)), max(b, min(d, y))]; this.fast = run; this.gait = Math.random() < .5 ? run ? 'dash' : 'trot' : run ? 'run' : 'walk'; this.ready = this.rig.name === 'sleep' || this.rig.name === 'loaf' ? .55 : 0; if (this.ready) this.rig.set('stretch', .4); }
+    go(x, y, run) { const [a, b, c, d] = this.bounds(); this.goal = [max(a, min(c, x)), max(b, min(d, y))]; this.fast = run; this.gait = !run && Math.random() < .25 ? 'skate' : Math.random() < .5 ? run ? 'dash' : 'trot' : run ? 'run' : 'walk'; this.ready = this.rig.name === 'sleep' || this.rig.name === 'loaf' ? .55 : 0; if (this.ready) this.rig.set('stretch', .4); }
     hit(x, y) { return hypot(x - this.x, y - (this.y - this.S * 1.9)) < this.S * 2.5; }
-    pet() { if (Math.random() < .5) this.act('spin'); else { this.goal = null; this.rig.set('purr'); this.wait = 2.6; } for (let i = 0; i < 3; i++) this.fx.push({ k: '♥', t: -i * .4, x: rnd(-1.3, 1.3) }); }
+    pet() { const r = Math.random(); if (r < .3) this.act('spin'); else if (r < .7) this.act(any(PLAY.pet)); else { this.goal = null; this.rig.set('purr'); this.wait = 2.6; } for (let i = 0; i < 3; i++) this.fx.push({ k: '♥', t: -i * .4, x: rnd(-1.3, 1.3) }); }
     roam() {
         const box = () => this.parent.getBoundingClientRect();
         this.down = e => { if (e.target.closest?.('a,button,input,textarea,select,label,summary,[data-ui]')) return; const r = box(), x = e.clientX - r.left, y = e.clientY - r.top; if (x < 0 || y < 0 || x > r.width || y > r.height) return; this.hit(x, y) ? this.pet() : this.go(x, y + this.S, hypot(x - this.x, y - this.y) > 260), this.hunt = true; };
@@ -226,9 +228,10 @@ export class Nyang {
         if (this.still.matches) { this.rig.set('sit'); this.wait = 9; return; }
         if (now === 'loaf' && r < .55) { this.rig.set('sleep', .9); this.wait = rnd(7, 13); return; }
         if (now === 'sleep') { this.act('yawn'); return; }
-        if (now === 'sit' && r < .5) { if (r < .15) { this.rig.set('paw'); this.wait = 1.5; } else this.act('wash', 1); return; }
-        if (now === 'idle' && r < .5) { this.act(['knead', 'roll', 'punch', 'both'][Math.floor(r * 8)]); return; }
-        if (['walk', 'run', 'trot', 'dash'].includes(now) || r < .2) { const [n, s, e] = [['sit', 3, 6], ['idle', 1.5, 3], ['loaf', 4, 7], ['stretch', 1.4, 1.8]][min(3, Math.floor(Math.random() * 4))]; if (n !== now) { this.rig.set(n, .5); this.wait = rnd(s, e); return; } }
+        if (now === 'sit' && r < .5) { if (r < .3) this.act(any(PLAY.sit)); else this.act('wash', 1); return; }
+        if (now === 'idle' && r < .5) { this.act(r < .1 ? any(['knead', 'roll']) : any(PLAY.stand)); return; }
+        if (['run', 'dash', 'skate'].includes(now) && Math.random() < .15) { this.act('slip'); return; }   // 달리다 · 미끄러지다 가끔 꽈당
+        if (['walk', 'run', 'trot', 'dash', 'skate'].includes(now) || r < .2) { const [n, s, e] = [['sit', 3, 6], ['idle', 1.5, 3], ['loaf', 4, 7], ['stretch', 1.4, 1.8]][min(3, Math.floor(Math.random() * 4))]; if (n !== now) { this.rig.set(n, .5); this.wait = rnd(s, e); return; } }
         this.go(rnd(a, c), rnd(b, d), Math.random() < .15);
     }
     step(dt) {
@@ -236,15 +239,15 @@ export class Nyang {
         if (this.goal) {
             const dx = this.goal[0] - this.x, dy = this.goal[1] - this.y, far = hypot(dx, dy);
             if ((this.ready -= dt) > 0) { /* 기지개부터 */ }
-            else if (far < 4) { this.goal = null; if (this.hunt) { this.hunt = false; this.act(Math.random() < .5 ? 'punch' : 'both'); } else this.next(); }
+            else if (far < 4) { this.goal = null; if (this.hunt) { this.hunt = false; this.act(any(PLAY.call)); } else this.next(); }
             else {
-                want = Math.atan2(dx, dy / .62); speed = this.fast ? 9.5 : 3.1; this.rig.set(this.gait, .25);
+                want = Math.atan2(dx, dy / .62); speed = this.fast ? 9.5 : this.gait === 'skate' ? 4.4 : 3.1; this.rig.set(this.gait, .25);
                 const off = abs(((want - this.yaw + PI) % TAU + TAU) % TAU - PI), v = min(far, speed * this.S * dt * max(.12, cos(min(off, 1.5))));
                 this.x += dx / far * v; this.y += dy / far * v;
             }
         } else if ((this.wait -= dt) < 0) this.next();
         else if (this.rig.name === 'roll') { const [a, b, c, d] = this.bounds(), v = this.S * 3.4 * dt; this.x = max(a, min(c, this.x + sin(this.yaw) * v)); this.y = max(b, min(d, this.y + cos(this.yaw) * v * .5)); }
-        else if (['sit', 'idle', 'paw', 'purr', 'wash', 'knead'].includes(this.rig.name) && abs(sin(this.yaw)) + max(0, -cos(this.yaw)) > .95) want = Math.sign(sin(this.yaw) || 1) * .75;   // 쉴 땐 얼굴 보이게
+        else if (['sit', 'idle', 'paw', 'purr', 'wash', 'knead', ...Object.keys(LONG2)].includes(this.rig.name) && abs(sin(this.yaw)) + max(0, -cos(this.yaw)) > .95) want = Math.sign(sin(this.yaw) || 1) * .75;   // 쉴 땐 얼굴 보이게
         const turn = ((want - this.yaw + PI) % TAU + TAU) % TAU - PI; this.yaw += turn * min(1, dt * 7);
         const p = this.rig.step(dt, speed);
         if (this.eye && ['sit', 'idle', 'loaf'].includes(this.rig.name)) {   // 커서 쪽 보기

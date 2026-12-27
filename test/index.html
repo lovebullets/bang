@@ -9,7 +9,7 @@
     <link rel="icon" type="image/png" href="../favicon.png">
     <!-- 뱅.love/test = 첫 화면에 글자 그림을 넣어 보는 시험 화면 (첫 화면 index.html 은 그대로 · 링크 없음 · 방문 기록 안 셈)
          글자는 글꼴로 안 찍고 도형으로 한 칸(7.2 x 12)씩 제자리에 그림 → 기기 · 글꼴 · 글자 크기 설정이 달라도 안 밀림 · 통째로 줄고 늘어남
-         뱅냥이가 지나가면 글자가 흩어졌다가 제자리로 (움직인 곳만 다시 그림)
+         뱅냥이가 지나가면 발치의 글자가 옆으로 비켜났다가 제자리로 (예전 BANG 글자와 같은 움직임 · 움직인 곳만 다시 그림)
          그림을 바꿀 땐 #art-text(글) · #art-color(글과 같은 자리의 색 a~z A~Z = PAL 순서 · 빈칸이면 기본색) 만 바꾸고 #art 의 aspect-ratio(가로 칸 x 7.2 / 줄 x 12)를 맞춤 · 쓸 수 있는 글자 = GLYPH 에 있는 것
          글자 모양 = JetBrains Mono (SIL OFL 1.1) -->
     <style>
@@ -147,8 +147,7 @@ YoQNNMMNIQNmBQ                      zZqD     ExKKLHPIIILPnmdk                   
             T.forEach(function (line, r) {
                 wide = Math.max(wide, line.length);
                 for (var c = 0; c < line.length; c++) if (path[line[c]]) L.push({ p: path[line[c]], k: PAL['abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ'.indexOf((C[r] || '')[c])] || '555555', gx: c * W + W / 2, gy: r * H + H / 2,
-                    x: 0, y: 0, a: 0, vx: 0, vy: 0, va: 0, dx: 0, dy: 0, da: 0, on: false,   // x y a = 제자리에서 밀린 만큼 · dx dy da = 마지막으로 그린 자리
-                    lim: 1.35 + Math.random() * .55, side: Math.random() * 2 - 1, spin: (Math.random() * 2 - 1) * 2.4, stiff: 26 + Math.random() * 44 });
+                    r: r, x: 0, v: 0, go: 0, dx: 0, da: 0, on: false });   // x = 옆으로 밀린 만큼 · dx da = 마지막으로 그린 자리
             });
             L.sort(function (a, b) { return a.k < b.k ? -1 : a.k > b.k ? 1 : 0; });   // 같은 색끼리 (색 바꾸기를 덜 하게)
             // 어두운 화면: 색은 그대로 두고 밝기만 뒤집음 (검은 글자가 안 보여서)
@@ -172,36 +171,32 @@ YoQNNMMNIQNmBQ                      zZqD     ExKKLHPIIILPnmdk                   
                 if (c <= a || d <= b) return;
                 ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.beginPath(); ctx.rect(a, b, c - a, d - b); ctx.clip(); ctx.clearRect(a, b, c - a, d - b);
                 for (var i = 0; i < L.length; i++) {
-                    var l = L[i], x = l.hx + l.dx, y = l.hy + l.dy; if (x < x0 - PAD || x > x1 + PAD || y < y0 - PAD || y > y1 + PAD) continue;
+                    var l = L[i], x = l.hx + l.dx, y = l.hy; if (x < x0 - PAD || x > x1 + PAD || y < y0 - PAD || y > y1 + PAD) continue;
                     if (l.k !== last) ctx.fillStyle = ink[last = l.k];
                     var co = l.da ? Math.cos(l.da) * k : k, si = l.da ? Math.sin(l.da) * k : 0;
                     ctx.setTransform(co, si, -si, co, x * dpr - co * W / 2 + si * H / 2, y * dpr - si * W / 2 - co * H / 2); ctx.fill(l.p);
                 }
                 ctx.restore();
             }
-            // 뱅냥이가 움직일 때마다: 몸 둘레의 글자는 저마다 다른 만큼 튕겨 나가고, 지나가면 천천히 제자리로
-            var was = null, t0 = 0;
+            var ROW = []; L.forEach(function (l) { (ROW[l.r] = ROW[l.r] || []).push(l); }); ROW = ROW.filter(Boolean); ROW.forEach(function (R) { R.sort(function (a, b) { return a.gx - b.gx; }); });
+            // 뱅냥이가 움직일 때마다: 예전 BANG 글자와 똑같이 — 발치의 글자만 옆으로 비켜나며 살짝 기울고, 지나가면 제자리로
+            var t0 = 0;
             window.artMove = function (cat) {
-                var now = performance.now(), dt = Math.min(.034, (now - t0) / 1000 || .016); t0 = now;
-                var S = cat.S, cx = cat.x, cy = cat.y - S * 1.8, rx = S * 2, ry = S * 2.5, vx = was ? (cx - was[0]) / dt : 0, vy = was ? (cy - was[1]) / dt : 0; was = [cx, cy];
-                var fast = Math.hypot(vx, vy), cap = S * 10; if (fast > cap) { vx *= cap / fast; vy *= cap / fast; }
-                var x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+                var now = performance.now(), n = Math.min(2, (now - t0) * .06 || 1), damp = Math.pow(.78, n), S = cat.S, reach = S * 2.4, x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; t0 = now;   // n = 60분의 1초 몇 번
+                ROW.forEach(function (R) {
+                    var hit = Math.abs(R[0].hy - cat.y + 8) < S * 1.6, m = 0, k, p; while (m < R.length && R[m].hx < cat.x) m++;
+                    // 가까운 글자부터 바깥으로: 옆 글자에 닿으면 그 글자도 조금 비켜남 (글자끼리 안 겹치게)
+                    for (k = m, p = -1e4; k < R.length; k++) { var l = R[k], x = l.hx + (hit ? Math.max(0, reach - l.hx + cat.x) * .4 : 0); p = x = Math.max(x, p + W * z * .82); l.go = x - l.hx; }
+                    for (k = m - 1, p = 1e4; k >= 0; k--) { l = R[k]; x = l.hx - (hit ? Math.max(0, reach + l.hx - cat.x) * .4 : 0); p = x = Math.min(x, p - W * z * .82); l.go = x - l.hx; }
+                });
                 for (var i = 0; i < L.length; i++) {
-                    var l = L[i], ux = (l.hx - cx) / rx, uy = (l.hy - cy) / ry, d = Math.sqrt(ux * ux + uy * uy), tx = 0, ty = 0, ta = 0, K = l.stiff, hit = d < l.lim;
+                    var l = L[i], go = l.go, hit = Math.abs(go) > .01;
                     if (!hit && !l.on) continue;
-                    if (hit) {
-                        var f = 1 - d / l.lim, out = (l.lim - d) * .8; if (d < .001) { ux = l.side; uy = 1; d = Math.hypot(ux, uy); }
-                        ux /= d; uy /= d;
-                        tx = ux * out * rx - uy * l.side * f * S * 1.3 + vx * f * .22; ty = uy * out * ry + ux * l.side * f * S * 1.3 + vy * f * .22; ta = l.spin * f; K = 150;
-                    }
-                    var D = 2 * Math.sqrt(K) * .62;
-                    l.vx += (K * (tx - l.x) - D * l.vx) * dt; l.vy += (K * (ty - l.y) - D * l.vy) * dt; l.va += (K * (ta - l.a) - D * l.va) * dt;
-                    l.x += l.vx * dt; l.y += l.vy * dt; l.a += l.va * dt; l.on = true;
-                    if (!hit && Math.abs(l.x) + Math.abs(l.y) < .06 && Math.abs(l.vx) + Math.abs(l.vy) < .6 && Math.abs(l.a) < .01) { l.x = l.y = l.a = l.vx = l.vy = l.va = 0; l.on = false; }
-                    if (l.on && Math.abs(l.x - l.dx) + Math.abs(l.y - l.dy) + Math.abs(l.a - l.da) * 4 * z < .05) continue;   // 거의 안 움직였으면 그대로 둠
-                    var ax = l.hx + l.dx, ay = l.hy + l.dy, bx = l.hx + l.x, by = l.hy + l.y;
-                    x0 = Math.min(x0, ax, bx); x1 = Math.max(x1, ax, bx); y0 = Math.min(y0, ay, by); y1 = Math.max(y1, ay, by);
-                    l.dx = l.x; l.dy = l.y; l.da = l.a;
+                    l.v = (l.v + (go - l.x) * .06 * n) * damp; l.x += l.v * n; l.on = true;
+                    if (!hit && Math.abs(l.x) < .05 && Math.abs(l.v) < .02) { l.x = l.v = 0; l.on = false; }
+                    if (l.on && Math.abs(l.x - l.dx) < .04) continue;   // 거의 안 움직였으면 그대로 둠
+                    x0 = Math.min(x0, l.hx + l.dx, l.hx + l.x); x1 = Math.max(x1, l.hx + l.dx, l.hx + l.x); y0 = Math.min(y0, l.hy); y1 = Math.max(y1, l.hy);
+                    l.dx = l.x; l.da = l.x * .5 * Math.PI / 180;
                 }
                 if (x1 > -1e9) paint(x0 - PAD, y0 - PAD, x1 + PAD, y1 + PAD);
             };
@@ -211,7 +206,7 @@ YoQNNMMNIQNmBQ                      zZqD     ExKKLHPIIILPnmdk                   
         })();
     </script>
     <script type="module">
-        import('../nyang/nyang.js?v=2').then(({ Nyang }) => { new Nyang({ parent: document.getElementById('yard'), onMove: window.artMove }).roam(); });
+        import('../nyang/nyang.js?v=3').then(({ Nyang }) => { new Nyang({ parent: document.getElementById('yard'), onMove: window.artMove }).roam(); });
     </script>
 </body>
 </html>

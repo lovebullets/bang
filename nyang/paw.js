@@ -90,24 +90,6 @@ const M = {
         for (let i = 0; i < 4; i++) [p[FEET[i]], p[CURL[i]]] = M.step(run, t, i, dist);
         return p;
     },
-    swat(p, paw, t, facing, mv) { // 앞발 톡
-        const s = paw === 2 ? -1 : 1, hand = s === 1 ? 0 : 1, turn = s * facing, rear = 1 - fade(turn, -.68, .68) * fade(turn, 2.22, 1.53), up = fade(t, 0, .24); let down = lim((t - .24) / .16); down *= down;
-        const hi = up * (1 - down), pr = down * (1 - fade(t, .565, .765)), wind = s * .419 * rear * hi, mass = 1 - .55 * mv, push = hold(t, .4, .536, .54, .619), load = down * (1 - fade(t, .54, .87));
-        p.yaw += wind * (1 - .6 * mv); p.hips.put(0, (-7 * hi - 1.5 * pr) * mass, (L(1.5, 3.5, rear) * hi + 4.5 * pr) * mass); const cw = 1 - .3 * mv;
-        p.chest.put(s * (-4 * hi + 2 * pr) * cw, (6.5 * hi - 9 * pr - .7 * push) * cw, (hi * (-12 + 5 * rear) + 4 * pr) * cw); const hw = 1 - .15 * mv;
-        p.head.put(-9 * s * hi * hw, (4 * hi - load * 14 - push) * hw, ((-11 + 2.5 * rear) * hi + 2 * load) * hw); p.look.put(s * ((.07 - .04 * rear) * hi + .105 * pr), .033 * hi + .245 * load, s * (-(.24 + .04 * rear) * hi + .09 * pr));
-        p.chestTilt += s * .174 * (hi + .67 * pr); const e = .16 * hi + .46 * load - .08 * bump(t, .64, .08); p.earL += e; p.earR += e; p.spreadL += .17 * load; p.spreadR += .17 * load;
-        p.scale *= 1 + .035 * hi - bump(t, .44, .075) * .06 + bump(t, .6, .085) * .022; p.tailRise += .22 * hold(t, .29, .46, .59, .83); p.tailSide += s * (-.19 * hi + .1 * pr); p.hook += s * (-.18 * hi + .28 * pr);
-        const pull = lim((t - .55) / .45), rec = 7.4 * lift(pull) ** 1.45, back = 1 - (1 - pull) ** 2.3;
-        for (let i = 0; i < 4; i++) {
-            const f = p[FEET[i]], sd = i % 2 ? -1 : 1;
-            if (i === hand) {
-                const a = vmix(f, V((27 + 11 * rear) * sd, 47 + 8 * rear, 25.6 - 15.6 * rear), hi), g = vmix(V(sd * 5, 0, 40 + .6 * push), f, back); g.y += rec;
-                p[FEET[i]] = vmix(a, g, down); p[CURL[i]] = (.24 - .06 * rear) * hi + .08 * rec;
-            } else { const q = V(f.x * cos(wind) - f.z * sin(wind), f.y, f.z * cos(wind) + f.x * sin(wind)); if (i < 2) q.z -= pr; p[FEET[i]] = vmix(q, f, mv); }
-        }
-        return p;
-    },
     wake(t) { // 일어나며 기지개
         let p = M.sleep(0); const pk = fade(t, .01, .128), r = fade(t, .18, .338), bow = fade(t, .34, .5), up = fade(t, .604, .752);
         p.snooze = 1 - fade(t, 0, .05); p.head.y += 10 * pk; p.look = vmix(p.look, V(.45, 0, .07), pk); const hy = p.head.y; p = mix(p, stand(), r);
@@ -137,14 +119,6 @@ const M = {
         p.look = V(.18 * a, .22 * a + .06 * abs(w), .18 * w * a); p.fl = V(8.8 + 1.2 * r * a, 13.5 * l * a, 21.5 + 6.2 * l * a - 1.2 * r * a); p.fr = V(-8.8 - 1.2 * l * a, 13.5 * r * a, 21.5 + 6.2 * r * a - 1.2 * l * a); p.cfl = (.18 + .8 * l) * a; p.cfr = (.18 + .8 * r) * a;
         p.bl = V(10.5, 0, -18); p.br = V(-10.5, 0, -18); tailTo(p, 1.22, .28 * w, .62, .46 * S(st * .5)); p.ripple = .18; p.wave = TAU * t * 1.5; ears(p, .2 * a, .18 * a); p.happy = .86 * a; p.open = 1 - .86 * a; p.tip = .56 * C(st * .5); return p;
     },
-    both(p, t) { // 두 발 펀치
-        const coil = hold(t, 0, .084, .086, .27), up = fade(t, .075, .265); let down = lim((t - .27) / .13); down *= down;
-        const hi = up * (1 - down), pr = down * (1 - fade(t, .58, .765)), load = down * (1 - fade(t, .56, .87)), pull = lim((t - .57) / .43), back = 1 - (1 - pull) ** 2.3, rec = 7.4 * lift(pull) ** 1.45;
-        p.hips.put(0, -7 * lim(coil + hi), 3.1 * hi + 5.5 * pr); p.chest.put(0, 13.5 * hi - 4.5 * coil - 10 * pr, -14 * hi - .5 * coil + 4 * pr); p.head.put(0, 12 * hi - 7 * coil - 16 * load, -14 * hi + 3 * load); p.look.y += .107 * coil - .07 * hi + .28 * load;
-        const e = .18 * hi + .14 * coil + .54 * load; p.earL += e; p.earR += e; p.tailRise += -.42 * hold(t, .13, .31, .34, .45) + .44 * hold(t, .29, .46, .59, .83); p.hook += .42 * hi;
-        for (const [k, s] of [['fl', 1], ['fr', -1]]) { const f = p[k], a = vmix(f, V(39 * s, 58, 9), hi).put(1.4 * s * coil, 5.2 * coil, 2 * coil), g = vmix(V(7.5 * s, 0, 40), f, back); g.y += rec; p[k] = vmix(a, g, down); }
-        return p;
-    },
     roll(t) { // 앞구르기
         const q = stand(); q.hips = V(0, 18, -10); q.chest = V(0, 26, 0); q.head = V(0, 21, 14); q.look.y = .56; q.fl = V(7, 3, 6); q.fr = V(-7, 3, 6); q.bl = V(9, 2, -2); q.br = V(-9, 2, -2); tailTo(q, -2.01, 0, -2.09, 0); ears(q, 1, 0); q.open = 0;
         const p = mix(stand(), q, hold(t, 0, .2, .78, 1)); p.pitch = TAU * smooth((t - .1) / .8); return p;
@@ -160,12 +134,11 @@ function fit(p, mine, base, calm = 1) {
     o.tail = [o.tail[0] + p.tailSide - base.tailSide, o.tail[1] + p.tailRise - base.tailRise, o.tail[2] + (p.bend - base.bend) / 9, o.tail[3] + (p.hook - base.hook) / 9];
     o.lid = L(1, o.lid, bound(p.open, 0, 1)); o.happy = p.happy; if (p.happy > .5) o.lid = 1; o.ear = bound((p.earL + p.earR) * .4, 0, .5); o.yaw = p.yaw; o.pitch = p.pitch; return o;
 }
-export const LONG = { wash: 3, knead: 3, spin: 2.6, roll: 1.15, punch: .62, both: .74, yawn: 3 };   // 한 번 하는 데 걸리는 초
+export const LONG = { wash: 3, knead: 3, spin: 2.6, roll: 1.15, yawn: 3 };   // 한 번 하는 데 걸리는 초
 export const pawPoses = (stand0, sit0) => {
     const S0 = stand(), T0 = M.sit(0), once = (n, f, sit, calm) => t => fit(f(lim(t / LONG[n] % 1.12)), sit ? sit0 : stand0, sit ? T0 : S0, calm);
     return {
         trot: (t, u) => fit(M.stride(false, u, 40), stand0, S0), dash: (t, u) => fit(M.stride(true, u, 100), stand0, S0),
-        wash: (f => t => { const p = f(t); if (p.feet[1][1] > 1.2) { p.lid = p.happy = 1; } return p; })(once('wash', M.wash, 1, .45)), knead: once('knead', M.knead), spin: once('spin', M.purr), roll: once('roll', M.roll), yawn: once('yawn', M.wake, 0, .5), both: once('both', t => M.both(stand(), t)),
-        punch: t => { const n = LONG.punch, i = floor(t / n / 1.12); return fit(M.swat(stand(), i % 2 + 1, lim(t / n % 1.12), .5, 0), stand0, S0); }
+        wash: (f => t => { const p = f(t); if (p.feet[1][1] > 1.2) { p.lid = p.happy = 1; } return p; })(once('wash', M.wash, 1, .45)), knead: once('knead', M.knead), spin: once('spin', M.purr), roll: once('roll', M.roll), yawn: once('yawn', M.wake, 0, .5)
     };
 };

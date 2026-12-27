@@ -20,13 +20,14 @@ const short = d => +d.slice(5, 7) + '.' + +d.slice(8, 10);
 const span = (a, b) => 'start=' + new Date(a + 'T00:00:00+09:00').toISOString().replace('.000', '') + '&end=' + new Date(Date.parse(add(b, 1) + 'T00:00:00+09:00') - 1000).toISOString().replace('.000', '');
 
 /* 읽기: 1초에 네 번까지만 받아 줘서 한 줄로 */
-let CONF = null, line = Promise.resolve();
+let CONF = null, NAME = '', line = Promise.resolve();
 function api(path, c = CONF) {
     const run = async again => {
         const r = await fetch(`https://${c.code}.goatcounter.com/api/v0/${path}`, { headers: { Authorization: 'Bearer ' + c.key, 'Content-Type': 'application/json' }, cache: 'no-store' });
         await new Promise(ok => setTimeout(ok, 270));
         if (r.status === 429 && again) { await new Promise(ok => setTimeout(ok, 1500)); return run(again - 1); }
-        if (!r.ok) { const e = new Error(r.status === 401 || r.status === 403 ? '토큰이 맞지 않거나 통계 읽기 권한이 없어요' : r.status === 404 ? '그 이름의 사이트를 못 찾았어요' : '통계를 못 읽었어요 (' + r.status + ')'); e.status = r.status; throw e; }
+        if (r.status === 404 && /^stats\//.test(path)) return {};   // 기록 없음 = 0 (이름 · 토큰이 맞는지는 연결할 때 me 로 먼저 확인)
+        if (!r.ok) { const e = new Error(r.status === 401 || r.status === 403 ? '토큰이 맞지 않거나 통계 읽기 권한이 없어요' : r.status === 404 || r.status === 400 ? '「' + c.code + '」 사이트를 못 찾았어요. Account name 을 확인해 주세요' : '통계를 못 읽었어요 (' + r.status + ')'); e.status = r.status; throw e; }
         return r.json();
     };
     const p = line.then(() => run(3)); line = p.catch(() => {}); return p;
@@ -99,6 +100,7 @@ const CSS = `
 .vs-set a { color: var(--color-link); }
 .vs-set label { display: block; max-width: 420px; margin: 0 0 14px; font-size: 12px; color: var(--color-font-sub); }
 .vs-set input { display: block; width: 100%; box-sizing: border-box; margin-top: 5px; padding: 9px 11px; border: 1px solid var(--color-border); border-radius: 9px; background: none; color: var(--color-font); font: inherit; font-size: 13px; }
+.vs-set .vs-key { -webkit-text-security: disc; }   /* 비밀번호 칸이면 아이폰이 메일 · 비밀번호를 저절로 채워 넣음 */
 .vs .vs-go { height: 34px; padding: 0 16px; border-radius: 17px; background: var(--color-font); color: var(--color-bg); font-weight: 600; }
 .vs .vs-go:disabled { opacity: .5; }
 .vs-err { min-height: 20px; margin: 10px 0 0; font-size: 12px; color: #d0567a; }`;
@@ -110,7 +112,7 @@ export async function mount(box, o) {
     if (!document.getElementById('vs-css')) { const s = document.createElement('style'); s.id = 'vs-css'; s.textContent = CSS; document.head.append(s); }
     box.innerHTML = `<section class="vs">${head()}<p class="vs-none">불러오는 중…</p></section>`;
     const el = box.firstElementChild;
-    if (!CONF) { const [a, b] = await Promise.all([repo().readJSON(OPEN, {}), repo().readJSON(KEY, {})]); if (a.code && b.key) CONF = { code: a.code, key: b.key }; else if (a.code) CONF = null; }
+    if (!CONF) { const [a, b] = await Promise.all([repo().readJSON(OPEN, {}), repo().readJSON(KEY, {})]); if (a.code && b.key) CONF = { code: a.code, key: b.key }; NAME = a.code || ''; }
     if (!o.alive()) return;
     if (CONF) return show(el, o); setup(el, o);
 }
@@ -122,18 +124,18 @@ function setup(el, o, back) {
         <li>가입 메일의 확인 링크 누르기</li>
         <li>오른쪽 위 내 메일 주소 → API → 새 토큰 · <b>Read statistics</b> 만 체크</li>
         <li>아래 두 칸에 넣고 연결</li></ol>
-        <label>Account name (○○○.goatcounter.com 의 ○○○)<input name="code" autocomplete="off" autocapitalize="off" spellcheck="false" value="${esc(back ? CONF.code : '')}"></label>
-        <label>토큰 (잠가서 저장돼요)<input name="key" type="password" autocomplete="off"></label>
+        <label>Account name (○○○.goatcounter.com 의 ○○○)<input name="code" autocomplete="off" autocapitalize="off" spellcheck="false" value="${esc(back ? CONF.code : NAME)}"></label>
+        <label>토큰 (잠가서 저장돼요)<input name="key" class="vs-key" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></label>
         <button type="button" class="vs-go">연결</button>${back ? ' <button type="button" class="vs-back">취소</button>' : ''}<p class="vs-err" role="alert"></p></div>`;
     const go = el.querySelector('.vs-go'), err = t => { el.querySelector('.vs-err').textContent = t; };
     if (back) el.querySelector('.vs-back').onclick = () => show(el, o);
     go.onclick = async () => {
-        const code = el.querySelector('[name=code]').value.trim().toLowerCase().replace(/^https?:\/\//, '').split(/[./]/)[0], key = el.querySelector('[name=key]').value.trim() || (back ? CONF.key : '');
+        const code = el.querySelector('[name=code]').value.trim().toLowerCase().replace(/^https?:\/\//, '').split(/[./]/)[0].replace(/^(www|goatcounter)$/, '') || NAME, key = el.querySelector('[name=key]').value.trim() || (back ? CONF.key : '');
         if (!/^[a-z0-9-]{2,60}$/.test(code) || !key) return err('Account name 과 토큰을 둘 다 넣어 주세요');
         if (!canW()) return err('글쓰기 토큰이 있는 기기에서 연결해 주세요 (메뉴 위 자물쇠)');
         go.disabled = true; err('');
         try {
-            await api('stats/total?' + span(today(), today()), { code, key });
+            await api('me', { code, key }); await api('stats/total?' + span(today(), today()), { code, key });
             await repo().commit('방문 기록: 연결', {}, { [OPEN]: { fallback: {}, text: v => JSON.stringify(v) + '\n', mutate: () => ({ code }) }, [KEY]: { fallback: {}, mutate: () => ({ key }) } });
             CONF = { code, key }; if (o.alive()) show(el, o);
         } catch (e) { go.disabled = false; err(e.status ? e.message : e instanceof TypeError ? '연결하지 못했어요. Account name 을 확인하거나 광고 차단을 잠깐 꺼 주세요' : e.message); }

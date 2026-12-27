@@ -396,7 +396,7 @@ async function knownH(d, onProg) {   // → { h: 글 지문, ids: 턴 id } (id =
     if (!SRC && !HOST) {   // 드림홈: 모든 방 + 메인 (메인 잠겨 있으면 여기서 막힘 · 저장도 어차피 못 함)
         MAINS = null; (await mainSigs(onProg)).forEach(h => out.add(h)); MAINI.forEach(i => ids.add(i));
         Object.values(await locSigs(onProg)).forEach(x => { x.h.forEach(h => out.add(h)); x.i.forEach(i => ids.add(i)); });
-        return done();
+        const t = Date.now(); return Object.assign(done(), { t, k: await knownKey().catch(() => '') });
     }
     const repo = await R(), room = (await repo.readJSON(roomPath(to), {}).catch(() => ({}))) || {};
     let turns = Array.isArray(room.turns) ? room.turns : [];
@@ -409,7 +409,7 @@ async function knownH(d, onProg) {   // → { h: 글 지문, ids: 턴 id } (id =
     turns.forEach(t => { const h = hOf(t); if (h) out.add(h); if (t.id != null) ids.add(String(t.id)); });
     return done();
 }
-// 드림홈 방마다 지금 있는 턴 → { uuid: { k, h: [글 지문], i: [턴 id] } } · k(달 요약)가 그대로인 방은 이 기기에 기억한 것 (못 읽으면 멈춤 = 모르고 두 번 넣지 않게)
+// 드림홈 방마다 지금 있는 턴 → { uuid: { k, n 턴 수, h: [글 지문], i: [턴 id] } } · k(달 요약)가 그대로인 방은 이 기기에 기억한 것 (못 읽으면 멈춤 = 모르고 두 번 넣지 않게)
 let LOCS = null;
 async function locSigs(onProg) {
     const repo = await LR(), us = shown(await repo.readJSON(LOCAL + 'index.json', { rooms: {} })), out = {}, todo = [];
@@ -418,19 +418,43 @@ async function locSigs(onProg) {
     for (let i = 0; i < us.length; i += 8) await Promise.all(us.slice(i, i + 8).map(async u => {
         const x = (await repo.readJSON(LOCAL + u + '.json', {})) || {}, old = Array.isArray(x.turns) ? x.turns : [], k = (x.updated_at || '') + '|' + JSON.stringify(x.months || {}) + '|' + old.length;
         if (LOCS[u] && LOCS[u].k === k) { out[u] = LOCS[u]; return; }
-        const o = out[u] = { k, h: [], i: [] }; put(o, old); Object.keys(x.months || {}).forEach(m => todo.push([o, LOCAL + u + '/' + m + '.json']));
+        const o = out[u] = { k, h: [], i: [] }; o.n = old.length + Object.values(x.months || {}).reduce((a, m) => a + (m.count || 0), 0); put(o, old); Object.keys(x.months || {}).forEach(m => todo.push([o, LOCAL + u + '/' + m + '.json']));
     }));
     for (let i = 0; i < todo.length; i += 6) {
         if (onProg) { const n = Math.min(i + 6, todo.length); onProg(`이미 있는 턴 확인 중 ${n}/${todo.length}`, n / todo.length); }
         (await Promise.all(todo.slice(i, i + 6).map(([, p]) => repo.readJSON(p, { turns: [] })))).forEach((d, n) => put(todo[i + n][0], (d && d.turns) || []));
     }
-    LOCS = out; try { localStorage.setItem('bang_loc_sigs', JSON.stringify(out)); } catch (e) {}
+    LOCS = {}; Object.keys(out).forEach(u => { const o = out[u]; if (o.n === o.i.length) LOCS[u] = o; });   // 턴 수가 안 맞으면 (저장 직후 옛 달 파일) 기억하지 않고 다음에 다시 읽음
+    try { localStorage.setItem('bang_loc_sigs', JSON.stringify(LOCS)); } catch (e) {}
     return out;
+}
+// 이 방에 지금 있는 턴 (room = 방 파일) → { h, i }
+async function ownSigs(uuid, room) {
+    const repo = await R(), h = new Set(), i = new Set(), ms = Object.keys(room.months || {}), put = ts => (ts || []).forEach(t => { const x = hOf(t); if (x) h.add(x); if (t.id != null) i.add(String(t.id)); });
+    put(room.turns);
+    for (let n = 0; n < ms.length; n += 6) (await Promise.all(ms.slice(n, n + 6).map(m => repo.readJSON(monthPath(uuid, m), { turns: [] })))).forEach(d => put(d && d.turns));
+    return { h, i };
 }
 async function extSigs(uuid, onProg) {
     const o = new Set(await mainSigs(onProg));
     Object.entries(await locSigs(onProg)).forEach(([u, x]) => { if (u !== uuid) x.h.forEach(h => o.add(h)); });
     return o;
+}
+/* 북마크 3 이 열리자마자 새 턴 수를 보이게: 지금 있는 턴 목록을 잠가서 올려 둠 (known.js · 드림홈만) · 저장 · 지우기 뒤와 케덕 화면을 열었을 때 뒤에서 · 바뀐 게 없으면 안 올림 */
+const KN = () => import('./known.js?v=1');
+let KEYC = null, pubRun = null, pubMore = false;   // KEYC = 목록 열쇠 (북마크 코드에 넣을 것 · null = 아직)
+async function knownKey() { if (HOST) return ''; return KEYC = await (await KN()).key(await LR()); }
+// add = 방금 저장한 턴 (GitHub 은 저장 직후 몇 초는 옛 파일을 줄 수 있어서 바로 더해 올리고, 9초 뒤 진짜 파일로 다시 맞춤) · 지운 뒤엔 add 없이 9초 뒤 것만
+let pubAdd = [], pubLate = 0;
+function pubKnown(add) {
+    if (HOST || !(window.ghdb && window.ghdb.hasToken())) return;
+    if (add) { pubAdd = pubAdd.concat(add); clearTimeout(pubLate); pubLate = setTimeout(() => { pubAdd = []; pubKnown(); }, 9000); if (!add.length) return; }
+    if (pubRun) { pubMore = true; return; }
+    pubRun = (async () => {
+        const h = new Set(await mainSigs()), i = new Set(MAINI); Object.values(await locSigs()).forEach(x => { x.h.forEach(y => h.add(y)); x.i.forEach(y => i.add(y)); });
+        pubAdd.forEach(t => { const x = hOf(t); if (x) h.add(x); if (t.id != null) i.add(String(t.id)); });
+        await knownKey(); await (await KN()).put(await LR(), h, i);
+    })().catch(e => { console.warn('[known]', e && e.name); }).then(() => { pubRun = null; if (pubMore) { pubMore = false; pubKnown(); } });
 }
 // 진행 0~1 을 큰 단계 안 a~b 로 (받는 화면 막대 · 북마클릿 막대)
 const subProg = (f, a, b) => f && ((m, x) => f(m, x == null ? null : a + (b - a) * x));
@@ -457,6 +481,11 @@ async function saveIn(pk, onProg) {
         const keep = inc.filter(t => { const h = hOf(t); if (h && ext.has(h)) { extN++; return false; } return true; });
         inc.length = 0; inc.push(...keep);
         if (!inc.length && !old) { const r = { added: 0, changed: 0, same: 0, dup: dupN, ext: extN, none: 1 }; tlQSet(tlQ().concat([tlLine(pk, r, now)])); return r; }
+    }
+    // 이 방에 이미 있는 글 → 새로 온 쪽을 뺌 (이미 저장된 턴은 저장할 때 절대 안 지움 · 하트 · 고친 글 · 화가 걸려 있을 수 있음 · 있던 것끼리 겹친 건 '중복 정리'만) · 같은 id 는 아래에서 합침
+    if (old && inc.length) {
+        const own = await ownSigs(uuid, old), keep = inc.filter(t => { const h = hOf(t); if (h && own.h.has(h) && !own.i.has(String(t.id))) { dupN++; return false; } return true; });
+        inc.length = 0; inc.push(...keep);
     }
     const mSig = {}, mDup = {}, keptM = {};   // 달 파일 사이 중복 (오래된 달 것 남김 · 커밋 다시 해도 같게 달마다 따로 셈)
     const legacy = old && Array.isArray(old.turns) ? old.turns : [];
@@ -499,10 +528,11 @@ async function saveIn(pk, onProg) {
       for (const m of batches[bi]) j[monthPath(uuid, m)] = { fallback: null, mutate(cur) {
             cur = cur && Array.isArray(cur.turns) ? cur : { turns: [] };
             if (byMonth[m].legacy.length) mergeInto(cur, byMonth[m].legacy, now, null);
+            const had = new Set(cur.turns.map(t => String(t.id)));   // 전부터 있던 턴 = 그대로 둠
             mergeInto(cur, byMonth[m].inc, now, resM[m] = { added: 0, changed: 0, same: 0 });
             const prior = new Set(); Object.keys(mSig).forEach(k => { if (k < m) mSig[k].forEach(g => prior.add(g)); });
-            const mine = new Set(); mDup[m] = 0;
-            cur.turns = cur.turns.filter(t => { const g = sigOf(t); if (!g) return true; if ((prior.has(g) || mine.has(g)) && !t.edit) { mDup[m]++; return false; } mine.add(g); return true; });
+            const mine = new Set(cur.turns.filter(t => had.has(String(t.id))).map(sigOf).filter(Boolean)); mDup[m] = 0;
+            cur.turns = cur.turns.filter(t => { const g = sigOf(t); if (!g || had.has(String(t.id))) return true; if (prior.has(g) || mine.has(g)) { mDup[m]++; resM[m].added--; return false; } mine.add(g); return true; });
             mSig[m] = mine;
             keptM[m] = new Set(cur.turns.map(t => String(t.id)));   // OOC 서랍엔 중복 거른 뒤 남은 턴만
             sums[m] = sumOf(cur.turns);
@@ -627,10 +657,10 @@ function listen() {
         // 북마크 3: 보내기 전에 '이미 있는 턴' 물어봄 (hello 에 ask · rid 마다 한 번만 셈 · 물을 때마다 진행/결과 · 답도 progress 에 실어서 — white 바깥 창 중계가 아는 형식 그대로)
         if (e.data.type === 'cvd-hello' && e.data.ask === 'known' && rid && !J) {
             let k = KNOWN[rid];
-            const say = () => reply(k.h ? { type: 'cvd-progress', rid, kh: 1, cap: 3, h: k.h, ids: k.ids, g: k.g, groups: k.groups, msg: '이미 있는 턴 ' + k.h.length + '개' } : k.err ? { type: 'cvd-error', rid, msg: k.err } : { type: 'cvd-progress', rid, msg: k.msg, p: null });
+            const say = () => reply(k.h ? { type: 'cvd-progress', rid, kh: 1, cap: 3, h: k.h, ids: k.ids, g: k.g, groups: k.groups, t: k.t, k: relay ? '' : k.k, msg: '이미 있는 턴 ' + k.h.length + '개' } : k.err ? { type: 'cvd-error', rid, msg: k.err } : { type: 'cvd-progress', rid, msg: k.msg, p: null });
             if (!k) {
                 k = KNOWN[rid] = { msg: '이미 있는 턴 확인 중…' }; note(k.msg);
-                knownH(e.data, m => { k.msg = m; }).then(r => { k.h = r.h; k.ids = r.ids; k.g = r.g; k.groups = r.groups; note(''); }, er => { k.err = er.message || String(er); note('확인 실패: ' + k.err); }).then(say);
+                knownH(e.data, m => { k.msg = m; }).then(r => { k.h = r.h; k.ids = r.ids; k.g = r.g; k.groups = r.groups; k.t = r.t; k.k = r.k; note(''); }, er => { k.err = er.message || String(er); note('확인 실패: ' + k.err); }).then(say);
             }
             return say();
         }
@@ -659,6 +689,7 @@ function listen() {
             if (HOST || pk.g) st.idx = null;   // 색인은 다음에 그릴 때 새로 (새 방 · 새 AU)
             job.res = r; job.p = 1;
             tell(job);
+            pubKnown(e.data.turns.filter(t => t && t.data));
             const sum = (HOST && okG(pk.g) ? `${gName(r.groups, pk.g)}에 따로 저장 · 메인은 그대로 (목록에서 같은 달 메인 밑에 있어요) · ` : '') + (r.none ? '아무것도 안 썼어요 · ' : '') + `새로 ${r.added}턴${r.changed ? ` · 바뀐 ${r.changed}턴` : ''} · 중복 ${r.same}턴${r.dup ? ` · 글이 같은 ${r.dup}턴은 하나로` : ''}${r.ext ? ` · 메인 · 다른 방과 겹쳐서 뺀 ${r.ext}턴` : ''}${r.ooc ? ` · OOC 서랍에 ${r.ooc}개` : ''}`;
             note((r.none ? '이미 다 있어요 · ' : '저장했어요 · ') + sum); card.done(r.none ? '이미 다 있어요' : '저장했어요', sum);
             if (!SRC && !FIX && !HOST && okG(pk.g)) { const h = 'caveduck/' + pk.g; if (location.hash === '#' + h) { G = pk.g; st.room = null; render(); } else location.hash = h; }   // 백업 카테고리로 받음 → 그 목록
@@ -720,8 +751,9 @@ function grabUrl() { if (HOST && HOST.grab) return HOST.grab; return new URL('./
 // mode 'all' = 북마크 2 (대화 전부) · 없으면 북마크 1 (최근 턴)
 // white(HOST.site) = 같은 북마클릿 엔진에 사이트만 알려 줌 (grab.js 맨 위 WH)
 const siteJs = () => HOST && HOST.site ? "window.__cvdSite='" + HOST.site + "';" : '';
+const keyJs = () => !HOST && KEYC ? "window.__cvdKey='" + KEYC + "';" : '';   // 목록 열쇠 (known.js) → 처음 쓰는 기기에서도 열자마자 새 턴 수
 function loaderCode(mode) {
-    return "javascript:(function(){" + siteJs() + (mode === 'all' || mode === 'new' ? "window.__cvdMode='" + mode + "';" : '') + "var s=document.createElement('script');s.src='" + grabUrl() + "?'+Date.now();s.onerror=function(){alert('케덕이 바깥 코드를 막았어요. " + (HOST ? '갠홈' : '드림홈') + " 케덕 백업에서 [전체 코드]로 북마크를 다시 만들어 주세요.')};document.body.appendChild(s)})()";
+    return "javascript:(function(){" + siteJs() + keyJs() + (mode === 'all' || mode === 'new' ? "window.__cvdMode='" + mode + "';" : '') + "var s=document.createElement('script');s.src='" + grabUrl() + "?'+Date.now();s.onerror=function(){alert('케덕이 바깥 코드를 막았어요. " + (HOST ? '갠홈' : '드림홈') + " 케덕 백업에서 [전체 코드]로 북마크를 다시 만들어 주세요.')};document.body.appendChild(s)})()";
 }
 let FULL = '';   // 전체 코드는 미리 받아 둠 (아이폰은 버튼 누른 뒤 기다렸다 복사하면 막힘)
 async function fullCode(u) {
@@ -729,7 +761,7 @@ async function fullCode(u) {
     const slim = src.replace(/^[ \t]*\/\*[\s\S]*?\*\/[ \t]*$/gm, '').split('\n').map(l => l.replace(/\s{2,}\/\/ .*$/, '').trim()).filter(l => l && !l.startsWith('//')).join('\n');   // 설명 글은 다 빼고 (줄 끝 설명은 앞에 빈칸 둘 이상)
     return slim;
 }
-const fullOf = mode => 'javascript:' + encodeURIComponent(siteJs() + (mode === 'all' || mode === 'new' ? "window.__cvdMode='" + mode + "';" : '') + FULL);
+const fullOf = mode => 'javascript:' + encodeURIComponent(siteJs() + keyJs() + (mode === 'all' || mode === 'new' ? "window.__cvdMode='" + mode + "';" : '') + FULL);
 // 복사 버튼: 눌린 표시 (✓ 복사됨 · 안 됨) → 잠깐 뒤 원래대로 · ok=null 이면 코드 받는 중 표시
 function flashBtn(b, ok) {
     if (!b) return;
@@ -737,7 +769,7 @@ function flashBtn(b, ok) {
     clearTimeout(b._ft); b.classList.remove('cv-ok', 'cv-no', 'cv-wait');
     if (ok === null) {
         b.classList.add('cv-wait'); b.textContent = '받는 중…';
-        (!FULL ? fullCode().then(c => { FULL = c; }) : Promise.resolve()).catch(() => {}).then(() => { b.classList.remove('cv-wait'); b.classList.add('cv-ok'); b.textContent = '준비됐어요 · 다시 눌러요'; b._ft = setTimeout(() => { b.classList.remove('cv-ok'); b.textContent = b.dataset.lbl; }, 2500); });
+        Promise.all([FULL || fullCode().then(c => { FULL = c; }), KEYC == null ? knownKey().catch(() => { KEYC = ''; }) : 0]).catch(() => {}).then(() => { b.classList.remove('cv-wait'); b.classList.add('cv-ok'); b.textContent = '준비됐어요 · 다시 눌러요'; b._ft = setTimeout(() => { b.classList.remove('cv-ok'); b.textContent = b.dataset.lbl; }, 2500); });
         return;
     }
     b.classList.add(ok ? 'cv-ok' : 'cv-no'); b.textContent = ok ? '✓ 복사됨' : '✕ 안 됐어요';
@@ -995,7 +1027,7 @@ async function cleanDups() {
             [IDX]: { fallback: { rooms: {} }, mutate: cur => { if (cur && cur.rooms && cur.rooms[u]) { Object.assign(cur.rooms[u], tot); if (!tot.count) cur.rooms[u].hide = 1; } return cur; } }
         });
     }
-    window.dispatchEvent(new Event('bang-cave'));
+    window.dispatchEvent(new Event('bang-cave')); pubKnown([]);
     return gone;
 }
 
@@ -1010,7 +1042,9 @@ async function renderPost() {
     await postRender(main, POST.text, POST.post, POST.opt, marksFor(t, 'a', POST.text));
     if (POST.hooks.after) POST.hooks.after(main, PM ? PM.blocks : []);
 }
+let pubAt = 0;
 async function render() {
+    if (!pubAt && !HOST && !ONLY) pubAt = setTimeout(pubKnown, 5000);   // 열 때마다 한 번 (메인이 바뀐 것 · 못 올린 것)
     const back = root.querySelector('#cv-back'), title = root.querySelector('#cv-title');
     back.hidden = (!st.room || MODE === 'ep') && !st.epOnly;
     root.classList.toggle('cv-ibx', MODE === 'inbox'); root.classList.toggle('cv-epm', MODE === 'ep');
@@ -2688,7 +2722,7 @@ async function delTurns(ids) {
     st.data.turns = st.data.turns.filter(t => !ids.includes(String(t.id)));
     if (!st.legacy) { for (const m in byPath) st.mt[m] = out[monthPath(uuid, m)].turns; st.data.months = out[roomPath(uuid)].months; st.data.mv = out[roomPath(uuid)].mv; }
     st.data.hearts = out[roomPath(uuid)].hearts;
-    note(`${ids.length}턴 지웠어요 · 케덕에서 다시 보내면 다시 들어와요`);
+    note(`${ids.length}턴 지웠어요 · 케덕에서 다시 보내면 다시 들어와요`); if (!SRC) pubKnown([]);
 }
 async function delRoom() {
     const repo = await R(), uuid = st.room;
@@ -2696,7 +2730,7 @@ async function delRoom() {
     if (!st.legacy) Object.keys(st.data.months || {}).forEach(m => { files[monthPath(uuid, m)] = null; });
     await repo.commit('케덕 백업: 방 지움 ' + (st.data.char || uuid.slice(0, 8)), files, { [IDX]: { fallback: { rooms: {} }, mutate: cur => { cur = cur || { rooms: {} }; if (cur.rooms) delete cur.rooms[uuid]; return cur; } } });
     st.room = null; st.data = null; st.open = null; st.onlyM = null; st.openFor = null; st.idx = null;
-    note('방 백업을 지웠어요');
+    note('방 백업을 지웠어요'); if (!SRC) pubKnown([]);
 }
 
 /* ---------------- 바로 고치기 ----------------
@@ -3478,7 +3512,7 @@ async function roomMenu(u) {
     }
     if (c === 'hide') {
         if (!await ask({ title: '목록에서 뺄까요?', msg: '카드만 빠져요 · 턴 · 미분류함 · 카테고리 글은 그대로 · 이 방을 다시 보내면 돌아와요', ok: '빼기', danger: true })) return;
-        return save(x => { x.hide = 1; });
+        { const r0 = await save(x => { x.hide = 1; }); pubKnown([]); return r0; }
     }
 }
 async function saveGroup(e, msg) {
@@ -3800,7 +3834,7 @@ export function init(opt) {
             luvLinks(d);
             if (st.editing) d.querySelectorAll('.cv-t .cv-x:not([contenteditable])').forEach(editable);
         }
-        if (d.classList.contains('cv-bm') && d.open && !FULL) fullCode().then(c => { FULL = c; }, () => {});   // 전체 코드는 이 칸 열 때 미리 받아 둠
+        if (d.classList.contains('cv-bm') && d.open && !FULL) fullCode().then(c => { FULL = c; }, () => {}); if (d.classList.contains('cv-bm') && d.open && !HOST && KEYC == null) knownKey().catch(() => { KEYC = ''; });   // 전체 코드는 이 칸 열 때 미리 받아 둠
         if (d.classList.contains('cv-skins')) {
             st.skinOpen = d.open;
             if (d.open && !st.room && st.hw === undefined) {   // 첫 화면: 최근 방의 케덕 원본 상태창 틀
@@ -3955,6 +3989,7 @@ export function init(opt) {
                 return work(b, '지우는 중…', async () => { await saveSk(cur => { cur.skins = (cur.skins || []).filter(x => x.id !== id); if (id === 'cave') cur.caveOff = true; return cur; }, '케덕 백업: 상태창 지움'); await again(); });
             }
         } catch (er) { return note('저장 실패: ' + (er.message || er)); }
+        if ((a === 'loader' || a === 'full') && !HOST && KEYC == null) return flashBtn(b, null);   // 열쇠 받는 중 → 받으면 다시 누르기
         if (a === 'loader') { const ok = await copy(loaderCode(b.dataset.v)); flashBtn(b, ok); return note(ok ? `북마크 ${{ all: 2, new: 3 }[b.dataset.v] || 1} 복사했어요 · 북마크 주소에 붙여넣기` : '복사가 안 됐어요'); }
         if (a === 'full') {
             const code = FULL && fullOf(b.dataset.v);

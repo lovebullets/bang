@@ -186,11 +186,29 @@
     var SENT = readSent();
     // 사이트가 알려 준 '이미 있는 턴' 전부를 이 기기에 둠 → 다음엔 어느 방이든 열자마자 중복을 빼고 세고, 이미 있는 데서 멈춤 (드림홈 = 모든 방 것이 한 번에 옴 · 갠홈 = 방마다 옴)
     function readKH() { var k = lsJson(SIG_KEY + '_kh', {}) || {}; KH = new Set(k.h || []); KI = new Set(k.i || []); }
-    function keepKH(h, ids) {
+    function keepKH(h, ids, t) {
         KH = new Set(WH ? Array.from(KH).concat(h) : h); if (!WH) KI = new Set(); ids.forEach(function (x) { KI.add(String(x)); });
-        try { localStorage.setItem(SIG_KEY + '_kh', JSON.stringify({ h: Array.from(KH), i: Array.from(KI) })); } catch (e) {}
+        try { localStorage.setItem(SIG_KEY + '_kh', JSON.stringify({ h: Array.from(KH), i: Array.from(KI), t: t || 0 })); } catch (e) {}
     }
     readKH();
+    /* 북마크 3 을 열자마자: 드림홈이 잠가서 올려 둔 '지금 있는 턴' 목록(known.js)을 바로 읽음 → 드림홈을 안 열어도 새 턴 수가 나옴 · 열쇠 = 북마크 코드에 든 것 또는 전에 보낼 때 받은 것
+       (못 읽으면 이 기기 기억으로 · 보낼 때 드림홈과 한 번 더 맞춰 봄) */
+    var KNOWN = 'https://raw.githubusercontent.com/lovebullets/bang/cvd-known/known.txt', KEYK = SIG_KEY + '_key';
+    function setKey(k) { if (k && !WH) try { localStorage.setItem(KEYK, k); } catch (e) {} }
+    setKey(window.__cvdKey); window.__cvdKey = undefined;
+    async function peek() {
+        var k = ''; try { k = localStorage.getItem(KEYK) || ''; } catch (e) {}
+        if (WH || !k) return;
+        var ac = new AbortController(), tm = setTimeout(function () { ac.abort(); }, 8000), u8 = function (x) { return Uint8Array.from(atob(x), function (c) { return c.charCodeAt(0); }); };
+        try {
+            var r = await fetch(KNOWN + '?t=' + Date.now(), { cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer', signal: ac.signal }); if (!r.ok) return;
+            var x = u8((await r.text()).trim().replace(/^CVDK1\./, '')), ck = await crypto.subtle.importKey('raw', u8(k), 'AES-GCM', false, ['decrypt']);
+            var d = JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: x.subarray(0, 12) }, ck, x.subarray(12))));
+            if (!Array.isArray(d.h) || !Array.isArray(d.i)) return;
+            if (d.t > ((lsJson(SIG_KEY + '_kh', {}) || {}).t || 0)) { SENT = new Set(); remember([]); keepKH(d.h, d.i, d.t); }   // 이 기기가 아는 것보다 새 목록일 때만 (방금 보낸 걸 잊지 않게)
+            KH_NOW = true;
+        } catch (e) {} finally { clearTimeout(tm); }
+    }
     // 사이트에게 이 방 '이미 있는 턴' 지문을 받은 적 있나 (방마다 한 번 · 그 뒤론 보낸 것만 더함)
     function learned(set) {
         var k = SIG_KEY + '_rooms', r = lsJson(k, {});
@@ -287,7 +305,7 @@
 
     async function load() {
         say('대화방 확인 중…');
-        var f = await findSession();
+        var pk = MODE === 'new' ? peek() : null, f = await findSession();
         S.uuid = f.uuid; S.url = location.href; S.others = f.others; S.size = f.req.size || 20;
         { var dm = lsJson(LSD, {}); PICKED = S.uuid in dm; var dg = GROUPS.find(function (x) { return x.id === dm[S.uuid]; }); if (dm[S.uuid] && (!dg || dg.del)) PICKED = false; setDest(PICKED ? dm[S.uuid] : ''); destRow(); }   // 이 방에 전에 고른 곳 (지운 곳이면 다시 물어봄)
         try { var mm = root.querySelector('#memo'); if (mm && !mm.value) mm.value = localStorage.getItem('cvd_room_' + S.uuid) || ''; } catch (e) {}   // 이 방에 전에 쓴 이름
@@ -297,7 +315,7 @@
         S.page = f.first; S.pool = []; S.seen = {};
         poolPut(f.first);
         var names = WH ? null : roomNames().catch(function () {});   // 갠홈은 캐릭터 이름으로 분기 방을 합치니까 예전 그대로
-        if (MODE === 'all') await fillAll(); else if (MODE === 'new') await fillNew(); else await fillN(S.want = Math.max(10, S.screen || 0));
+        if (MODE === 'all') await fillAll(); else if (MODE === 'new') { await pk; await fillNew(); } else await fillN(S.want = Math.max(10, S.screen || 0));
         if (!S.userName) try { S.userName = ((await getJson(API + 'chat/chat-session/asker-info/' + S.uuid, 1)) || {}).asker_name || ''; } catch (e) {}
         await names;
         if (!S.charName) S.charName = findChar();
@@ -386,7 +404,7 @@
     function fillNew(over) { if (S.stop) S.stop(); return S.fill = (S.fill || Promise.resolve()).catch(function () {}).then(function () { return fillNew1(over); }); }
     var PRE = 120;
     async function fillNew1(over) {
-        var run = 0, i = 0, stop = false, out = [], seen = [], un = !S.asked && !learned() && (WH || !KH.size);   // un = 이 기기가 사이트랑 아직 안 맞춰 봄 → 뭐가 중복인지 몰라서 끝까지 읽게 됨 → 조금만 미리 읽어 두고(PRE · 아이폰은 사이트 창이 앞에 오면 이 탭이 느려져서) 보내기 누르면 목록을 받아 5턴 이어지는 데까지 읽음
+        var run = 0, i = 0, stop = false, out = [], seen = [], un = !KH_NOW && !S.asked && !learned() && (WH || !KH.size);   // un = 이 기기가 사이트랑 아직 안 맞춰 봄 → 뭐가 중복인지 몰라서 끝까지 읽게 됨 → 조금만 미리 읽어 두고(PRE · 아이폰은 사이트 창이 앞에 오면 이 탭이 느려져서) 보내기 누르면 목록을 받아 5턴 이어지는 데까지 읽음
         S.un = false;
         if (over && over()) return;
         await readOlder(function () {
@@ -402,7 +420,7 @@
         remember(seen);   // 사이트가 알려 줘서 안 '있는 턴'도 기억 → 다음엔 열자마자 여기서 멈춤
         if (un && !seen.length) S.un = true;
         S.chats = out.reverse();
-        S.how = S.un ? '보내기 한 번이면 돼요 · ' + NAME + '에 이미 있는 턴은 빼고 새 턴만 저장해요 · 이 기기로는 처음이라 몇 턴인지는 보낼 때 나와요' : S.halt ? '새 턴만 · 취소해서 여기까지만' : stop ? '새 턴만 (이미 있는 ' + STOP_RUN + '턴이 이어져서 멈춤)' + (WH || S.chats.length || KH_NOW ? '' : ' · ' + NAME + '에서 지운 턴이 있으면 보내기를 누르면 다시 맞춰 봐요') : '새 턴만 (끝까지 읽음 · 겹치는 턴이 이어진 데가 없어요)';
+        S.how = S.un ? '보내기 한 번이면 돼요 · ' + NAME + '에 이미 있는 턴은 빼고 새 턴만 저장해요 · 이 기기로 한 번 보내고 나면 다음부터는 열자마자 몇 턴인지 나와요' : S.halt ? '새 턴만 · 취소해서 여기까지만' : stop ? '새 턴만 (이미 있는 ' + STOP_RUN + '턴이 이어져서 멈춤)' + (WH || S.chats.length || KH_NOW ? '' : ' · ' + NAME + '에서 지운 턴이 있으면 보내기를 누르면 다시 맞춰 봐요') : '새 턴만 (끝까지 읽음 · 겹치는 턴이 이어진 데가 없어요)';
         S.end = true;
     }
     async function fillAll() {   // 2: 대화 전부
@@ -556,10 +574,10 @@
             done = true; cleanup(); bar(-1); say(NAME + '이 아직 예전 화면이라 안 보냈어요 · ' + destName(DEST) + ' 턴이 기본에 섞이지 않게요 · 그 창을 새로고침하고 다시 눌러 주세요');
         }
         // 사이트가 알려 준 지문 받음 (h 없음 = 예전 사이트 → 이 기기 기억으로만)
-        async function gotKnown(h, src, origin, ids, cap) {
+        async function gotKnown(h, src, origin, ids, cap, t) {
             phase = 'wait';
             if (h && !WH && cap >= 3) { SENT = new Set(); KH_NOW = true; remember([]); }   // 드림홈이 지금 있는 턴을 전부 알려 줌 → 예전 기억은 버림 (지운 턴이 다시 들어가게)
-            if (h) { keepKH(h, ids || []); learned(1); gotH = true; } else S.asked = true;
+            if (h) { keepKH(h, ids || [], t); learned(1); gotH = true; } else S.asked = true;
             say(h ? NAME + '에 이미 있는 턴 ' + h.length + '개 확인 · 새 턴 찾는 중…' : '새 턴 찾는 중…');
             if (NEWK) try { await S.loaded; await newest().catch(function () {}); await fillNew(function () { return done; }); }
             catch (er) { if (done) return; done = true; cleanup(); bar(-1); return say('케덕에서 못 읽었어요: ' + (er && er.message || er)); }
@@ -576,7 +594,8 @@
                 if (phase !== 'known') return;
                 if (d.type === 'cvd-progress' && d.kh && ((d.g || '') !== DEST || (DEST && !WH && !(d.cap >= GCAP)))) return stale();
                 if (d.type === 'cvd-progress' && d.kh && d.groups) syncG(d.groups);
-                if (d.type === 'cvd-progress' && d.kh) return gotKnown(Array.isArray(d.h) ? d.h : [], e.source, e.origin, Array.isArray(d.ids) ? d.ids : [], d.cap);
+                if (d.type === 'cvd-progress' && d.kh && typeof d.k === 'string') setKey(d.k);   // 다음부터 열자마자 새 턴 수
+                if (d.type === 'cvd-progress' && d.kh) return gotKnown(Array.isArray(d.h) ? d.h : [], e.source, e.origin, Array.isArray(d.ids) ? d.ids : [], d.cap, d.t);
                 if (d.type === 'cvd-progress') { tries = 0; return say(d.msg); }
                 // 예전 사이트는 물어봐도 ready 만 함 (처음 열릴 때 한 번 오는 ready 말고 또 오면)
                 if (d.type === 'cvd-ready' && ++readyN >= 3) {

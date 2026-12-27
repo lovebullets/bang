@@ -799,7 +799,7 @@
         var when = function (t) { var d = new Date(Date.parse(t + 'Z') + 9 * 36e5), x = d.toISOString(); return (x.slice(0, 4) === new Date(Date.now() + 9 * 36e5).toISOString().slice(0, 4) ? '' : x.slice(0, 4) + '.') + +x.slice(5, 7) + '.' + +x.slice(8, 10) + ' (' + '일월화수목금토'[d.getUTCDay()] + ') ' + x.slice(11, 16); };
         var how = function (x) { return [x[2] ? '새로 ' + x[2] + '턴' : '', x[4] ? '가져온 ' + x[4] + '턴' : '', x[3] ? '바뀐 ' + x[3] + '턴' : ''].filter(Boolean).join(' · ') || x[6] + '턴 있음'; };
         var by = { r: '북마크 1', a: '북마크 2', n: '북마크 3', p: '붙여넣기' };
-        el.innerHTML = '<summary><b>전에 저장한 방이에요</b> ' + esc(when(l[0][0])) + ' · ' + how(l[0]) + (l.length > 1 ? ' · ' + l.length + '번' : '') + '</summary>' +
+        el.innerHTML = '<summary><b>전에 저장한 방이에요</b> ' + esc(when(l[0][0])) + ' · ' + how(l[0]) + (l.length > 1 ? ' · 모두 ' + l.length + '번 저장' : '') + '</summary>' +
             l.map(function (x) { return '<div><b>' + esc(when(x[0])) + '</b> ' + esc([by[String(x[1])[0]] || '', how(x), x[5]].filter(Boolean).join(' · ')) + '</div>'; }).join('');
     }
     function drawWhere() {

@@ -769,8 +769,15 @@
     }
     /* 겹치는 턴 가져오기 (드림홈만): 고른 곳만 · 보낼 때 그 턴들이 이 방으로 옮겨지고 원래 방에선 빠짐 (사이트 take.js) · MAIN · 토끼굴 AU · 지금 이 방은 못 고름 */
     function keyOf(p) { return p.r + p.n; }
-    function mine(p) { return p.s === S.uuid && (p.o || '') === DEST; }
-    function canTake(p) { return !WH && !!p && /^b\//.test(p.r) && !!p.s && !mine(p); }
+    // 지금 보낼 방 id (사이트 groups.js gid 와 똑같게) → 예전 목록(s · o 없음)이어도 '이 방'인지 앎
+    function roomId() {
+        if (!DEST) return S.uuid;
+        var s = DEST + '|' + String(S.uuid).toLowerCase(), h = '';
+        for (var k = 0; k < 4; k++) { var a = (0x811c9dc5 ^ Math.imul(k + 1, 0x9e3779b1)) >>> 0; for (var i = 0; i < s.length; i++) { a = Math.imul(a ^ s.charCodeAt(i), 16777619); a ^= a >>> 15; } h += ('0000000' + (a >>> 0).toString(16)).slice(-8); }
+        return h.slice(0, 8) + '-' + h.slice(8, 12) + '-' + h.slice(12, 16) + '-' + h.slice(16, 20) + '-' + h.slice(20);
+    }
+    function mine(p) { return p.r.split('/')[1] === roomId() || p.s === S.uuid && (p.o || '') === DEST; }
+    function canTake(p) { return !WH && !!p && /^b\//.test(p.r) && !mine(p); }
     function taking() { return !WH && Object.keys(S.take).length > 0; }
     function takes() {   // → [[원래 방, 그 방 턴 id, 케덕 턴]…]
         var out = [];

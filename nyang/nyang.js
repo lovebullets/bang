@@ -4,7 +4,7 @@
    좌표: 1 = 머리 반지름 · x 오른쪽 · y 위 · z 앞 · 바닥 y = 0 */
 
 import { pawPoses, LONG as LONG1 } from './paw.js?v=3';
-import { moves, LONG2, PLAY } from './moves.js?v=3';   // 놀이 모션 (점프 · 콩콩 · 인사 · 꾸벅 …)
+import { moves, LONG2, PLAY } from './moves.js?v=4';   // 놀이 모션 (점프 · 콩콩 · 인사 · 꾸벅 …)
 const LONG = { ...LONG1, ...LONG2 }, any = a => a[Math.floor(Math.random() * a.length)];
 
 /* 생김새. 값을 바꾸면 바로 적용 */
@@ -214,7 +214,7 @@ export class Nyang {
     hit(x, y) { return hypot(x - this.x, y - (this.y - this.S * 1.9)) < this.S * 2.5; }
     pet() {   // 누르면: 기분 좋은 모션(PLAY.pet) 중 하나씩 랜덤 · 한 바퀴 다 나오기 전엔 같은 것 안 나옴
         if (this.petted === this.rig.name && this.rig.t < .8) return;
-        if (!this.bag?.length) this.bag = [...PLAY.pet].sort(() => Math.random() - .5);
+        if (!this.bag?.length) this.bag = [...PLAY.pet, ...(Math.random() < .3 ? [any(PLAY.rare)] : [])].sort(() => Math.random() - .5);
         if (this.bag[0] === this.rig.name) this.bag.push(this.bag.shift());
         this.act(this.petted = this.bag.shift());
     }

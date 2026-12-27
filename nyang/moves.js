@@ -57,7 +57,9 @@ const MOVES = {
 };
 export const LONG2 = Object.fromEntries(Object.entries(MOVES).map(([k, m]) => [k, m[0]]));
 // 저절로 하는 놀이: 서 있을 때 · 앉아 있을 때 · 눌러서 불렀을 때 와서 · 쓰다듬었을 때
-export const PLAY = { stand: ['jump', 'hop', 'stomp', 'angel', 'shiver', 'flop'], sit: ['wave', 'bow', 'sway', 'nuzzle'], call: ['jump', 'hop', 'wave', 'bow', 'nuzzle'], pet: ['flop', 'nuzzle', 'knead', 'sway', 'hop', 'jump', 'wave', 'roll'] };
+// 여러 번 적은 것 = 더 자주 · 나른한 고양이라 점프 · 콩콩은 가끔만 (사용자 뜻)
+const x = (n, k) => Array(k).fill(n);
+export const PLAY = { stand: [...x('flop', 8), ...x('angel', 5), ...x('stomp', 3), ...x('shiver', 2), 'jump', 'hop'], sit: ['wave', 'bow', 'sway', 'nuzzle'], call: [...x('nuzzle', 6), ...x('flop', 5), ...x('wave', 4), ...x('bow', 4), 'jump'], pet: ['flop', 'nuzzle', 'knead', 'sway', 'wave', 'roll'], rare: ['jump', 'hop'] };   // rare = 눌렀을 때 아주 가끔 끼는 것
 export const moves = (stand, sit) => ({
     ...Object.fromEntries(Object.entries(MOVES).map(([k, [long, f, low]]) => [k, t => { const o = low ? sit() : stand(); f(lim(t / long), t, o); return o; }])),
     // 스케이트: 미끄러지며 다니기 (걸음 u 에 맞춤)

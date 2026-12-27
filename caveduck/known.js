@@ -1,6 +1,6 @@
 /* 케덕 북마크 3 이 열리자마자 새 턴 수를 보여 주게: 드림홈에 '지금 있는 턴' 목록을 잠가서 올려 둠 (드림홈만 · 부르는 곳 caveduck.js pubKnown · 읽는 곳 grab.js peek)
    - 올리는 곳 = 코드 저장소의 가지 cvd-known · known.txt 하나 (늘 새 커밋 하나로 덮음 → 기록이 안 쌓임 · main 이 아니라서 사이트 배포도 안 돎)
-   - 내용 = 글 지문 · 턴 id 뿐 (글 없음) · 그래도 전용 열쇠로 잠금 (AES-GCM) — 평문으로 올리지 말 것
+   - 내용 = 있는 곳(방 이름 · 달)마다 글 지문 · 턴 id (글 없음) · 그래도 전용 열쇠로 잠금 (AES-GCM) — 평문으로 올리지 말 것
    - 전용 열쇠 = data/caveduck/known-key.json (드림홈 비밀번호로 잠김) · 북마클릿엔 보내기 때 caveduck.io 창에만 건네거나 북마크 코드에 넣어 줌 · 이 목록 말고는 아무것도 못 여는 열쇠 */
 export const REF = 'cvd-known', FILE = 'known.txt', TAG = 'CVDK1.';
 const KEYF = 'data/caveduck/known-key.json';
@@ -20,10 +20,10 @@ export async function seal(k, o) {
 }
 // 바뀌었을 때만 올림 (마지막에 올린 것의 지문을 이 기기에 기억)
 const MARK = 'bang_known_pub';
-export async function put(repo, h, i) {
-    const s = [...h].sort().join() + '|' + [...i].sort().join(), d = b64(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s))));
+export async function put(repo, w) {   // w = [{ n 경로, r 주소 앞부분, h, i }] (caveduck.js placesOf)
+    const s = JSON.stringify(w), d = b64(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s))));
     try { if (localStorage.getItem(MARK) === d) return false; } catch (e) {}
-    const content = await seal(await key(repo), { v: 1, t: Date.now(), h: [...h], i: [...i] });
+    const content = await seal(await key(repo), { v: 2, t: Date.now(), w });
     const post = (p, body, method) => repo.api('/git/' + p, { method: method || 'POST', body });
     const tree = await post('trees', { tree: [{ path: FILE, mode: '100644', type: 'blob', content }] }), c = await post('commits', { message: '저장', tree: tree.sha, parents: [] });
     try { await post('refs/heads/' + REF, { sha: c.sha, force: true }, 'PATCH'); }

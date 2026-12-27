@@ -831,3 +831,5 @@ html[data-theme="dark"] .cv-vd-color .cv-x .t-p { color: #f3a5c3; }
 .cv-luv small { flex: none; font-size: 11px; color: var(--ink-2); }
 .cv-luv span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cv-editing .cv-luv { display: none; }
+/* 다른 방으로 가져간 턴 안내 (take.js) */
+.cv-went { display: block; margin: 0 0 8px; padding: 8px 12px; border-radius: 10px; background: rgba(120,120,128,.1); color: inherit; text-decoration: none; }

@@ -304,7 +304,7 @@
     }
 
     /* ---------- 상태 ---------- */
-    function blank() { return { uuid: '', url: '', chats: [], size: 20, how: '', userName: '', charName: '', others: [] }; }
+    function blank() { return { uuid: '', url: '', chats: [], size: 20, how: '', userName: '', charName: '', others: [], take: {} }; }   // take = [가져오기] 고른 곳 { 주소 앞부분 + 경로: 1 } (처음엔 늘 비어 있음)
     var S = blank();
     var opts = Object.assign({ userName: '', charName: '', greeting: true, holder: true, comments: false, sep: false, status: true }, (function () { try { return JSON.parse(localStorage.getItem(OPT_KEY)) || {}; } catch (e) { return {}; } })());
     function saveOpts() { try { localStorage.setItem(OPT_KEY, JSON.stringify(Object.assign({}, opts, { charName: '' }))); } catch (e) {} }
@@ -417,17 +417,17 @@
             for (; i < S.pool.length && !stop; i++) {
                 var c = S.pool[i], sk = known(c);
                 // 같은 턴(id)이 이미 있으면 글이 조금 달라도 (케덕이 저장 뒤 답을 다듬음 · 고침) 있는 턴으로 셈 · 안 보냄 (고친 걸 다시 보내려면 북마크 1)
-                if (sk || KI.has(String(c.id))) { seen.push(c); if (++run >= STOP_RUN) stop = true; }
+                if (sk || KI.has(String(c.id))) { seen.push(c); if (++run >= STOP_RUN && !taking()) stop = true; }
                 else { run = 0; out.push(c); }
             }
             S.un = un && !seen.length && S.pool.length >= PRE;
             return stop || S.un;
-        }, function () { return un && !seen.length ? '준비 중…' : '새 턴 찾는 중… ' + out.length + '턴 (읽은 ' + S.pool.length + ')' + (S.busy ? '' : ' · 이미 있는 글이 ' + STOP_RUN + '턴 이어지면 멈춰요 · 바로 보내기 눌러도 돼요'); });
+        }, function () { return un && !seen.length ? '준비 중…' : '새 턴 찾는 중… ' + out.length + '턴 (읽은 ' + S.pool.length + ')' + (S.busy ? '' : ' · 이미 있는 글이 ' + STOP_RUN + '턴 이어지면 멈춰요 · 바로 보내기 눌러도 돼요').replace(taking() ? / · 이미 있는 글이.*/ : /$^/, ' · 가져올 턴을 찾느라 끝까지 읽어요'); });
         remember(seen);   // 사이트가 알려 줘서 안 '있는 턴'도 기억 → 다음엔 열자마자 여기서 멈춤
         if (un && !seen.length) S.un = true;
         S.dup = seen;
         S.chats = out.reverse();
-        S.how = S.un ? '보내기 한 번이면 돼요 · ' + NAME + '에 이미 있는 턴은 빼고 새 턴만 저장해요 · 이 기기로 한 번 보내고 나면 다음부터는 열자마자 몇 턴인지 나와요' : S.halt ? '새 턴만 · 취소해서 여기까지만' : stop ? '새 턴만 (이미 있는 ' + STOP_RUN + '턴이 이어져서 멈춤)' + (WH || S.chats.length || KH_NOW ? '' : ' · ' + NAME + '에서 지운 턴이 있으면 보내기를 누르면 다시 맞춰 봐요') : '새 턴만 (끝까지 읽음 · 겹치는 턴이 이어진 데가 없어요)';
+        S.how = S.un ? '보내기 한 번이면 돼요 · ' + NAME + '에 이미 있는 턴은 빼고 새 턴만 저장해요 · 이 기기로 한 번 보내고 나면 다음부터는 열자마자 몇 턴인지 나와요' : S.halt ? '새 턴만 · 취소해서 여기까지만' : taking() ? '새 턴만 · 가져올 턴을 찾느라 대화 끝까지 읽음' : stop ? '새 턴만 (이미 있는 ' + STOP_RUN + '턴이 이어져서 멈춤)' + (WH || S.chats.length || KH_NOW ? '' : ' · ' + NAME + '에서 지운 턴이 있으면 보내기를 누르면 다시 맞춰 봐요') : '새 턴만 (끝까지 읽음 · 겹치는 턴이 이어진 데가 없어요)';
         S.end = true;
     }
     async function fillAll() {   // 2: 대화 전부
@@ -535,19 +535,20 @@
         if (m && S.uuid) try { if (v && v !== S.auto) localStorage.setItem(k, v); else localStorage.removeItem(k); } catch (e) {}
         return { charName: opts.charName.trim() || S.charName, userName: opts.userName.trim() || S.userName, memo: v, memoAuto: v && v === S.auto ? 1 : 0 };
     }
-    function packet(list) {
+    function packet(list, tks) {
+        var one = function (c) {
+            var d = c.content && c.content.data, up = c.updated_at || (c.content && c.content.updated_at) || '';
+            return up ? { id: c.id, at: timeOf(c), up: up, data: slim(d) } : { id: c.id, at: timeOf(c), data: slim(d) };
+        }, tt = [], at = {};
+        var tk = (tks || []).map(function (x) { var i = at['#' + x[2].id]; if (i == null) { i = at['#' + x[2].id] = tt.length; tt.push(one(x[2])); } return [x[0], x[1], i]; });
         return Object.assign({ g: DEST, groups: GROUPS }, info(), {
             type: 'cvd-data', v: 1, uuid: S.uuid, url: S.url, mode: MODE, want: KH.size || learned() ? 0 : 1,
             grabbed_at: new Date().toISOString(),
             ov: Object.assign({ r: MODE === 'new' ? S.chats.length + (S.dup || []).length : S.chats.length }, overlap()),   // 안 보낸 겹친 턴 (드림홈 작업 타임라인 자세히 보기)
             // 상태창 틀(HTML 2만 자 · 매 턴 같음)은 턴마다 넣지 않고 가장 최근 것 하나만 따로 · 상태창 값은 턴에 그대로
             widget: list.reduce(function (w, c) { var d = c.content && c.content.data; return d && d.player_widget_template ? { template: d.player_widget_template, labels: d.player_widget_template_labels || null } : w; }, null),
-            turns: list.map(function (c) {
-                var d = c.content && c.content.data;
-                var up = c.updated_at || (c.content && c.content.updated_at) || '';
-                return up ? { id: c.id, at: timeOf(c), up: up, data: slim(d) } : { id: c.id, at: timeOf(c), data: slim(d) };
-            })
-        });
+            turns: list.map(one)
+        }, tk.length ? { take: tk, tt: tt } : {});
     }
     function send() {
         // 북마크 3: 먼저 사이트를 열어 '이미 있는 턴' 지문을 받고 (phase known) → 거기서 멈출 때까지 더 읽고 → 보냄 (phase data)
@@ -556,13 +557,13 @@
         var NEWK = MODE === 'new' && !force, ASK = NEWK || !force && !WH;   // ASK = 지금 사이트에 있는 턴부터 물어봄 (드림홈은 북마크 1 · 2 도 · 기기 기억만 믿으면 드림홈에서 지운 턴을 계속 중복으로 침)
         if (!NEWK && !S.chats.length) { unbusy(); return; }
         var rid = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);   // 이번 보내기 번호: 사이트가 같은 걸 두 번 저장하지 않게 · 중간에 사라지면 다시 보냄
-        var list = [], skip = 0, skipTxt = '', pk = null;
+        var list = [], skip = 0, skipTxt = '', pk = null, tks = [];
         // 중복은 맨 처음에 (북마크 1 · 2 · 3 같이): 이미 보낸 · 이미 있는 글(지문 = 내 말 + 답)은 빼고 보냄
         // 케덕에서 고치거나 다시 뽑은 턴은 글이 달라서 그대로 감 · 사이트도 받은 뒤 한 번 더 견줘서 바뀐 게 없으면 아무것도 안 씀
         function build() {
             list = force ? S.chats : S.chats.filter(function (c) { return !known(c); }); skip = S.chats.length - list.length;
-            skipTxt = skip ? ' · 이미 보낸 ' + skip + '턴은 뺐어요' : '';
-            pk = packet(list); pk.rid = rid; if (gotH) pk.kh = 1;
+            skipTxt = skip && !taking() ? ' · 이미 보낸 ' + skip + '턴은 뺐어요' : '';
+            tks = takes(); pk = packet(list, tks); pk.rid = rid; if (gotH) pk.kh = 1;
         }
         if (!ASK) {
             build();
@@ -574,7 +575,7 @@
         var w = window.open(fresh(), WIN);
         if (!w) { unbusy(); say('새 창이 막혔어요. 다시 눌러 주세요.'); return; }
         $('pg').firstChild.style.width = '0'; say(NAME + ' 여는 중… (잠금이 있으면 풀어 주세요)' + (ASK ? ' · 이미 있는 턴부터 확인해요' : ' · 저장될 때까지 기다려 주세요')); bar(0.02);
-        function post(src, origin) { lastSend = Date.now(); if (!sent) Object.assign(pk, info()); src.postMessage(pk, origin); say(NAME + (DEST ? ' · ' + destName(DEST) : '') + '에 ' + list.length + '턴 보내는 중…' + (sent++ ? ' (다시 보냄)' : '') + skipTxt + ' · 저장될 때까지 기다려 주세요'); bar(0.05); }
+        function post(src, origin) { lastSend = Date.now(); if (!sent) Object.assign(pk, info()); src.postMessage(pk, origin); say(NAME + (DEST ? ' · ' + destName(DEST) : '') + '에 ' + list.length + '턴 보내는 중…' + (tks.length ? ' · ' + tks.length + '턴 가져오기' : '') + (sent++ ? ' (다시 보냄)' : '') + skipTxt + ' · 저장될 때까지 기다려 주세요'); bar(0.05); }
         // 묶음(AU)을 모르는 예전 화면: 그대로 보내면 기본에 섞이니까 안 보내고 한 번 새로 엶 → 그래도면 멈춤
         function stale() {
             if (reAt && Date.now() - reAt < 9000) return;   // 새로 여는 중에 온 예전 답
@@ -590,7 +591,7 @@
             if (NEWK) try { await S.loaded; await newest().catch(function () {}); await fillNew(function () { return done; }); }
             catch (er) { if (done) return; done = true; cleanup(); bar(-1); return say('케덕에서 못 읽었어요: ' + (er && er.message || er)); }
             if (done) return; if (NEWK) render(); else drawWhere(); build();
-            if (!list.length) { done = true; cleanup(); bar(1); say('보낼 새 턴이 없어요 · 이미 다 ' + NAME + '에 있어요'); if (!NEWK) $('msg').innerHTML += '<br><button class="m" data-a="force">그래도 다시 보내기</button>'; try { w.close(); } catch (er) {} return; }
+            if (!list.length && !tks.length) { done = true; cleanup(); bar(1); say('보낼 새 턴이 없어요 · 이미 다 ' + NAME + '에 있어요'); if (!NEWK) $('msg').innerHTML += '<br><button class="m" data-a="force">그래도 다시 보내기</button>'; try { w.close(); } catch (er) {} return; }
             phase = 'data'; heard = Date.now(); post(src, origin);
         }
         function onMsg(e) {
@@ -619,7 +620,7 @@
             if (d.type === 'cvd-progress') { tries = 0; say(d.msg); if (d.p != null) bar(d.p); }
             if (d.type === 'cvd-saved' && d.groups) syncG(d.groups);
             if (d.type === 'cvd-saved' && d.mvg != null && d.mvg !== DEST) { setDest(d.mvg, true); destRow(); }   // 사이트에서 방째 옮긴 방 → 여기 '백업할 곳'도
-            if (d.type === 'cvd-saved') { done = true; cleanup(); bar(1); if (MODE === 'new') { S.how = '방금 보낸 턴 · 더 치고 보내기를 누르면 새로 친 것만 가요'; render(true); } remember(S.chats.concat((d.known || []).map(function (g) { return { sig: g }; }))); if (d.known) learned(1); say(NAME + (DEST ? ' · ' + destName(DEST) : '') + (d.none ? '에 이미 다 있어요 · 아무것도 안 썼어요' : '에 저장했어요 · 새로 ' + d.added + '턴' + (d.changed ? ' · 바뀐 ' + d.changed + '턴' : '')) + ' · 중복 ' + d.same + '턴' + (d.ext ? ' · 메인 · 다른 방과 겹쳐서 뺀 ' + d.ext + '턴' : '') + (d.dup ? ' · 글이 같은 ' + d.dup + '턴은 하나로' : '') + skipTxt); }
+            if (d.type === 'cvd-saved') { done = true; cleanup(); bar(1); if (MODE === 'new') { S.how = '방금 보낸 턴 · 더 치고 보내기를 누르면 새로 친 것만 가요'; render(true); } remember(S.chats.concat((d.known || []).map(function (g) { return { sig: g }; }))); if (d.known) learned(1); say(NAME + (DEST ? ' · ' + destName(DEST) : '') + (d.none ? '에 이미 다 있어요 · 아무것도 안 썼어요' : '에 저장했어요 · 새로 ' + d.added + '턴' + (d.changed ? ' · 바뀐 ' + d.changed + '턴' : '')) + ' · 중복 ' + d.same + '턴' + (d.ext ? ' · 메인 · 다른 방과 겹쳐서 뺀 ' + d.ext + '턴' : '') + (d.dup ? ' · 글이 같은 ' + d.dup + '턴은 하나로' : '') + skipTxt + (tks.length ? (d.took ? ' · 가져온 ' + d.took.n + '턴' + (d.took.ep ? ' (화로 묶인 ' + d.took.ep + '턴은 원래 방에 그대로)' : '') + (d.took.left ? ' · 못 찾은 ' + d.took.left + '턴' : '') : ' · 가져오기는 안 됐어요 (' + NAME + ' 창이 예전 화면이에요 · 새로고침하고 다시 해 주세요)') : '')); if (d.took) { S.take = {}; $('wh').hidden = true; } }
         }
         function hello() {   // 어느 주소로 열렸든 · 북마크 3 첫 단계면 '이미 있는 턴' 물어보기 (사이트는 rid 로 한 번만 셈 · 물어볼 때마다 진행/결과)
             var m = { type: 'cvd-hello', rid: rid };
@@ -649,7 +650,7 @@
         function fallback() {
             // 자동 전달이 안 됐을 때: 백업 내용을 복사해서 드림홈 → 케덕 백업 → 붙여넣기 (복사는 버튼을 눌러야 됨)
             if (!pk) build();
-            $('pg').hidden = true; if (!list.length) return say(NAME + ' 창이 닫혔어요 · 다시 눌러 주세요');
+            $('pg').hidden = true; if (!list.length && !tks.length) return say(NAME + ' 창이 닫혔어요 · 다시 눌러 주세요');
             S.pk = pk;
             $('msg').innerHTML = '자동으로 못 보냈어요. <button class="m" data-a="pk">백업 내용 복사</button> 눌러서 ' + NAME + ' → 케덕 백업 → 붙여넣기에 넣어 주세요.';
         }
@@ -675,7 +676,7 @@
         '@keyframes in{from{opacity:.4;transform:scale(.94)}}' +
         '.h{display:flex;align-items:center;gap:6px;margin:-14px -14px 0;padding:14px 14px 10px;cursor:grab}.h:active{cursor:grabbing}.h b{flex:1;font-size:14px;font-weight:700}' +
         '.r{width:26px;height:26px;padding:5px;border-radius:50%;color:#8a8a8e}.r:active{background:rgba(127,127,127,.12)}' +
-        '.wh{display:flex;flex-direction:column;gap:4px;max-height:200px;overflow-y:auto;overscroll-behavior:contain;margin:0 0 10px;font-size:11px;color:#8a8a8e}.wh[hidden]{display:none}.wh span{padding:0 2px}.wh a{flex:none;display:flex;align-items:center;gap:8px;padding:7px 10px;border-radius:10px;background:rgba(127,127,127,.1);color:inherit;text-decoration:none}.wh b{flex:1;min-width:0;color:#111;font-size:12px;font-weight:600;overflow-wrap:anywhere}.wh em{flex:none;font-style:normal}' +
+        '.wh{display:flex;flex-direction:column;gap:4px;max-height:200px;overflow-y:auto;overscroll-behavior:contain;margin:0 0 10px;font-size:11px;color:#8a8a8e}.wh[hidden]{display:none}.wh span{padding:0 2px}.wh div{flex:none;display:flex;gap:4px}.wh button{flex:none;border:0;border-radius:10px;padding:0 10px;font:inherit;font-size:11px;font-weight:600;background:rgba(127,127,127,.1);color:#111;cursor:pointer}.wh button.on{background:#111;color:#fff}.wh a{flex:1;min-width:0;display:flex;align-items:center;gap:8px;padding:7px 10px;border-radius:10px;background:rgba(127,127,127,.1);color:inherit;text-decoration:none}.wh b{flex:1;min-width:0;color:#111;font-size:12px;font-weight:600;overflow-wrap:anywhere}.wh em{flex:none;font-style:normal}' +
         '.st{padding:0 2px 10px}.st b{font-size:20px;font-weight:700;letter-spacing:-.02em}.st small{display:block;color:#8a8a8e;font-size:11px;margin-top:1px}' +
         '.ch{display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin:-4px 0 10px}.ch button{padding:4px 10px;border-radius:99px;background:rgba(127,127,127,.12);color:#111;font-size:11.5px;font-weight:600}.ch button.on{background:#111;color:#fff}.ch[hidden]{display:none}.ch span{font-size:11px;color:#8a8a8e;padding-left:4px}.ch button.busy{opacity:.5}' +
         '.ic{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:6px}.ic button{display:flex;flex-direction:column;align-items:center;gap:5px;font-size:10.5px;color:#111}' +
@@ -728,7 +729,7 @@
     // 보내기 진행 막대 (사이트가 알려 주는 0~1 · -1 = 실패)
     function bar(p) { var g = $('pg'); g.hidden = false; g.classList.toggle('err', p < 0); g.firstChild.style.width = (p < 0 ? 100 : Math.round(Math.max(parseFloat(g.firstChild.style.width) / 100 || 0, Math.min(1, p)) * 100)) + '%'; }
     /* 백업할 곳 고르는 창 (기본 팝업 아님): 고르기 · 이름 바꾸기 · 삭제(목록에서만) · 추가 */
-    function destRow() { var b = $('ds'); if (b) b.innerHTML = '<span>백업할 곳</span><b>' + esc(PICKED || !WH ? destName(DEST) : '보낼 때 고르기') + '</b>' + I.down; }
+    function destRow() { var b = $('ds'); if (b) b.innerHTML = '<span>백업할 곳</span><b>' + esc(PICKED || !WH ? destName(DEST) : '보낼 때 고르기') + '</b>' + I.down; drawWhere(); }
     function syncG(list) { setGroups(list); destRow(); }
     var PICKER = PK({ box: $('pk'), I: I, name: NAME, free: WH ? '추가' : '따로 하나 더', base: BASE, groups: function () { return GROUPS; }, set: setGroups, cur: function () { return PICKED || !WH ? DEST : null; }, draw: destRow,
         gone: async function (v) { if (DEST === v) { PICKED = false; setDest(''); destRow(); await refill(); } },
@@ -755,24 +756,36 @@
     }
     // 겹치는 곳 (어느 방 · 어느 달에 이미 있나) · 누르면 드림홈에서 그 턴이 열림 · 3 = 읽다가 만난 이미 있는 턴 · 1 · 2 = 받은 턴 중 이미 있는 것
     // → { n 겹친 턴, f 그중 턴 번호만 같고 글은 다른 것 (다시 뽑음 · 고침), m 자리를 모르는 것 (이 기기 기억), p [[경로, 턴 수, 여는 주소]…] 많은 곳부터 }
-    function overlap() {
+    function overlap(hits) {
         var list = MODE === 'new' ? S.dup || [] : (S.chats || []).filter(known), by = {}, o = { n: list.length, f: 0, m: 0 };
         list.forEach(function (c) {
             var t = sigStr(c), x = t && KW.get(hsh(t)) || [], a = x.concat(KW.get('#' + c.id) || []), got = {};
             if (!a.length) o.m++; else if (t && !x.length) o.f++;
-            a.forEach(function (v) { if (got[v[0]]) return; got[v[0]] = 1; (by[v[0]] = by[v[0]] || { n: 0, id: v[1] }).n++; });
+            a.forEach(function (v) { if (got[v[0]]) return; got[v[0]] = 1; if (hits) hits(c, v); (by[v[0]] = by[v[0]] || { n: 0, id: v[1] }).n++; });
         });
-        o.p = Object.keys(by).sort(function (a, b) { return by[b].n - by[a].n; }).map(function (k) { return [KP[k].n, by[k].n, KP[k].r ? KP[k].r + by[k].id : '']; });
+        o.p = Object.keys(by).sort(function (a, b) { return by[b].n - by[a].n; }); if (hits) hits.k = o.p;
+        o.p = o.p.map(function (k) { return [KP[k].n, by[k].n, KP[k].r ? KP[k].r + by[k].id : '']; });
         return o;
+    }
+    /* 겹치는 턴 가져오기 (드림홈만): 고른 곳만 · 보낼 때 그 턴들이 이 방으로 옮겨지고 원래 방에선 빠짐 (사이트 take.js) · MAIN · 토끼굴 AU · 지금 이 방은 못 고름 */
+    function keyOf(p) { return p.r + p.n; }
+    function mine(p) { return p.s === S.uuid && (p.o || '') === DEST; }
+    function canTake(p) { return !WH && !!p && /^b\//.test(p.r) && !!p.s && !mine(p); }
+    function taking() { return !WH && Object.keys(S.take).length > 0; }
+    function takes() {   // → [[원래 방, 그 방 턴 id, 케덕 턴]…]
+        var out = [];
+        if (taking()) overlap(function (c, v) { var p = KP[v[0]]; if (canTake(p) && S.take[keyOf(p)]) out.push([p.r.split('/')[1], String(v[1]), c]); });
+        return out;
     }
     function drawWhere() {
         var el = $('wh'); if (!el) return;
-        var ks = overlap().p;
+        var hit = function () {}, ks = overlap(hit).p, tk = takes().length;
         el.hidden = !ks.length; if (!ks.length) return;
-        el.innerHTML = '<span>겹치는 곳' + (ks.length > 1 ? ' ' + ks.length + '군데' : '') + '</span>' + ks.map(function (k) {
-            var x = '<b>' + esc(k[0]) + '</b><em>' + k[1] + '턴</em>';
-            return k[2] ? '<a href="' + esc(HOME.replace(/#.*/, '#cvt=' + k[2])) + '" target="_blank" rel="noopener">' + x + '</a>' : '<a>' + x + '</a>';
-        }).join('');
+        el.innerHTML = '<span>겹치는 곳' + (ks.length > 1 ? ' ' + ks.length + '군데' : '') + '</span>' + ks.map(function (k, i) {
+            var p = KP[hit.k[i]], on = canTake(p) && S.take[keyOf(p)], x = '<b>' + esc(k[0]) + '</b><em>' + k[1] + '턴</em>';
+            return '<div>' + (k[2] ? '<a href="' + esc(HOME.replace(/#.*/, '#cvt=' + k[2])) + '" target="_blank" rel="noopener">' + x + '</a>' : '<a>' + x + '</a>') +
+                (canTake(p) ? '<button data-a="take" data-k="' + esc(keyOf(p)) + '" aria-pressed="' + !!on + '"' + (on ? ' class="on"' : '') + '>' + (on ? '✓ ' : '') + '가져오기</button>' : '') + '</div>';
+        }).join('') + (tk ? '<span>보내면 고른 ' + tk + '턴이 이 방으로 옮겨져요 · 원래 방에선 빠져요</span>' : '');
     }
     function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
     root.querySelectorAll('[data-o]').forEach(function (el) {
@@ -791,11 +804,16 @@
         if ((a === 'send' || a === 'force' || a === 'dest') && moved()) return say('다른 화면으로 옮겼어요 · 보낼 대화방에서 위 ↻ 를 눌러 주세요');
         if (a === 'dest') return S.uuid ? openPick() : say('대화방 확인 중이에요 · 잠깐만요');
         if (!PICKED && (a === 'send' || a === 'force')) return S.uuid ? openPick(function () { root.querySelector('[data-a="send"]').click(); }) : null;   // 처음 보는 방: 어디로 보낼지 먼저
-        var long = a === 'more' || a === 'less' || a === 'send' || a === 'force' || a === 'copy' || a === 'file' || a === 'pk' || a === 'probe' || a === 're';
+        var long = a === 'more' || a === 'less' || a === 'send' || a === 'force' || a === 'copy' || a === 'file' || a === 'pk' || a === 'probe' || a === 're' || a === 'take';
         if (long) { S.busy = true; S.busyBtn = b; b.classList.add('busy'); $('w').classList.add('busy'); }
         try {
             if (a === 'fold' || a === 'unfold') { var f = a === 'fold'; $('w').classList.toggle('fold', f); try { localStorage.setItem('cvd_grab_fold', f ? '1' : ''); } catch (er) {} return; }
             if (a === 're') { try { await reload(); } catch (er) { $('st').textContent = er.message || String(er); say(''); } return; }
+            if (a === 'take') {   // 겹치는 곳 고르기 · 3 은 하나라도 고르면 끝까지 읽어서 겹치는 턴을 다 찾음 (다 풀면 다시 5턴에서 멈춤)
+                var was = taking(), tkk = b.dataset.k; if (S.take[tkk]) delete S.take[tkk]; else S.take[tkk] = 1;
+                if (MODE === 'new' && S.page && was !== taking()) { drawWhere(); await fillNew(); render(); } else drawWhere();
+                return;
+            }
             if (a === 'more') { await fillN(S.want = S.chats.length + 10); return render(); }
             if (a === 'less') { await fillN(S.want = Math.max(10, S.chats.length - 10)); return render(); }
             if (a === 'pk') return say((await copyText(JSON.stringify(S.pk))) ? '복사했어요 · ' + NAME + ' → 케덕 백업 → 붙여넣기' : '복사가 안 됐어요');

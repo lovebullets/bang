@@ -1,7 +1,7 @@
 """OOC 서랍 다리 — 보내는 쪽 (pip install cryptography · 받을 비밀 키 없음) · 쓰는 순서는 README.md
 
   python .ooc/client.py read                          → .ooc/in/<이름>.json 을 만들고 이름을 찍음 → 커밋해서 main 에 push
-  python .ooc/client.py history 2026-12-20             → 그날부터 서랍이 바뀐 기록 (글 없이 id · 분류 · 하트 · 휴지통 표시만) → read 처럼 보냄 · 풀면 history.json
+  python .ooc/client.py history 2026-12-20             → 그날부터 서랍이 바뀐 기록 (글 없이 id · 분류 · 하트 · 휴지통 표시만 · 끝에 old = 데이터 저장소로 옮기기 전 기록) → read 처럼 보냄 · 풀면 history.json
   python .ooc/client.py open <이름> /저장소밖/폴더     → 답 풀기 (ooc.json)
   python .ooc/client.py propose /저장소밖/폴더 제안.json → 제안 봉투를 .ooc/in/ 에 만들고 이름을 찍음 → 커밋해서 push
 """
@@ -92,8 +92,8 @@ if __name__ == '__main__':
     a = sys.argv[1:]
     if a == ['read']:
         print(read())
-    elif a[:1] == ['history'] and len(a) == 2:
-        print(read('history', since=a[1]))
+    elif a[:1] == ['history'] and len(a) in (2, 3):
+        print(read('history', since=a[1], **({'old': True} if a[2:] == ['old'] else {})))
     elif a[:1] == ['open'] and len(a) == 3:
         print(json.dumps(open_reply(a[1], a[2]), ensure_ascii=False))
     elif a[:1] == ['propose'] and len(a) == 3:

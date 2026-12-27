@@ -120,13 +120,15 @@ def do_history(r, name, now):
         raise Bad('since 는 YYYY-MM-DD')
     drawer()
     q, sp = VLT.routed(OOC), VLT._router().spec(OOC)
+    if r.get('old') is True:   # 데이터 저장소로 옮기기 전 = 이 저장소 기록
+        q, sp = os.path.join(VLT.ROOT, OOC), None
     if not q:
         raise Bad('서랍이 데이터 저장소에 없어요')
     eng, top = VLT._engine(), subprocess.check_output(['git', 'rev-parse', '--show-toplevel'], cwd=os.path.dirname(q), text=True).strip()
-    subprocess.run(['git', 'fetch', '-q', '--shallow-since=' + since, 'origin', 'main'], cwd=top, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    subprocess.run(['git', 'fetch', '-q', '--filter=blob:none', '--shallow-since=' + since, 'origin', 'main'], cwd=top, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     rel = lambda f: os.path.relpath(os.path.realpath(f), os.path.realpath(top)).replace(os.sep, '/')
     show = lambda sha, f: json.loads(VLT.open_bytes(subprocess.check_output(['git', 'show', sha + ':' + rel(f)], cwd=top, stderr=subprocess.DEVNULL)).decode('utf-8'))
-    log = subprocess.check_output(['git', 'log', '--format=%H %ct', '-n', '400', 'FETCH_HEAD'], cwd=top, text=True).split('\n')
+    log = subprocess.check_output(['git', 'log', '--format=%H %ct', '-n', '400', 'FETCH_HEAD', '--', os.path.dirname(rel(q)) + '/ooc*'], cwd=top, text=True).split('\n')
     vers, prev, last, bad = [], None, None, 0
     for ln in reversed([x for x in log if x]):
         sha, ct = ln.split(' ')

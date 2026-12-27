@@ -721,8 +721,11 @@ async function aiAsk() {
     if (!canW()) return toast('이 기기에 GitHub 토큰이 없어요');
     const db = S.db, un = Object.keys(db.items).filter(id => !catOf(db.items[id].c) && !db.items[id].m);   // 직접 넣은 건 내가 분류
     let send = un;
-    if (!un.length) { if (!await askOk('미분류가 없어요', '전부 다시 분류할까요? 적용하기 전엔 안 바뀌어요', '다시 분류')) return; send = Object.keys(db.items).filter(id => !db.items[id].m); }
+    if (!un.length) send = Object.keys(db.items).filter(id => !db.items[id].m);
     if (!send.length) return toast('분류할 OOC 가 없어요');
+    // 누르면 바로 시작하지 않고 한 번 물어봄 (사용자 뜻) · 닫으면 아무것도 안 함
+    if (!await askOk('AI 분류 할까요?', (un.length ? `미분류 ${un.length}개` : `미분류가 없어서 전부(${send.length}개) 다시`) + ` 분류해요${send.length > 700 ? ' · 한 번에 700개까지' : ''} · 적용하기 전엔 안 바뀌어요`, '돌리기')) return;
+    if (S.ai && S.ai.wait) return;
     const at = new Date().toISOString();
     S.ai = { wait: true, req: at, all: !un.length }; render();
     try {

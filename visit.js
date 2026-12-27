@@ -117,25 +117,25 @@ export async function mount(box, o) {
 /* 처음 연결 */
 function setup(el, o, back) {
     el.innerHTML = head() + `<div class="vs-set"><ol>
-        <li><a href="https://www.goatcounter.com/signup" target="_blank" rel="noopener">GoatCounter 가입</a> (무료) · Code 칸에 원하는 이름</li>
+        <li><a href="https://www.goatcounter.com/signup" target="_blank" rel="noopener">GoatCounter 가입</a> (무료) · Account name 에 원하는 영어 이름</li>
         <li>가입 메일의 확인 링크 누르기</li>
         <li>오른쪽 위 내 메일 주소 → API → 새 토큰 · <b>Read statistics</b> 만 체크</li>
         <li>아래 두 칸에 넣고 연결</li></ol>
-        <label>Code (○○○.goatcounter.com 의 ○○○)<input name="code" autocomplete="off" autocapitalize="off" spellcheck="false" value="${esc(back ? CONF.code : '')}"></label>
+        <label>Account name (○○○.goatcounter.com 의 ○○○)<input name="code" autocomplete="off" autocapitalize="off" spellcheck="false" value="${esc(back ? CONF.code : '')}"></label>
         <label>토큰 (잠가서 저장돼요)<input name="key" type="password" autocomplete="off"></label>
         <button type="button" class="vs-go">연결</button>${back ? ' <button type="button" class="vs-back">취소</button>' : ''}<p class="vs-err" role="alert"></p></div>`;
     const go = el.querySelector('.vs-go'), err = t => { el.querySelector('.vs-err').textContent = t; };
     if (back) el.querySelector('.vs-back').onclick = () => show(el, o);
     go.onclick = async () => {
         const code = el.querySelector('[name=code]').value.trim().toLowerCase().replace(/^https?:\/\//, '').split(/[./]/)[0], key = el.querySelector('[name=key]').value.trim() || (back ? CONF.key : '');
-        if (!/^[a-z0-9-]{2,60}$/.test(code) || !key) return err('Code 와 토큰을 둘 다 넣어 주세요');
+        if (!/^[a-z0-9-]{2,60}$/.test(code) || !key) return err('Account name 과 토큰을 둘 다 넣어 주세요');
         if (!canW()) return err('글쓰기 토큰이 있는 기기에서 연결해 주세요 (메뉴 위 자물쇠)');
         go.disabled = true; err('');
         try {
             await api('stats/total?' + span(today(), today()), { code, key });
             await repo().commit('방문 기록: 연결', {}, { [OPEN]: { fallback: {}, text: v => JSON.stringify(v) + '\n', mutate: () => ({ code }) }, [KEY]: { fallback: {}, mutate: () => ({ key }) } });
             CONF = { code, key }; if (o.alive()) show(el, o);
-        } catch (e) { go.disabled = false; err(e.status ? e.message : e instanceof TypeError ? '연결하지 못했어요. Code 를 확인하거나 광고 차단을 잠깐 꺼 주세요' : e.message); }
+        } catch (e) { go.disabled = false; err(e.status ? e.message : e instanceof TypeError ? '연결하지 못했어요. Account name 을 확인하거나 광고 차단을 잠깐 꺼 주세요' : e.message); }
     };
 }
 

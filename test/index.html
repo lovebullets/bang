@@ -2,23 +2,11 @@
 <html lang="ko">
 <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
-    <meta name="referrer" content="no-referrer" />
     <meta name="robots" content="noindex" />
     <title>BANG</title>
-    <link rel="icon" type="image/png" href="../favicon.png">
-    <!-- 뱅.love/test = 시험하는 자리 (링크 없음 · 방문 기록 안 셈) · 지금은 흰토끼(nyang/tokki.js) -->
-    <style>
-        html, body { margin: 0; background: #fff; }
-        body { min-height: 100vh; min-height: 100svh; overflow: hidden; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
-        #yard { position: fixed; inset: 0; overflow: hidden; pointer-events: none; }
-        @media (prefers-color-scheme: dark) { html, body { background: #111; } }
-    </style>
+    <!-- 시험하던 글자 그림은 첫 화면(../index.html)으로 옮김 → 그리로 보냄 -->
+    <meta http-equiv="refresh" content="0; url=../" />
+    <script>location.replace('../');</script>
 </head>
-<body>
-    <div id="yard"></div>
-    <script type="module">
-        import('../nyang/tokki.js?v=1').then(({ Tokki }) => { new Tokki({ parent: document.getElementById('yard') }).roam(); });
-    </script>
-</body>
+<body></body>
 </html>

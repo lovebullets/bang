@@ -432,6 +432,7 @@ html[data-theme="dark"] .cv-x .r.hp, html[data-theme="dark"] .cv-hlx.hp { backgr
 /* 보기 설정 (글자 · 간격 · 대사 모양 · 색인 view) */
 .cv-x .t-n { color: var(--cv-nc, inherit); }
 .cv-vn-i .cv-x .t-n { font-style: italic; }
+.cv-vs-i .cv-x .r.sq { font-style: italic; }   /* '작은따옴표' (보기 설정 sq · 기본 켜짐) */
 .cv-vt-j .cv-t .cv-x { text-align: justify; }
 .cv-vd-plain .cv-x .r.q:not(.b), .cv-vd-color .cv-x .r.q:not(.b), .cv-vd-b1 .cv-x .r.q:not(.b), .cv-vd-b2 .cv-x .r.q:not(.b) { font-weight: inherit; }
 /* 소설 색: 답(시온) = 민트 · 내 말(민정) = 핑크 */

@@ -1347,7 +1347,7 @@ function view(t) {
 const EMO = /^\s*(🗓|💍|📍|👕|👥|💭|🔔|🚨|💕|❤|🔥|🔫|✏|📰|💘)/;
 const clean = s => String(s || '').replace(/<!--[\s\S]*?-->/g, '').replace(/\{\{\s*img::[^}]*\}\}/gi, '').replace(/\r/g, '');
 // ``` 울타리 안 줄(HTML 상태창)은 빼고 — 거긴 그대로 그려지니까 (두 번 나오던 것)
-const emoLines = (s, all) => { let f = false; return clean(s).split('\n').filter(l => { if (FENCE.test(l)) { f = !f; return false; } return (all || !f) && EMO.test(l); }).map(l => l.trim().replace(/<[^>]+>/g, '')); };
+const emoLines = (s, all) => { let f = false; s = clean(s); if (!all) rawHtml(s).reverse().forEach(([a, b]) => { s = s.slice(0, a) + '\n' + s.slice(b); }); return s.split('\n').filter(l => { if (FENCE.test(l)) { f = !f; return false; } return (all || !f) && EMO.test(l); }).map(l => l.trim().replace(/<[^>]+>/g, '')); };
 function emoDate(t) { const x = view(t); return emoLines(x.a, 1).find(l => /^\s*🗓/.test(l)) || ''; }
 function emoHtml(x) {
     const ls = emoLines(x.q).concat(emoLines(x.a));
@@ -1429,13 +1429,21 @@ function lineParts(s, ls, le) {
     out.i = i; out.e = e;
     return out;
 }
+// 한 줄에서 '작은따옴표' · ‘ ’ 자리 [시작, 끝] (기울임 · 보기 설정 sq) · don't 같은 영어 ' 와 태그 안 ' 는 아님
+function sqOf(s, i, e) {
+    const t = s.slice(i, e); if (!/['‘]/.test(t)) return [];
+    const x = t.replace(/<[^>]*>/g, m => ' '.repeat(m.length)), out = [], re = /(?<![A-Za-z0-9가-힣])'(?=[^\s'])[^\n]*?[^\s']'(?![A-Za-z0-9'])|(?<![A-Za-z0-9가-힣])'[^\s']'(?![A-Za-z0-9'])|‘[^‘\n]*?’(?![A-Za-z])/g;
+    for (const m of x.matchAll(re)) out.push([i + m.index, i + m.index + m[0].length]);
+    return out;
+}
 // 글 한 줄 → 보이는 조각들 (숨는 기호는 빼고, 조각마다 원문 위치 data-o)
 function runs(s, i, e, marks) {
     const out = []; let st = { b: 0, i: 0, u: 0, s: 0, hl: 0, q: '' }, spans = [], buf = '', at = i, mk = null;
+    const sqs = sqOf(s, i, e); let sq = false;
     const raw = /^[+\-\s]*\+[+\-\s]*$/.test(s.slice(i, e));   // + 와 - 만 있는 줄 (전하 그림 '++++ - -')은 밑줄 기호로 안 봄
     const flush = () => {
         if (buf) {
-            const cls = ['r', st.b ? 'b' : '', st.q ? 'q' : '', st.i ? 'i' : '', st.u ? 'u' : '', st.s ? 's' : '', st.hl ? 'hl' : '', mk ? mk.c : ''].filter(Boolean).join(' ');
+            const cls = ['r', st.b ? 'b' : '', st.q ? 'q' : '', st.i ? 'i' : '', st.u ? 'u' : '', st.s ? 's' : '', st.hl ? 'hl' : '', sq ? 'sq' : '', mk ? mk.c : ''].filter(Boolean).join(' ');
             const css = spans.filter(Boolean).join(';');
             out.push(`<span class="${cls}"${css ? ` style="${esc(css)}"` : ''}${mk ? ` data-h="${esc(mk.id)}"` : ''} data-o="${at}">${esc(buf)}</span>`);
         }
@@ -1445,6 +1453,7 @@ function runs(s, i, e, marks) {
     while (k < e) {
         const m0 = marks && marks.find(x => k >= x.a && k < x.b) || null;   // 형광펜 (보이는 것만)
         if (m0 !== mk) { flush(); mk = m0; at = k; }
+        if (sqs.length) { const q = sqs.some(x => k >= x[0] && k < x[1]); if (q !== sq) { flush(); sq = q; at = k; } }
         const r = s.slice(k, Math.min(e, k + 300));
         let m;
         const hid = (n, fn) => { flush(); if (fn) fn(); k += n; at = k; };
@@ -1505,7 +1514,7 @@ function imParse(line, cont) {
     return null;
 }
 /* ``` 로 감싼 칸 (예전 로그의 ```markdown 상태창 등): 울타리 줄은 숨기고 안쪽만 칸으로
-   안에 HTML 이 있으면 그대로 그려 줌 (그림자 DOM · script · on* · javascript: 는 뺌) · 아니면 줄 그대로 */
+   안에 HTML 이 있으면 그대로 그려 줌 · 안 감싼 HTML 도 (rawHtml) (그림자 DOM · script · on* · javascript: 는 뺌) · 아니면 줄 그대로 */
 const FENCE = /^\s*(`{3,}|~{3,})\s*([\w-]*)\s*$/;
 const isHtml = t => /<\s*(div|span|table|tr|td|p|br|b|i|u|strong|em|img|ul|ol|li|h[1-6]|section|style|font|hr|details|summary)\b[^>]*>/i.test(t);
 function cleanHtml(t) {
@@ -1539,6 +1548,28 @@ function htmlRuns(t, base, marks) {
             a = b;
         }
         k = j;
+    }
+    return out;
+}
+/* ``` 로 안 감싸고 그냥 온 HTML (<div style=…> … </div> · 한 줄이든 여러 줄이든) → [시작, 끝] 자리들 · 붙어 있는 덩어리는 하나로
+   닫는 태그가 빠졌거나 중간에 끊긴 것도: 빈 줄 앞(다음 줄에 태그 없음)까지 중 마지막 닫는 태그까지 */
+const RAW_TAG = /<(div|table|section|article|details|center|fieldset|figure|header|footer|main|aside|dl|ul|ol|p|h[1-6]|style)\b[^>]*>/gi;
+function rawHtml(s) {
+    if (!/<(div|table|section|article|details|center|fieldset|figure|header|footer|main|aside|dl|ul|ol|p|h[1-6]|style)\b/i.test(s)) return [];
+    const no = []; { let p = 0, f = -1; for (const l of s.split('\n')) { if (FENCE.test(l)) { if (f < 0) f = p; else { no.push([f, p + l.length]); f = -1; } } p += l.length + 1; } if (f >= 0) no.push([f, s.length]); }   // 울타리 안은 원래 길로
+    const out = []; let m; RAW_TAG.lastIndex = 0;
+    while ((m = RAW_TAG.exec(s))) {
+        const a = m.index, f = no.find(x => a >= x[0] && a < x[1]); if (f) { RAW_TAG.lastIndex = f[1]; continue; }
+        if (s[a - 1] === '`') continue;   // `<div>` = 코드 얘기
+        const re = new RegExp('<(/?)' + m[1] + '\\b[^>]*>', 'gi'); re.lastIndex = a; let n = 0, b = -1, t;
+        while ((t = re.exec(s))) { n += t[1] ? -1 : 1; if (!n) { b = re.lastIndex; break; } }
+        if (b < 0 || no.some(x => x[0] > a && x[0] < b)) {
+            const nx = no.find(x => x[0] > a), t0 = s.slice(a, nx ? nx[0] : s.length), cut = /\n[^\S\n]*\n\s*(?=[^<>\s][^<>\n]*(\n|$))/.exec(t0), t1 = (cut ? t0.slice(0, cut.index) : t0).replace(/\s+$/, ''), c = [...t1.matchAll(/<\/[a-z][^>]*>/gi)].pop();
+            b = a + (c ? c.index + c[0].length : t1.length);
+        }
+        const more = /^(\s*<\/(div|p|table|section|article|details|center)\s*>)+/i.exec(s.slice(b)); if (more) b += more[0].length;   // 남는 닫는 태그
+        const la = out[out.length - 1]; if (la && !s.slice(la[1], a).trim()) la[1] = b; else out.push([a, b]);
+        RAW_TAG.lastIndex = b;
     }
     return out;
 }
@@ -1582,7 +1613,15 @@ function fmt(s, marks) {
     };
     const LS = s.split('\n');
     // 케덕 턴: *나레이션* "대사" 가 한 줄에 붙어 있으면 따로 줄로 (글 화면 · 울타리 안은 그대로)
+    const RH = rawHtml(s);
     const IT = []; { let p0 = 0, inF = false; for (const l of LS) {
+        const hs = RH.filter(h => h[0] <= p0 + l.length && h[1] > p0);
+        if (hs.length) {   // 이 줄에 그냥 온 HTML: 덩어리는 통째로 한 칸 · 앞뒤 글은 따로 줄로
+            const end = p0 + l.length; let k = p0;
+            const txt = (a, b) => { while (a < b && /\s/.test(s[a])) a++; while (b > a && /\s/.test(s[b - 1])) b--; if (b > a) (!PM && mixSplit(s.slice(a, b)) || [[0, b - a]]).forEach(([x, y]) => IT.push({ line: s.slice(a + x, a + y), ls: a + x, sub: true, nx: end + 1 })); };
+            hs.forEach(h => { if (h[0] >= p0) { txt(k, h[0]); IT.push({ line: '', html: h, ls: h[0], nx: h[1] }); } k = Math.min(end, h[1]); });
+            txt(k, end); p0 = end + 1; continue;
+        }
         const sp = !PM && !inF && !FENCE.test(l) ? mixSplit(l) : null;
         if (FENCE.test(l)) inF = !inF;
         if (sp) sp.forEach(([a, b]) => IT.push({ line: l.slice(a, b), ls: p0 + a, sub: true, nx: p0 + l.length + 1 }));
@@ -1594,6 +1633,7 @@ function fmt(s, marks) {
         const line = IT[li].line, sub = IT[li].sub;
         const ls = IT[li].ls, le = ls + line.length; pos = IT[li].nx;
         if (fence) { if (FENCE.test(line)) { out.push(fenceHtml(fence.lines.join('\n'), ` data-l="${fence.at}"`, fence.b0, marks)); fence = null; } else fence.lines.push(line); continue; }
+        if (IT[li].html) { flushIm(); flushUl(); out.push(fenceHtml(s.slice(...IT[li].html), '', ls, marks)); prevK = null; blank = false; continue; }
         if (FENCE.test(line)) { flushIm(); flushUl(); fence = { at: ls, b0: pos, lines: [] }; prevK = null; blank = false; continue; }
         if (/^\s*(document|markdown|html|code|css)\s*[:：]\s*$/i.test(line) && FENCE.test(IT.slice(li + 1).map(x => x.line).find(x => x.trim()) || '')) continue;   // 울타리 바로 위 'document:' 같은 이름표 줄은 숨김
         if (!line.trim()) { imCont = null; if (im) continue; if (out.length || ul) blank = true; continue; }
@@ -3165,7 +3205,7 @@ function colorSheet(k) {
    대사 주인: 민트:/핑크: 줄은 그대로 · 아니면 케덕 답(시온) = 민트 · 내 말 = 핑크
    프사: 기본 · 일상 두 벌 · 내가 올린 사진(data/caveduck/img/ · 1:1 로 잘라서) 중에서 고름 */
 const IBB = { m: 'https://i.ibb.co/VYrHdHd8/IMG-6825.jpg', p: 'https://i.ibb.co/Rkb6NzhF/IMG-0550.jpg' };
-const VDEF = { fs: 15, lh: 1.6, ls: 0, g1: .8, gn: .8, gd: .8, gp: .8, g2: 1.15, bw: 90, sg: 16, ig: 18, mg: 14, nc: '', ni: 0, ds: 'color', ff: 'sans', ta: 'left', pre: 'base', mb: 'on', ti: 'tap' };
+const VDEF = { fs: 15, lh: 1.6, ls: 0, g1: .8, gn: .8, gd: .8, gp: .8, g2: 1.15, bw: 90, sg: 16, ig: 18, mg: 14, nc: '', ni: 0, sq: 1, ds: 'color', ff: 'sans', ta: 'left', pre: 'base', mb: 'on', ti: 'tap' };
 if (LOC && LOC.vdef) Object.assign(VDEF, LOC.vdef);
 const CHDEF = { m: { name: '하시온', nc: '#237768', bt: '#1d6f60', bb: '#eef8f3' }, p: { name: '김민정', nc: '#b5476f', bt: '#9b3e61', bb: '#fdf2f6' } };
 const PRES = [['base', '기본'], ['daily', '일상']];
@@ -3220,7 +3260,7 @@ function loadView() {
 }
 /* 보기 설정 자리 (색인 index.json): A = view (예전 그대로) · B = viewM.b (아직 없으면 A 것) · 클린룸 노트 = viewM['lab-a'] · viewM['lab-b'] (카테고리 전체 · 모드마다 · 없으면 노트 기본 NDEF)
    올린 프사 목록(imgs)은 view 것 하나로 같이 */
-const NDEF = { fs: 14, lh: 1.6, ls: -.02, gn: 0, gp: 1.05, sx: 12, ds: 'plain', ff: 'sans', ta: 'left' };
+const NDEF = { sq: 0, fs: 14, lh: 1.6, ls: -.02, gn: 0, gp: 1.05, sx: 12, ds: 'plain', ff: 'sans', ta: 'left' };
 const isLabK = k => /^lab-/.test(k || '');
 const vRead = (idx, k) => { const o = idx || {}; if (!k) return o.view; const v = Object.assign({}, (o.viewM && o.viewM[k]) || (isLabK(k) ? {} : o.view) || {}); if (o.view && o.view.imgs) v.imgs = o.view.imgs; return v; };
 const vWrite = (cur, k, v) => { if (!k) { cur.view = v; return cur; } const x = JSON.parse(JSON.stringify(v)), im = x.imgs; delete x.imgs; cur.viewM = Object.assign({}, cur.viewM || {}, { [k]: x }); if (im) cur.view = Object.assign({}, cur.view || {}, { imgs: im }); return cur; };
@@ -3316,11 +3356,11 @@ function applyView(el) {
     ['m', 'p'].forEach(w => { const c = chOf(w); set(`--cv-${w}-nc`, c.nc); set(`--cv-${w}-bt`, c.bt); set(`--cv-${w}-bb`, c.bb); });
     ['plain', 'color', 'b1', 'b2'].forEach(d => el.classList.toggle('cv-vd-' + d, vOf('ds') === d));
     el.classList.toggle('cv-mb-off', vOf('mb') === 'off'); el.classList.toggle('cv-ti-tap', vOf('ti') === 'tap');   // 내 입력 회색 배경 · 턴 정보(이름 · 시간 · 턴수 · 버튼)는 눌러야
-    el.classList.toggle('cv-vn-i', !!VIEW.ni); const ff = FONTS[vOf('ff')] ? vOf('ff') : 'sans'; if (ff !== 'sans') fontLoad(ff); set('--cv-ff', FONTS[ff][1] || null); el.classList.toggle('cv-vff', ff !== 'sans'); el.classList.toggle('cv-vt-j', vOf('ta') === 'justify');
+    el.classList.toggle('cv-vn-i', !!VIEW.ni); el.classList.toggle('cv-vs-i', !!vOf('sq')); const ff = FONTS[vOf('ff')] ? vOf('ff') : 'sans'; if (ff !== 'sans') fontLoad(ff); set('--cv-ff', FONTS[ff][1] || null); el.classList.toggle('cv-vff', ff !== 'sans'); el.classList.toggle('cv-vt-j', vOf('ta') === 'justify');
     if (el === root && main) foldQ();
 }
 const VSAMPLE_Q = '[김민정: 내 메시지1\n내 메시지2]\n\n*나레이션*\n\n"내 대사"';   // 예시글: 실제 글 순서 (내 인풋 → 하시온) · 줄 종류 이름 그대로
-const VSAMPLE = '*나레이션*\n[하시온: 메시지]\n*나레이션*\n*나레이션*\n"대사1"\n"대사2"\n*나레이션*';
+const VSAMPLE = '*나레이션*\n[하시온: 메시지]\n*나레이션*\n*나레이션*\n"대사1"\n"대사2"\n*나레이션 \'속마음\' 나레이션*';
 const vprevNote = () => { const pm = PM; PM = PM || { me: [], chars: {}, blocks: [], depth: 0, re: null }; try { return `<div class="cv-t"><div class="cv-x">${fmt('**소제목**\n- ==칠한 글==\n- 목록 한 줄\n\n**목표**: 문단이 바뀌면 이만큼 띄어요. 글이 길어서 다음 줄로 넘어가면 행간이 보여요.\n이어 쓴 줄')}</div></div>`; } finally { PM = pm; } };
 const vprevIn = () => { const pm = PM; PM = null; try { return `<div class="cv-t me" style="--hm:'21:04'"><div class="cv-x">${fmt(VSAMPLE_Q)}</div></div><div class="cv-t" style="--hm:'21:05'"><div class="cv-x">${fmt(VSAMPLE)}</div></div>`; } finally { PM = pm; } };   // 글 화면 중이어도 미리보기는 기본 규칙 (말풍선 보이게)
 // 저장한 보기 설정: 색인 viewSets [{id, name, v, at}] · v = 그때 VIEW (올린 사진 목록 · 고른 세트 표시는 빼고)
@@ -3397,6 +3437,8 @@ function viewSheet(o = {}) {
                 <h4>나레이션</h4>
                 ${sw('nc', '색', VNC)}
                 ${seg('ni', '기울임', [[0, '안 함'], [1, '기울임']])}
+                <h4>'작은따옴표'</h4>
+                ${seg('sq', '기울임', [[1, '켜기'], [0, '끄기']])}
                 <h4>간격</h4>
                 ${rng('gn', '나레↔나레', 0, 2.5, 0.05)}
                 ${rng('gd', '대사↔대사', 0, 2.5, 0.05)}
@@ -3439,7 +3481,7 @@ function viewSheet(o = {}) {
         const sb = e.target.closest('[data-set]'); if (sb) return setAct(sb.dataset.set, sb.dataset.id, draw);
         const pk = e.target.closest('[data-pick]'); if (pk) return imgPicker(pk.dataset.pick, vOf('pre'), src => { const av = Object.assign({}, VIEW.av || {}); av[vOf('pre')] = Object.assign({}, av[vOf('pre')] || {}, { [pk.dataset.pick]: src }); put('av', av); draw(); });
         const b = e.target.closest('button[data-k]');
-        if (b) { const k = b.dataset.k, v = b.dataset.v; put(k, k === 'ni' ? +v : v); return draw(); }
+        if (b) { const k = b.dataset.k, v = b.dataset.v; put(k, k === 'ni' || k === 'sq' ? +v : v); return draw(); }
         const cb = e.target.closest('.cancel, .ok'); if (cb) return close(cb.classList.contains('ok'), cb);
         if (e.target.closest('.reset')) {   // 글 하나: 모든 글 기본으로 · 아니면 기본값 (캐릭터 · 프사 · 올린 사진은 남김)
             const keep = o.reset ? JSON.parse(JSON.stringify(o.reset)) : { ch: VIEW.ch, av: VIEW.av };

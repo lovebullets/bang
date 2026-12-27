@@ -2,9 +2,10 @@
 
   python ooc_bridge.py run      # .ooc/in/*.json 처리 → 결과 .ooc/out/<같은 이름>.json
 
-할 수 있는 것 두 가지뿐:
+할 수 있는 것 세 가지뿐:
   read     OOC 서랍(data/caveduck/ooc.json)의 글 · 횟수 · 지금 분류만 → 요청한 세션의 일회용 공개키로 잠가서 돌려줌 (나온 턴 · 답 · 방 이름은 안 보냄)
   propose  분류 제안을 data/caveduck/ai/ooc-claude.json 에 (잠김 · AI 버튼 결과 ooc.json 과 따로 → 서로 안 지움) → 서랍은 사람이 '적용'을 눌러야 바뀜
+  history  서랍이 저장된 기록(데이터 저장소 커밋)마다 무엇이 생기고 없어지고 바뀌었는지: id · 분류 · 하트 · 북마크 · 횟수 · 휴지통 표시만 (글은 안 보냄) → read 와 같이 잠가서
 서랍 자체 · 다른 글 · 다른 파일은 읽지도 쓰지도 않음. VAULT_KEY 는 이 실행 안에서만 쓰고 어디에도 안 내보냄.
 요청할 수 있는 사람 = bang main 에 올릴 수 있는 사람 (push 로만 켜짐 · 포크 PR 로는 안 켜짐).
 로그 · 커밋 · 결과의 평문 칸에는 개수와 짧은 이유만 (공개 저장소).
@@ -16,6 +17,7 @@ import hmac
 import json
 import os
 import re
+import subprocess
 import sys
 import time
 
@@ -94,6 +96,61 @@ def do_read(r, name, now):
     return {'ok': True, 'act': 'read', 'env': seal_to(pk, name, out)}
 
 
+def state(d):
+    d = d if isinstance(d, dict) else {}
+    it = {i: [x.get('c') or '', 1 if x.get('h') else 0, 1 if x.get('b') else 0, 1 if x.get('keep') else 0, 1 if x.get('j') else 0,
+              x.get('n') or 0, x.get('se') or '', len(x.get('v') or []), 1 if x.get('o') else 0, str(x.get('add') or '')]
+          for i, x in (d.get('items') or {}).items() if isinstance(x, dict)}
+    gone = {k: [str(g.get('d') or ''), g.get('al') or ''] if isinstance(g, dict) else ['', ''] for k, g in (d.get('gone') or {}).items()}
+    return {'items': it, 'gone': gone, 'alias': dict(d.get('alias') or {}), 'cats': {c.get('id'): c.get('name') for c in d.get('cats') or []}}
+
+
+def delta(a, b):
+    return {k: {'add': {i: v for i, v in b[k].items() if i not in a[k]}, 'del': [i for i in a[k] if i not in b[k]],
+                'ch': {i: v for i, v in b[k].items() if i in a[k] and a[k][i] != v}} for k in b}
+
+
+def do_history(r, name, now):
+    try:
+        pk = X25519PublicKey.from_public_bytes(base64.b64decode(r['pk'], validate=True))
+    except Exception:
+        raise Bad('pk 가 이상해요 (.ooc/client.py 로 만들어 주세요)')
+    since = r.get('since')
+    if not isinstance(since, str) or not re.match(r'^\d{4}-\d\d-\d\d$', since):
+        raise Bad('since 는 YYYY-MM-DD')
+    drawer()
+    q, sp = VLT.routed(OOC), VLT._router().spec(OOC)
+    if not q:
+        raise Bad('서랍이 데이터 저장소에 없어요')
+    eng, top = VLT._engine(), subprocess.check_output(['git', 'rev-parse', '--show-toplevel'], cwd=os.path.dirname(q), text=True).strip()
+    subprocess.run(['git', 'fetch', '-q', '--shallow-since=' + since, 'origin', 'main'], cwd=top, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    rel = lambda f: os.path.relpath(os.path.realpath(f), os.path.realpath(top)).replace(os.sep, '/')
+    show = lambda sha, f: json.loads(VLT.open_bytes(subprocess.check_output(['git', 'show', sha + ':' + rel(f)], cwd=top, stderr=subprocess.DEVNULL)).decode('utf-8'))
+    log = subprocess.check_output(['git', 'log', '--format=%H %ct', '-n', '400', 'FETCH_HEAD'], cwd=top, text=True).split('\n')
+    vers, prev, last, bad = [], None, None, 0
+    for ln in reversed([x for x in log if x]):
+        sha, ct = ln.split(' ')
+        tree = subprocess.check_output(['git', 'ls-tree', '-r', sha, '--', os.path.dirname(rel(q)) or '.'], cwd=top, text=True)
+        if tree == last:
+            continue
+        last = tree
+        try:
+            d = show(sha, q)
+            if sp:
+                parts = {k + '/' + n: show(sha, eng.part_file(q, k, n)) for k, names in (d.get('_split') or {}).items() for n in names}
+                d = eng.join_doc(d, parts, sp)
+        except Exception:
+            bad += 1
+            continue
+        s = state(d)
+        dl = delta(prev or state({}), s)
+        if prev is None or any(x for k in dl.values() for x in k.values()):
+            vers.append({'sha': sha, 'at': int(ct), 'n': {k: len(v) for k, v in s.items()}, 'd': dl})
+        prev = s
+    print('기록 · 저장본', len(vers), '· 못 읽음', bad)
+    return {'ok': True, 'act': 'history', 'n': len(vers), 'env': seal_to(pk, name, {'vers': vers, 'bad': bad})}
+
+
 def do_propose(r, name, now):
     src, exp = r.get('from'), r.get('exp')
     if not isinstance(src, str) or not NAME.match(src) or isinstance(exp, bool) or not isinstance(exp, int):
@@ -147,9 +204,9 @@ def run():
                     assert isinstance(r, dict)
                 except Exception:
                     raise Bad('요청을 못 읽었어요')
-                op = {'read': do_read, 'propose': do_propose}.get(r.get('op'))
+                op = {'read': do_read, 'history': do_history, 'propose': do_propose}.get(r.get('op'))
                 if not op:
-                    raise Bad('op 는 read · propose 만')
+                    raise Bad('op 는 read · history · propose 만')
                 res = op(r, name, now)
             except Bad as e:
                 res = {'ok': False, 'error': str(e)}

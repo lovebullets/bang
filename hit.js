@@ -16,6 +16,9 @@
 
     var from = '';   // 밖에서 들어온 주소 (우리 사이트끼리는 뺌)
     try { if (document.referrer && !OWN.test(new URL(document.referrer).hostname)) from = document.referrer; } catch (e) {}
+    // 주소를 안 넘겨주는 앱(카톡 …)은 앱 안 브라우저가 적어 둔 앱 이름으로 → 'app-kakaotalk' (이름은 visit.js APPS)
+    if (!document.referrer) [[/KAKAOTALK/i, 'kakaotalk'], [/Twitter for|TwitterAndroid/i, 'x'], [/Barcelona/i, 'threads'], [/Instagram/i, 'instagram'], [/FBAN|FBAV/, 'facebook'], [/NAVER\(inapp/i, 'naver'], [/DaumApps/i, 'daum'], [/\bLine\//, 'line']]
+        .some(function (a) { return a[0].test(navigator.userAgent) && (from = 'app-' + a[1]); });
 
     var url = '', wait = null, last = '';
     function page() {

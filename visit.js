@@ -33,14 +33,15 @@ function api(path, c = CONF) {
 }
 
 /* 어디서 왔나 → 사이트 이름 */
-const NAMES = [[/^(t\.co|(.+\.)?(twitter|x)\.com)$/, 'X (트위터)'], [/^(.+\.)?google\.[a-z.]+$|^Google$/, 'Google'], [/^(.+\.)?naver\.com$/, '네이버'], [/^(.+\.)?daum\.net$/, '다음'], [/^(.+\.)?tistory\.com$/, '티스토리'],
-    [/^(.+\.)?instagram\.com$/, '인스타그램'], [/^(.+\.)?(youtube\.com|youtu\.be)$/, '유튜브'], [/^(.+\.)?(kakao\.com|kakaocorp\.com)$/, '카카오'], [/^(.+\.)?caveduck\.io$/, '케이브덕'], [/^(.+\.)?bing\.com$/, 'Bing'], [/^(.+\.)?(discord\.com|discordapp\.com)$/, '디스코드'], [/^(.+\.)?postype\.com$/, '포스타입']];
+const NAMES = [[/^(t\.co|(.+\.)?(twitter|x)\.com|com\.twitter\.android)$/, 'X (트위터)'], [/^com\.kakao\.talk$/, '카카오톡'], [/^(.+\.)?google\.[a-z.]+$|^Google$/, 'Google'], [/^(.+\.)?naver\.com$/, '네이버'], [/^(.+\.)?daum\.net$/, '다음'], [/^(.+\.)?tistory\.com$/, '티스토리'],
+    [/^(.+\.)?instagram\.com$|^com\.instagram\.android$/, '인스타그램'], [/^(.+\.)?(youtube\.com|youtu\.be)$/, '유튜브'], [/^(.+\.)?(kakao\.com|kakaocorp\.com)$/, '카카오'], [/^(.+\.)?caveduck\.io$/, '케이브덕'], [/^(.+\.)?bing\.com$/, 'Bing'], [/^(.+\.)?(discord\.com|discordapp\.com)$/, '디스코드'], [/^(.+\.)?postype\.com$/, '포스타입']];
+const APPS = { kakaotalk: '카카오톡', x: 'X (트위터)', threads: '스레드', instagram: '인스타그램', facebook: '페이스북', naver: '네이버', daum: '다음', line: '라인' };   // 앱 안에서 열림 (hit.js)
 function group(refs) {
     const by = new Map();
     refs.forEach(r => {
-        const full = r.name || '', host = full.replace(/^https?:\/\//, '').split(/[/?#]/)[0].replace(/^www\./, ''), hit = NAMES.find(n => n[0].test(host)), name = !full ? '직접 들어옴 · 알 수 없음' : hit ? hit[1] : host;
+        const app = APPS[(/^app-(\w+)$/.exec(r.name || '') || [])[1]], full = app ? '앱에서 열림' : r.name || '', host = full.replace(/^https?:\/\//, '').split(/[/?#]/)[0].replace(/^www\./, ''), hit = NAMES.find(n => n[0].test(host)), name = app ? app : !full ? '직접 들어옴 · 알 수 없음' : hit ? hit[1] : host;
         const g = by.get(name) || { name, n: 0, list: [] }; g.n += r.count;
-        if (full) { const x = g.list.find(y => y.u === full); if (x) x.n += r.count; else g.list.push({ u: full, n: r.count, web: r.ref_scheme === 'h' }); }
+        if (full) { const x = g.list.find(y => y.u === full); if (x) x.n += r.count; else g.list.push({ u: full, n: r.count, web: !app && r.ref_scheme === 'h' }); }
         by.set(name, g);
     });
     return [...by.values()].sort((a, b) => b.n - a.n);
@@ -188,7 +189,7 @@ async function show(el, o) {
         } catch (e) { if (ok() && my === dn) D.innerHTML = `<p class="vs-none">${esc(e.status ? e.message : 'GoatCounter 에 닿지 못했어요')}</p>`; return; }
         if (!ok() || my !== dn) return;
         const G = group((site ? [site] : ['bang', 'white']).flatMap(s => got[k].refs[s])), P = got[k].h.map(x => ({ n: x.count, p: place(x) })).filter(x => x.p && (!site || x.p.site === site)).sort((x, y) => y.n - x.n), g1 = G[0] ? G[0].n : 1, p1 = P[0] ? P[0].n : 1, w = (n, m) => `<em style="width:${n / m * 100}%"></em>`;
-        D.innerHTML = `<div class="vs-s"><h3>유입 경로</h3><span>${esc(name)}</span></div><div>${G.map((g, i) => `<div class="vs-l"><button type="button" class="vs-li" ${g.list.length ? `data-g="${i}" aria-expanded="false"` : 'disabled'}><div><p>${esc(g.name)}</p>${w(g.n, g1)}</div><b>${num(g.n)}</b></button><div class="vs-u" hidden>${g.list.map(x => { const t = `<q>${esc(x.u)}</q><b>${num(x.n)}</b>`; return x.web ? `<a href="https://${esc(x.u.replace(/^https?:\/\//, ''))}" target="_blank" rel="noopener noreferrer">${t}</a>` : `<span>${t}</span>`; }).join('')}</div></div>`).join('') || '<p class="vs-none">아직 기록이 없어요</p>'}</div>
+        D.innerHTML = `<div class="vs-s"><h3>유입 경로</h3><span>${esc(name)}</span></div><div>${G.map((g, i) => `<div class="vs-l"><button type="button" class="vs-li" ${g.list.length ? `data-g="${i}" aria-expanded="false"` : 'disabled'}><div><p>${esc(g.name)}</p>${w(g.n, g1)}</div><b>${num(g.n)}</b></button><div class="vs-u" hidden>${g.list.map(x => { const tw = /^twitter\.com\/search\?q=https%3A%2F%2Ft\.co%2F(\w+)$/i.exec(x.u), t = `<q>${esc(tw ? 't.co/' + tw[1] + ' · 이 링크를 올린 글 찾기' : x.u)}</q><b>${num(x.n)}</b>`; return x.web ? `<a href="https://${esc(x.u.replace(/^https?:\/\//, ''))}" target="_blank" rel="noopener noreferrer">${t}</a>` : `<span>${t}</span>`; }).join('')}</div></div>`).join('') || '<p class="vs-none">아직 기록이 없어요</p>'}</div>
             <div class="vs-s"><h3>많이 본 화면</h3><span>${esc(name)}</span></div><div>${P.map(x => `<div class="vs-l"><a class="vs-li" href="${esc(x.p.url)}" target="_blank" rel="noopener"><div><p>${esc(x.p.name)}</p><small>${esc(x.p.sub)}</small>${w(x.n, p1)}</div><b>${num(x.n)}</b></a></div>`).join('') || '<p class="vs-none">아직 기록이 없어요</p>'}</div>`;
         D.onclick = e => { const g = e.target.closest('[data-g]'); if (!g) return; const u = g.nextElementSibling; u.hidden = !u.hidden; g.setAttribute('aria-expanded', !u.hidden); };
     }

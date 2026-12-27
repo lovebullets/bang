@@ -4,7 +4,7 @@
    좌표: 1 = 머리 반지름 · x 오른쪽 · y 위 · z 앞 · 바닥 y = 0 */
 
 import { pawPoses, LONG as LONG1 } from './paw.js?v=3';
-import { moves, LONG2, PLAY } from './moves.js?v=4';   // 놀이 모션 (점프 · 콩콩 · 인사 · 꾸벅 …)
+import { moves, LONG2, PLAY, EYES } from './moves.js?v=5';   // 놀이 모션 (점프 · 콩콩 · 인사 · 꾸벅 …)
 const LONG = { ...LONG1, ...LONG2 }, any = a => a[Math.floor(Math.random() * a.length)];
 
 /* 생김새. 값을 바꾸면 바로 적용 */
@@ -171,10 +171,11 @@ export function draw(ctx, w, h, unit, yaw, p, { foot = unit * 1.25, colors = LOO
     ctx.fillStyle = ctx.strokeStyle = colors.eye; ctx.lineCap = 'round';
     for (const s of [-1, 1]) {
         const n = [s * .5, -.05, .86], nd = dir(n)[2]; if (nd < .12) continue;
-        const c = H([s * LOOK.eyeGap, LOOK.eyeY, .8 - (abs(LOOK.eyeGap) - .63) * .7]), ux = max(.3, dir([.87, 0, -s * .49])[0]), R = p.turn[2] * cos(yaw), cr = cos(R), sr = sin(R), r = LOOK.eyeSize, lid = p.lid > .9 ? 1 : max(.03, min(.86, p.lid + LOOK.lid - .46));
+        const c = H([s * LOOK.eyeGap, LOOK.eyeY, .8 - (abs(LOOK.eyeGap) - .63) * .7]), ux = max(.3, dir([.87, 0, -s * .49])[0]), R = p.turn[2] * cos(yaw), cr = cos(R), sr = sin(R), r = LOOK.eyeSize * (p.eyes === 'dot' ? .62 : p.eyes === 'round' ? 1.08 : 1), lid = p.lid > .9 ? 1 : max(.03, min(.86, p.lid + LOOK.lid - .46));
         if (p.feet.some(f => { const q = P(f); return f[1] > 1 && q[2] > c[2] && hypot(q[0] - c[0], q[1] - c[1]) < .34; })) continue;   // 앞발에 가려진 눈
         ctx.save(); ctx.transform(ux * cr, ux * (sr - s * LOOK.slant), -sr, cr, c[0], c[1]);
-        if (p.lid > .9) { ctx.lineWidth = .085; ctx.beginPath(); const y = p.happy > .5 ? -.12 : .1; ctx.arc(0, y, r * .82, p.happy > .5 ? .35 : PI + .35, p.happy > .5 ? PI - .35 : TAU - .35); ctx.stroke(); }
+        if (p.eyes === 'flat') { ctx.lineWidth = .1; ctx.beginPath(); ctx.moveTo(-r, .01); ctx.lineTo(r, .01); ctx.stroke(); }
+        else if (p.lid > .9) { ctx.lineWidth = .085; ctx.beginPath(); const y = p.happy > .5 ? -.12 : .1; ctx.arc(0, y, r * .82, p.happy > .5 ? .35 : PI + .35, p.happy > .5 ? PI - .35 : TAU - .35); ctx.stroke(); }
         else { const q = r * (1 - 2 * lid), a = Math.asin(max(-1, min(1, q / r))); ctx.beginPath(); ctx.arc(0, 0, r, PI - a, TAU + a); ctx.closePath(); ctx.fill();
             ctx.lineWidth = .07; ctx.lineJoin = 'round'; ctx.stroke(); }
         ctx.restore();
@@ -210,13 +211,13 @@ export class Nyang {
     scale(size = this.size) { this.size = size; const w = min(this.parent.clientWidth, this.parent.clientHeight * 1.6), s = this.S = size / 4.3 * max(1, min(1.8, 1 + (w - 500) * .0006)); this.w = s * 8.4; this.h = s * 8; this.foot = s * 1.6; this.el.style.width = this.w + 'px'; this.el.style.height = this.h + 'px'; return this; }
     act(n, times = 1) { this.goal = null; this.rig.set(n, .2); this.wait = LONG[n] * times + .02; }
     bounds() { const s = this.S; return [s * 2.6, s * 5, this.parent.clientWidth - s * 2.6, this.parent.clientHeight - s * 1.6]; }
-    go(x, y, run) { const [a, b, c, d] = this.bounds(); this.goal = [max(a, min(c, x)), max(b, min(d, y))]; this.fast = run; this.gait = !run && Math.random() < .25 ? 'skate' : Math.random() < .5 ? run ? 'dash' : 'trot' : run ? 'run' : 'walk'; this.ready = this.rig.name === 'sleep' || this.rig.name === 'loaf' ? .55 : 0; if (this.ready) this.rig.set('stretch', .4); }
+    go(x, y, run) { const [a, b, c, d] = this.bounds(); this.goal = [max(a, min(c, x)), max(b, min(d, y))]; this.fast = run; this.gait = !run && Math.random() < .025 ? 'skate' : Math.random() < .5 ? run ? 'dash' : 'trot' : run ? 'run' : 'walk'; this.ready = this.rig.name === 'sleep' || this.rig.name === 'loaf' ? .55 : 0; if (this.ready) this.rig.set('stretch', .4); }
     hit(x, y) { return hypot(x - this.x, y - (this.y - this.S * 1.9)) < this.S * 2.5; }
     pet() {   // 누르면: 기분 좋은 모션(PLAY.pet) 중 하나씩 랜덤 · 한 바퀴 다 나오기 전엔 같은 것 안 나옴
         if (this.petted === this.rig.name && this.rig.t < .8) return;
         if (!this.bag?.length) this.bag = [...PLAY.pet, ...(Math.random() < .3 ? [any(PLAY.rare)] : [])].sort(() => Math.random() - .5);
         if (this.bag[0] === this.rig.name) this.bag.push(this.bag.shift());
-        this.act(this.petted = this.bag.shift());
+        this.act(this.petted = this.bag.shift()); this.wow = .4;   // 깜짝 → 기분 좋은 눈
     }
     roam() {
         const box = () => this.parent.getBoundingClientRect();
@@ -230,7 +231,7 @@ export class Nyang {
     next() {   // 다음에 뭐 할지
         const r = Math.random(), now = this.rig.name, [a, b, c, d] = this.bounds();
         if (this.still.matches) { this.rig.set('sit'); this.wait = 9; return; }
-        if (now === 'loaf' && r < .55) { this.rig.set('sleep', .9); this.wait = rnd(7, 13); return; }
+        if (now === 'loaf' && r < .82) { this.rig.set('sleep', .9); this.wait = rnd(8, 15); return; }
         if (now === 'sleep') { this.act('yawn'); return; }
         if (now === 'sit' && r < .5) { if (r < .3) this.act(any(PLAY.sit)); else this.act('wash', 1); return; }
         if (now === 'idle' && r < .5) { this.act(r < .1 ? any(['knead', 'roll']) : any(PLAY.stand)); return; }
@@ -256,9 +257,20 @@ export class Nyang {
         if (this.eye && ['sit', 'idle', 'loaf'].includes(this.rig.name)) {   // 커서 쪽 보기
             const g = Math.atan2(this.eye[0] - this.x, (this.eye[1] - this.y + this.S * 2) / .8 + 90) - this.yaw, y = max(-.8, min(.8, ((g + PI) % TAU + TAU) % TAU - PI)); this.gz = (this.gz || 0) + (y - (this.gz || 0)) * min(1, dt * 4);
         } else this.gz = (this.gz || 0) * .9;
-        this.p = { ...p, turn: [p.turn[0] + this.gz, p.turn[1], p.turn[2]] };
+        this.p = this.face({ ...p, turn: [p.turn[0] + this.gz, p.turn[1], p.turn[2]] }, dt);
         if (this.rig.name === 'sleep' && this.rig.t > 1 && (this.zz = (this.zz || 0) - dt) < 0) { this.zz = 1.5; this.fx.push({ k: 'z', t: 0, x: .9 }); }
         this.render(dt); this.onMove?.(this);
+    }
+    /* 눈 고르기 (moves.js EYES) · 쉬는 동안엔 몇 초마다 바뀜 */
+    face(p, dt) {
+        const n = this.rig.name, set = EYES[n]; this.wow = (this.wow || 0) - dt;
+        if (n !== this.eyeOf || (this.eyeT -= dt) < 0) { this.eyeOf = n; this.eyeT = rnd(2.5, 6); this.eyes = set && any(set); }
+        const e = this.wow > 0 ? 'dot' : this.hunt && this.goal ? 'round' : this.eyes, shut = p.lid > .9 && this.rig.blink < .13;
+        this.open = lerp(this.open ?? .46, e === 'round' ? 0 : .46, min(1, dt * 12));   // 반눈 ↔ 땡글은 스르르
+        if (e === 'dot') return { ...p, eyes: e, lid: 0, happy: 0 };
+        if (e === 'flat') return { ...p, eyes: e, happy: 0 };
+        if (e === 'doze') return { ...p, lid: 1, happy: 0 };
+        return e && !shut ? { ...p, eyes: this.open < .2 ? 'round' : '', lid: this.open, happy: 0 } : p;
     }
     /* 바닥에 닿은 곳들 [{ x, y 화면 자리, r 반지름(px), k 얼마나 눌렀나 0~1 }] = 네 발 (든 발 · 점프 중엔 빠짐) + 누웠을 땐 몸 · 머리 */
     touch() {

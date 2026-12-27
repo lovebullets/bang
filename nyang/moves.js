@@ -59,7 +59,7 @@ export const LONG2 = Object.fromEntries(Object.entries(MOVES).map(([k, m]) => [k
 // 저절로 하는 놀이: 서 있을 때 · 앉아 있을 때 · 눌러서 불렀을 때 와서 · 쓰다듬었을 때
 // 여러 번 적은 것 = 더 자주 · 나른한 고양이라 점프 · 콩콩은 가끔만 (사용자 뜻)
 const x = (n, k) => Array(k).fill(n);
-export const PLAY = { stand: [...x('flop', 8), ...x('angel', 5), ...x('stomp', 3), ...x('shiver', 2), 'jump', 'hop'], sit: ['wave', 'bow', 'sway', 'nuzzle'], call: [...x('nuzzle', 6), ...x('flop', 5), ...x('wave', 4), ...x('bow', 4), 'jump'], pet: ['flop', 'nuzzle', 'knead', 'sway', 'wave', 'roll'], rare: ['jump', 'hop'] };   // rare = 눌렀을 때 아주 가끔 끼는 것
+export const PLAY = { stand: [...x('flop', 8), ...x('angel', 5), ...x('stomp', 3), ...x('shiver', 2), ...x('jump', 3), ...x('hop', 3)], sit: ['wave', 'bow', 'sway', 'nuzzle'], call: [...x('nuzzle', 6), ...x('flop', 5), ...x('wave', 4), ...x('bow', 4), 'jump'], pet: ['flop', 'nuzzle', 'knead', 'sway', 'wave', 'roll'], rare: ['jump', 'hop'] };   // rare = 눌렀을 때 아주 가끔 끼는 것
 export const moves = (stand, sit) => ({
     ...Object.fromEntries(Object.entries(MOVES).map(([k, [long, f, low]]) => [k, t => { const o = low ? sit() : stand(); f(lim(t / long), t, o); return o; }])),
     // 스케이트: 미끄러지며 다니기 (걸음 u 에 맞춤)
@@ -69,3 +69,9 @@ export const moves = (stand, sit) => ({
         to(o.feet[0], [-.55, .3, 1.2], 1); to(o.feet[1], [.55, .3, 1.05], 1); o.feet[2] = [-.5 - a * .55, .3 + a * .3, -.75 - a * .75]; o.feet[3] = [.5 + b * .55, .3 + b * .3, -.75 - b * .75]; o.tail = [w * .4, .55, .12, -w * .08]; o.ear = .14; return o;
     },
 });
+/* 눈 = status 하시온 표정표(MOODS · REACT)와 짝 · 여러 개면 랜덤 (여러 번 적은 것 = 더 자주) · 여기 없는 모션 = 자세가 정한 눈 (웃는 눈 · 쿨쿨 등)
+   half 반눈(평온 · 기본) · round 땡글(신남) · dot 점(깜짝 · 누른 순간) · flat ㅡㅡ(시크 · 지루함 · 버럭) · doze 쿨쿨(졸림) */
+export const EYES = {
+    idle: [...x('half', 5), ...x('round', 2), ...x('flat', 2)], sit: [...x('half', 5), ...x('round', 2), ...x('flat', 2), 'doze'], loaf: [...x('half', 3), ...x('flat', 2), ...x('doze', 3)],
+    walk: [...x('half', 4), 'round', 'flat'], trot: [...x('half', 2), 'round'], skate: ['half', 'round'], run: ['round'], dash: ['round'], paw: ['round'], stomp: ['flat'], shiver: ['flat'], stretch: ['doze'],
+};

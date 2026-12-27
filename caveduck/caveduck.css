@@ -191,6 +191,14 @@ html[data-theme="dark"] .cv .cv-kb { color: #f0f0f2; background: rgba(58,58,62,.
 .cv .cv-fab:active, .cv .cv-fabx:active { transform: scale(.92); }
 .cv-fab svg, .cv-fabx svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .cv-fab .ok, .cv-fab.on .pen { display: none; }
+/* 내 인풋 접기 (caveduck.js foldQ): ✎ 메뉴 · 접으면 내 인풋만 한 줄(.cv-q1) · 답은 그대로 · .qh 인풋 칸 · .qo 편 인풋 */
+.cv-q1 { display: none; }
+.cv.cv-qf:not(.cv-editing):not(.cv-styling) #cv-main .cv-t.qh:not(.qo) > .cv-x { display: none; }
+.cv.cv-qf:not(.cv-editing):not(.cv-styling) .cv-t.qh:not(.qo) > .cv-q1 { display: block; position: relative; padding: 8px 30px 8px 10px; border-radius: var(--cw-round-s, 8px); background: var(--fill); font-size: var(--cv-fs, calc(.92em + 1px)); line-height: 1.5; letter-spacing: var(--cv-ls, normal); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+.cv.cv-mb-off .cv-t.me > .cv-q1.cv-q1.cv-q1 { background: none; padding: 0 24px 0 0; margin-bottom: var(--cv-g2, 1.15em); }
+.cv-q1::after { content: ""; position: absolute; right: 13px; top: 50%; width: 6px; height: 6px; margin-top: -5px; border: solid var(--ink-2); border-width: 0 1.5px 1.5px 0; rotate: 45deg; }
+.cv.cv-qf .cv-t.qh.qo > .cv-x { cursor: pointer; }
+.cv-t.pk .cv-q1, .cv-t.sel .cv-q1 { box-shadow: inset 3px 0 0 #f06a8a; }
 .cv-fab.on .ok { display: block; }
 html[data-theme="dark"] .cv .cv-fab, html[data-theme="dark"] .cv .cv-fabx { background: rgba(44,44,46,.55); color: #f4f4f5; box-shadow: 0 0 0 1px rgba(255,255,255,.08), 0 4px 16px rgba(0,0,0,.3); }
 /* 고치는 중: 모양은 그대로 · 누른 글만 아주 옅게 */

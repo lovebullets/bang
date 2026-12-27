@@ -1853,6 +1853,7 @@ async function jump(id, q) {
     if (!el && st.sdMap && st.sdMap.has(id)) { const k = st.sdMap.get(id); st.onlyM = k === '날짜 없음' ? k : k.slice(0, 7); await render(); el = root.querySelector(`.cv-t[data-tid="${CSS.escape(id)}"]`); }   // 다른 달이면 그 달로
     if (!el) return note('그 턴을 못 찾았어요 (지워졌을 수 있어요)');
     const day = el.closest('.cv-day'); if (day && !day.open) day.open = true;
+    if (qOn()) { FOPEN.add(id); foldQ(); }   // 접혀 있으면 그 인풋 펴기
     requestAnimationFrame(() => {
         el.scrollIntoView({ block: 'center', behavior: 'smooth' });
         root.querySelectorAll(`.cv-t[data-tid="${CSS.escape(id)}"]`).forEach(x => { x.classList.remove('flash'); void x.offsetWidth; x.classList.add('flash'); setTimeout(() => x.classList.remove('flash'), 3200); });
@@ -2860,8 +2861,7 @@ function startEdit() {
     if (!xs.length) return note('고칠 글이 없어요 · 날짜를 펼쳐 주세요');
     if (st.pick) { st.pick = null; markPick(); }
     xs.forEach(editable);
-    root.classList.add('cv-editing');
-    st.editing = true;
+    qKeep(() => { st.editing = true; root.classList.add('cv-editing'); });
     root.querySelector('#cv-fab').classList.add('on');
     root.querySelector('#cv-fabx').hidden = false;
     note('글을 눌러서 바로 고치고 ✓');
@@ -2869,8 +2869,7 @@ function startEdit() {
 function endEdit(keep) {
     if (!st.editing) return;
     root.querySelectorAll('.cv-t .cv-x[contenteditable]').forEach(el => { const v = keep ? (NE && NE.el === el ? NE.value() : el.innerText) : el.dataset.orig; if (NE && NE.el === el) { NE.off(); NE = null; } paint(el, fmt(v)); el.removeAttribute('contenteditable'); delete el.dataset.orig; });
-    root.classList.remove('cv-editing');
-    st.editing = false;
+    qKeep(() => { st.editing = false; root.classList.remove('cv-editing'); });
     root.querySelector('#cv-fab').classList.remove('on');
     root.querySelector('#cv-fabx').hidden = true;
     kbShow(false);
@@ -2932,12 +2931,12 @@ async function saveEdit() {
         return note('');
     }
     if (!hasW() && !await canW()) return note(noTok());
-    const y = window.scrollY;
+    const y = window.scrollY, k = qOn() ? qAt() : null; if (k) ch.forEach(c => { if (c.part === 'q') FOPEN.add(String(c.id)); });   // 접어 둔 채 고침 → 고친 인풋은 펴 둠
     try {
         await saveTexts(ch, '케덕 백업: 글 고침 ' + ch.length + '곳');
         endEdit(true); endStyle(true);
         await render();
-        window.scrollTo(0, y);
+        if (k) qTo(k); else window.scrollTo(0, y);
         note('고쳤어요 · ' + ch.length + '곳');
     } catch (er) { note('저장 실패: ' + (er.message || er)); }
 }
@@ -3065,7 +3064,7 @@ function startStyle() {
     if (!root.querySelector('.cv-day[open] .cv-t .cv-x')) return note('꾸밀 글이 없어요 · 날짜를 펼쳐 주세요');
     if (st.pick) { st.pick = null; markPick(); }
     st.styling = true; st.dirty = new Map(); st.hist = []; st.fut = []; st.sr = null; st.sl = null;
-    root.classList.add('cv-styling');
+    qKeep(() => root.classList.add('cv-styling'));
     root.querySelector('#cv-fab').classList.add('on');
     root.querySelector('#cv-fabx').hidden = false;
     sbMode('none');
@@ -3075,7 +3074,7 @@ function endStyle(keep) {
     if (!st.styling) return;
     if (!keep) st.dirty.forEach((raw, key) => { const el = xEl(key); if (el) paint(el, fmt(origOf(key))); });
     st.styling = false; st.sr = null; st.sl = null;
-    root.classList.remove('cv-styling');
+    qKeep(() => root.classList.remove('cv-styling'));
     root.querySelectorAll('.cv-x .on-l').forEach(x => x.classList.remove('on-l'));
     root.querySelector('#cv-sb').hidden = true;
     root.querySelector('#cv-fab').classList.remove('on');
@@ -3318,6 +3317,7 @@ function applyView(el) {
     ['plain', 'color', 'b1', 'b2'].forEach(d => el.classList.toggle('cv-vd-' + d, vOf('ds') === d));
     el.classList.toggle('cv-mb-off', vOf('mb') === 'off'); el.classList.toggle('cv-ti-tap', vOf('ti') === 'tap');   // 내 입력 회색 배경 · 턴 정보(이름 · 시간 · 턴수 · 버튼)는 눌러야
     el.classList.toggle('cv-vn-i', !!VIEW.ni); const ff = FONTS[vOf('ff')] ? vOf('ff') : 'sans'; if (ff !== 'sans') fontLoad(ff); set('--cv-ff', FONTS[ff][1] || null); el.classList.toggle('cv-vff', ff !== 'sans'); el.classList.toggle('cv-vt-j', vOf('ta') === 'justify');
+    if (el === root && main) foldQ();
 }
 const VSAMPLE_Q = '[김민정: 내 메시지1\n내 메시지2]\n\n*나레이션*\n\n"내 대사"';   // 예시글: 실제 글 순서 (내 인풋 → 하시온) · 줄 종류 이름 그대로
 const VSAMPLE = '*나레이션*\n[하시온: 메시지]\n*나레이션*\n*나레이션*\n"대사1"\n"대사2"\n*나레이션*';
@@ -3554,6 +3554,41 @@ function fabScroll() {
     if (fabOn) return; fabOn = true;   // 한 번만 (화면을 다시 그려도 root 만 바뀜)
     document.addEventListener('sc-hide', e => { if (root && root.isConnected) root.classList.toggle('cv-sdown', e.detail.off && !(st.styling || st.editing || root.classList.contains('cv-popon'))); });
 }
+/* ---- 내 인풋 접기 (✎ 메뉴 '내 인풋 접기') ----
+   내 인풋만 전부 한 줄로 · 답 · 상태창은 그대로 · 줄을 누르면 그 인풋만 펴짐 · 편 인풋을 누르면 다시 한 줄 · 타닥 = 턴 정보 그대로
+   보던 자리 = 화면 맨 위쪽 칸(qAt) 기준으로 그대로 (qTo) · 접었다 바로 펴면 읽던 줄로 정확히 · 접어 둔 건 이 기기에 기억 · 고치기 · 꾸미기 중엔 다 펴짐 · 글 · 화 화면엔 없음 */
+const QTOP = 70, FOPEN = new Set(); let QF = (() => { try { return localStorage.getItem('cvd_fold') === '1'; } catch (e) { return false; } })(), QY = null, qTap = {}, qT = 0;
+const qLine = x => [...x.childNodes].map(n => n.nodeName === 'STYLE' || (n.querySelector && n.querySelector('style')) ? '' : n.textContent).join(' ').replace(/\s+/g, ' ').trim().slice(0, 160);
+const qOn = () => QF && !POST && MODE !== 'ep';
+function foldQ() {
+    const heads = [...root.querySelectorAll('#cv-main .cv-t.me[data-tid]')]; heads.forEach(h => h.classList.toggle('qo', FOPEN.has(h.dataset.tid)));
+    root.classList.toggle('cv-qf', qOn()); const b = root.querySelector('#cv-menu [data-mode="fold"]'); if (b) { b.style.display = heads.length && !POST && MODE !== 'ep' ? '' : 'none'; b.querySelector('b').textContent = QF ? '내 인풋 펴기' : '내 인풋 접기'; b.querySelector('span').textContent = QF ? '전부 원래대로' : '한 줄만 남기기 · 누르면 펴짐'; }
+    if (qOn()) heads.forEach(h => { let l = h.querySelector(':scope > .cv-q1'); if (!l) { h.classList.add('qh'); l = document.createElement('div'); l.className = 'cv-q1'; h.appendChild(l); } l.textContent = qLine(h.querySelector('.cv-x')) || '…'; });
+}
+const qEl = (tid, part) => root.querySelector(`#cv-main .cv-t[data-tid="${CSS.escape(tid)}"]${part ? `[data-part="${part}"]` : ''}`);
+function qAt() { const e = [...root.querySelectorAll('#cv-main .cv-t[data-tid]')].find(x => x.offsetHeight && x.getBoundingClientRect().bottom > QTOP); return e ? { tid: e.dataset.tid, part: e.dataset.part, top: e.getBoundingClientRect().top } : null; }
+function qTo(k) {
+    const e = k && qEl(k.tid, k.part); let top = k && k.top; if (!e) return;
+    if (root.classList.contains('cv-qf') && e.matches('.qh:not(.qo)') && !st.editing && !st.styling) top = Math.max(top, QTOP);
+    const d = e.getBoundingClientRect().top - top; if (Math.abs(d) > 1) window.scrollTo({ top: window.scrollY + d, behavior: 'instant' });
+}
+const qKeep = fn => { const k = qOn() ? qAt() : null; fn(); if (k) qTo(k); };
+function qAll() {
+    const k = qAt(), back = QY && Math.abs(QY.y - window.scrollY) < 3 ? QY.k : null;
+    QF = !QF; FOPEN.clear(); try { localStorage.setItem('cvd_fold', QF ? '1' : '0'); } catch (e) {} foldQ();
+    qTo(back || k); QY = { k, y: window.scrollY };
+}
+function qOne(tid, on) { const e = qEl(tid); if (!e) return; const k = { tid, part: e.dataset.part, top: e.getBoundingClientRect().top }; if (on) FOPEN.add(tid); else FOPEN.delete(tid); QY = null; foldQ(); qTo(k); }
+function qInit() {
+    root.addEventListener('click', e => {
+        if (!qOn() || st.styling || st.editing || st.pick || st.msel || st.mvs) return;
+        const t = e.target.closest('#cv-main .cv-t.qh'); if (!t || !e.target.closest('.cv-x, .cv-q1') || e.target.closest('button, a, input, textarea, summary, label, [data-h]')) return;
+        clearTimeout(qT); const s = getSelection(), id = t.dataset.tid, now = Date.now(), two = qTap.id === id && now - qTap.at < 400; qTap = { id, at: now };
+        if ((s && !s.isCollapsed) || two) return;   // 드래그 · 타닥(턴 정보)
+        if (!FOPEN.has(id)) return qOne(id, true);
+        qT = setTimeout(() => { if (getSelection().isCollapsed && root && root.isConnected && qOn()) qOne(id, false); }, 320);
+    });
+}
 // 채팅방 카드 꾹: 끌면 차례 바꾸기 · 안 끌고 떼면 메뉴 (이름 · 옮기기 · 빼기) · 찾는 중이거나 카드가 하나면 메뉴만
 function roomLift(b, y) {
     const all = [...b.parentElement.querySelectorAll('.cv-hroom')], menu = () => roomMenu(b.dataset.room);
@@ -3778,7 +3813,7 @@ function styleOp(k, val) {
 }
 const BAR = { clip: !!HOST, mem: !!HOST };   // 이 사이트 툴바에 있는 것: 모은 글 상자 · 시온 기억 (bang 은 안 씀)
 // 툴바(✎ · 메뉴 · 드래그 바 · 꾸미기 바)는 공통 조각 kit.js penHtml
-const PEN = [['style', '꾸미기', '드래그 → 색·형광 · 줄 → 민트/핑크'], ['edit', '글 고치기', '키보드로 직접'], ['ep', '에피소드 만들기', '시작 턴 → 끝 턴'], ['view', '보기 설정', '글자 · 행간 · 대사 모양 · 미리보기']];
+const PEN = [['style', '꾸미기', '드래그 → 색·형광 · 줄 → 민트/핑크'], ['edit', '글 고치기', '키보드로 직접'], ['ep', '에피소드 만들기', '시작 턴 → 끝 턴'], ['fold', '내 인풋 접기', '한 줄만 남기기 · 누르면 펴짐'], ['view', '보기 설정', '글자 · 행간 · 대사 모양 · 미리보기']];
 function sbInit() {
     const sb = root.querySelector('#cv-sb'); glassBar(sb); glassBar(root.querySelector('#cv-pop'));
     if (window.ResizeObserver) { const r0 = root; new ResizeObserver(() => r0.style.setProperty('--cv-sbh', (sb.hidden ? 0 : sb.offsetHeight) + 'px')).observe(sb); const pb = root.querySelector('#cv-pop'); new ResizeObserver(() => { if (!pb.hidden) r0.style.setProperty('--cv-pbh', pb.offsetHeight + 'px'); }).observe(pb); }
@@ -3800,6 +3835,7 @@ function sbInit() {
         if (m === 'info') return POST && POST.hooks.info && POST.hooks.info();
         if (m === 'view') return POST ? POST.hooks.view() : viewSheet();
         if (m === 'mv') return mvStart();
+        if (m === 'fold') return qAll();
         if (m === 'msel') { root.querySelector('.cv-mems') && (root.querySelector('.cv-mems').open = true); if (st.pick) { st.pick = null; markPick(); } st.msel = new Set(); markSel(); redrawMem(); return note('넣을 턴을 하나씩 눌러요 (여러 개 가능 · 날짜 펼쳐서)'); }
         if (st.mvs) { st.mvs = null; markMv(); }
         if (m === 'ep') { if (st.msel) { st.msel = null; markSel(); } st.pane = 'ep'; st.pick = {}; markPick(); redrawTools(); return note('에피소드 시작 턴을 눌러요'); }
@@ -3883,6 +3919,7 @@ export function init(opt) {
         root.querySelector('#cv-menu').insertAdjacentHTML('beforebegin', '<div class="cv-selbar" id="cv-mvbar" hidden><span></span><button type="button" class="sub" data-act="mv-off">취소</button><button type="button" data-act="mv-go">옮기기</button></div>');
     }
     listen();
+    qInit();
     kbInit();
     sbInit();
     colInit(); roomPress(); root.addEventListener('input', e => { if (e.target.matches('.cv-hfind input')) roomFilter(e.target.value); }); applyCols(); applyView(); fabScroll(); epLong(); histInit();

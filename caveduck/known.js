@@ -20,10 +20,10 @@ export async function seal(k, o) {
 }
 // 바뀌었을 때만 올림 (마지막에 올린 것의 지문을 이 기기에 기억)
 const MARK = 'bang_known_pub';
-export async function put(repo, w) {   // w = [{ n 경로, r 주소 앞부분, h, i }] (caveduck.js placesOf)
-    const s = JSON.stringify(w), d = b64(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s))));
+export async function put(repo, w, lg) {   // w = [{ n 경로, r 주소 앞부분, h, i }] (caveduck.js placesOf) · lg = 대화방마다 전에 저장한 기록 (histOf)
+    const s = JSON.stringify([w, lg]), d = b64(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s))));
     try { if (localStorage.getItem(MARK) === d) return false; } catch (e) {}
-    const content = await seal(await key(repo), { v: 2, t: Date.now(), w });
+    const content = await seal(await key(repo), { v: 2, t: Date.now(), w, lg });
     const post = (p, body, method) => repo.api('/git/' + p, { method: method || 'POST', body });
     const tree = await post('trees', { tree: [{ path: FILE, mode: '100644', type: 'blob', content }] }), c = await post('commits', { message: '저장', tree: tree.sha, parents: [] });
     try { await post('refs/heads/' + REF, { sha: c.sha, force: true }, 'PATCH'); }

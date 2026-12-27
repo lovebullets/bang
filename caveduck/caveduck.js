@@ -196,6 +196,7 @@ function tlLine(pk, res, now) {
     const m = x => new Date(x).toISOString().slice(0, 16);
     const o = { t: now.slice(0, 16), u: pk.uuid, v: pk.via === 'p' ? 'p' + (TLM[pk.mode] || '') : (TLM[pk.mode] || 'r'), n: (pk.turns || []).length, a: res.added || 0, c: res.changed || 0, d: (res.same || 0) + (res.dup || 0) + (res.ext || 0) };
     if (pk.from) o.f = pk.from;
+    if (pk.src) o.s = pk.src;   // 묶음 방이면 진짜 케덕 대화방 (북마클릿 '전에 저장한 방이에요')
     if (ts.length) { o.k1 = m(ts[0]); o.k2 = m(ts[ts.length - 1]); }
     if (res.none) o.z = 1;
     if (res.fresh && res.fresh.length) { const w = res.fresh.slice().sort((a, b) => tKey(a) < tKey(b) ? -1 : 1), e = w.filter(x => Date.parse(x.at) > 0); o.w = [String(w[0].id)].concat(e.length ? [m(Date.parse(e[0].at)), m(Date.parse(e[e.length - 1].at))] : []); }
@@ -443,6 +444,18 @@ async function knownOf(uuid, onProg) {
 /* 북마크 3 (새 턴만) 이 보내기 전에 묻는 '이미 있는 턴' — 방(uuid)이 아니라 글 지문(hsh)으로:
    이 방(분기면 묶일 방) 턴 전부 + 드림홈은 메인 방 · 다른 방(locSigs) 전부 → 처음 보는 분기 방 · 메인방도 이미 있는 데서 멈춤
    북마클릿은 같은 hsh 로 견줌 (grab.js hsh) · 저장소엔 아무것도 안 씀 */
+/* 케덕 대화방마다 전에 저장한 기록 → { 대화방 uuid: [[언제(UTC 분), 북마크, 새로, 바뀐, 가져온, 자리, 지금 방 턴 수]…] 최근부터 10개 } · 작업 타임라인(log)에서 · 거기 없는 옛 방은 마지막 저장한 때만 (북마크 = '') */
+function histOf(idx) {
+    const rooms = (idx && idx.rooms) || {}, gs = mergeG(HOST ? SEEDG : SEED_BANG, idx && idx.groups), out = {}, seen = new Set(), put = (c, l) => (out[c] = out[c] || []).push(l);
+    const at = (u, nm) => { const r = rooms[u]; return !r ? (nm ? nm + ' (지운 방)' : '지운 방') : HOST ? (r.g ? gName(gs, r.g) : 'MAIN') : placeHead(gs, r.g || '', roomName(r)); };
+    ((idx && idx.log) || []).forEach(x => {
+        const r = rooms[x.u], tk = (x.tk || []).reduce((a, p) => a + (p[1] || 0), 0); if (!(x.a || x.c || tk)) return;   // 새로 쓴 게 없는 건 안 셈
+        seen.add(x.u); put(x.s || x.f || (r && r.src) || x.u, [x.t, x.v, x.a || 0, x.c || 0, tk, at(x.u, x.nm), (r && r.count) || 0]);
+    });
+    Object.entries(rooms).forEach(([u, r]) => { if (r && !seen.has(u) && r.at && r.count) put(r.src || u, [String(r.at).slice(0, 16), '', 0, 0, 0, at(u), r.count]); });
+    Object.keys(out).forEach(c => { out[c] = out[c].sort((a, b) => a[0] < b[0] ? 1 : -1).slice(0, 10); });
+    return out;
+}
 async function knownH(d, onProg) {   // → { h: 글 지문, ids: 턴 id } (id = 같은 턴인데 케덕이 저장 뒤 글을 다듬었거나 고친 것도 '있는 턴'으로)
     if (!UUID.test(d.uuid || '')) throw new Error('케덕 방 정보가 없어요');
     const grp = {}, br = await branchOf({ uuid: d.uuid, charName: d.charName || '', g: d.g }, true, grp), to = br.uuid;
@@ -450,7 +463,7 @@ async function knownH(d, onProg) {   // → { h: 글 지문, ids: 턴 id } (id =
     if (!SRC && !HOST) {   // 드림홈: 모든 방 + 메인 (메인 잠겨 있으면 여기서 막힘 · 저장도 어차피 못 함)
         MAINS = null; (await mainSigs(onProg)).forEach(h => out.add(h)); MAINI.forEach(i => ids.add(i));
         const L = await locSigs(onProg); Object.values(L).forEach(x => { fh(x.f).forEach(h => out.add(h)); fi(x.f).forEach(i => ids.add(i)); });
-        const t = Date.now(); return Object.assign(done(), { t, w: placesOf(L), k: await knownKey().catch(() => '') });
+        const t = Date.now(); return Object.assign(done(), { t, w: placesOf(L), lg: histOf(LOCX && LOCX.idx), k: await knownKey().catch(() => '') });
     }
     const repo = await R(), room = (await repo.readJSON(roomPath(to), {}).catch(() => ({}))) || {};
     let turns = Array.isArray(room.turns) ? room.turns : [];
@@ -461,7 +474,7 @@ async function knownH(d, onProg) {   // → { h: 글 지문, ids: 턴 id } (id =
         ds.forEach(x => { turns = turns.concat((x && x.turns) || []); });
     }
     turns.forEach(t => { const h = hOf(t); if (h) out.add(h); if (t.id != null) ids.add(String(t.id)); });
-    return done();
+    return Object.assign(done(), { lg: histOf(await repo.readJSON(IDX, { rooms: {} }).catch(() => null)) });
 }
 // 드림홈 방마다 지금 있는 턴 → { uuid: { k, n 턴 수, f } } · k(달 요약)가 그대로인 방은 이 기기에 기억한 것 (못 읽으면 멈춤 = 모르고 두 번 넣지 않게)
 let LOCS = null, LOCX = null;   // LOCX = 겹치는 곳 경로용 색인 · 방 파일
@@ -512,7 +525,7 @@ async function extSigs(uuid, onProg) {
     return o;
 }
 /* 북마크 3 이 열리자마자 새 턴 수를 보이게: 지금 있는 턴 목록을 잠가서 올려 둠 (known.js · 드림홈만) · 저장 · 지우기 뒤와 케덕 화면을 열었을 때 뒤에서 · 바뀐 게 없으면 안 올림 */
-const KN = () => import('./known.js?v=2');
+const KN = () => import('./known.js?v=3');
 let KEYC = null, pubRun = null, pubMore = false;   // KEYC = 목록 열쇠 (북마크 코드에 넣을 것 · null = 아직)
 async function knownKey() { if (HOST) return ''; return KEYC = await (await KN()).key(await LR()); }
 // add = 방금 저장한 턴 (GitHub 은 저장 직후 몇 초는 옛 파일을 줄 수 있어서 바로 더해 올리고, 9초 뒤 진짜 파일로 다시 맞춤) · 지운 뒤엔 add 없이 9초 뒤 것만
@@ -524,7 +537,7 @@ function pubKnown(add) {
     pubRun = (async () => {
         await mainSigs(); const w = placesOf(await locSigs());
         if (pubAdd.length) { const [, h, i] = fOf('', pubAdd.filter(t => t.id != null)); w.push({ n: '드림홈 (방금 저장)', r: '', h, i }); }
-        await knownKey(); await (await KN()).put(await LR(), w);
+        await knownKey(); await (await KN()).put(await LR(), w, histOf(LOCX && LOCX.idx));
     })().catch(e => { console.warn('[known]', e && e.name); }).then(() => { pubRun = null; if (pubMore) { pubMore = false; pubKnown(); } });
 }
 // 진행 0~1 을 큰 단계 안 a~b 로 (받는 화면 막대 · 북마클릿 막대)
@@ -731,10 +744,10 @@ function listen() {
         // 북마크 3: 보내기 전에 '이미 있는 턴' 물어봄 (hello 에 ask · rid 마다 한 번만 셈 · 물을 때마다 진행/결과 · 답도 progress 에 실어서 — white 바깥 창 중계가 아는 형식 그대로)
         if (e.data.type === 'cvd-hello' && e.data.ask === 'known' && rid && !J) {
             let k = KNOWN[rid];
-            const say = () => reply(k.h ? { type: 'cvd-progress', rid, kh: 1, cap: 3, h: k.h, ids: k.ids, g: k.g, groups: k.groups, t: k.t, w: k.w, k: relay ? '' : k.k, msg: '이미 있는 턴 ' + k.h.length + '개' } : k.err ? { type: 'cvd-error', rid, msg: k.err } : { type: 'cvd-progress', rid, msg: k.msg, p: null });
+            const say = () => reply(k.h ? { type: 'cvd-progress', rid, kh: 1, cap: 3, h: k.h, ids: k.ids, g: k.g, groups: k.groups, t: k.t, w: k.w, lg: k.lg, k: relay ? '' : k.k, msg: '이미 있는 턴 ' + k.h.length + '개' } : k.err ? { type: 'cvd-error', rid, msg: k.err } : { type: 'cvd-progress', rid, msg: k.msg, p: null });
             if (!k) {
                 k = KNOWN[rid] = { msg: '이미 있는 턴 확인 중…' }; note(k.msg);
-                knownH(e.data, m => { k.msg = m; }).then(r => { k.h = r.h; k.ids = r.ids; k.g = r.g; k.groups = r.groups; k.t = r.t; k.k = r.k; k.w = r.w; note(''); }, er => { k.err = er.message || String(er); note('확인 실패: ' + k.err); }).then(say);
+                knownH(e.data, m => { k.msg = m; }).then(r => { k.h = r.h; k.ids = r.ids; k.g = r.g; k.groups = r.groups; k.t = r.t; k.k = r.k; k.w = r.w; k.lg = r.lg; note(''); }, er => { k.err = er.message || String(er); note('확인 실패: ' + k.err); }).then(say);
             }
             return say();
         }

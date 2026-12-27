@@ -3,8 +3,8 @@
    new Nyang({ size }).roam()        : 화면을 돌아다니는 뱅냥이
    좌표: 1 = 머리 반지름 · x 오른쪽 · y 위 · z 앞 · 바닥 y = 0 */
 
-import { pawPoses, LONG as LONG1 } from './paw.js?v=2';
-import { moves, LONG2, PLAY } from './moves.js?v=1';   // 놀이 모션 (점프 · 콩콩 · 인사 · 박수 …)
+import { pawPoses, LONG as LONG1 } from './paw.js?v=3';
+import { moves, LONG2, PLAY } from './moves.js?v=2';   // 놀이 모션 (점프 · 콩콩 · 인사 · 꾸벅 …)
 const LONG = { ...LONG1, ...LONG2 }, any = a => a[Math.floor(Math.random() * a.length)];
 
 /* 생김새. 값을 바꾸면 바로 적용 */
@@ -60,7 +60,6 @@ export const POSES = {
         const k = min(1, t * 1.6), s = sin(t * 5) * .02; const p = stand(); p.chest = [0, .82, .62]; p.hip = [0, 1.62 + s, -.78]; p.head = [0, 1.62, 1.18]; p.turn[1] = -.15;
         p.feet[0] = [-.42, .28, 1.95]; p.feet[1] = [.42, .28, 1.95]; p.tail = [.5, .8, .16, .05]; p.lid = .85 + .15 * k; return p;
     },
-    purr(t) { const p = stand(), k = sin(t * 3); p.chest[0] = k * .08; p.head[0] = k * .16; p.turn = [k * .2, .04, k * .2]; p.lid = 1; p.happy = 1; p.tail = [.5 + k * .2, .7, .18, .06 + k * .05]; p.head[1] += abs(k) * .05; return p; },
     ...pawPoses(stand, sit), ...moves(stand, sit),
 };
 
@@ -213,7 +212,7 @@ export class Nyang {
     bounds() { const s = this.S; return [s * 2.6, s * 5, this.parent.clientWidth - s * 2.6, this.parent.clientHeight - s * 1.6]; }
     go(x, y, run) { const [a, b, c, d] = this.bounds(); this.goal = [max(a, min(c, x)), max(b, min(d, y))]; this.fast = run; this.gait = !run && Math.random() < .25 ? 'skate' : Math.random() < .5 ? run ? 'dash' : 'trot' : run ? 'run' : 'walk'; this.ready = this.rig.name === 'sleep' || this.rig.name === 'loaf' ? .55 : 0; if (this.ready) this.rig.set('stretch', .4); }
     hit(x, y) { return hypot(x - this.x, y - (this.y - this.S * 1.9)) < this.S * 2.5; }
-    pet() { const r = Math.random(); if (r < .3) this.act('spin'); else if (r < .7) this.act(any(PLAY.pet)); else { this.goal = null; this.rig.set('purr'); this.wait = 2.6; } for (let i = 0; i < 3; i++) this.fx.push({ k: '♥', t: -i * .4, x: rnd(-1.3, 1.3) }); }
+    pet() { const now = this.rig.name; if (now === 'flop' || now === 'nuzzle') return; this.act(any(PLAY.pet)); }   // 쓰다듬기: 발라당 · 부비부비 (하던 중이면 끝까지)
     roam() {
         const box = () => this.parent.getBoundingClientRect();
         this.down = e => { if (e.target.closest?.('a,button,input,textarea,select,label,summary,[data-ui]')) return; const r = box(), x = e.clientX - r.left, y = e.clientY - r.top; if (x < 0 || y < 0 || x > r.width || y > r.height) return; this.hit(x, y) ? this.pet() : this.go(x, y + this.S, hypot(x - this.x, y - this.y) > 260), this.hunt = true; };
@@ -230,7 +229,6 @@ export class Nyang {
         if (now === 'sleep') { this.act('yawn'); return; }
         if (now === 'sit' && r < .5) { if (r < .3) this.act(any(PLAY.sit)); else this.act('wash', 1); return; }
         if (now === 'idle' && r < .5) { this.act(r < .1 ? any(['knead', 'roll']) : any(PLAY.stand)); return; }
-        if (['run', 'dash', 'skate'].includes(now) && Math.random() < .15) { this.act('slip'); return; }   // 달리다 · 미끄러지다 가끔 꽈당
         if (['walk', 'run', 'trot', 'dash', 'skate'].includes(now) || r < .2) { const [n, s, e] = [['sit', 3, 6], ['idle', 1.5, 3], ['loaf', 4, 7], ['stretch', 1.4, 1.8]][min(3, Math.floor(Math.random() * 4))]; if (n !== now) { this.rig.set(n, .5); this.wait = rnd(s, e); return; } }
         this.go(rnd(a, c), rnd(b, d), Math.random() < .15);
     }
@@ -247,7 +245,7 @@ export class Nyang {
             }
         } else if ((this.wait -= dt) < 0) this.next();
         else if (this.rig.name === 'roll') { const [a, b, c, d] = this.bounds(), v = this.S * 3.4 * dt; this.x = max(a, min(c, this.x + sin(this.yaw) * v)); this.y = max(b, min(d, this.y + cos(this.yaw) * v * .5)); }
-        else if (['sit', 'idle', 'paw', 'purr', 'wash', 'knead', ...Object.keys(LONG2)].includes(this.rig.name) && abs(sin(this.yaw)) + max(0, -cos(this.yaw)) > .95) want = Math.sign(sin(this.yaw) || 1) * .75;   // 쉴 땐 얼굴 보이게
+        else if (['sit', 'idle', 'paw', 'wash', 'knead', ...Object.keys(LONG2)].includes(this.rig.name) && abs(sin(this.yaw)) + max(0, -cos(this.yaw)) > .95) want = Math.sign(sin(this.yaw) || 1) * .75;   // 쉴 땐 얼굴 보이게
         const turn = ((want - this.yaw + PI) % TAU + TAU) % TAU - PI; this.yaw += turn * min(1, dt * 7);
         const p = this.rig.step(dt, speed);
         if (this.eye && ['sit', 'idle', 'loaf'].includes(this.rig.name)) {   // 커서 쪽 보기
@@ -270,8 +268,7 @@ export function effects(ctx, fx, dt, u, w, ground, base) {
         f.t += dt; if (f.t > 1.9) { fx.splice(fx.indexOf(f), 1); continue; } if (f.t < 0) continue;
         const x = w / 2 + (f.x + sin(f.t * 3) * .15 + (f.k === 'z' ? f.t * .4 : 0)) * u, y = ground - (base + f.t * .8) * u, s = u * (.28 + min(f.t, .5) * .4);
         ctx.globalAlpha = min(1, (1.9 - f.t) * 1.6);
-        if (f.k === 'z') { ctx.fillStyle = LOOK.eye; ctx.font = `700 ${s * 1.6}px ui-rounded, sans-serif`; ctx.fillText('z', x, y); }
-        else { ctx.fillStyle = '#ee9fb0'; ctx.beginPath(); ctx.moveTo(x, y + s); ctx.bezierCurveTo(x - s * 1.7, y - s * .1, x - s * .8, y - s * 1.2, x, y - s * .4); ctx.bezierCurveTo(x + s * .8, y - s * 1.2, x + s * 1.7, y - s * .1, x, y + s); ctx.fill(); }
+        ctx.fillStyle = LOOK.eye; ctx.font = `700 ${s * 1.6}px ui-rounded, sans-serif`; ctx.fillText('z', x, y);
     }
     ctx.globalAlpha = 1;
 }

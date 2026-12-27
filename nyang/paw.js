@@ -100,14 +100,6 @@ const M = {
         p.fl.z = p.fr.z = 9 + 9 * r + 22 * fade(t, .32, .502); p.fl.y = 4 * bump(t, .3, .07) + 5 * bump(t, .669, .067); p.fr.y = 3 * bump(t, .325, .07) + 4 * bump(t, .695, .063); p.bl.z = p.br.z = L(p.bl.z, -18, r);
         p = mix(p, M.idle(0), up); p.open = open; const sh = hold(t, .747, .785, .875, .923) * S(t * 16.5 + .24); p.look.x += sh * .21; p.look.z += sh * .25; p.earL += sh * .32; p.earR -= sh * .32; p.head.y += bump(t, .766, .132) * 2.2; return p;
     },
-    purr(t) { // 한 바퀴 돌기
-        const p = stand(), wd = bump(t, .076, .081), up = hold(t, .087, .179, .795, .948), c = 3.9 * (t - .114), tm = bound(t - .083, 0, .814), w = .14;
-        p.yaw = TAU * (tm < w ? tm * tm / (2 * w) : tm > .814 - w ? .814 - w - (.814 - tm) ** 2 / (2 * w) : tm - .5 * w) / (.814 - w);
-        p.hips.put(-1.3 * up * C(c), up * (2.3 + .8 * S(c + .03)) - 2.5 * wd, 0); p.chest.put(1.3 * up * C(c), up * (3.5 + .9 * S(c - .063)) - 3 * wd, 0); p.hipTilt = .07 * up * C(c); p.chestTilt = -p.hipTilt;
-        p.head.put(0, up * (5 + S(c + .06)) - 4.5 * wd, -up); p.look = V(.244 * up, -.12 * up + .12 * wd, .12 * up * S(t - .052)); const wt = hold(t, .115, .164, .834, .917);
-        for (let i = 0; i < 4; i++) { const sd = i === 0 || i === 3 ? 1 : -1, ph = c - .017 * i, a = wt * .27 * S(ph * 2) * sd, f = p[FEET[i]]; p[FEET[i]] = V(f.x * cos(a) - f.z * sin(a), wt * 12 * max(0, -sd * C(ph)), f.z * cos(a) + f.x * sin(a)); }
-        tailTo(p, .873 + .698 * hold(t, .055, .17, .85, .979), 0, L(.83, .1, up), -.4 - .18 * up + .15 * up * C(c * 2)); p.happy = hold(t, .08, .16, .9, .98); p.hearts = up; return p;
-    },
     wash(t) { // 세수
         const p = M.sit(t * 2.45), a = hold(t, .05, .15, .85, .96), cy = frac(lim((t - .12) / .76) * 2), lk = hold(cy, 0, .18, .3, .46), sw = lim((cy - .38) / .56), arc = lift(sw), eb = bump(sw, .48, .22);
         p.chest.y += 2.2 * a; p.head.put(2.8 * a - 1.8 * lk, -4.8 * a - 2.8 * lk + 3 * arc, 3.5 * a + 2 * lk); p.look = V(.32 * a - .14 * lk, .24 * a + .22 * lk - .12 * arc, -.22 * a - .18 * arc);
@@ -134,11 +126,11 @@ function fit(p, mine, base, calm = 1) {
     o.tail = [o.tail[0] + p.tailSide - base.tailSide, o.tail[1] + p.tailRise - base.tailRise, o.tail[2] + (p.bend - base.bend) / 9, o.tail[3] + (p.hook - base.hook) / 9];
     o.lid = L(1, o.lid, bound(p.open, 0, 1)); o.happy = p.happy; if (p.happy > .5) o.lid = 1; o.ear = bound((p.earL + p.earR) * .4, 0, .5); o.yaw = p.yaw; o.pitch = p.pitch; return o;
 }
-export const LONG = { wash: 3, knead: 3, spin: 2.6, roll: 1.15, yawn: 3 };   // 한 번 하는 데 걸리는 초
+export const LONG = { wash: 3, knead: 3, roll: 1.15, yawn: 3 };   // 한 번 하는 데 걸리는 초
 export const pawPoses = (stand0, sit0) => {
     const S0 = stand(), T0 = M.sit(0), once = (n, f, sit, calm) => t => fit(f(lim(t / LONG[n] % 1.12)), sit ? sit0 : stand0, sit ? T0 : S0, calm);
     return {
         trot: (t, u) => fit(M.stride(false, u, 40), stand0, S0), dash: (t, u) => fit(M.stride(true, u, 100), stand0, S0),
-        wash: (f => t => { const p = f(t); if (p.feet[1][1] > 1.2) { p.lid = p.happy = 1; } return p; })(once('wash', M.wash, 1, .45)), knead: once('knead', M.knead), spin: once('spin', M.purr), roll: once('roll', M.roll), yawn: once('yawn', M.wake, 0, .5)
+        wash: (f => t => { const p = f(t); if (p.feet[1][1] > 1.2) { p.lid = p.happy = 1; } return p; })(once('wash', M.wash, 1, .45)), knead: once('knead', M.knead), roll: once('roll', M.roll), yawn: once('yawn', M.wake, 0, .5)
     };
 };

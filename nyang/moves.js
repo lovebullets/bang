@@ -23,10 +23,6 @@ const MOVES = {
         const s = env(p, .17), w = sin(t * 11) * s;
         to(o.feet[1], [1.5 + w * .34, 2.75 + abs(w) * .1, .62], s); o.chest[0] -= .1 * s; o.head[0] -= .16 * s; o.turn[2] = (.17 + w * .03) * s; o.head[1] += .06 * s; to(o.tail, [.95, -.35 + sin(t * 5) * .15, .2, .02], s); smile(o, s > .7);
     }, 1],
-    clap: [2, (p, t, o) => {   // 박수: 앉아서 앞발 짝짝
-        const s = env(p, .16), k = .5 + .5 * cos(t * 17), b = (1 - k) * s;
-        [-1, 1].forEach((d, i) => to(o.feet[i], [d * (.18 + k * .62), 1.5 + k * .1, 1.25], s)); o.head[1] += b * .07 + .05 * s; o.turn[2] = sin(t * 4.2) * .08 * s; to(o.tail, [.95, -.35, .2, .02], s); smile(o, s > .6);
-    }, 1],
     bow: [1.9, (p, t, o) => {   // 꾸벅: 앉은 채로 고개 숙여 인사
         const k = ease((p - .12) / .22) * ease((.88 - p) / .22);
         to(o.chest, [0, 1.36, .5], k); to(o.head, [0, 2.02, 1.32], k); o.turn[1] = k * .55; o.ear = k * .18; if (k > .3) o.lid = 1;
@@ -40,13 +36,6 @@ const MOVES = {
         o.chest[0] += j; o.hip[0] -= j; o.head[0] += j * 1.5; o.turn[2] = sin(t * 47) * .05 * s; o.chest[1] -= .32 * s; o.hip[1] -= .3 * s; o.head[1] -= .62 * s; o.head[2] -= .18 * s; o.ear = .45 * s; to(o.tail, [1.5, -1, .1, .2], s);
         o.feet.forEach((f, i) => { f[0] *= 1 - .22 * s; f[2] += (i < 2 ? -.22 : .22) * s; }); o.lid += .2 * s;
     }],
-    slip: [3.1, (p, t, o) => {   // 꽈당: 발이 앞으로 쭉 → 엉덩방아 → 어질어질 → 일어나기
-        const go = ease(p / .1), fall = ease((p - .08) / .16), back = ease((p - .8) / .18), k = fall * (1 - back), thud = arc((p - .24) / .12), daze = k * ease((p - .32) / .06), fly = arc((p - .06) / .2);
-        o.feet[0][2] += go * (1 - fall) * .8; o.feet[1][2] += go * (1 - fall) * .5;
-        to(o.hip, [0, .78, -.62], k); to(o.chest, [0, 1.62, -.5], k); to(o.head, [0, 2.72, -.32], k); to(o.feet[0], [-1.05, .9 + fly * 1.6, .1], k); to(o.feet[1], [1.05, .9 + fly * 1.6, .1], k); to(o.feet[2], [-.62, .36 + fly * .9, 1.0], k); to(o.feet[3], [.62, .36 + fly * .9, 1.0], k); to(o.tail, [.95, -.1, .16, .02], k);
-        o.lift = fly * .55; o.chest[1] -= thud * .22; o.head[1] -= thud * .4; o.turn[1] = -fly * .35 * k; o.ear = max(fly, thud) * .4;
-        o.head[0] += sin(t * 6.5) * .2 * daze; o.turn[2] = sin(t * 6.5) * .17 * daze; o.lid = daze > .5 ? 1 : fly > .2 ? .2 : o.lid;
-    }],
     stomp: [2.4, (p, t, o) => {   // 뽀득뽀득: 제자리걸음
         const s = env(p, .1), w = sin(t * 12.5), a = max(0, w), b = max(0, -w);
         [a, b, b, a].forEach((k, i) => { o.feet[i][1] += k * .62 * s; o.feet[i][2] += (i < 2 ? .14 : 0) * k * s; }); o.chest[0] += w * .09 * s; o.hip[0] -= w * .09 * s; o.head[0] += w * .13 * s; o.turn[2] = -w * .11 * s; o.head[1] += abs(w) * .1 * s; o.chest[1] += abs(w) * .06 * s; o.turn[1] = .16 * s; o.tail[1] += .35 * s; o.tail[0] += w * .25 * s;
@@ -55,10 +44,20 @@ const MOVES = {
         const s = ease(p / .12) * ease((1 - p) / .13), w = (.5 + .5 * sin(t * 6.4)) * ease((p - .12) / .08) * ease((.88 - p) / .06);
         to(o.chest, [0, .68, .4], s); to(o.hip, [0, .7, -.8], s); to(o.head, [0, 1.12, 1.35], s); [-1, 1].forEach((d, i) => { to(o.feet[i], [d * (1.3 + w * .5), .26, 1.15 - w * .95], s); to(o.feet[i + 2], [d * (.8 + w * .6), .26, -1.35 + w * .5], s); }); to(o.tail, [w * .9 - .45, -1.1, .12, .02], s); o.head[1] += w * .06; o.ear = .1 * s; smile(o, s > .7);
     }],
+    flop: [3.8, (p, t, o) => {   // 발라당: 옆으로 털썩 누워 배 보이고 앞발 허우적
+        const s = ease(p / .16) * ease((1 - p) / .16), w = sin(t * 5.2) * s, thud = arc((p - .12) / .1);
+        to(o.chest, [.1, .74, .45], s); to(o.hip, [-.1, .78, -.72], s); to(o.head, [.5, 1.0 - thud * .08, 1.2], s); o.turn[2] = -1.35 * s + w * .09; o.turn[0] = .15 * s; o.head[0] += w * .06;
+        to(o.feet[0], [-.25, 1.75 + w * .2, 1.15], s); to(o.feet[1], [.85, 1.5 - w * .2, .75], s); to(o.feet[2], [-.55, 1.6 - w * .1, -.75], s); to(o.feet[3], [.6, 1.4 + w * .1, -.6], s);
+        to(o.tail, [.9 + w * .5, -1.1, .12, .05], s); smile(o, s > .75);
+    }],
+    nuzzle: [2.8, (p, t, o) => {   // 부비부비: 앉아서 볼을 비빔
+        const s = env(p, .14), w = sin(t * 4.4) * s, b = abs(cos(t * 4.4)) * s;
+        to(o.chest, [0, 1.5, .52], s); to(o.head, [0, 2.45, 1.15], s); o.head[0] += w * .42; o.chest[0] += w * .12; o.head[1] += b * .16; o.turn[2] = -w * .42; o.turn[0] = w * .3; o.turn[1] = -.12 * s; o.ear = .16 * s; to(o.tail, [.95 + w * .2, .1, .2, .02], s); smile(o, s > .5);
+    }, 1],
 };
 export const LONG2 = Object.fromEntries(Object.entries(MOVES).map(([k, m]) => [k, m[0]]));
 // 저절로 하는 놀이: 서 있을 때 · 앉아 있을 때 · 눌러서 불렀을 때 와서 · 쓰다듬었을 때
-export const PLAY = { stand: ['jump', 'hop', 'stomp', 'angel', 'shiver'], sit: ['wave', 'bow', 'clap', 'sway'], call: ['jump', 'hop', 'wave', 'bow', 'clap'], pet: ['sway', 'clap', 'hop'] };
+export const PLAY = { stand: ['jump', 'hop', 'stomp', 'angel', 'shiver', 'flop'], sit: ['wave', 'bow', 'sway', 'nuzzle'], call: ['jump', 'hop', 'wave', 'bow', 'nuzzle'], pet: ['flop', 'nuzzle', 'flop', 'nuzzle', 'sway'] };
 export const moves = (stand, sit) => ({
     ...Object.fromEntries(Object.entries(MOVES).map(([k, [long, f, low]]) => [k, t => { const o = low ? sit() : stand(); f(lim(t / long), t, o); return o; }])),
     // 스케이트: 미끄러지며 다니기 (걸음 u 에 맞춤)

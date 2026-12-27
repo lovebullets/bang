@@ -57,7 +57,7 @@ const MOVES = {
 };
 export const LONG2 = Object.fromEntries(Object.entries(MOVES).map(([k, m]) => [k, m[0]]));
 // 저절로 하는 놀이: 서 있을 때 · 앉아 있을 때 · 눌러서 불렀을 때 와서 · 쓰다듬었을 때
-export const PLAY = { stand: ['jump', 'hop', 'stomp', 'angel', 'shiver', 'flop'], sit: ['wave', 'bow', 'sway', 'nuzzle'], call: ['jump', 'hop', 'wave', 'bow', 'nuzzle'], pet: ['flop', 'nuzzle', 'flop', 'nuzzle', 'sway'] };
+export const PLAY = { stand: ['jump', 'hop', 'stomp', 'angel', 'shiver', 'flop'], sit: ['wave', 'bow', 'sway', 'nuzzle'], call: ['jump', 'hop', 'wave', 'bow', 'nuzzle'], pet: ['flop', 'nuzzle', 'knead', 'sway', 'hop', 'jump', 'wave', 'roll'] };
 export const moves = (stand, sit) => ({
     ...Object.fromEntries(Object.entries(MOVES).map(([k, [long, f, low]]) => [k, t => { const o = low ? sit() : stand(); f(lim(t / long), t, o); return o; }])),
     // 스케이트: 미끄러지며 다니기 (걸음 u 에 맞춤)

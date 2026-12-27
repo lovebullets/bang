@@ -9,7 +9,7 @@
     <link rel="icon" type="image/png" href="../favicon.png">
     <!-- 뱅.love/test = 첫 화면에 글자 그림을 넣어 보는 시험 화면 (첫 화면 index.html 은 그대로 · 링크 없음 · 방문 기록 안 셈)
          글자는 글꼴로 안 찍고 도형으로 한 칸(7.2 x 12)씩 제자리에 그림 → 기기 · 글꼴 · 글자 크기 설정이 달라도 안 밀림 · 통째로 줄고 늘어남
-         뱅냥이가 지나가면 발치의 글자가 옆으로 비켜났다가 제자리로 (예전 BANG 글자와 같은 움직임 · 움직인 곳만 다시 그림)
+         뱅냥이가 지나가면 발을 딛은 자리마다 글자가 옆으로 비켜났다가 제자리로 (예전 BANG 글자와 같은 움직임 · 움직인 곳만 다시 그림)
          그림을 바꿀 땐 #art-text(글) · #art-color(글과 같은 자리의 색 a~z A~Z = PAL 순서 · 빈칸이면 기본색) 만 바꾸고 #art 의 aspect-ratio(가로 칸 x 7.2 / 줄 x 12)를 맞춤 · 쓸 수 있는 글자 = GLYPH 에 있는 것
          글자 모양 = JetBrains Mono (SIL OFL 1.1) -->
     <style>
@@ -179,20 +179,31 @@ YoQNNMMNIQNmBQ                      zZqD     ExKKLHPIIILPnmdk                   
                 ctx.restore();
             }
             var ROW = []; L.forEach(function (l) { (ROW[l.r] = ROW[l.r] || []).push(l); }); ROW = ROW.filter(Boolean); ROW.forEach(function (R) { R.sort(function (a, b) { return a.gx - b.gx; }); });
-            // 뱅냥이가 움직일 때마다: 예전 BANG 글자와 똑같이 — 발치의 글자만 옆으로 비켜나며 살짝 기울고, 지나가면 제자리로
+            // 뱅냥이가 움직일 때마다: 바닥을 딛은 발(cat.touch) 하나하나가 그 밑 글자를 옆으로 밀어냄 · 예전 BANG 글자처럼 살짝 기울고, 발을 떼면 제자리로
             var t0 = 0;
             window.artMove = function (cat) {
-                var now = performance.now(), n = Math.min(2, (now - t0) * .06 || 1), damp = Math.pow(.78, n), S = cat.S, reach = S * 2.4, x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; t0 = now;   // n = 60분의 1초 몇 번
+                var now = performance.now(), n = Math.min(2, (now - t0) * .06 || 1), damp = Math.pow(.78, n), S = cat.S, feet = cat.touch ? cat.touch() : [], gap = W * z * .82, x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; t0 = now;   // n = 60분의 1초 몇 번
                 ROW.forEach(function (R) {
-                    var hit = Math.abs(R[0].hy - cat.y + 8) < S * 1.6, m = 0, k, p; while (m < R.length && R[m].hx < cat.x) m++;
-                    // 가까운 글자부터 바깥으로: 옆 글자에 닿으면 그 글자도 조금 비켜남 (글자끼리 안 겹치게)
-                    for (k = m, p = -1e4; k < R.length; k++) { var l = R[k], x = l.hx + (hit ? Math.max(0, reach - l.hx + cat.x) * .4 : 0); p = x = Math.max(x, p + W * z * .82); l.go = x - l.hx; }
-                    for (k = m - 1, p = 1e4; k >= 0; k--) { l = R[k]; x = l.hx - (hit ? Math.max(0, reach + l.hx - cat.x) * .4 : 0); p = x = Math.min(x, p - W * z * .82); l.go = x - l.hx; }
+                    var y = R[0].hy, hole = [], k = 0, h, q;
+                    feet.forEach(function (f) { var u = (y - f.y) / (f.r * 1.1); if (u * u < 1) { h = f.r * f.k * Math.sqrt(1 - u * u); hole.push({ a: f.x - h, b: f.x + h }); } });
+                    for (q = 0; q < R.length; q++) R[q].go = 0;
+                    if (!hole.length) return;
+                    hole.sort(function (a, b) { return a.a - b.a; });
+                    hole = hole.reduce(function (o, h) { var p = o[o.length - 1]; if (p && h.a - p.b < W * z * 1.5) p.b = Math.max(p.b, h.b); else o.push(h); return o; }, []);   // 붙은 발은 한 자리로
+                    // 구멍과 구멍 사이 글자들을 a ~ b 안으로 (글자끼리 안 겹치게 · 발밑 글자는 되도록 몸 바깥쪽으로)
+                    for (q = 0; q <= hole.length; q++) {
+                        var a = q ? hole[q - 1].b : -1e5, b = q < hole.length ? hole[q].a : 1e5, m = k, end = 1e9, i;
+                        if (q < hole.length) { h = hole[q]; var mid = (h.a + h.b) / 2; end = mid + Math.max(-1, Math.min(1, (cat.x - mid) / S)) * (h.b - h.a) * .3; }
+                        while (k < R.length && R[k].hx < end) k++;
+                        var g = Math.min(gap, (b - a) / Math.max(1, k - m)), p = a - g / 2, X = [];
+                        for (i = m; i < k; i++) X[i] = p = Math.max(R[i].hx, p + g);
+                        for (i = k - 1, p = b + g / 2; i >= m; i--) { p = Math.min(X[i], p - g); R[i].go = p - R[i].hx; }
+                    }
                 });
                 for (var i = 0; i < L.length; i++) {
                     var l = L[i], go = l.go, hit = Math.abs(go) > .01;
                     if (!hit && !l.on) continue;
-                    l.v = (l.v + (go - l.x) * .06 * n) * damp; l.x += l.v * n; l.on = true;
+                    l.v = (l.v + (go - l.x) * (hit ? .1 : .06) * n) * damp; l.x += l.v * n; l.on = true;
                     if (!hit && Math.abs(l.x) < .05 && Math.abs(l.v) < .02) { l.x = l.v = 0; l.on = false; }
                     if (l.on && Math.abs(l.x - l.dx) < .04) continue;   // 거의 안 움직였으면 그대로 둠
                     x0 = Math.min(x0, l.hx + l.dx, l.hx + l.x); x1 = Math.max(x1, l.hx + l.dx, l.hx + l.x); y0 = Math.min(y0, l.hy); y1 = Math.max(y1, l.hy);
@@ -206,7 +217,7 @@ YoQNNMMNIQNmBQ                      zZqD     ExKKLHPIIILPnmdk                   
         })();
     </script>
     <script type="module">
-        import('../nyang/nyang.js?v=4').then(({ Nyang }) => { new Nyang({ parent: document.getElementById('yard'), onMove: window.artMove }).roam(); });
+        import('../nyang/nyang.js?v=5').then(({ Nyang }) => { new Nyang({ parent: document.getElementById('yard'), onMove: window.artMove }).roam(); });
     </script>
 </body>
 </html>

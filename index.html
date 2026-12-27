@@ -39,7 +39,7 @@
     <div id="yard"></div>
     <script src="hit.js?v=2" async></script>   <!-- 방문 기록 (hit.js · 보는 곳 bunny#visit) -->
     <script type="module">
-        if (!window.__pubN) import('./nyang/nyang.js?v=4').then(({ Nyang }) => {
+        if (!window.__pubN) import('./nyang/nyang.js?v=5').then(({ Nyang }) => {
             // 지나가면 글자가 살짝 밀림
             const letters = [...document.querySelectorAll('.soon span')].map(el => ({ el, x: 0, v: 0 }));
             new Nyang({ parent: document.getElementById('yard'), onMove(c) {

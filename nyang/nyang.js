@@ -4,7 +4,7 @@
    좌표: 1 = 머리 반지름 · x 오른쪽 · y 위 · z 앞 · 바닥 y = 0 */
 
 import { pawPoses, LONG as LONG1 } from './paw.js?v=3';
-import { moves, LONG2, PLAY } from './moves.js?v=2';   // 놀이 모션 (점프 · 콩콩 · 인사 · 꾸벅 …)
+import { moves, LONG2, PLAY } from './moves.js?v=3';   // 놀이 모션 (점프 · 콩콩 · 인사 · 꾸벅 …)
 const LONG = { ...LONG1, ...LONG2 }, any = a => a[Math.floor(Math.random() * a.length)];
 
 /* 생김새. 값을 바꾸면 바로 적용 */
@@ -212,7 +212,12 @@ export class Nyang {
     bounds() { const s = this.S; return [s * 2.6, s * 5, this.parent.clientWidth - s * 2.6, this.parent.clientHeight - s * 1.6]; }
     go(x, y, run) { const [a, b, c, d] = this.bounds(); this.goal = [max(a, min(c, x)), max(b, min(d, y))]; this.fast = run; this.gait = !run && Math.random() < .25 ? 'skate' : Math.random() < .5 ? run ? 'dash' : 'trot' : run ? 'run' : 'walk'; this.ready = this.rig.name === 'sleep' || this.rig.name === 'loaf' ? .55 : 0; if (this.ready) this.rig.set('stretch', .4); }
     hit(x, y) { return hypot(x - this.x, y - (this.y - this.S * 1.9)) < this.S * 2.5; }
-    pet() { const now = this.rig.name; if (now === 'flop' || now === 'nuzzle') return; this.act(any(PLAY.pet)); }   // 쓰다듬기: 발라당 · 부비부비 (하던 중이면 끝까지)
+    pet() {   // 누르면: 기분 좋은 모션(PLAY.pet) 중 하나씩 랜덤 · 한 바퀴 다 나오기 전엔 같은 것 안 나옴
+        if (this.petted === this.rig.name && this.rig.t < .8) return;
+        if (!this.bag?.length) this.bag = [...PLAY.pet].sort(() => Math.random() - .5);
+        if (this.bag[0] === this.rig.name) this.bag.push(this.bag.shift());
+        this.act(this.petted = this.bag.shift());
+    }
     roam() {
         const box = () => this.parent.getBoundingClientRect();
         this.down = e => { if (e.target.closest?.('a,button,input,textarea,select,label,summary,[data-ui]')) return; const r = box(), x = e.clientX - r.left, y = e.clientY - r.top; if (x < 0 || y < 0 || x > r.width || y > r.height) return; this.hit(x, y) ? this.pet() : this.go(x, y + this.S, hypot(x - this.x, y - this.y) > 260), this.hunt = true; };
@@ -254,6 +259,14 @@ export class Nyang {
         this.p = { ...p, turn: [p.turn[0] + this.gz, p.turn[1], p.turn[2]] };
         if (this.rig.name === 'sleep' && this.rig.t > 1 && (this.zz = (this.zz || 0) - dt) < 0) { this.zz = 1.5; this.fx.push({ k: 'z', t: 0, x: .9 }); }
         this.render(dt); this.onMove?.(this);
+    }
+    /* 바닥에 닿은 곳들 [{ x, y 화면 자리, r 반지름(px), k 얼마나 눌렀나 0~1 }] = 네 발 (든 발 · 점프 중엔 빠짐) + 누웠을 땐 몸 · 머리 */
+    touch() {
+        const p = this.p, S = this.S, yaw = this.yaw + p.yaw, out = [], on = (v, r, k) => { if (k <= .02) return; const q = view([v[0], 0, v[2]], yaw); out.push({ x: this.x + q[0] * S, y: this.y - q[1] * S, r: r * S, k: min(1, k) }); };
+        const at = v => { const q = p.pitch ? add(tum([v[0], v[1] - MID, v[2]], p.pitch), [0, MID, 0]) : v; return [q[0], q[1] + p.lift, q[2]]; };
+        for (const f of p.feet) { const v = at(f); on([v[0], 0, v[2] + .07], .4, 1 - (v[1] - .3) / .32); }
+        for (const [n, h, r] of [['chest', 1.02, .7], ['hip', 1.05, .7], ['head', 1.2, .85]]) { const v = at(p[n]); on(v, r, (h - v[1]) / .15); }
+        return out;
     }
     render(dt) {
         const dpr = min(3, devicePixelRatio || 1), w = Math.round(this.w * dpr), h = Math.round(this.h * dpr), c = this.el; if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }

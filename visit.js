@@ -3,6 +3,7 @@
    - 보내는 쪽 = hit.js (공개 화면) · 쌓이는 곳 = GoatCounter · 여기는 읽기만
    - 설정: 루트 visit.json {code} (평문 · 방문자 화면이 읽음) + data/visit.json {key} (잠김 · 통계 읽기용 토큰)
    - 하루 = 한국 시간 (GoatCounter 쪽 시간대도 Seoul 이어야 막대 날짜가 맞음 → 다르면 알려 줌)
+   - '상세 기록'(접힘 · 열 때만 받음) = 시간대 막대 · 시간마다 본 화면 + 들어온 곳(누르면) · 나라 · 기기 · 브라우저 · GoatCounter 통계는 1시간 단위라 분까지는 없음
    - 막대를 누르면 아래 유입 경로 · 화면이 그 기간 것만 · 다시 누르면 전체
    ========================================================================== */
 const OPEN = 'visit.json', KEY = 'data/visit.json', FROM = '2026-12-01';
@@ -94,6 +95,17 @@ const CSS = `
 .vs-u { padding: 0 0 10px 12px; font-size: 12px; }
 .vs-u a, .vs-u span { display: flex; justify-content: space-between; gap: 12px; padding: 4px 0; color: var(--color-font-sub); text-decoration: none; }
 .vs-u q { quotes: none; overflow-wrap: anywhere; }
+.vs .vs-more { display: flex; align-items: center; gap: 8px; width: 100%; margin-top: 30px; padding: 13px 0; border-top: 1px solid var(--color-border); border-bottom: 1px solid var(--color-border); text-align: left; }
+.vs-more b { font-size: 14px; font-weight: 700; }
+.vs-more span { flex: 1; font-size: 11.5px; color: var(--color-font-sub); }
+.vs-more svg.i { transition: transform .25s; }
+.vs-more[aria-expanded=true] svg.i { transform: rotate(180deg); }
+.vs-m h4 { margin: 24px 0 8px; font-size: 12.5px; font-weight: 600; }
+.vs-m .vs-bars { height: 84px; }
+.vs-day { margin: 14px 0 0; padding-bottom: 6px; font-size: 11.5px; color: var(--color-font-sub); border-bottom: 1px solid var(--color-border); }
+.vs-t { flex: none; width: 68px; font-variant-numeric: tabular-nums; }
+.vs .vs-all { width: 100%; padding: 12px 0; color: var(--color-font-sub); font-size: 12px; }
+.vs-u h5 { margin: 8px 0 2px; font-size: 11px; font-weight: 600; }
 .vs-none, .vs-note { margin: 0; padding: 18px 0; font-size: 12px; line-height: 1.7; color: var(--color-font-sub); }
 .vs-set ol { margin: 0 0 18px; padding: 0 0 0 18px; line-height: 1.9; list-style: decimal; }
 .vs-set li { list-style: inherit; }
@@ -104,7 +116,7 @@ const CSS = `
 .vs .vs-go { height: 34px; padding: 0 16px; border-radius: 17px; background: var(--color-font); color: var(--color-bg); font-weight: 600; }
 .vs .vs-go:disabled { opacity: .5; }
 .vs-err { min-height: 20px; margin: 10px 0 0; font-size: 12px; color: #d0567a; }`;
-const IC = { set: '<path d="M4 8h9M17 8h3M4 16h3M11 16h9"/><circle cx="15" cy="8" r="2"/><circle cx="9" cy="16" r="2"/>', re: '<path d="M19 12a7 7 0 1 1-2-4.9"/><path d="M19 4v4h-4"/>' };
+const IC = { set: '<path d="M4 8h9M17 8h3M4 16h3M11 16h9"/><circle cx="15" cy="8" r="2"/><circle cx="9" cy="16" r="2"/>', down: '<path d="m6 9 6 6 6-6"/>', re: '<path d="M19 12a7 7 0 1 1-2-4.9"/><path d="M19 4v4h-4"/>' };
 const ic = n => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${IC[n]}</svg>`;
 const head = r => `<header class="vs-h"><div><div class="vs-k">VISIT</div><h2>방문 기록</h2></div>${r || ''}</header>`;
 
@@ -143,7 +155,9 @@ function setup(el, o, back) {
 }
 
 /* 화면 */
-let site = '', unit = 'day', pick = null, turn = 0;
+let site = '', unit = 'day', pick = null, turn = 0, deep = false;   // deep = 상세 기록 펼침
+const hour = h => (h < 12 ? '오전 ' : '오후 ') + (h % 12 || 12) + '시', WD = '일월화수목금토';
+const land = x => { try { return new Intl.DisplayNames(['ko'], { type: 'region' }).of(x.id) || x.name; } catch (e) { return x.name; } };
 async function show(el, o) {
     const me = ++turn, ok = () => me === turn && o.alive() && el.isConnected;
     el.innerHTML = head(`<button type="button" data-t="re" aria-label="새로고침">${ic('re')}</button><button type="button" data-t="set" aria-label="연결 바꾸기">${ic('set')}</button>`) + '<div class="vs-b"><p class="vs-none">불러오는 중…</p></div>';
@@ -192,8 +206,58 @@ async function show(el, o) {
         if (!ok() || my !== dn) return;
         const G = group((site ? [site] : ['bang', 'white']).flatMap(s => got[k].refs[s])), P = got[k].h.map(x => ({ n: x.count, p: place(x) })).filter(x => x.p && (!site || x.p.site === site)).sort((x, y) => y.n - x.n), g1 = G[0] ? G[0].n : 1, p1 = P[0] ? P[0].n : 1, w = (n, m) => `<em style="width:${n / m * 100}%"></em>`;
         D.innerHTML = `<div class="vs-s"><h3>유입 경로</h3><span>${esc(name)}</span></div><div>${G.map((g, i) => `<div class="vs-l"><button type="button" class="vs-li" ${g.list.length ? `data-g="${i}" aria-expanded="false"` : 'disabled'}><div><p>${esc(g.name)}</p>${w(g.n, g1)}</div><b>${num(g.n)}</b></button><div class="vs-u" hidden>${g.list.map(x => { const tw = /^twitter\.com\/search\?q=https%3A%2F%2Ft\.co%2F(\w+)$/i.exec(x.u), t = `<q>${esc(tw ? 't.co/' + tw[1] + ' · 이 링크를 올린 글 찾기' : x.u)}</q><b>${num(x.n)}</b>`; return x.web ? `<a href="https://${esc(x.u.replace(/^https?:\/\//, ''))}" target="_blank" rel="noopener noreferrer">${t}</a>` : `<span>${t}</span>`; }).join('')}</div></div>`).join('') || '<p class="vs-none">아직 기록이 없어요</p>'}</div>
-            <div class="vs-s"><h3>많이 본 화면</h3><span>${esc(name)}</span></div><div>${P.map(x => `<div class="vs-l"><a class="vs-li" href="${esc(x.p.url)}" target="_blank" rel="noopener"><div><p>${esc(x.p.name)}</p><small>${esc(x.p.sub)}</small>${w(x.n, p1)}</div><b>${num(x.n)}</b></a></div>`).join('') || '<p class="vs-none">아직 기록이 없어요</p>'}</div>`;
+            <div class="vs-s"><h3>많이 본 화면</h3><span>${esc(name)}</span></div><div>${P.map(x => `<div class="vs-l"><a class="vs-li" href="${esc(x.p.url)}" target="_blank" rel="noopener"><div><p>${esc(x.p.name)}</p><small>${esc(x.p.sub)}</small>${w(x.n, p1)}</div><b>${num(x.n)}</b></a></div>`).join('') || '<p class="vs-none">아직 기록이 없어요</p>'}</div>
+            <button type="button" class="vs-more" aria-expanded="${deep}"><b>상세 기록</b><span>시간 · 나라 · 기기</span>${ic('down')}</button><div class="vs-m"${deep ? '' : ' hidden'}></div>`;
+        const mb = D.querySelector('.vs-more'), M = D.querySelector('.vs-m'); if (deep) more(M, k, a, b, () => ok() && my === dn);
+        mb.onclick = () => { deep = !deep; M.hidden = !deep; mb.setAttribute('aria-expanded', deep); if (deep && !M.firstChild) more(M, k, a, b, () => ok() && my === dn); };
         D.onclick = e => { const g = e.target.closest('[data-g]'); if (!g) return; const u = g.nextElementSibling; u.hidden = !u.hidden; g.setAttribute('aria-expanded', !u.hidden); };
+    }
+    /* 상세 기록 (열 때만) */
+    async function more(M, k, a, b, live) {
+        const S = site ? [site] : ['bang', 'white'], H = got[k].h, sum = Array(24).fill(0), rows = new Map();   // rows: 날짜+시 → { d, h, n 방문, by 사이트마다, pages }
+        const row = (d, h) => { const x = d + String(h).padStart(2, '0'); if (!rows.has(x)) rows.set(x, { x, d, h, n: 0, by: {}, pages: [] }); return rows.get(x); };
+        H.forEach(x => {
+            const v = S.find(s => x.path === '/visit-' + s), p = !v && place(x); if (!v && (!p || !S.includes(p.site))) return;
+            (x.stats || []).forEach(t => (t.hourly || []).forEach((n, h) => { if (!n) return; const r = row(t.day, h); if (v) { r.n += n; r.by[v] = n; sum[h] += n; } else r.pages.push({ n, p }); }));
+        });
+        const L = [...rows.values()].sort((x, y) => y.x.localeCompare(x.x)), hi = Math.max(1, ...sum), top = sum.indexOf(Math.max(...sum)), best = sum[top] ? `가장 많은 때 <b>${hour(top)}</b>` : '아직 기록이 없어요';
+        L.forEach(r => r.pages.sort((x, y) => y.n - x.n));
+        M.innerHTML = `<h4>시간대</h4><div class="vs-tip" aria-live="polite">${best}</div><div class="vs-bars">${sum.map((n, h) => `<button type="button" data-h="${h}" aria-label="${hour(h)} ${n}명"><i style="height:${n ? Math.max(4, n / hi * 100) : 0}%"></i></button>`).join('')}</div>
+            <div class="vs-x"><span>0시</span><span>6시</span><span>12시</span><span>18시</span><span>23시</span></div>
+            <h4>시간별 기록</h4><div class="vs-log"></div><div class="vs-who"><p class="vs-none">나라 · 기기 불러오는 중…</p></div>`;
+        const bars = M.querySelector('.vs-bars'), tip = M.querySelector('.vs-tip'), say = e => { const x = e.target.closest('[data-h]'); if (x) tip.innerHTML = `${hour(+x.dataset.h)} <b>${num(sum[x.dataset.h])}명</b>`; };
+        bars.onpointerover = say; bars.onclick = say; bars.onfocusin = say; bars.onpointerleave = e => { if (e.pointerType === 'mouse') tip.innerHTML = best; };
+        const log = M.querySelector('.vs-log'); let max = 20;
+        const list = () => {
+            let day = '';
+            log.innerHTML = L.slice(0, max).map(r => (r.d !== day ? (day = r.d, `<p class="vs-day">${short(r.d)} (${WD[new Date(r.d + 'T00:00:00Z').getUTCDay()]})</p>`) : '') +
+                `<div class="vs-l"><button type="button" class="vs-li" data-r="${r.x}" aria-expanded="false"><span class="vs-t">${hour(r.h)}</span><div><p>${esc([...new Set(r.pages.map(x => x.p.name))].join(', ') || '들어옴')}</p></div><b>${r.n ? num(r.n) + '명' : '이어 봄'}</b></button><div class="vs-u" hidden></div></div>`).join('') +
+                (L.length > max ? `<button type="button" class="vs-all">더보기 · ${num(L.length - max)}</button>` : '') || '<p class="vs-none">아직 기록이 없어요</p>';
+        };
+        list();
+        log.onclick = async e => {
+            if (e.target.closest('.vs-all')) { max += 40; return list(); }
+            const g = e.target.closest('[data-r]'); if (!g) return;
+            const u = g.nextElementSibling, r = rows.get(g.dataset.r); u.hidden = !u.hidden; g.setAttribute('aria-expanded', !u.hidden); if (u.hidden || u.firstChild) return;
+            const line = (t, n) => `<span><q>${esc(t)}</q><b>${num(n)}</b></span>`, pg = r.pages.length ? '<h5>본 화면</h5>' + r.pages.map(x => line(x.p.name + (x.p.name === x.p.sub ? '' : ' · ' + x.p.sub), x.n)).join('') : '';
+            if (!r.n) { u.innerHTML = pg; return; }
+            u.innerHTML = '<h5>들어온 곳</h5><span>불러오는 중…</span>' + pg;
+            const at = new Date(Date.parse(r.d + 'T00:00:00+09:00') + r.h * 3600e3).toISOString().replace('.000', '');
+            try {
+                const refs = []; for (const s of S) if (r.by[s]) refs.push(...((await api(`stats/hits/${H.find(x => x.path === '/visit-' + s).path_id}?start=${at}&end=${at}&limit=100`)).refs || []));
+                u.innerHTML = '<h5>들어온 곳</h5>' + (group(refs).map(x => line(x.name, x.n)).join('') || '<span>알 수 없음</span>') + pg;
+            } catch (x) { u.innerHTML = '<h5>들어온 곳</h5><span>못 불러왔어요</span>' + pg; }
+        };
+        const W = [['locations', '나라', land], ['systems', '기기', x => x.name], ['browsers', '브라우저', x => x.name]], who = M.querySelector('.vs-who');
+        try {
+            if (!got[k].who) got[k].who = {};
+            for (const s of S) if (!got[k].who[s]) { const o = {}; for (const w of W) o[w[0]] = H.some(x => x.path === '/visit-' + s) ? (await api(`stats/${w[0]}?${span(a, b)}&limit=20&path_by_name=true&include_paths=${encodeURIComponent('/visit-' + s)}`)).stats || [] : []; got[k].who[s] = o; }
+        } catch (e) { if (live()) who.innerHTML = '<p class="vs-none">나라 · 기기를 못 불러왔어요</p>'; return; }
+        if (!live()) return;
+        who.innerHTML = W.map(w => {
+            const m = new Map(); S.forEach(s => got[k].who[s][w[0]].forEach(x => { const n = (x.name || x.id) && w[2](x) || '알 수 없음'; m.set(n, (m.get(n) || 0) + x.count); }));
+            const l = [...m].sort((x, y) => y[1] - x[1]); return `<h4>${w[1]}</h4>` + (l.map(x => `<div class="vs-l"><div class="vs-li"><div><p>${esc(x[0])}</p><em style="width:${x[1] / l[0][1] * 100}%"></em></div><b>${num(x[1])}</b></div></div>`).join('') || '<p class="vs-none">아직 기록이 없어요</p>');
+        }).join('');
     }
     draw();
 }

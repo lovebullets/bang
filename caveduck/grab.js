@@ -539,6 +539,7 @@
         return Object.assign({ g: DEST, groups: GROUPS }, info(), {
             type: 'cvd-data', v: 1, uuid: S.uuid, url: S.url, mode: MODE, want: KH.size || learned() ? 0 : 1,
             grabbed_at: new Date().toISOString(),
+            ov: Object.assign({ r: MODE === 'new' ? S.chats.length + (S.dup || []).length : S.chats.length }, overlap()),   // 안 보낸 겹친 턴 (드림홈 작업 타임라인 자세히 보기)
             // 상태창 틀(HTML 2만 자 · 매 턴 같음)은 턴마다 넣지 않고 가장 최근 것 하나만 따로 · 상태창 값은 턴에 그대로
             widget: list.reduce(function (w, c) { var d = c.content && c.content.data; return d && d.player_widget_template ? { template: d.player_widget_template, labels: d.player_widget_template_labels || null } : w; }, null),
             turns: list.map(function (c) {
@@ -753,15 +754,24 @@
         if (!quiet) say('');
     }
     // 겹치는 곳 (어느 방 · 어느 달에 이미 있나) · 누르면 드림홈에서 그 턴이 열림 · 3 = 읽다가 만난 이미 있는 턴 · 1 · 2 = 받은 턴 중 이미 있는 것
+    // → { n 겹친 턴, f 그중 턴 번호만 같고 글은 다른 것 (다시 뽑음 · 고침), m 자리를 모르는 것 (이 기기 기억), p [[경로, 턴 수, 여는 주소]…] 많은 곳부터 }
+    function overlap() {
+        var list = MODE === 'new' ? S.dup || [] : (S.chats || []).filter(known), by = {}, o = { n: list.length, f: 0, m: 0 };
+        list.forEach(function (c) {
+            var t = sigStr(c), x = t && KW.get(hsh(t)) || [], a = x.concat(KW.get('#' + c.id) || []), got = {};
+            if (!a.length) o.m++; else if (t && !x.length) o.f++;
+            a.forEach(function (v) { if (got[v[0]]) return; got[v[0]] = 1; (by[v[0]] = by[v[0]] || { n: 0, id: v[1] }).n++; });
+        });
+        o.p = Object.keys(by).sort(function (a, b) { return by[b].n - by[a].n; }).map(function (k) { return [KP[k].n, by[k].n, KP[k].r ? KP[k].r + by[k].id : '']; });
+        return o;
+    }
     function drawWhere() {
         var el = $('wh'); if (!el) return;
-        var list = MODE === 'new' ? S.dup || [] : (S.chats || []).filter(function (c) { var t = sigStr(c); return t && KH.has(hsh(t)); }), by = {};
-        list.forEach(function (c) { var t = sigStr(c), a = (t && KW.get(hsh(t)) || []).concat(KW.get('#' + c.id) || []), got = {}; a.forEach(function (v) { if (got[v[0]]) return; got[v[0]] = 1; (by[v[0]] = by[v[0]] || { n: 0, id: v[1] }).n++; }); });
-        var ks = Object.keys(by).sort(function (a, b) { return by[b].n - by[a].n; });
+        var ks = overlap().p;
         el.hidden = !ks.length; if (!ks.length) return;
         el.innerHTML = '<span>겹치는 곳' + (ks.length > 1 ? ' ' + ks.length + '군데' : '') + '</span>' + ks.map(function (k) {
-            var p = KP[k], x = '<b>' + esc(p.n) + '</b><em>' + by[k].n + '턴</em>';
-            return p.r ? '<a href="' + esc(HOME.replace(/#.*/, '#cvt=' + p.r + by[k].id)) + '" target="_blank" rel="noopener">' + x + '</a>' : '<a>' + x + '</a>';
+            var x = '<b>' + esc(k[0]) + '</b><em>' + k[1] + '턴</em>';
+            return k[2] ? '<a href="' + esc(HOME.replace(/#.*/, '#cvt=' + k[2])) + '" target="_blank" rel="noopener">' + x + '</a>' : '<a>' + x + '</a>';
         }).join('');
     }
     function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }

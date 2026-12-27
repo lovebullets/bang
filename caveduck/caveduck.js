@@ -182,14 +182,15 @@ function homeList() {
    백업을 저장할 때마다(북마클릿 · 붙여넣기) 한 줄 → 색인(index.json) log 에 같이 (커밋 늘지 않음 · 같이 잠김 · 최근 TL_MAX 줄만)
    줄 = { t: 저장한 때(UTC 분까지), u: 방, f: 분기 방(묶여 들어왔을 때), v: r|a|n = 북마크 1·2·3 · p? = 붙여넣기(+원래 북마크),
           n: 받은 턴, a: 새로, c: 바뀐, d: 중복(같은 턴 · 글 같은 턴 · 메인/다른 방과 겹친 턴), k1 · k2: 받은 턴 처음 · 끝(UTC 분까지),
-          tot: 저장 뒤 방 전체 턴, nm: 그때 방 이름, z: 1 = 이미 다 있음 }
+          tot: 저장 뒤 방 전체 턴, nm: 그때 방 이름, z: 1 = 이미 다 있음,
+          w: [새 턴 처음 id, 처음 · 끝(UTC 분까지)], o: 겹친 턴 { r 읽은 턴, n 안 보내고 뺀 턴, g 보냈는데 이미 있던 턴, f 턴 번호만 같고 글은 다른 것, m 자리 모름, p [[경로, 턴 수, #cvt 주소]…] (최근 TL_OV 줄만) } }
    아무것도 안 쓴 저장(z · 커밋 0개)은 이 기기에 두었다가(TLQ) 다음 저장 커밋에 같이 올림 */
-const TL_MAX = 100, TLM = { recent: 'r', all: 'a', new: 'n' };
+const TL_MAX = 100, TL_OV = 40, TLM = { recent: 'r', all: 'a', new: 'n' };
 const TLC = { r: '북마크 1', a: '북마크 2', n: '북마크 3', p: '붙여넣기' }, TLW = { r: '최근 턴', a: '대화 전부', n: '새 턴만' };
 const tlqKey = () => 'cvd_tlq:' + IDX;
 const tlQ = () => { try { const q = JSON.parse(localStorage.getItem(tlqKey()) || '[]'); return Array.isArray(q) ? q : []; } catch (e) { return []; } };
 const tlQSet = q => { try { if (q.length) localStorage.setItem(tlqKey(), JSON.stringify(q.slice(-20))); else localStorage.removeItem(tlqKey()); } catch (e) {} };
-const tlPush = (log, add) => (Array.isArray(log) ? log : []).concat(add).sort((a, b) => a.t < b.t ? -1 : 1).slice(-TL_MAX);
+const tlPush = (log, add) => (Array.isArray(log) ? log : []).concat(add).sort((a, b) => a.t < b.t ? -1 : 1).slice(-TL_MAX).map((x, i, l) => { if (x.o && x.o.p && i < l.length - TL_OV) { x = Object.assign({}, x, { o: Object.assign({}, x.o) }); delete x.o.p; } return x; });   // 경로는 최근 것만 (색인이 커지지 않게)
 function tlLine(pk, res, now) {
     const ts = (pk.turns || []).map(t => Date.parse(t && t.at)).filter(x => x > 0).sort((a, b) => a - b);
     const m = x => new Date(x).toISOString().slice(0, 16);
@@ -197,7 +198,24 @@ function tlLine(pk, res, now) {
     if (pk.from) o.f = pk.from;
     if (ts.length) { o.k1 = m(ts[0]); o.k2 = m(ts[ts.length - 1]); }
     if (res.none) o.z = 1;
+    if (res.fresh && res.fresh.length) { const w = res.fresh.slice().sort((a, b) => tKey(a) < tKey(b) ? -1 : 1), e = w.filter(x => Date.parse(x.at) > 0); o.w = [String(w[0].id)].concat(e.length ? [m(Date.parse(e[0].at)), m(Date.parse(e[e.length - 1].at))] : []); }
+    if (res.ov) o.o = res.ov;
     const nm = String(pk.memo || pk.charName || '').slice(0, 30); if (nm) o.nm = nm;
+    return o;
+}
+/* 겹친 턴 기록: 북마클릿이 안 보내고 뺀 것(pk.ov · grab.js overlap) + 보냈는데 드림홈에 글이 똑같은 게 있던 것 (locs = 저장 전에 읽은 지금 있는 턴) */
+function ovOf(pk, turns, locs) {
+    const v = pk.ov && typeof pk.ov === 'object' ? pk.ov : null, num = x => Math.max(0, Math.floor(+x) || 0), by = new Map(), o = {};
+    if (!v && !locs) return null;
+    ['r', 'n', 'f', 'm'].forEach(k => { const x = v ? num(v[k]) : 0; if (x) o[k] = x; });
+    const put = (n, c, r) => { const k = n + '|' + r.replace(/[^/]*$/, ''), x = by.get(k); if (x) x[1] += c; else by.set(k, [n, c, r]); };
+    (v && Array.isArray(v.p) ? v.p : []).forEach(x => { if (Array.isArray(x) && num(x[1])) put(String(x[0]).slice(0, 80), num(x[1]), /^[bw](~[a-z0-9]{1,24})?\/[^/#]+\/[^/#]+$/.test(x[2] || '') ? x[2] : ''); });
+    if (locs) {
+        const at = new Map(), hit = new Set(); placesOf(locs).forEach(p => p.h.forEach((h, j) => { if (h) at.set(h, (at.get(h) || []).concat([[p, p.i[j]]])); }));
+        turns.forEach(t => { const got = new Set(); (at.get(hOf(t)) || []).forEach(([p, id]) => { if (got.has(p)) return; got.add(p); hit.add(t); put(p.n, 1, p.r + id); }); });
+        if (hit.size) o.g = hit.size;
+    }
+    if (by.size) o.p = [...by.values()].sort((a, b) => b[1] - a[1]);
     return o;
 }
 const tlMD = t => { const k = kst(t); return k ? `${+k.slice(5, 7)}.${k.slice(8, 10)} ${k.slice(11, 16)}` : ''; };
@@ -236,6 +254,19 @@ function tlBox() {
             : `<p class="cv-hint">${all.length ? '여기엔 아직 없어요' : '북마크나 붙여넣기로 백업을 저장하면 여기에 한 줄씩 쌓여요'}</p>`}</div>
     </section>`;
 }
+function tlOv(x) {   // 자세히 보기: 겹친 턴 · 어디서 · 왜
+    const o = x.o; if (!o) return ['겹치는 곳  이 기록엔 안 남아 있어요 (지금부터 저장하는 것에 남아요)'];
+    const all = (o.n || 0) + (o.g || 0), same = all - (o.f || 0) - (o.m || 0);
+    if (!all) return [o.r ? `읽은 턴  ${tlNum(o.r)}턴` : '', '겹친 턴  없음'];
+    return [
+        o.r ? `읽은 턴  ${tlNum(o.r)}턴${x.v[0] === 'n' ? ' (최근부터 위로 · 겹친 턴이 5턴 이어지면 멈춤)' : ''}` : '',
+        `겹쳐서 뺀 턴  ${tlNum(all)}턴`,
+        same ? `  글이 똑같음 ${tlNum(same)}턴` : '',
+        o.f ? `  같은 턴인데 글이 다름 ${tlNum(o.f)}턴 (다시 뽑았거나 고친 턴)` : '',
+        o.m ? `  전에 이 기기로 보낸 턴 ${tlNum(o.m)}턴` : '',
+        o.p ? `겹치는 곳  ${tlNum(o.p.length)}군데${o.p.some(p => p[2]) ? ' (누르면 그 턴이 열려요)' : ''}` : ''
+    ].concat((o.p || []).filter(p => !p[2]).map(p => `  ${p[0]} · ${tlNum(p[1])}턴`));
+}
 async function tlOpen(i) {
     const x = (st.tlList || [])[+i]; if (!x) return;
     const rooms = (st.idx && st.idx.rooms) || {}, r = rooms[x.u], c = x.v[0];
@@ -243,8 +274,10 @@ async function tlOpen(i) {
     const lines = [
         `백업한 때  ${tlFull(x.t)}`,
         `보낸 방법  ${how}`,
-        `받은 턴  ${tlNum(x.n)}턴${x.k1 ? `\n  ${tlFull(x.k1)}\n  ~ ${tlFull(x.k2)}` : ''}`,
+        x.w && x.a === x.n ? '' : `받은 턴  ${tlNum(x.n)}턴${x.k1 ? `\n  ${tlFull(x.k1)}\n  ~ ${tlFull(x.k2)}` : ''}`,
         `결과  ${tlRes(x)}`,
+        x.w && x.a ? `새 턴  ${tlNum(x.a)}턴${x.w[1] ? `\n  ${tlFull(x.w[1])}\n  ~ ${tlFull(x.w[2])}` : ''}` : '',
+        ...tlOv(x),
         tlTag(x) ? `묶음  ${tlTag(x)}` : '',
         x.tot ? `그때 방 전체  ${tlNum(x.tot)}턴` : '',
         r && roomMade(r) ? `방 첫 턴  ${roomMade(r)}${r.count ? ` · 지금 ${tlNum(r.count)}턴` : ''}` : '',
@@ -253,8 +286,11 @@ async function tlOpen(i) {
         r ? '' : '이 방은 지금 목록에 없어요',
         x.q ? '이 기기에만 있어요 · 다음 백업 저장 때 같이 올라가요' : ''
     ].filter(Boolean).join('\n');
-    const ch = (r ? [['open', '이 방 열기']] : []).concat(st.tlr === x.u ? [] : [['only', '이 방만 보기']]);
+    const ps = (x.o && x.o.p) || [];
+    const ch = (r && x.w ? [['new', '새 턴 보기']] : []).concat(ps.map((p, n) => ['p' + n, `${p[0]} · ${tlNum(p[1])}턴`]).filter((c, n) => ps[n][2]), r ? [['open', '이 방 열기']] : []).concat(st.tlr === x.u ? [] : [['only', '이 방만 보기']]);
     const v = await ask({ title: tlName(x), msg: lines, choices: ch, no: '닫기' });
+    if (v === 'new') return openTurn(x.u, x.w[0]);
+    if (/^p\d+$/.test(v || '')) { location.hash = 'cvt=' + ps[+v.slice(1)][2]; return; }   // 겹치는 곳 → 그 턴
     if (v === 'only') { st.tlr = x.u; st.tlMore = false; redrawHome('cv-tl', tlBox()); }
     if (v === 'open') { st.room = x.u; st.data = null; st.open = null; st.onlyM = null; st.openFor = null; await render(); window.scrollTo(0, 0); }
 }
@@ -456,8 +492,8 @@ async function ownSigs(uuid, room) {
     return { h, i };
 }
 async function extSigs(uuid, onProg) {
-    const o = new Set(await mainSigs(onProg));
-    Object.entries(await locSigs(onProg)).forEach(([u, x]) => { if (u !== uuid) fh(x.f).forEach(h => o.add(h)); });
+    const o = new Set(await mainSigs(onProg)), L = o.locs = await locSigs(onProg);
+    Object.entries(L).forEach(([u, x]) => { if (u !== uuid) fh(x.f).forEach(h => o.add(h)); });
     return o;
 }
 /* 북마크 3 이 열리자마자 새 턴 수를 보이게: 지금 있는 턴 목록을 잠가서 올려 둠 (known.js · 드림홈만) · 저장 · 지우기 뒤와 케덕 화면을 열었을 때 뒤에서 · 바뀐 게 없으면 안 올림 */
@@ -495,19 +531,20 @@ async function saveIn(pk, onProg) {
     // 받은 것 안에서 글이 똑같은 턴은 먼저 하나만 (오래된 것 남김)
     { const seen = new Set(), keep = []; inc.sort((a, b) => tKey(a) < tKey(b) ? -1 : 1).forEach(t => { const g = sigOf(t); if (g && seen.has(g)) { dupN++; return; } if (g) seen.add(g); keep.push(t); }); inc.length = 0; inc.push(...keep); }
     // 메인 · 토끼굴 AU · 다른 드림홈 방에 이미 있는 글 → 안 넣음 (묶음으로 받아도 똑같이 · 사용자가 정함: 중복은 맨 먼저 뺌)
-    let extN = 0;
+    let extN = 0, ov = ovOf(pk, inc, null);
     if (!SRC && !HOST) {
         const ext = await extSigs(uuid, subProg(onProg, .04, .15));
+        ov = ovOf(pk, inc, ext.locs);
         const keep = inc.filter(t => { const h = hOf(t); if (h && ext.has(h)) { extN++; return false; } return true; });
         inc.length = 0; inc.push(...keep);
-        if (!inc.length && !old) { const r = { added: 0, changed: 0, same: 0, dup: dupN, ext: extN, none: 1 }; tlQSet(tlQ().concat([tlLine(pk, r, now)])); return r; }
+        if (!inc.length && !old) { const r = { added: 0, changed: 0, same: 0, dup: dupN, ext: extN, none: 1, ov }; tlQSet(tlQ().concat([tlLine(pk, r, now)])); return r; }
     }
     // 이 방에 이미 있는 글 → 새로 온 쪽을 뺌 (이미 저장된 턴은 저장할 때 절대 안 지움 · 하트 · 고친 글 · 화가 걸려 있을 수 있음 · 있던 것끼리 겹친 건 '중복 정리'만) · 같은 id 는 아래에서 합침
     if (old && inc.length) {
         const own = await ownSigs(uuid, old), keep = inc.filter(t => { const h = hOf(t); if (h && own.h.has(h) && !own.i.has(String(t.id))) { dupN++; return false; } return true; });
         inc.length = 0; inc.push(...keep);
     }
-    const mSig = {}, mDup = {}, keptM = {};   // 달 파일 사이 중복 (오래된 달 것 남김 · 커밋 다시 해도 같게 달마다 따로 셈)
+    const mSig = {}, mDup = {}, keptM = {}, newM = {};   // 달 파일 사이 중복 (오래된 달 것 남김 · 커밋 다시 해도 같게 달마다 따로 셈)
     const legacy = old && Array.isArray(old.turns) ? old.turns : [];
     const byMonth = {};
     const add = (m, k, t) => { (byMonth[m] = byMonth[m] || { legacy: [], inc: [] })[k].push(t); };
@@ -554,6 +591,7 @@ async function saveIn(pk, onProg) {
             const mine = new Set(cur.turns.filter(t => had.has(String(t.id))).map(sigOf).filter(Boolean)); mDup[m] = 0;
             cur.turns = cur.turns.filter(t => { const g = sigOf(t); if (!g || had.has(String(t.id))) return true; if (prior.has(g) || mine.has(g)) { mDup[m]++; resM[m].added--; return false; } mine.add(g); return true; });
             mSig[m] = mine;
+            newM[m] = cur.turns.filter(t => !had.has(String(t.id))).map(t => ({ id: t.id, at: t.at }));
             keptM[m] = new Set(cur.turns.map(t => String(t.id)));   // OOC 서랍엔 중복 거른 뒤 남은 턴만
             sums[m] = sumOf(cur.turns);
             return cur;
@@ -574,7 +612,7 @@ async function saveIn(pk, onProg) {
     if (!touched) res.none = 1;   // 쓴 턴 없음 (북마클릿 · 받는 카드에 '이미 다 있어요')
     Object.values(resM).forEach(r => { res.added += r.added; res.changed += r.changed; res.same += r.same; });
     res.dup = dupN + preDup + Object.values(mDup).reduce((a, n) => a + n, 0);
-    res.ext = extN;
+    res.ext = extN; res.ov = ov; res.fresh = Object.values(newM).flat();
     const tl = tlLine(pk, res, now), tlq = tlQ();   // 작업 타임라인 한 줄 (+ 이 기기에 둔 줄)
     const j = {};
     let total = {};

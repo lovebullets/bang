@@ -4,7 +4,7 @@
    좌표: 1 = 머리 반지름 · x 오른쪽 · y 위 · z 앞 · 바닥 y = 0 */
 
 import { pawPoses, LONG as LONG1 } from './paw.js?v=3';
-import { moves, LONG2, PLAY, EYES } from './moves.js?v=5';   // 놀이 모션 (점프 · 콩콩 · 인사 · 꾸벅 …)
+import { moves, LONG2, PLAY, EYES } from './moves.js?v=6';   // 놀이 모션 (점프 · 콩콩 · 인사 · 꾸벅 …)
 const LONG = { ...LONG1, ...LONG2 }, any = a => a[Math.floor(Math.random() * a.length)];
 
 /* 생김새. 값을 바꾸면 바로 적용 */
@@ -171,7 +171,7 @@ export function draw(ctx, w, h, unit, yaw, p, { foot = unit * 1.25, colors = LOO
     ctx.fillStyle = ctx.strokeStyle = colors.eye; ctx.lineCap = 'round';
     for (const s of [-1, 1]) {
         const n = [s * .5, -.05, .86], nd = dir(n)[2]; if (nd < .12) continue;
-        const c = H([s * LOOK.eyeGap, LOOK.eyeY, .8 - (abs(LOOK.eyeGap) - .63) * .7]), ux = max(.3, dir([.87, 0, -s * .49])[0]), R = p.turn[2] * cos(yaw), cr = cos(R), sr = sin(R), r = LOOK.eyeSize * (p.eyes === 'dot' ? .62 : p.eyes === 'round' ? 1.08 : 1), lid = p.lid > .9 ? 1 : max(.03, min(.86, p.lid + LOOK.lid - .46));
+        const c = H([s * LOOK.eyeGap, LOOK.eyeY, .8 - (abs(LOOK.eyeGap) - .63) * .7]), ux = max(.3, dir([.87, 0, -s * .49])[0]), R = p.turn[2] * cos(yaw), cr = cos(R), sr = sin(R), r = LOOK.eyeSize * (p.eyes === 'dot' ? .62 : 1), lid = p.lid > .9 ? 1 : max(.03, min(.86, p.lid + LOOK.lid - .46));
         if (p.feet.some(f => { const q = P(f); return f[1] > 1 && q[2] > c[2] && hypot(q[0] - c[0], q[1] - c[1]) < .34; })) continue;   // 앞발에 가려진 눈
         ctx.save(); ctx.transform(ux * cr, ux * (sr - s * LOOK.slant), -sr, cr, c[0], c[1]);
         if (p.eyes === 'flat') { ctx.lineWidth = .1; ctx.beginPath(); ctx.moveTo(-r, .01); ctx.lineTo(r, .01); ctx.stroke(); }
@@ -265,12 +265,11 @@ export class Nyang {
     face(p, dt) {
         const n = this.rig.name, set = EYES[n]; this.wow = (this.wow || 0) - dt;
         if (n !== this.eyeOf || (this.eyeT -= dt) < 0) { this.eyeOf = n; this.eyeT = rnd(2.5, 6); this.eyes = set && any(set); }
-        const e = this.wow > 0 ? 'dot' : this.hunt && this.goal ? 'round' : this.eyes, shut = p.lid > .9 && this.rig.blink < .13;
-        this.open = lerp(this.open ?? .46, e === 'round' ? 0 : .46, min(1, dt * 12));   // 반눈 ↔ 땡글은 스르르
+        const e = this.wow > 0 ? 'dot' : this.eyes;
         if (e === 'dot') return { ...p, eyes: e, lid: 0, happy: 0 };
         if (e === 'flat') return { ...p, eyes: e, happy: 0 };
         if (e === 'doze') return { ...p, lid: 1, happy: 0 };
-        return e && !shut ? { ...p, eyes: this.open < .2 ? 'round' : '', lid: this.open, happy: 0 } : p;
+        return p;
     }
     /* 바닥에 닿은 곳들 [{ x, y 화면 자리, r 반지름(px), k 얼마나 눌렀나 0~1 }] = 네 발 (든 발 · 점프 중엔 빠짐) + 누웠을 땐 몸 · 머리 */
     touch() {

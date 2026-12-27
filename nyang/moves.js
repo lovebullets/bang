@@ -70,8 +70,8 @@ export const moves = (stand, sit) => ({
     },
 });
 /* 눈 = status 하시온 표정표(MOODS · REACT)와 짝 · 여러 개면 랜덤 (여러 번 적은 것 = 더 자주) · 여기 없는 모션 = 자세가 정한 눈 (웃는 눈 · 쿨쿨 등)
-   half 반눈(평온 · 기본) · round 땡글(신남) · dot 점(깜짝 · 누른 순간) · flat ㅡㅡ(시크 · 지루함 · 버럭) · doze 쿨쿨(졸림) */
+   half 반눈(평온 · 기본) · dot 점(깜짝 · 누른 순간) · flat ㅡㅡ(시크 · 지루함 · 버럭) · doze 쿨쿨(졸림) · 땡글 눈은 뺐음 (사용자 뜻) */
 export const EYES = {
-    idle: [...x('half', 5), ...x('round', 2), ...x('flat', 2)], sit: [...x('half', 5), ...x('round', 2), ...x('flat', 2), 'doze'], loaf: [...x('half', 3), ...x('flat', 2), ...x('doze', 3)],
-    walk: [...x('half', 4), 'round', 'flat'], trot: [...x('half', 2), 'round'], skate: ['half', 'round'], run: ['round'], dash: ['round'], paw: ['round'], stomp: ['flat'], shiver: ['flat'], stretch: ['doze'],
+    idle: [...x('half', 5), ...x('flat', 2)], sit: [...x('half', 5), ...x('flat', 2), 'doze'], loaf: [...x('half', 3), ...x('flat', 2), ...x('doze', 3)],
+    walk: [...x('half', 5), 'flat'], stomp: ['flat'], shiver: ['flat'], stretch: ['doze'],
 };

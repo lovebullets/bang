@@ -75,7 +75,7 @@ function rawDate(t) {
     const d = t.data || {}, w = Object.assign({}, d.player_widget_template_value || {}, (t.edit && t.edit.st) || {});
     return pickDate(w['날짜'] || w.date) || pickDate((d.inline_scene_context || {}).date) || pickDate((d.environment_state || {}).time) || pickDate(emoDate(t));
 }
-// 이야기 속 날짜: 케덕 메모리 줄 맞추기에만 씀 (나누기 · 달 카드는 실제로 채팅한 날)
+// 이야기 속 날짜: 케덕 메모리 줄 맞추기 · 시온 기억에 넣기(putTurns · turnsText)에만 씀 (나누기 · 달 카드 · 에피소드는 실제로 채팅한 날)
 function storyDate(t) {
     if (t.edit && t.edit.d) return t.edit.d;   // 예전에 고쳐 둔 날짜
     return rawDate(t);
@@ -2650,8 +2650,8 @@ function markSel() {
     bar.hidden = !st.msel;
     if (st.msel) bar.querySelector('span').textContent = st.msel.size ? `${st.msel.size}턴 골랐어요` : '넣을 턴을 눌러요';
 }
-function turnsText(ts) {
-    const days = chatDays(st.data.turns), dm = new Map(st.data.turns.map((t, i) => [t, days[i]]));
+function turnsText(ts) {   // 날짜 = 상태창(이야기) 날짜 · Log · 결산이 이 '=== 날짜 ===' 로 나눔
+    const days = storyDays(st.data.turns), dm = new Map(st.data.turns.map((t, i) => [t, days[i]]));
     const user = st.data.user || '나', char = st.data.char || '캐릭터', out = [];
     let day = '';
     for (const t of ts) {
@@ -2678,11 +2678,11 @@ function kwPick(title) {
 // 제목(늘 아는 한 줄) · 떠올릴 단어(대화에 나오면 원문 읽음) 묻고 넣기
 async function putTurns(key, ts, defTitle, memo) {
     if (!ts.length) return;
-    const r = await ask({ title: '시온 기억에 넣기', fields: [{ label: '제목', value: defTitle || '', hint: '시온이가 늘 아는 한 줄' }, { label: '떠올릴 단어', value: (key.startsWith('ep:') || ltmLine(ts[0]) ? kwPick(defTitle) : []).join(', '), ph: '예: 바다 여행, 반지', hint: '쉼표로 · 이 중 하나가 대화에 나오면 원문을 읽어요 · 이 이야기에만 나오는 말로 두세 개면 충분 · 비우면 그 날짜 얘기할 때만' }, { label: '결산 지시사항 (넣을 때만)', value: '', ph: '안 넣으면 비워 두기', hint: NOTE_HINT }], ok: '넣기' });
+    const all = storyDays(st.data.turns), dm = new Map(st.data.turns.map((t, i) => [t, all[i]]));   // 상태창 날짜 기준 (사용자 뜻 · 상태창에 날짜가 없으면 앞 턴 것 → 방에 하나도 없으면 채팅한 날)
+    const ds = [...new Set(ts.map(t => dm.get(t)).filter(Boolean))].sort(), dd = d => d.replace(/-/g, '.');
+    const r = await ask({ title: '시온 기억에 넣기', msg: ds.length ? `상태창 날짜 ${dd(ds[0])}${ds.length > 1 ? ' ~ ' + dd(ds[ds.length - 1]) : ''} 로 들어가요` : '', fields: [{ label: '제목', value: defTitle || '', hint: '시온이가 늘 아는 한 줄' }, { label: '떠올릴 단어', value: (key.startsWith('ep:') || ltmLine(ts[0]) ? kwPick(defTitle) : []).join(', '), ph: '예: 바다 여행, 반지', hint: '쉼표로 · 이 중 하나가 대화에 나오면 원문을 읽어요 · 이 이야기에만 나오는 말로 두세 개면 충분 · 비우면 그 날짜 얘기할 때만' }, { label: '결산 지시사항 (넣을 때만)', value: '', ph: '안 넣으면 비워 두기', hint: NOTE_HINT }], ok: '넣기' });
     if (!r || !r[0].trim()) return; const [title, kw, nt] = r;
-    const days = chatDays(st.data.turns), dm = new Map(st.data.turns.map((t, i) => [t, days[i]]));
-    const ds = ts.map(t => dm.get(t)).filter(d => d && d !== '날짜 없음').sort();
-    await memPut(key, { type: 'turns', d: ds[0] || '', d2: ds[ds.length - 1] || '', title: title.trim(), memo: memo || '', kw: kwOf(kw), kv: 2, note: (nt || '').trim(), n: ts.length, ids: ts.map(t => String(t.id)) }, title.trim(), turnsText(ts));
+    await memPut(key, { type: 'turns', d: ds[0] || '', d2: ds[ds.length - 1] || '', days: ds, title: title.trim(), memo: memo || '', kw: kwOf(kw), kv: 2, note: (nt || '').trim(), n: ts.length, ids: ts.map(t => String(t.id)) }, title.trim(), turnsText(ts));
 }
 async function mselPut() {
     const ts = st.data.turns.filter(t => st.msel.has(String(t.id)));

@@ -36,6 +36,7 @@
         'arrow-right': '<path d="M5 12h14M13 6l6 6-6 6"/>',
         left: '<path d="m15 5-7 7 7 7"/>',
         down: '<path d="m6 9 6 6 6-6"/>',
+        chart: '<path d="M4 20h16M7 16v-4M12 16V6M17 16v-7"/>',
         music: '<path d="M9 17.5V6.5l10-2v11"/><circle cx="6.8" cy="17.5" r="2.2"/><circle cx="16.8" cy="15.5" r="2.2"/>',
         marker: '<path d="m15 5 4 4-9 9H6v-4z"/><path d="M4 20h16"/>',
         heart: '<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>',
@@ -1126,6 +1127,22 @@
         }
     }
 
+    /* ---------------- 방문 기록 (visit.js · 필요할 때만 불러옴 · 보내는 쪽은 hit.js) ---------------- */
+    async function renderVisit() {
+        var seq = ++viewSeq;
+        $('.section-container').id = 'visit';
+        $('#pagination').parentNode.parentNode.style.display = 'none';
+        markSide('visit');
+        window.scrollTo(0, 0);
+        try {
+            var m = await import(ENG + 'visit.js?v=' + ((window.BANG_V || {}).visit || 1));
+            if (seq === viewSeq) await m.mount($('#page'), { alive: function () { return seq === viewSeq; } });
+        } catch (e) {
+            console.error('[visit]', e);
+            if (seq === viewSeq) $('#page').innerHTML = '<div class="not-found element"><div class="not-found-text">방문 기록을 못 열었어요 · ' + esc(e.message || e) + '</div></div>';
+        }
+    }
+
     /* ---------------- 길 찾기 ---------------- */
     /* ---------------- 케덕 백업 (white category/caveduck 복사본 · caveduck/) ---------------- */
     var CVK = [['event', 'EVENT', 'star'], ['ooc', 'OOC', 'chat'], ['au', 'AU', 'box']];   // 케덕 백업 큰 칸 셋 (groups.js KINDS 와 같게 · 아이콘)
@@ -1196,6 +1213,7 @@
         var cg = /^caveduck(?:\/(@|[a-z0-9]{1,24}))?$/.exec(o.route);   // 케덕 백업 · 케덕 백업/묶음 (AU 하나) · /@ (AU 전부)
         if (cg) return renderCave('', { g: cg[1] || '', mark: o.route });
         if (o.route === 'ooc') return renderOoc();
+        if (o.route === 'visit' && !(SP && SP.embed)) return renderVisit();
         if (o.route === 'trash') return renderTrash();
         var tj = /^trash=(.+)$/.exec(o.route);   // 휴지통 글 보기
         if (tj) { var te = TR.find(function (x) { return x.id === tj[1]; }); if (te && te.item) return renderPost(te.item.id, Object.assign({}, te.item, { _tr: te })); location.hash = 'trash'; return; }
@@ -1432,6 +1450,7 @@
         var direct = /\//.test(location.hash) || /^#p=/.test(location.hash);   // 글로 바로 들어옴
         if (SP && SP.embed || direct) { cave().catch(function () {}); caveFragment().catch(function () {}); peek().catch(function () {}); }
         if (window.vault) await window.vault.ready;
+        try { localStorage.setItem('me_bang', '1'); } catch (e) {}   // 잠금을 푼 기기 = 주인 → 방문자로 안 셈 (hit.js)
         if (direct) cave().then(function (m) { m.warm(); }).catch(function () {});   // 보기 설정 · 형광펜 색인도 미리
         var net = readDb(), early = null;
         if (direct) {   // 글로 바로: 지난번 목록으로 먼저 열고 새 목록은 뒤에서

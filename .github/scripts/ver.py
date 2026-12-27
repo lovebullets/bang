@@ -12,7 +12,7 @@ VER = re.compile(r'\?v=(lv)?(\d+)')
 PATH = re.compile(r'(?:https?://[\w.-]+/)?[\w./-]*\.(?:js|css|html)$')
 # ?v= 숫자를 글자로 바로 안 적고 이름으로 둔 곳: (파일, 정규식, 가리키는 파일들)
 SHELL = {'style': 'style.css', 'site': 'site.css', 'cvbase': 'caveduck/base.css', 'cv': 'caveduck/caveduck.css', 'write': 'write.css', 'gallery': 'gallery.css', 'ghdb': 'ghdb.js', 'ask': 'ask.js',
-         'text': 'text.js', 'writeJs': 'write.js', 'script': 'script.js', 'kinds': 'kinds.js', 'lab': 'lab.js lab.css', 'ooc': 'ooc.js', 'oocCss': 'ooc.css', 'undo': 'undo.js', 'hide': 'scroll-hide.js', 'bgm': 'bgm.js'}
+         'text': 'text.js', 'writeJs': 'write.js', 'script': 'script.js', 'kinds': 'kinds.js', 'lab': 'lab.js lab.css', 'ooc': 'ooc.js', 'oocCss': 'ooc.css', 'undo': 'undo.js', 'hide': 'scroll-hide.js', 'bgm': 'bgm.js', 'visit': 'visit.js'}
 NAMED = [('bang', 'shell.js', r'(?<=[{ ])%s: (\d+)' % k, v.split()) for k, v in SHELL.items()] + [
     ('bang', 'script.js', r'\bCAVE_V = (\d+)', ['caveduck/caveduck.js', 'caveduck/index.html']), ('bang', 'script.js', r'\bGAL_V = (\d+)', ['gallery.js']),
     ('bang', 'script.js', r'\bTRASH_V = (\d+)', ['trash.js']), ('bang', 'script.js', r'\bSHARE_V = (\d+)', ['share.js']),

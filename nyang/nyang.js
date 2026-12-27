@@ -211,7 +211,7 @@ export class Nyang {
     scale(size = this.size) { this.size = size; const w = min(this.parent.clientWidth, this.parent.clientHeight * 1.6), s = this.S = size / 4.3 * max(1, min(1.8, 1 + (w - 500) * .0006)); this.w = s * 8.4; this.h = s * 8; this.foot = s * 1.6; this.el.style.width = this.w + 'px'; this.el.style.height = this.h + 'px'; return this; }
     act(n, times = 1) { this.goal = null; this.rig.set(n, .2); this.wait = LONG[n] * times + .02; }
     bounds() { const s = this.S; return [s * 2.6, s * 5, this.parent.clientWidth - s * 2.6, this.parent.clientHeight - s * 1.6]; }
-    go(x, y, run) { const [a, b, c, d] = this.bounds(); this.goal = [max(a, min(c, x)), max(b, min(d, y))]; this.fast = run; this.gait = !run && Math.random() < .025 ? 'skate' : Math.random() < .5 ? run ? 'dash' : 'trot' : run ? 'run' : 'walk'; this.ready = this.rig.name === 'sleep' || this.rig.name === 'loaf' ? .55 : 0; if (this.ready) this.rig.set('stretch', .4); }
+    go(x, y, run) { const [a, b, c, d] = this.bounds(); this.goal = [max(a, min(c, x)), max(b, min(d, y))]; this.fast = run; this.gait = !run && Math.random() < .17 ? 'skate' : Math.random() < .5 ? run ? 'dash' : 'trot' : run ? 'run' : 'walk'; this.ready = this.rig.name === 'sleep' || this.rig.name === 'loaf' ? .55 : 0; if (this.ready) this.rig.set('stretch', .4); }
     hit(x, y) { return hypot(x - this.x, y - (this.y - this.S * 1.9)) < this.S * 2.5; }
     pet() {   // 누르면: 기분 좋은 모션(PLAY.pet) 중 하나씩 랜덤 · 한 바퀴 다 나오기 전엔 같은 것 안 나옴
         if (this.petted === this.rig.name && this.rig.t < .8) return;

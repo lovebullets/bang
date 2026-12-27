@@ -1,7 +1,7 @@
 /* ==========================================================================
    OOC 서랍 (#ooc) — 김민정 인풋 중 'OOC:' 로 시작하는 지시만 모아 두는 곳
    - 모으기: 케덕 백업 저장할 때 자동 (caveduck.js saveIn → addTurns) · 서랍 열 때 바뀐 달만 훑기 (드림홈 방 + MAIN)
-             '다시 모으기' = 전부 다시 훑기 · [OOC: …] (OOC: …) 괄호 안 / 줄 첫머리 OOC: … (대소문자 무시)
+             '다시 모으기' = 전부 다시 훑기 (MAIN 은 이번 달 + 지난번과 달라진 달만) · [OOC: …] (OOC: …) 괄호 안 / 줄 첫머리 OOC: … (대소문자 무시)
    - 같은 글(대소문자 · 띄어쓰기 무시) = 한 줄 (몇 번 · 어느 턴) · 고친 글은 원본이 또 나와도 고친 쪽 +1
      {{char}} ↔ {{user}} (NPC ↔ PC) 자리만 바뀌고 거의 같은 글(pairSim)도 한 세트 · 이미 있던 짝은 목록 위 줄에서 '묶기' 눌러야 묶임
      묶은 글(하나로 묶기)도 묶인 쪽 +1 · 지운 건 다시 안 들어옴 (지운 것 탭에서 되살리기)
@@ -144,7 +144,7 @@ export async function addTurns(s, room, name, turns, g) {
     return n;
 }
 // 방들 훑기: 지난번과 턴 수가 달라진 달만 (force = 전부)
-async function scan(force, prog, grp) {   // grp = EVENT · OOC · AU 방도
+async function scan(force, prog, grp, past) {   // grp = EVENT · OOC · AU 방도 · past = MAIN 지난 달은 다시 안 셈 (이번 달 + 지난번과 달라진 달만)
     const srcs = [['b', repo(), 'data/caveduck/']];
     S.mainLocked = false;
     try { const w = (await import(ENG + 'caveduck/white.js?v=3')).white; if (await w.ready()) srcs.push(['w', w.repo, w.base]); else S.mainLocked = true; } catch (e) { S.mainLocked = true; }
@@ -157,13 +157,14 @@ async function scan(force, prog, grp) {   // grp = EVENT · OOC · AU 방도
             const [u, rr] = rooms[ri], rk = s + ':' + u; if (rr.g && (s === 'w' || !grp || off.has(rr.g))) continue;   // EVENT · OOC · AU 방은 '다시 모으기'(또는 새로 백업할 때 addTurns)에서만 · 토끼굴 AU 는 메인과 겹쳐서 뺌
             names[rk] = top && top[0] === u ? 'MAIN' : (rr.memo || rr.char || u.slice(0, 8));
             const info = await r.readJSON(b + u + '.json', null).catch(() => null); if (!info) continue;
-            const old = (!force && S.db.scan[rk]) || {}, now = {};
+            const keep = past && !!top && top[0] === u, cm = kmon(new Date().toISOString());
+            const old = ((!force || keep) && S.db.scan[rk]) || {}, now = {};
             let turns = [];
             if (Array.isArray(info.turns) && info.turns.length) { now._ = info.turns.length; if (old._ !== now._) turns = turns.concat(info.turns); }
             const ms = Object.keys(info.months || {}).sort();
             for (let mi = 0; mi < ms.length; mi++) {
                 const m = ms[mi], c = JSON.stringify(info.months[m]); now[m] = c;
-                if (old[m] === c) continue;
+                if (old[m] === c && !(keep && force && m === cm)) continue;
                 if (prog) prog(`${names[rk]} ${m} 훑는 중…`);
                 const d = await r.readJSON(b + u + '/' + m + '.json', { turns: [] }).catch(() => null);
                 turns = turns.concat((d && d.turns) || []);
@@ -414,7 +415,7 @@ function render() {
         <button type="button" data-a="sort" aria-label="정렬" title="정렬">${ic('sort')}<small>${{ z: '최근', n: '많이', f: '적게', a: '처음', k: '가나다' }[S.sort]}</small></button>
         <button type="button" data-a="ai" aria-label="AI 분류" title="AI 분류 (미분류 · 삭제 후보)">${ic('ai')}</button>
         <button type="button" data-a="opt" aria-label="설정" title="설정 (삭제 후보 글자 수 · 글)">${ic('gear')}</button>
-        <button type="button" data-a="collect" aria-label="다시 모으기" title="다시 모으기 (드림홈 방 · MAIN 전부)">${ic('refresh')}</button>
+        <button type="button" data-a="collect" aria-label="다시 모으기" title="다시 모으기 (드림홈 방 · MAIN 은 이번 달)">${ic('refresh')}</button>
         <button type="button" data-a="add" aria-label="OOC 추가" title="OOC 직접 추가 (삭제 후보 · AI 분류 안 함)">${ic('plus')}</button>
         <span class="oc-sp"></span>
         <button type="button" data-a="undo" aria-label="되돌리기" title="되돌리기"${S.undo.length ? '' : ' disabled'}>${ic('undo')}</button>
@@ -767,7 +768,7 @@ async function collect(force) {
     setBusy(force ? '다시 모으는 중…' : '새 OOC 확인 중…');
     try {
         const full = force || S.db.pv !== PULLV;
-        const r = await scan(full, t => setBusy(t), force);
+        const r = await scan(full, t => setBusy(t), force, S.db.pv === PULLV);
         const changed = r.hits.length || S.db.pv !== PULLV || JSON.stringify(Object.assign({}, S.db.scan, r.sig)) !== JSON.stringify(S.db.scan);
         let n = 0;
         const apply = db => { Object.assign(db.rooms, r.names); n = addHits(db, r.hits); db.scan = Object.assign({}, db.scan, r.sig); db.pv = PULLV; };

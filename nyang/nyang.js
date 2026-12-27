@@ -9,7 +9,7 @@ const LONG = { ...LONG1, ...LONG2 }, any = a => a[Math.floor(Math.random() * a.l
 
 /* 생김새. 값을 바꾸면 바로 적용 */
 export const LOOK = { body: '#8e9e9b', inner: '#f4b4c0', eye: '#5b6f61', line: '#ffffff', eyeGap: .63, eyeY: -.1, eyeSize: .24, lid: .46, slant: 0, pink: 1, fat: .8, limb: .89, rim: .15, size: 65 };
-
+let LK = LOOK;   // 지금 그리는 아이의 생김새 (토끼 = tokki.js)
 const PITCH = 0.35, SP = Math.sin(PITCH), CP = Math.cos(PITCH), TAU = Math.PI * 2;
 const { sin, cos, max, min, abs, hypot, PI } = Math;
 const lerp = (a, b, k) => Array.isArray(a) ? a.map((v, i) => lerp(v, b[i], k)) : a + (b - a) * k;
@@ -73,11 +73,13 @@ const spin = (v, [yaw, pit, rol]) => {
 const MID = 1.1, tum = ([x, y, z], a) => a ? [x, y * cos(a) - z * sin(a), y * sin(a) + z * cos(a)] : [x, y, z];   // 앞구르기
 const view = (v, yaw) => { const X = v[2] * sin(yaw) + v[0] * cos(yaw), Z = v[2] * cos(yaw) - v[0] * sin(yaw); return [X, v[1] * CP - Z * SP, Z * CP + v[1] * SP]; };
 
+// 긴 귀: s = 왼 · 오, f = 0 뿌리 ~ 1 끝, p.ear = 0 쫑긋 ~ 1 뒤로 눕힘, p.earS = [왼, 오] 따로 까딱
+const longEar = (s, f, p) => { const e = min(1, max(0, p.ear + (p.earS ? p.earS[s > 0 ? 1 : 0] : 0))), a = e * 1.75, l = f * LK.long, bend = f * f * .22; return [s * (.4 + f * (.2 + e * .3)), .72 + l * cos(a) - e * .1, -.12 - l * sin(a) - bend * (1 - e)]; };
 function layers(p, yaw) {
     const up = [0, p.lift, 0], P = v => view(p.pitch ? add(tum([v[0], v[1] - MID, v[2]], p.pitch), [0, MID + p.lift, 0]) : add(v, up), yaw), H = v => P(add(p.head, spin(v, p.turn)));
     const seg = (a, ra, b, rb, cr = 1) => [a[0], a[1], ra, b[0], b[1], rb, cr];   // cr = 이음선 세기
     const L = [];
-    const body = P(lerp(p.chest, p.hip, .5)), fat = LOOK.fat, lg = .45 + fat * .55, lm = LOOK.limb;
+    const body = P(lerp(p.chest, p.hip, .5)), fat = LK.fat, lg = .45 + fat * .55, lm = LK.limb;
     L.push({ d: body[2], crease: .5, k: .3, tone: 1, segs: [
         seg(P(p.chest), .74 * fat, P(p.hip), .78 * fat),
         seg(P(add(p.chest, [0, .2, .05])), .66 * (fat + .08), P(add(p.head, [0, -.3, -.15])), .66 * (fat + .08), 0)] });
@@ -85,14 +87,16 @@ function layers(p, yaw) {
     const e = p.ear, wide = abs(cos(yaw + p.turn[0])), er = .4 + wide * .16, ears = [-1, 1].map(s => [H([s * .62, .42, -.06]), H([s * (.84 + e * .5), 1.56 - e * .45, -.1 - e * .5])]);
     L.push({ d: H([0, 0, 0])[2] + .1, crease: 1, k: .16, tone: 1, segs: [
         seg(H([-.18, .04, 0]), 1, H([.18, .04, 0]), 1), seg(H([-.3, -.18, .12]), .8, H([.3, -.18, .12]), .8),
-        ...ears.map(([a, b]) => seg(a, er, b, .1))] });
+        ...(LK.long ? [] : ears.map(([a, b]) => seg(a, er, b, .1)))] });
+    if (LK.long) [-1, 1].forEach(s => { const [a, m, b] = [0, .5, 1].map(f => H(longEar(s, f, p))); L.push({ d: (a[2] + m[2]) / 2 - .25 + e * .5, crease: .7, k: .1, tone: 1, segs: [seg(a, .27, m, .37, 0), seg(m, .37, b, .27)] }); });
     // 다리
     p.feet.forEach((f, i) => {
         const s = i % 2 ? 1 : -1, front = i < 2, root = front ? add(p.chest, [s * .34 * lg, -.28 * fat, .05]) : add(p.hip, [s * .36 * lg, -.25 * fat, 0]);
         const knee = add(lerp(root, f, .55), [0, 0, front ? 0 : -.1]);
-        const dn = .3 * (lm - .89), a = P(root), k = P(knee), b = P(add(f, [0, dn, 0])), c = P(add(f, [0, dn - .02, .14])), far = b[2] < body[2] - .5 + (f[1]) * SP;
+        const dn = .3 * (lm - .89), a = P(root), k = P(knee), b = P(add(f, [0, dn, 0])), c = P(add(f, [0, dn - .02, (!front && LK.paw) || .14])), far = b[2] < body[2] - .5 + (f[1]) * SP;
         L.push({ d: (a[2] + b[2]) / 2 + .15, crease: .55, tone: far ? .87 : 1, fade: [b[1] + (a[1] - b[1]) * .35, b[1] + (a[1] - b[1]) * .75], segs: [seg(a, .4 * lm, k, .34 * lm), seg(k, .34 * lm, b, .3 * lm), seg(b, .3 * lm, c, .3 * lm)] });
     });
+    if (LK.long) { const c = P(add(p.hip, [p.tail[3], .1 + p.tail[2], -.86])); L.push({ d: c[2] - .1, crease: .8, tone: 1, segs: [seg(c, .4, c, .4)] }); return { list: L.sort((a, b) => a.d - b.d), H, P, ears }; }   // 솜꼬리
     // 꼬리
     const T = { crease: .8, tone: .97, k: .002, segs: [] }; let q = add(p.hip, [0, .28, -.5]), d = 0;   // 바닥에 가까울수록 눕혀서 꺾이지 않게
     for (let i = 0; i < 16; i++) {
@@ -133,13 +137,13 @@ function initGL() {
 /* w · h = 캔버스 실제 픽셀, unit = 머리 반지름 픽셀, 바닥 가운데 = (w/2, h - foot) */
 export function draw(ctx, w, h, unit, yaw, p, { foot = unit * 1.25, colors = LOOK, shadow = true } = {}) {
     if (!gl && !initGL()) return;
-    w = Math.round(w); h = Math.round(h); if (cv.width < w || cv.height < h) { cv.width = max(cv.width, w); cv.height = max(cv.height, h); }
+    LK = colors; w = Math.round(w); h = Math.round(h); if (cv.width < w || cv.height < h) { cv.width = max(cv.width, w); cv.height = max(cv.height, h); }
     yaw += p.yaw; const { list, H, P } = layers(p, yaw), A = [], B = [], M = [], F = [];
     list.forEach(g => g.segs.forEach((s, i) => { A.push(s[0], s[1], s[2]); B.push(s[3], s[4], s[5]); M.push(i === g.segs.length - 1 ? 1 : 0, g.crease * s[6], g.tone, g.k || .06); F.push(...(g.fade || [98, 99])); }));
     while (M.length < N * 4) { A.push(0, 0, 0); B.push(0, 0, 0); M.push(-1, 0, 0, 0); F.push(0, 1); }
     gl.viewport(0, 0, w, h); gl.uniform3fv(U.A, A); gl.uniform3fv(U.B, B); gl.uniform4fv(U.M, M); gl.uniform2fv(U.F, F);
     gl.uniform4f(U.box, -w / 2 / unit, -foot / unit, w / 2 / unit, (h - foot) / unit);
-    gl.uniform3fv(U.body, rgb(colors.body)); gl.uniform3fv(U.line, rgb(colors.line)); gl.uniform1f(U.px, .7 / unit); gl.uniform1f(U.rim, LOOK.rim);
+    gl.uniform3fv(U.body, rgb(colors.body)); gl.uniform3fv(U.line, rgb(colors.line)); gl.uniform1f(U.px, .7 / unit); gl.uniform1f(U.rim, LK.rim);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
 
     ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, w, h);
@@ -158,10 +162,15 @@ export function draw(ctx, w, h, unit, yaw, p, { foot = unit * 1.25, colors = LOO
     if (face > .1) {
         ctx.globalAlpha = min(1, (face - .1) * 3); ctx.fillStyle = ctx.strokeStyle = colors.inner; ctx.lineWidth = .08; ctx.lineJoin = 'round';
         const e = p.ear;
-        for (const s of [-1, 1]) {
+        if (LK.long) for (const s of [-1, 1]) {
+            const ea = e + (p.earS ? p.earS[s > 0 ? 1 : 0] : 0), side = dir([s * .5, 0, .85])[2]; if (side < .1 || ea > .55) continue;
+            ctx.save(); ctx.globalAlpha = min(1, (side - .1) * 3, (.55 - ea) * 5); ctx.lineCap = 'round'; ctx.lineWidth = .3 * min(1, .35 + side * .75); ctx.beginPath();
+            [.3, .45, .6, .75, .88].forEach((f, i) => { const v = longEar(s, f, p), q = H([v[0], v[1], v[2] + .28]); i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]); }); ctx.stroke(); ctx.restore();
+        }
+        else for (const s of [-1, 1]) {
             const side = dir([s * .75, 0, .66])[2]; if (side < .05) continue;
             // 귀 중심선을 따라 그려서 어느 각도에서도 귀 한가운데에 맞는다
-            const k = LOOK.pink, on = (f, w, z) => H([s * (.62 + .22 * f + e * .5 * f + w * .97), .42 + (1.14 - e * .45) * f - w * .2, -.08 - e * .5 * f + z - abs(w) * .3]), lo = .5, hi = lo + .3 * k, wd = .13 * k;
+            const k = LK.pink, on = (f, w, z) => H([s * (.62 + .22 * f + e * .5 * f + w * .97), .42 + (1.14 - e * .45) * f - w * .2, -.08 - e * .5 * f + z - abs(w) * .3]), lo = .5, hi = lo + .3 * k, wd = .13 * k;
             const a = on(lo, -wd, .24), b = on(lo, wd, .24), t = on(hi, 0, .13), c = on(lo - .04, 0, .27);
             ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(t[0], t[1]); ctx.lineTo(b[0], b[1]); ctx.quadraticCurveTo(c[0], c[1], a[0], a[1]); ctx.closePath(); ctx.fill(); ctx.stroke();
         }
@@ -171,10 +180,11 @@ export function draw(ctx, w, h, unit, yaw, p, { foot = unit * 1.25, colors = LOO
     ctx.fillStyle = ctx.strokeStyle = colors.eye; ctx.lineCap = 'round';
     for (const s of [-1, 1]) {
         const n = [s * .5, -.05, .86], nd = dir(n)[2]; if (nd < .12) continue;
-        const c = H([s * LOOK.eyeGap, LOOK.eyeY, .8 - (abs(LOOK.eyeGap) - .63) * .7]), ux = max(.3, dir([.87, 0, -s * .49])[0]), R = p.turn[2] * cos(yaw), cr = cos(R), sr = sin(R), r = LOOK.eyeSize * (p.eyes === 'dot' ? .62 : 1), lid = p.lid > .9 ? 1 : max(.03, min(.86, p.lid + LOOK.lid - .46));
+        const c = H([s * LK.eyeGap, LK.eyeY, .8 - (abs(LK.eyeGap) - .63) * .7]), ux = max(.3, dir([.87, 0, -s * .49])[0]), R = p.turn[2] * cos(yaw), cr = cos(R), sr = sin(R), r = LK.eyeSize * (p.eyes === 'dot' ? .62 : 1), lid = p.lid > .9 ? 1 : max(.03, min(.86, p.lid + LK.lid - .46));
         if (p.feet.some(f => { const q = P(f); return f[1] > 1 && q[2] > c[2] && hypot(q[0] - c[0], q[1] - c[1]) < .34; })) continue;   // 앞발에 가려진 눈
-        ctx.save(); ctx.transform(ux * cr, ux * (sr - s * LOOK.slant), -sr, cr, c[0], c[1]);
-        if (p.eyes === 'flat') { ctx.lineWidth = .1; ctx.beginPath(); ctx.moveTo(-r, .01); ctx.lineTo(r, .01); ctx.stroke(); }
+        ctx.save(); ctx.transform(ux * cr, ux * (sr - s * LK.slant), -sr, cr, c[0], c[1]);
+        if (p.eyes === 'bean' && p.lid <= .9) { ctx.beginPath(); ctx.ellipse(0, 0, r * .74, r, 0, 0, TAU); ctx.fill(); }
+        else if (p.eyes === 'flat') { ctx.lineWidth = .1; ctx.beginPath(); ctx.moveTo(-r, .01); ctx.lineTo(r, .01); ctx.stroke(); }
         else if (p.lid > .9) { ctx.lineWidth = .085; ctx.beginPath(); const y = p.happy > .5 ? -.12 : .1; ctx.arc(0, y, r * .82, p.happy > .5 ? .35 : PI + .35, p.happy > .5 ? PI - .35 : TAU - .35); ctx.stroke(); }
         else { const q = r * (1 - 2 * lid), a = Math.asin(max(-1, min(1, q / r))); ctx.beginPath(); ctx.arc(0, 0, r, PI - a, TAU + a); ctx.closePath(); ctx.fill();
             ctx.lineWidth = .07; ctx.lineJoin = 'round'; ctx.stroke(); }
@@ -184,12 +194,13 @@ export function draw(ctx, w, h, unit, yaw, p, { foot = unit * 1.25, colors = LOO
 }
 
 /* ---------- 자세 이어 붙이기 ---------- */
+const STRIDE = { walk: 1.6, run: 4.75, trot: 2.1, dash: 5.26, skate: 5.4 };   // 한 걸음(u 1) 에 가는 거리
 export class Rig {
-    constructor(pose = 'idle') { this.name = pose; this.t = 0; this.u = 0; this.from = null; this.k = 1; this.blink = 2; this.now = POSES[pose](0, 0); }
+    constructor(pose = 'idle', poses = POSES, stride = STRIDE) { this.poses = poses; this.stride = stride; this.name = pose; this.t = 0; this.u = 0; this.from = null; this.k = 1; this.blink = 2; this.now = poses[pose](0, 0); }
     set(name, dur = .35) { if (name === this.name) return; const wrap = a => a - TAU * Math.round(a / TAU); this.from = { ...this.now, yaw: wrap(this.now.yaw), pitch: wrap(this.now.pitch) }; this.k = 0; this.dur = dur; this.name = name; this.t = 0; }
     step(dt, speed = 0) {
-        this.t += dt; if (this.name === 'walk') this.u += speed * dt / 1.6; if (this.name === 'run') this.u += speed * dt / 4.75; if (this.name === 'trot') this.u += speed * dt / 2.1; if (this.name === 'dash') this.u += speed * dt / 5.26; if (this.name === 'skate') this.u += speed * dt / 5.4;
-        let p = POSES[this.name](this.t, this.u);
+        this.t += dt; if (this.stride[this.name]) this.u += speed * dt / this.stride[this.name];
+        let p = this.poses[this.name](this.t, this.u);
         if (this.k < 1) { this.k = min(1, this.k + dt / this.dur); p = mix(this.from, p, ease(this.k)); }
         this.now = p;
         if ((this.blink -= dt) < 0) this.blink = 2.5 + Math.random() * 4;
@@ -199,23 +210,26 @@ export class Rig {
 
 /* ---------- 돌아다니기 ---------- */
 const rnd = (a, b) => a + Math.random() * (b - a);
+// 한 아이 = 생김새 · 자세 · 길이 · 자주 하는 것 · 눈 · 걸음 (다른 동물은 이것만 바꿔서 — tokki.js)
+const CAT = { name: '뱅냥이', look: LOOK, poses: POSES, long: LONG, play: PLAY, eyes: EYES, stride: STRIDE, front: ['sit', 'idle', 'paw', 'wash', 'knead', ...Object.keys(LONG2)], low: [1.02, 1.05, 1.2] };
 export class Nyang {
-    constructor({ size = LOOK.size, parent = document.body, z = 50, onMove } = {}) {
-        this.onMove = onMove; this.parent = parent; this.rig = new Rig('sit'); this.yaw = .5; this.fx = [];
-                const c = this.el = document.createElement('canvas'); c.setAttribute('role', 'img'); c.setAttribute('aria-label', '뱅냥이');
+    constructor({ kit = CAT, size = kit.look.size, parent = document.body, z = 50, onMove } = {}) {
+        this.kit = kit;
+        this.onMove = onMove; this.parent = parent; this.rig = new Rig('sit', kit.poses, kit.stride); this.yaw = .5; this.fx = [];
+                const c = this.el = document.createElement('canvas'); c.setAttribute('role', 'img'); c.setAttribute('aria-label', kit.name);
         c.style.cssText = `position:absolute;left:0;top:0;pointer-events:none;z-index:${z}`;
         parent.appendChild(c); this.parent = parent; this.ctx = c.getContext('2d'); this.scale(size);
         this.x = parent.clientWidth * .5; this.y = parent.clientHeight * .68; this.wait = 1.6; this.goal = null; this.still = matchMedia('(prefers-reduced-motion: reduce)');
     }
     /* size = 폰에서의 키(px). 화면이 넓으면 최대 1.8배까지 자동으로 커진다 */
     scale(size = this.size) { this.size = size; const w = min(this.parent.clientWidth, this.parent.clientHeight * 1.6), s = this.S = size / 4.3 * max(1, min(1.8, 1 + (w - 500) * .0006)); this.w = s * 8.4; this.h = s * 8; this.foot = s * 1.6; this.el.style.width = this.w + 'px'; this.el.style.height = this.h + 'px'; return this; }
-    act(n, times = 1) { this.goal = null; this.rig.set(n, .2); this.wait = LONG[n] * times + .02; }
+    act(n, times = 1) { this.goal = null; this.rig.set(n, .2); this.wait = this.kit.long[n] * times + .02; }
     bounds() { const s = this.S; return [s * 2.6, s * 5, this.parent.clientWidth - s * 2.6, this.parent.clientHeight - s * 1.6]; }
     go(x, y, run) { const [a, b, c, d] = this.bounds(); this.goal = [max(a, min(c, x)), max(b, min(d, y))]; this.fast = run; this.gait = !run && Math.random() < .17 ? 'skate' : Math.random() < .5 ? run ? 'dash' : 'trot' : run ? 'run' : 'walk'; this.ready = this.rig.name === 'sleep' || this.rig.name === 'loaf' ? .55 : 0; if (this.ready) this.rig.set('stretch', .4); }
     hit(x, y) { return hypot(x - this.x, y - (this.y - this.S * 1.9)) < this.S * 2.5; }
     pet() {   // 누르면: 기분 좋은 모션(PLAY.pet) 중 하나씩 랜덤 · 한 바퀴 다 나오기 전엔 같은 것 안 나옴
         if (this.petted === this.rig.name && this.rig.t < .8) return;
-        if (!this.bag?.length) this.bag = [...PLAY.pet, ...(Math.random() < .3 ? [any(PLAY.rare)] : [])].sort(() => Math.random() - .5);
+        if (!this.bag?.length) this.bag = [...this.kit.play.pet, ...(Math.random() < .3 ? [any(this.kit.play.rare)] : [])].sort(() => Math.random() - .5);
         if (this.bag[0] === this.rig.name) this.bag.push(this.bag.shift());
         this.act(this.petted = this.bag.shift()); this.wow = .4;   // 깜짝 → 기분 좋은 눈
     }
@@ -243,15 +257,15 @@ export class Nyang {
         if (this.goal) {
             const dx = this.goal[0] - this.x, dy = this.goal[1] - this.y, far = hypot(dx, dy);
             if ((this.ready -= dt) > 0) { /* 기지개부터 */ }
-            else if (far < 4) { this.goal = null; if (this.hunt) { this.hunt = false; this.act(any(PLAY.call)); } else this.next(); }
+            else if (far < 4 && !(this.kit.air && this.kit.air(this.rig.u))) { this.goal = null; if (this.hunt) { this.hunt = false; this.act(any(this.kit.play.call)); } else this.next(); }
             else {
-                want = Math.atan2(dx, dy / .62); speed = this.fast ? 9.5 : this.gait === 'skate' ? 4.4 : 3.1; this.rig.set(this.gait, .25);
-                const off = abs(((want - this.yaw + PI) % TAU + TAU) % TAU - PI), v = min(far, speed * this.S * dt * max(.12, cos(min(off, 1.5))));
-                this.x += dx / far * v; this.y += dy / far * v;
+                want = Math.atan2(dx, dy / .62); speed = this.kit.speed ? this.kit.speed[this.fast ? 1 : 0] : this.fast ? 9.5 : this.gait === 'skate' ? 4.4 : 3.1; this.rig.set(this.gait, .25);
+                const off = abs(((want - this.yaw + PI) % TAU + TAU) % TAU - PI), v = min(far, speed * this.S * dt * max(.12, cos(min(off, 1.5))) * (this.kit.pulse ? this.kit.pulse(this.rig.u) : 1));
+                if (far) { this.x += dx / far * v; this.y += dy / far * v; }
             }
         } else if ((this.wait -= dt) < 0) this.next();
         else if (this.rig.name === 'roll') { const [a, b, c, d] = this.bounds(), v = this.S * 3.4 * dt; this.x = max(a, min(c, this.x + sin(this.yaw) * v)); this.y = max(b, min(d, this.y + cos(this.yaw) * v * .5)); }
-        else if (['sit', 'idle', 'paw', 'wash', 'knead', ...Object.keys(LONG2)].includes(this.rig.name) && abs(sin(this.yaw)) + max(0, -cos(this.yaw)) > .95) want = Math.sign(sin(this.yaw) || 1) * .75;   // 쉴 땐 얼굴 보이게
+        else if (this.kit.front.includes(this.rig.name) && abs(sin(this.yaw)) + max(0, -cos(this.yaw)) > .95) want = Math.sign(sin(this.yaw) || 1) * .75;   // 쉴 땐 얼굴 보이게
         const turn = ((want - this.yaw + PI) % TAU + TAU) % TAU - PI; this.yaw += turn * min(1, dt * 7);
         const p = this.rig.step(dt, speed);
         if (this.eye && ['sit', 'idle', 'loaf'].includes(this.rig.name)) {   // 커서 쪽 보기
@@ -263,7 +277,7 @@ export class Nyang {
     }
     /* 눈 고르기 (moves.js EYES) · 쉬는 동안엔 몇 초마다 바뀜 */
     face(p, dt) {
-        const n = this.rig.name, set = EYES[n]; this.wow = (this.wow || 0) - dt;
+        const n = this.rig.name, set = this.kit.eyes[n]; this.wow = (this.wow || 0) - dt;
         if (n !== this.eyeOf || (this.eyeT -= dt) < 0) { this.eyeOf = n; this.eyeT = rnd(2.5, 6); this.eyes = set && any(set); }
         const e = this.wow > 0 ? 'dot' : this.eyes;
         if (e === 'dot') return { ...p, eyes: e, lid: 0, happy: 0 };
@@ -276,23 +290,23 @@ export class Nyang {
         const p = this.p, S = this.S, yaw = this.yaw + p.yaw, out = [], on = (v, r, k) => { if (k <= .02) return; const q = view([v[0], 0, v[2]], yaw); out.push({ x: this.x + q[0] * S, y: this.y - q[1] * S, r: r * S, k: min(1, k) }); };
         const at = v => { const q = p.pitch ? add(tum([v[0], v[1] - MID, v[2]], p.pitch), [0, MID, 0]) : v; return [q[0], q[1] + p.lift, q[2]]; };
         for (const f of p.feet) { const v = at(f); on([v[0], 0, v[2] + .07], .4, 1 - (v[1] - .3) / .32); }
-        for (const [n, h, r] of [['chest', 1.02, .7], ['hip', 1.05, .7], ['head', 1.2, .85]]) { const v = at(p[n]); on(v, r, (h - v[1]) / .15); }
+        const [c, d, e] = this.kit.low; for (const [n, h, r] of [['chest', c, .7], ['hip', d, .7], ['head', e, .85]]) { const v = at(p[n]); on(v, r, (h - v[1]) / .15); }
         return out;
     }
     render(dt) {
         const dpr = min(3, devicePixelRatio || 1), w = Math.round(this.w * dpr), h = Math.round(this.h * dpr), c = this.el; if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
-        draw(this.ctx, w, h, this.S * dpr, this.yaw, this.p, { foot: this.foot * dpr });
-        effects(this.ctx, this.fx, dt, this.S * dpr, w, h - this.foot * dpr, this.rig.name === 'sleep' ? 1.7 : 3.6);
+        draw(this.ctx, w, h, this.S * dpr, this.yaw, this.p, { foot: this.foot * dpr, colors: this.kit.look });
+        effects(this.ctx, this.fx, dt, this.S * dpr, w, h - this.foot * dpr, this.rig.name === 'sleep' ? 1.7 : 3.6, this.kit.look.eye);
         c.style.transform = `translate(${this.x - this.w / 2}px,${this.y - this.h + this.foot}px)`;
     }
 }
-export function effects(ctx, fx, dt, u, w, ground, base) {
+export function effects(ctx, fx, dt, u, w, ground, base, ink = LOOK.eye) {
     ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.textAlign = 'center';
     for (const f of [...fx]) {
         f.t += dt; if (f.t > 1.9) { fx.splice(fx.indexOf(f), 1); continue; } if (f.t < 0) continue;
         const x = w / 2 + (f.x + sin(f.t * 3) * .15 + (f.k === 'z' ? f.t * .4 : 0)) * u, y = ground - (base + f.t * .8) * u, s = u * (.28 + min(f.t, .5) * .4);
         ctx.globalAlpha = min(1, (1.9 - f.t) * 1.6);
-        ctx.fillStyle = LOOK.eye; ctx.font = `700 ${s * 1.6}px ui-rounded, sans-serif`; ctx.fillText('z', x, y);
+        ctx.fillStyle = ink; ctx.font = `700 ${s * 1.6}px ui-rounded, sans-serif`; ctx.fillText('z', x, y);
     }
     ctx.globalAlpha = 1;
 }

@@ -661,8 +661,8 @@ async function saveIn(pk, onProg) {
     if (!metaSame) { await repo.commit('케덕 백업 ' + (pk.charName || uuid.slice(0, 8)) + ' · 방 정보', {}, j, onProg && onProg.wait); if (tlq.length) tlQSet([]); }
     else { const r0 = ((st.idx && st.idx.rooms) || {})[uuid]; if (r0 && r0.count) tl.tot = r0.count; tlQSet(tlq.concat([tl])); }   // 커밋 0개 → 이 기기에 두었다가 다음 저장 때 같이
     // OOC 서랍: 새로 들어온 턴의 내 인풋 중 OOC: 지시 (ooc.js · 실패해도 백업은 그대로)
-    if (!HOST && !g && touched && onProg) onProg('OOC 서랍 정리 중…', .92);
-    if (!HOST && !g && touched) try { const o = await import(new URL('../ooc.js?v=' + ((window.BANG_V || {}).ooc || 1), import.meta.url).href); res.ooc = await o.addTurns(SRC ? 'w' : 'b', uuid, pk.memo || pk.charName || '', inc.filter(t => { const k = keptM[monthOf(t)]; return !k || k.has(String(t.id)); })); } catch (er) { console.warn('[ooc]', er); }
+    if (!HOST && touched && onProg) onProg('OOC 서랍 정리 중…', .92);
+    if (!HOST && touched) try { const o = await import(new URL('../ooc.js?v=' + ((window.BANG_V || {}).ooc || 1), import.meta.url).href); res.ooc = await o.addTurns(SRC ? 'w' : 'b', uuid, pk.memo || pk.charName || '', inc.filter(t => { const k = keptM[monthOf(t)]; return !k || k.has(String(t.id)); }), !!g); } catch (er) { console.warn('[ooc]', er); }
     window.dispatchEvent(new Event('bang-cave'));   // 사이드바 미분류 수
     res.tl = tl; delete res.ov; delete res.fresh;
     return res;

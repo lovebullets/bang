@@ -111,20 +111,24 @@ function hitsOf(s, room, turns) {
     }
     return out;
 }
-const blank = () => ({ v: 1, pv: 0, opt: {}, items: {}, alias: {}, gone: {}, rooms: {}, cats: [], kws: [], sers: [], scan: {} });
+const blank = () => ({ v: 1, pv: 0, opt: {}, items: {}, alias: {}, gone: {}, done: {}, rooms: {}, cats: [], kws: [], sers: [], scan: {} });
 const fix = d => { const b = blank(); d = d && typeof d === 'object' ? d : {}; for (const k in b) if (d[k] && typeof d[k] === typeof b[k]) b[k] = d[k]; return b; };
+// 휴지통에서 완전히 지운 글: 글은 없고 해시 → 지운 때만 done 에 남음 → 그때까지 있던 턴은 다시 모아도 안 들어옴 (그 뒤 새 턴에서 또 쓰면 새 줄)
+// ※ done 은 해시만 있어서 key() · hid() 규칙을 바꾸면 못 알아봄 = 지운 글이 전부 되살아남 → 바꾸지 말 것
+const dead = (db, k, at) => !!db.done[k] && !(at && at > db.done[k]);
+const tidOf = ref => String(ref).split(':').slice(2).join(':');
 function addHits(db, hits) {
     let n = 0; const now = new Date().toISOString();
     for (const h of hits) {
-        const k = hid(h.t); if (db.gone[k]) continue;
-        const id = db.alias[k] || k; if (db.gone[id]) continue;
+        const k = hid(h.t); if (db.gone[k] || dead(db, k, h.at)) continue;
+        const id = db.alias[k] || k; if (db.gone[id] || dead(db, id, h.at)) continue;
         let it = db.items[id];
         if (!it) {   // 처음 보는 글인데 거의 같은 짝이 이미 있으면 새 줄 말고 그 세트로 (글은 '같이 묶은 글'에 그대로)
             const all = Object.keys(db.items), i = bestPair(h.t, all.map(x => db.items[x].t))[0];
             if (i >= 0) { it = db.items[all[i]]; it.v = (it.v || []).concat(h.t); db.alias[k] = all[i]; }
         }
         if (!it) { it = db.items[id] = { t: h.t, n: 0, src: [], a: h.at || now, z: h.at || now, add: now }; n++; }
-        if (it.src.some(x => x[0] === h.ref)) continue;
+        if (it.src.some(x => x[0] === h.ref || (h.g && x[0][0] === h.ref[0] && tidOf(x[0]) === tidOf(h.ref)))) continue;   // 카테고리만 옮긴 같은 턴은 두 번 안 셈
         it.src.push([h.ref, h.at || '', h.sn || '']);
         it.n = it.src.length;
         if (h.at && (!it.a || h.at < it.a)) it.a = h.at;
@@ -133,24 +137,24 @@ function addHits(db, hits) {
     return n;
 }
 // 케덕 백업 저장할 때 (caveduck.js) · 새로 들어온 턴만 · OOC 없으면 커밋 안 함
-export async function addTurns(s, room, name, turns) {
-    const hits = hitsOf(s, room, turns); if (!hits.length) return 0;
+export async function addTurns(s, room, name, turns, g) {
+    const hits = hitsOf(s, room, turns).map(h => g ? Object.assign(h, { g: 1 }) : h); if (!hits.length) return 0;
     let n = 0;
     await repo().commit('OOC 서랍', {}, { [PATH]: { fallback: null, mutate(cur) { cur = fix(cur); if (name) cur.rooms[s + ':' + room] = name; n = addHits(cur, hits); return cur; } } });
     return n;
 }
 // 방들 훑기: 지난번과 턴 수가 달라진 달만 (force = 전부)
-async function scan(force, prog) {
+async function scan(force, prog, grp) {   // grp = EVENT · OOC · AU 방도
     const srcs = [['b', repo(), 'data/caveduck/']];
     S.mainLocked = false;
     try { const w = (await import(ENG + 'caveduck/white.js?v=3')).white; if (await w.ready()) srcs.push(['w', w.repo, w.base]); else S.mainLocked = true; } catch (e) { S.mainLocked = true; }
     const hits = [], sig = {}, names = {};
     for (const [s, r, b] of srcs) {
         const idx = await r.readJSON(b + 'index.json', { rooms: {} }).catch(() => ({ rooms: {} }));
-        const rooms = Object.entries((idx && idx.rooms) || {});
+        const rooms = Object.entries((idx && idx.rooms) || {}), off = new Set(((idx && idx.groups) || []).filter(g => g && g.del).map(g => g.id));
         const top = s === 'w' ? rooms.filter(x => !x[1].g).sort((x, y) => (y[1].count || 0) - (x[1].count || 0))[0] : null;
         for (let ri = 0; ri < rooms.length; ri++) {
-            const [u, rr] = rooms[ri], rk = s + ':' + u; if (rr.g) continue;   // 백업 묶음(AU · 백업 카테고리) 방은 서랍에 안 모음
+            const [u, rr] = rooms[ri], rk = s + ':' + u; if (rr.g && (s === 'w' || !grp || off.has(rr.g))) continue;   // EVENT · OOC · AU 방은 '다시 모으기'(또는 새로 백업할 때 addTurns)에서만 · 토끼굴 AU 는 메인과 겹쳐서 뺌
             names[rk] = top && top[0] === u ? 'MAIN' : (rr.memo || rr.char || u.slice(0, 8));
             const info = await r.readJSON(b + u + '.json', null).catch(() => null); if (!info) continue;
             const old = (!force && S.db.scan[rk]) || {}, now = {};
@@ -165,7 +169,7 @@ async function scan(force, prog) {
                 turns = turns.concat((d && d.turns) || []);
             }
             sig[rk] = now;
-            hits.push(...hitsOf(s, u, turns));
+            hits.push(...hitsOf(s, u, turns).map(h => rr.g ? Object.assign(h, { g: 1 }) : h));
         }
     }
     return { hits, sig, names };
@@ -188,7 +192,7 @@ function sets(db) {
 const kmon = s => { const n = Date.parse(s); return isFinite(n) ? new Date(n + 9 * 3600e3).toISOString().slice(0, 7) : ''; };
 
 /* ---------------- 화면 ---------------- */
-const S = { db: blank(), el: null, tab: 'all', kw: '', q: '', sort: 'z', lim: 200, open: new Set(), info: new Set(), sel: new Set(), selOrder: [], selecting: false, undo: [], redo: [], dirty: false, saveT: null, edit: null, sim: null, pair: [], ai: null, busy: '', mainLocked: false };
+const S = { db: blank(), el: null, tab: 'all', kw: '', q: '', sort: 'z', lim: 200, open: new Set(), info: new Set(), sel: new Set(), selOrder: [], selecting: false, undo: [], redo: [], marks: new Set(), dirty: false, saveT: null, edit: null, sim: null, pair: [], ai: null, busy: '', mainLocked: false };
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const $ = (s, el) => (el || document).querySelector(s), $$ = (s, el) => [...(el || document).querySelectorAll(s)];
 const P = {
@@ -369,7 +373,7 @@ function bodyHtml() {
         const g = Object.entries(db.gone).filter(([, v]) => v && v.t != null && !v.al).sort((a, b) => (b[1].d > a[1].d ? 1 : -1));
         if (!g.length) return '<p class="oc-empty">휴지통이 비었어요</p>';
         const left = d => Math.max(0, Math.ceil((Date.parse(d) + TRASH_DAYS * 864e5 - Date.now()) / 864e5));
-        return `<p class="oc-hint">휴지통에 있는 동안은 다시 모아도 안 들어와요 · ${TRASH_DAYS}일 지나거나 비우면 흔적 없이 지워요<br><button type="button" class="oc-selall oc-del" data-a="trash-empty">${ic('trash')}휴지통 비우기</button></p>` + g.map(([k, v]) => `<div class="oc-gn"><p>${esc(v.t)}</p><i>${left(v.d)}일 남음</i><button type="button" data-a="restore" data-v="${k}">되살리기</button></div>`).join('');
+        return `<p class="oc-hint">휴지통에 있는 동안은 다시 모아도 안 들어와요 · ${TRASH_DAYS}일 지나거나 비우면 글은 완전히 지워요 (지운 글이라는 표시만 남아서 다시 모아도 안 들어와요)<br><button type="button" class="oc-selall oc-del" data-a="trash-empty">${ic('trash')}휴지통 비우기</button></p>` + g.map(([k, v]) => `<div class="oc-gn"><p>${esc(v.t)}</p><i>${left(v.d)}일 남음</i><button type="button" data-a="restore" data-v="${k}">되살리기</button></div>`).join('');
     }
     if (t === 'sim') {
         S.sim = S.sim || similar();
@@ -395,13 +399,14 @@ function aiHtml() {
     if (a.wait) return `<div class="oc-ai">${ic('ai')}<span>AI 가 분류하는 중… (1~3분)</span></div>`;
     if (a.err) return `<div class="oc-ai err">${ic('ai')}<span>AI 분류 실패 · ${esc(a.err)}</span><button type="button" data-a="ai-x">닫기</button></div>`;
     const n = (a.cats || []).reduce((s, c) => s + (c.ids || []).length, 0);
-    return `<div class="oc-ai">${ic('ai')}<span>${a.by === 'claude' ? 'Claude' : 'AI'} 제안 · 분류 ${(a.cats || []).length}개 (${n}개 글)${(a.junk || []).length ? ` · 삭제 후보 ${a.junk.length}개` : ''}<small>${(a.cats || []).map(c => S.db.cats.some(x => low(x.name) === low(c.name)) ? esc(c.name) : `<b class="oc-new">새</b>${esc(c.name)}`).join(' · ')}</small></span><button type="button" class="on" data-a="ai-ok">적용</button><button type="button" data-a="ai-x">버리기</button></div>`;
+    if ((a.del || []).length && !n && !(a.junk || []).length) return `<div class="oc-ai">${ic('trash')}<span>예전에 지웠다가 다시 들어온 글 ${a.del.length}개<small>누르면 휴지통으로 가요 · 정리해 둔 글은 그대로 · ${TRASH_DAYS}일 안엔 되살릴 수 있어요</small></span><button type="button" class="on" data-a="ai-ok">한 번에 빼기</button><button type="button" data-a="ai-x">닫기</button></div>`;
+    return `<div class="oc-ai">${ic('ai')}<span>${a.by === 'claude' ? 'Claude' : 'AI'} 제안 · 분류 ${(a.cats || []).length}개 (${n}개 글)${(a.junk || []).length ? ` · 삭제 후보 ${a.junk.length}개` : ''}${(a.del || []).length ? ` · 휴지통으로 ${a.del.length}개` : ''}<small>${(a.cats || []).map(c => S.db.cats.some(x => low(x.name) === low(c.name)) ? esc(c.name) : `<b class="oc-new">새</b>${esc(c.name)}`).join(' · ')}</small></span><button type="button" class="on" data-a="ai-ok">적용</button><button type="button" data-a="ai-x">버리기</button></div>`;
 }
 function render() {
     const el = S.el; if (!el || !el.isConnected) return;
     const n = Object.keys(S.db.items).length, uses = Object.values(S.db.items).reduce((s, it) => s + it.n, 0);
     try { if (localStorage.getItem(LS + 'ooc_n') !== String(n || '')) { localStorage.setItem(LS + 'ooc_n', String(n || '')); window.dispatchEvent(new Event('bang-ooc')); } } catch (e) {}
-    const y = window.scrollY, keep = $('.oc-toast', el);
+    const y = window.scrollY, keep = $('.oc-toast', el), xs = $$('.oc-tabs, .oc-kws', el).map(x => x.scrollLeft);
     el.innerHTML = `<div class="oc${S.selecting ? ' oc-selecting' : ''}">
       <div class="oc-head"><div class="oc-kicker">OOC</div><h2 class="oc-title">OOC 서랍</h2><div class="oc-meta"><b>${n}</b>개<i class="oc-dot">·</i>${uses}번 씀${S.busy ? `<i class="oc-dot">·</i><span class="oc-busy">${esc(S.busy)}</span>` : ''}${S.mainLocked ? '<i class="oc-dot">·</i><a href="#main">MAIN 잠김 (열면 같이 모아요)</a>' : ''}</div></div>
       <div class="oc-bar">
@@ -427,6 +432,7 @@ function render() {
       <div class="oc-sbb">${[['sel-copy', 'copy', '복사'], ['sel-cat', 'folder', '분류'], ['sel-kw', 'tag', '키워드'], ['sel-ser', 'stack', '시리즈'], ['sel-merge', 'merge', '묶기']].concat(S.tab === 'cand' ? [['sel-keep', 'keep', '남기기']] : []).concat([['sel-del', 'trash', '삭제']]).map(([a, i, l]) => `<button type="button" data-a="${a}"${S.sel.size ? '' : ' disabled'}${a === 'sel-del' ? ' class="oc-del"' : ''}>${ic(i)}<span>${l}</span></button>`).join('')}</div></div>
     <div class="oc-sheet" hidden></div><div class="oc-toast" hidden></div>`;
     if (keep) $('.oc-toast', el).replaceWith(keep);   // 알림은 다시 그려도 그대로
+    $$('.oc-tabs, .oc-kws', el).forEach((x, i) => { if (xs[i]) x.scrollLeft = xs[i]; });   // 탭 줄 옆으로 넘긴 자리 그대로
     window.scrollTo(0, y);
 }
 let toastT = null;
@@ -454,8 +460,14 @@ function undoRedo(back) {
     render(); toast(back ? '되돌렸어요' : '다시 했어요');
 }
 // 저장: 그 사이 백업으로 새로 들어온 것(다른 기기 · 백업)은 살려서 합침
+const marks = db => new Set(Object.keys(db.gone).concat(Object.keys(db.done)));
 function mergeIn(cur) {
     const db = S.db;
+    // 이 화면을 연 뒤 다른 기기에서 지우거나 비운 것 → 여기 옛 목록으로 되살리지 않게 그대로 따름
+    [['gone', 'done'], ['done', 'gone']].forEach(([a, b]) => { for (const k in cur[a]) if (!S.marks.has(k) && !db[a][k]) {
+        db[a][k] = cur[a][k]; if (a === 'done') delete db[b][k]; delete db.alias[k];
+        if (db.items[k] && !cur.items[k]) { delete db.items[k]; db.sers.forEach(s => { s.ids = s.ids.filter(x => x !== k); }); S.sel.delete(k); S.info.delete(k); }
+    } });
     for (const [id, it] of Object.entries(cur.items)) {
         if (db.gone[id] || db.alias[id]) continue;
         const mine = db.items[id];
@@ -473,7 +485,7 @@ async function flush() {
     if (!S.dirty) return; S.dirty = false;
     setBusy('저장 중…');
     const n0 = Object.keys(S.db.items).length;
-    try { await repo().commit('OOC 서랍', {}, { [PATH]: { fallback: null, mutate: cur => JSON.parse(JSON.stringify(mergeIn(fix(cur)))) } }); Object.keys(S.db.items).forEach(id => S.seen.add(id)); S.busy = ''; if (!S.edit && Object.keys(S.db.items).length !== n0) render(); else setBusy(''); }
+    try { await repo().commit('OOC 서랍', {}, { [PATH]: { fallback: null, mutate: cur => JSON.parse(JSON.stringify(mergeIn(fix(cur)))) } }); Object.keys(S.db.items).forEach(id => S.seen.add(id)); S.marks = marks(S.db); S.busy = ''; if (!S.edit && Object.keys(S.db.items).length !== n0) render(); else setBusy(''); }
     catch (e) { S.dirty = true; setBusy(''); toast('저장 실패: ' + (e.message || e)); }
 }
 function setBusy(t) { S.busy = t; const m = S.el && $('.oc-meta', S.el); if (!m) return; const b = $('.oc-busy', m); if (b && t) b.textContent = t; else if (b && S.edit) b.remove(); else if (t || b) render(); }
@@ -569,7 +581,7 @@ const askOk = (title, msg, ok, danger) => pop({ title, msg, ok, danger, icon: da
 // 휴지통: 오래된 것(또는 전부) 글은 비우고 표시만 (다시 모아도 안 들어오게)
 function purge(db, all) {
     let n = 0; const lim = Date.now() - TRASH_DAYS * 864e5;
-    for (const k in db.gone) { const g = db.gone[k]; if (!g || g.t == null || all || !(Date.parse(g.d) > lim)) { delete db.gone[k]; n++; } }   // 흔적 없이 지움 (예전 표시 1 도)
+    for (const k in db.gone) { const g = db.gone[k]; if (!g || g.t == null || all || !(Date.parse(g.d) > lim)) { delete db.gone[k]; db.done[k] = new Date().toISOString(); n++; } }   // 글은 완전히 지우고 '지운 글' 표시(done)만 남김 → 다시 모아도 안 들어옴
     return n;
 }
 // 손으로 분류를 정하면 = 남길 글 (삭제 후보에서 빠짐)
@@ -733,15 +745,17 @@ async function aiLook() {
     const it = id => { const x = S.db.items[id]; return x && !x.m ? x : null; };
     const cats = (r.cats || []).map(c => ({ name: c.name, ids: (c.ids || []).filter(id => it(id) && !catOf(it(id).c)) })).filter(c => c.ids.length);
     const junk = (r.junk || []).filter(id => it(id) && !it(id).j && !it(id).keep);
-    if (!cats.length && !junk.length) return;
-    S.ai = { req: r.req, by: 'claude', cats, junk }; if (!S.edit) render();
+    const del = (r.del || []).filter(id => { const x = it(id); return x && !x.h && !x.b && !x.keep && !catOf(x.c) && !x.se; });   // 그 사이 손댄 글은 안 지움
+    if (!cats.length && !junk.length && !del.length) return;
+    S.ai = { req: r.req, by: 'claude', cats, junk, del }; if (!S.edit) render();
 }
 const aiClose = a => { if (a && a.by === 'claude') try { localStorage.setItem(LS + 'ooc_ai_x', a.req); } catch (e) {} };   // 적용 · 버리기 → 이 기기에선 다시 안 보임
 function aiApply() {
     const a = S.ai; if (!a || a.wait) return;
-    const done = act(a.by === 'claude' ? 'Claude 분류를 적용했어요' : 'AI 분류를 적용했어요', db => {
+    const done = act((a.del || []).length ? `${a.del.length}개를 휴지통으로 보냈어요` : a.by === 'claude' ? 'Claude 분류를 적용했어요' : 'AI 분류를 적용했어요', db => {
         (a.cats || []).forEach(c => { const got = (c.ids || []).map(id => db.items[id]).filter(it => it && !it.m && (a.all || !catOf(it.c))); if (!got.length) return; const cc = addCat(db, c.name); got.forEach(it => { it.c = cc.id; }); });
         (a.junk || []).forEach(id => { const it = db.items[id]; if (it && !it.keep && !it.m) it.j = 1; });
+        (a.del || []).forEach(id => kill(db, id));
     });
     if (!done && a.by === 'claude') return;   // 토큰 없는 기기: 제안은 그대로 둠
     aiClose(a); S.ai = null; render(); if (a.by !== 'claude') aiLook();
@@ -753,15 +767,17 @@ async function collect(force) {
     setBusy(force ? '다시 모으는 중…' : '새 OOC 확인 중…');
     try {
         const full = force || S.db.pv !== PULLV;
-        const r = await scan(full, t => setBusy(t));
+        const r = await scan(full, t => setBusy(t), force);
         const changed = r.hits.length || S.db.pv !== PULLV || JSON.stringify(Object.assign({}, S.db.scan, r.sig)) !== JSON.stringify(S.db.scan);
         let n = 0;
         const apply = db => { Object.assign(db.rooms, r.names); n = addHits(db, r.hits); db.scan = Object.assign({}, db.scan, r.sig); db.pv = PULLV; };
+        const before = force ? JSON.stringify(S.db) : '', had = Object.keys(S.db.items).length;
         apply(S.db);
+        if (force && canW() && Object.keys(S.db.items).length !== had) { const b = JSON.parse(before); b.scan = S.db.scan; b.rooms = S.db.rooms; b.pv = S.db.pv; S.undo.push(JSON.stringify(b)); S.redo = []; }   // 다시 모으기도 되돌리기로 (훑은 기록은 그대로 둬서 바로 또 안 들어오게)
         if (changed && canW()) await repo().commit('OOC 서랍', {}, { [PATH]: { fallback: null, mutate(cur) { cur = fix(cur); apply(cur); return cur; } } });
         Object.keys(S.db.items).forEach(id => S.seen.add(id));
         setBusy(''); S.sim = null; if (!S.edit) render(); if (r.hits.length) pairLook();
-        if (force || n) toast(n ? `새 OOC ${n}개 모았어요` : '새로 모을 OOC 가 없어요');
+        if (force || n) toast(n ? `새 OOC ${n}개 모았어요` : '새로 모을 OOC 가 없어요', !!(force && n));
     } catch (e) { setBusy(''); toast('모으기 실패: ' + (e.message || e)); }
     S.collecting = false;
 }
@@ -919,8 +935,8 @@ async function onAct(a, b, e) {
     if (a === 'hrt' || a === 'bmk') { const k = a === 'hrt' ? 'h' : 'b'; if (!db.items[v]) return; return act('', d => { const it = d.items[v]; if (it[k]) delete it[k]; else it[k] = 1; }); }
     if (a === 'keep') return act('남겼어요 (삭제 후보에서 빠짐)', d => { const it = d.items[v]; if (it) { it.keep = 1; delete it.j; } });
     if (a === 'kwx') { const id = b.closest('.oc-info').dataset.id; return act('키워드 뺐어요', d => { const it = d.items[id]; it.kw = (it.kw || []).filter(x => x !== v); if (!it.kw.length) delete it.kw; }); }
-    if (a === 'trash-empty') { const n = Object.values(db.gone).filter(g => g && g.t != null && !g.al).length; if (!Object.keys(db.gone).length || !await askOk('휴지통을 비울까요?', `${n}개 · 흔적 없이 지워요 (되살릴 수 없어요)`, '비우기', 1)) return; return act(`휴지통을 비웠어요 (${n}개)`, d => { purge(d, true); }); }
-    if (a === 'restore') return act('되살렸어요 (다시 모을 때 들어와요)', d => { delete d.gone[v]; Object.keys(d.gone).forEach(k => { if (d.gone[k] && d.gone[k].al === v) delete d.gone[k]; }); });
+    if (a === 'trash-empty') { const n = Object.values(db.gone).filter(g => g && g.t != null && !g.al).length; if (!Object.keys(db.gone).length || !await askOk('휴지통을 비울까요?', `${n}개 · 글은 완전히 지워요 (되살릴 수 없고, 다시 모아도 안 들어와요)`, '비우기', 1)) return; return act(`휴지통을 비웠어요 (${n}개)`, d => { purge(d, true); }); }
+    if (a === 'restore') return act('되살렸어요 (다시 모을 때 들어와요)', d => { [v].concat(Object.keys(d.gone).filter(k => d.gone[k] && d.gone[k].al === v)).forEach(k => { delete d.gone[k]; delete d.done[k]; }); });
     if (a === 'pair-all') { const l = pairNow(); if (!l.length) return; if (S.tab === 'pair') S.tab = 'all'; return act(`${l.length}세트로 묶었어요`, d => l.forEach(g => merge(d, g[0], g.slice(1)))); }
     if (a === 'pair-ok') { const g = pairNow()[+v]; if (!g) return; return act('한 세트로 묶었어요', d => merge(d, g[0], g.slice(1))); }
     if (a === 'pair-no') { const g = pairNow()[+v]; if (!g) return; const k = pairKey(S.pair.find(x => g.every(id => x.includes(id)))); return act('따로 둘게요', d => { d.opt = Object.assign({}, d.opt, { np: ((d.opt || {}).np || []).concat(k).slice(-200) }); }); }
@@ -989,13 +1005,22 @@ export async function mount(el, opt) {
     el = S.el = el.firstChild;   // 화면마다 새 칸 (다른 화면 버튼 누름은 안 받음)
     if (S.dirty) await flush();
     S.db = fix(await repo().readJSON(PATH, null).catch(() => null));
+    S.marks = marks(S.db);
     const moved = sets(S.db);
     S.seen = new Set(Object.keys(S.db.items));
     S.undo = []; S.redo = [];
     if (opt && opt.alive && !opt.alive()) return;
     if (canW() && (purge(S.db) + moved)) { S.dirty = true; clearTimeout(S.saveT); S.saveT = setTimeout(flush, 1200); }   // 휴지통 30일 지난 것 비움
     wire(el);
-    if (!wired) { wired = true; window.addEventListener('scroll', () => { if (!pressed) unpress(); }, true); window.addEventListener('beforeunload', () => { if (S.dirty) flush(); }); }
+    if (!wired) { wired = true;
+        // 사이드바 되돌리기 · 다시 (undo.js): 서랍이 열려 있으면 바뀐 걸 바로 다시 읽어 그림
+        window.addEventListener('ghdb-undo', e => {
+            const d = e.detail || {}, p = d.paths || [];
+            if (!S.el || !S.el.isConnected || !p.length || p.some(x => x !== PATH) || d.base !== repo().base) return;
+            e.preventDefault(); clearTimeout(S.saveT); S.dirty = false;
+            repo().readJSON(PATH, null).then(x => { S.db = fix(x); S.marks = marks(S.db); S.seen = new Set(Object.keys(S.db.items)); S.undo = []; S.redo = []; S.sim = null; render(); }).catch(() => {});
+        });
+        window.addEventListener('scroll', () => { if (!pressed) unpress(); }, true); window.addEventListener('beforeunload', () => { if (S.dirty) flush(); }); }
     render();
     try { const p = JSON.parse(localStorage.getItem(LS + 'ooc_ai') || 'null'); if (p && p.req) { S.ai = { wait: true, req: p.req, all: p.all }; render(); aiPoll(p.req, Date.parse(p.req) || Date.now()); } } catch (e) {}
     if (!S.ai) aiLook();

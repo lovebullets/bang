@@ -26,6 +26,7 @@
 .oc-tabs, .oc-kws { display: flex; gap: 6px; overflow-x: auto; padding: 12px 0 0; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
 .oc-tabs::-webkit-scrollbar, .oc-kws::-webkit-scrollbar { display: none; }
 .oc-kws { padding-top: 8px; }
+@media (hover: hover) and (pointer: fine) { .oc-tabs, .oc-kws { flex-wrap: wrap; overflow: visible; } }   /* 컴퓨터(마우스): 옆으로 못 밀어서 탭을 여러 줄로 다 보이게 (휴지통까지) */
 .oc-tab, .oc-kf { flex: none; display: inline-flex; align-items: center; gap: 4px; height: 28px; padding: 0 10px; border: var(--border-solid); border-radius: 14px; background: none; color: var(--color-font); font-size: 12px; white-space: nowrap; }
 .oc-tab i { font-style: normal; font-size: 10.5px; color: var(--color-font-sub); font-variant-numeric: tabular-nums; }
 .oc-tab.on { background: var(--color-font); border-color: var(--color-font); color: var(--color-bg); }

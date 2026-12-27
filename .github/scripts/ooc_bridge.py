@@ -178,17 +178,19 @@ def do_propose(r, name, now):
         if nm and ids:
             cats.append({'name': nm, 'ids': ids})
     junk = [i for i in dict.fromkeys(p.get('junk') or []) if ok(i) and not items[i].get('keep')]
-    if not cats and not junk:
+    # 지웠는데 다시 들어온 글 빼기 (사람이 서랍에서 눌러야 휴지통으로 · 손댄 글은 뺌)
+    dl = [i for i in dict.fromkeys(p.get('del') or []) if ok(i) and i not in used and not any(items[i].get(k) for k in ('keep', 'h', 'b', 'se', 'c'))]
+    if not cats and not junk and not dl:
         raise Bad('제안할 게 없어요')
     at = time.strftime('%Y-%m-%dT%H:%M:%S', time.gmtime(now)) + '.000Z'
-    res = {'req': at, 'at': at, 'by': 'claude', 'cats': cats, 'junk': junk, 'err': ''}
+    res = {'req': at, 'at': at, 'by': 'claude', 'cats': cats, 'junk': junk, 'del': dl, 'err': ''}
     if not VLT.enabled():
         raise Bad('잠금이 꺼져 있어서 저장하지 않았어요')
     os.makedirs(os.path.dirname(AIOUT), exist_ok=True)
     with open(AIOUT, 'wb') as f:
         f.write(VLT.seal_text(json.dumps(res, ensure_ascii=False).encode('utf-8')))
     print('제안 · 분류', len(cats), '· 글', len(used), '· 삭제 후보', len(junk), '· 뺀 것', drop)
-    return {'ok': True, 'act': 'propose', 'cats': len(cats), 'items': len(used), 'junk': len(junk), 'drop': drop}
+    return {'ok': True, 'act': 'propose', 'cats': len(cats), 'items': len(used), 'junk': len(junk), 'del': len(dl), 'drop': drop}
 
 
 def run():

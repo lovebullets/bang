@@ -64,7 +64,7 @@ ${o.turn ? `<div class="cv-sbr" data-for="line">${undo('s')}${G(T('nar', '나레
     return { pop, sb };
 }
 /* 진짜 유리 (vendor/liquid-glass · MIT): 바가 처음 뜰 때 엔진을 받아서 보이는 묶음(.cv-g)만 유리로 · 못 받거나 WebGL2 가 없으면 css 알약 그대로
-   바를 만들고 한 번 glassBar(바) — 숨기고 보이기 · 안을 새로 그리기는 알아서 따라감 */
+   바를 만들고 한 번 glassBar(바) — 숨기고 보이기 · 안을 새로 그리기는 알아서 따라감 · 컴퓨터에서는 유리 대신 드래그한 글 옆으로 (nearBar) */
 let GL = null, THEME = '', THT = 0; const BARS = new Set();
 // 컴퓨터(마우스)에서는 유리를 안 켬: 엔진이 셰이더를 만드는 동안 그래픽카드가 잡혀서 드래그할 때마다 컴퓨터째 몇 분 멈췄음 → css 알약 (다시 켜지 말 것)
 const PC = matchMedia('(hover: hover) and (pointer: fine)').matches;
@@ -80,8 +80,61 @@ function watchSlow(L) {
     }, { capture: true, passive: true });
 }
 const glassLib = () => GL || (GL = import(new URL('../vendor/liquid-glass/glass4.js?v=1', import.meta.url).href).catch(() => { setTimeout(() => { GL = null; }, 3e4); return null; }));
+/* 컴퓨터: 드래그한 글 바로 위(자리가 없으면 아래)에 뜨는 바 — 고른 글은 안 가림 · 휴대폰은 화면 아래 그대로 (기기 복사 메뉴와 안 겹치게)
+   따라다니는 바 = 드래그 바(.cv-pop) · 꾸미기 바에 서식 버튼이 보일 때 (안내 · 옮기기 줄은 아래 그대로) · 자리 = translate 만 · 떠 있으면 .cv-near (✎ 버튼 등을 안 밀어 올림)
+   위아래 다 자리가 없으면(길게 고름) 글 옆 빈 곳 → 거기도 없으면 화면 아래 · 마우스를 누르고 끄는 동안은 숨김 · 러브로그 html 글(iframe) 안 드래그도 */
+const NEAR = new Set(), DOCS = new WeakSet(); let held = false, selDoc = null, nq = 0;
+const nearSoon = () => { if (!nq) nq = requestAnimationFrame(() => { nq = 0; NEAR.forEach(f => f()); }); };
+const frames = () => [...document.querySelectorAll('iframe')].map(f => { try { return f.contentDocument; } catch (e) { return null; } }).filter(Boolean);
+function nearDoc(d) {
+    if (!d || DOCS.has(d)) return; DOCS.add(d);
+    d.addEventListener('pointerdown', e => { if (e.button || (e.target.closest && e.target.closest('.cv-sb'))) return; held = true; NEAR.forEach(f => f()); }, true);
+    ['pointerup', 'pointercancel'].forEach(n => d.addEventListener(n, () => { if (held) { held = false; nearSoon(); } }, true));
+    d.addEventListener('selectionchange', () => { const s = d.getSelection(); if (s && !s.isCollapsed) selDoc = d; nearSoon(); });
+    d.addEventListener('scroll', nearSoon, { capture: true, passive: true });
+}
+function nearRects(el) {   // 고른 글이 차지한 칸들 (화면 기준)
+    for (const d of new Set([selDoc, document, ...frames()])) {
+        const s = d && d.defaultView && d.getSelection(); if (!s || !s.rangeCount || s.isCollapsed || !s.toString().trim()) continue;
+        const f = d.defaultView.frameElement, o = d !== document && f ? f.getBoundingClientRect() : { left: 0, top: 0 };
+        const l = [...s.getRangeAt(0).getClientRects()].filter(r => r.width > 1 && r.height > 1).map(r => ({ l: r.left + o.left, r: r.right + o.left, t: r.top + o.top, b: r.bottom + o.top }));
+        if (l.length) return l;
+    }
+    const ln = el.querySelector('[data-for="line"]:not([hidden])') && document.querySelector('.cv-x .on-l'), r = ln && ln.getBoundingClientRect();   // 꾸미기: 누른 줄
+    return r && r.height ? [{ l: r.left, r: r.right, t: r.top, b: r.bottom }] : null;
+}
+function nearBar(el) {
+    if (!el || el.cvNear || !window.MutationObserver) return; el.cvNear = 1; let tx = 0, ty = 0;
+    const move = (x, y) => { tx = x; ty = y; el.style.translate = x || y ? `${x}px ${y}px` : ''; };
+    const box = () => {   // 보이는 묶음 전체 자리 (offset = 뜨는 움직임에 안 흔들림)
+        const g = [...el.querySelectorAll('.cv-g')].filter(x => x.offsetWidth), r = el.getBoundingClientRect(), a = g.map(x => x.offsetLeft), b = g.map(x => x.offsetTop); if (!g.length) return null;
+        const l = Math.min(...a), t = Math.min(...b); return { x: r.left - tx + l, y: r.top - ty + t, w: Math.max(...g.map((x, i) => a[i] + x.offsetWidth)) - l, h: Math.max(...g.map((x, i) => b[i] + x.offsetHeight)) - t };
+    };
+    const home = () => { el.classList.remove('cv-near'); el.style.width = el.style.right = el.style.visibility = ''; move(0, 0); };
+    const place = () => {
+        if (!el.isConnected) return void NEAR.delete(place);
+        if (el.hidden) return;
+        const pop = el.classList.contains('cv-pop'), fmt = [...el.querySelectorAll('[data-act="fb"], [data-s="b"], [data-s="lb"]')].some(b => b.offsetWidth);
+        if (!pop && !fmt) return home();
+        const R = nearRects(el); if (!R) { if (pop) { el.classList.add('cv-near'); el.style.visibility = 'hidden'; } else home(); return; }
+        el.classList.add('cv-near'); el.style.width = el.style.right = '';
+        const W = innerWidth, H = document.documentElement.clientHeight || innerHeight, T = Math.min(...R.map(r => r.t)), B = Math.max(...R.map(r => r.b));
+        el.style.visibility = held || B < 0 || T > H ? 'hidden' : ''; if (el.style.visibility) return;
+        let b = box(); if (!b) return; const fit = (v, n, max) => Math.max(8, Math.min(v, max - n - 8)), to = (x, y) => move(Math.round(x - b.x), Math.round(y - b.y));
+        const mid = l => (Math.min(...l.map(r => r.l)) + Math.max(...l.map(r => r.r))) / 2;
+        if (T - b.h - 10 >= 6) return to(fit(mid(R.filter(r => r.t < T + 6)) - b.w / 2, b.w, W), T - b.h - 10);
+        if (B + b.h + 10 <= H - 6) return to(fit(mid(R.filter(r => r.b > B - 6)) - b.w / 2, b.w, W), B + 10);
+        const v = R.filter(r => r.b > 0 && r.t < H), L = Math.min(...v.map(r => r.l)), Rt = Math.max(...v.map(r => r.r)), side = Math.max(W - Rt, L) - 20; if (side < 150) return home();
+        el.style.right = 'auto'; el.style.width = Math.min(side, 340) + 'px'; b = box();
+        to(W - Rt >= L ? Rt + 10 : L - 10 - b.w, fit(Math.min(B, H) - b.h, b.h, H));
+    };
+    NEAR.add(place); nearDoc(document); frames().forEach(nearDoc);
+    if (!nearBar.on) { nearBar.on = 1; addEventListener('resize', nearSoon); document.addEventListener('mouseover', e => { if (e.target.nodeName === 'IFRAME') frames().forEach(nearDoc); }, true); }
+    new MutationObserver(place).observe(el, { subtree: true, childList: true, attributes: true, attributeFilter: ['hidden'] });
+}
 export function glassBar(el) {
-    if (PC || !el || el.cvGlass || !window.ResizeObserver) return; el.cvGlass = 1;
+    if (PC) return nearBar(el);
+    if (!el || el.cvGlass || !window.ResizeObserver) return; el.cvGlass = 1;
     const go = () => {
         if (!el.isConnected) { BARS.delete(go); if (GL) GL.then(L => L && L.sweep()); return; }
         if (el.offsetHeight && !slow()) glassLib().then(L => { if (!L || !L.ok || slow()) return; watchSlow(L); L.sweep(); el.querySelectorAll('.cv-g').forEach(g => { if (g.offsetWidth) L.mount(g); }); });

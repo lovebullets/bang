@@ -6,7 +6,7 @@
      tp = 하비에르 대사 글 { color(이름) → 색, names:[이름], card(원문, 글 전체) → html | null } (admin.js live) · 없으면 null
    ========================================================================== */
 import { mount } from './caveduck/note-edit.js?v=2';
-import { G, B, fmtBtns, eraseBtn, IC_HL } from './caveduck/kit.js?v=13';
+import { G, B, fmtBtns, eraseBtn, IC_HL } from './caveduck/kit.js?v=14';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const MSG = /^\s*\[[^:\]\n]{1,20}[:：]/, END = /\]\s*$/, STAT = /^\s*<([A-Z][A-Za-z0-9]*)\s/, KW = /^\s*\{\{\s*img\s*::[^{}]*\}\}\s*$/i, HTML = /^\s*<(div|section|article|details|table|figure|center|style|svg|ul|ol|blockquote)\b/i;
 const DL = /^((?:\*\*([^*\n]+)\*\*|(\p{L}[^|｜│"“”‘’*\n<>:]{0,40}?))\s*[|｜│]\s*)(?=["“])/u;

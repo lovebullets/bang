@@ -7,7 +7,7 @@
      luvlog/k/ = 밖에서 이 기기만 열 수 있게 잠가 올린 것: 처음 열 때 만드는 열쇠 쌍(luvlog/lock.json = 잠그는 열쇠 · data/luvlog/key.json = 여는 열쇠, 잠김) → k/in.json(봉투) 이 있으면 풀어서 목록에 넣음
    - 설정(카테고리 · 목록) · 메모 창 · 스레드 쓰는 칸 = settings.js (아래 A 를 넘김) · 시간 지정 글 = 비공개 쪽에 at 과 같이 두었다가 때가 되면 관리 기기에서 공개(due)
    - 형광펜 = data/luvlog/hl.json (나만 보임) · 굵게 · 밑줄 등 꾸미기 = p/<id>.json mk (모두 보임) · 자리 찾기 marks.js */
-import * as K from '../caveduck/kit.js?v=13';
+import * as K from '../caveduck/kit.js?v=14';
 import * as U from '../undo.js?v=4';
 import { part } from '../trash.js?v=3';
 import { grab, paint, put, wipe, isHl, names, penSet, penOf, penVars } from './marks.js?v=2';
@@ -24,7 +24,7 @@ const CSS = `html.lva.vault-wait:not(.vault-locked) body>*:not(.vl-bg){visibilit
 #lva{height:0;min-height:0;padding:0;margin:0;max-width:none}
 #lva{--cv-sbh:0px}
 #lva .cv-fab{right:var(--tbr,16px);bottom:var(--tbb,16px)}#lva .cv-fabx{right:calc(var(--tbr,16px) + 4px);bottom:calc(var(--tbb,16px) + 52px)}#lva .cv-menu{bottom:calc(var(--tbb,16px) + 52px)}
-#lva.lva-bar .cv-fab{bottom:calc(var(--cv-sbh) + 20px + env(safe-area-inset-bottom))}#lva.lva-bar .cv-fabx{bottom:calc(var(--cv-sbh) + 72px + env(safe-area-inset-bottom))}
+#lva.lva-bar:not(:has(.cv-near)) .cv-fab{bottom:calc(var(--cv-sbh) + 20px + env(safe-area-inset-bottom))}#lva.lva-bar:not(:has(.cv-near)) .cv-fabx{bottom:calc(var(--cv-sbh) + 72px + env(safe-area-inset-bottom))}
 html:has(#lva.lva-bar) :is(#sw,#dock){visibility:hidden}
 html:has(#lb) #lva,html.gated #lva,html.dr #lva{visibility:hidden}
 html[data-theme=dark] .emb-sh{--color-bg:#1f1e1e;--color-font:#f0f0f0;--color-font-sub:#b5b3b3;color:#f0f0f0}
@@ -51,7 +51,7 @@ export async function start(V) {
   const DIR = new URL(L.base, location.href.split('#')[0]).pathname.replace(/^\/(bang\/)?/, ''), PB = DIR + 'blog.json', PS = DIR + 'search.json', PU = DIR + 'use.json';
   const SD = 'data/luvlog/', SJ = SD + L.key + '.json', SS = SD + L.key + '-s.json', HJ = SD + 'hl.json', KJ = SD + 'key.json', LOCK = 'luvlog/lock.json', INBOX = 'luvlog/k/in.json', INBOX2 = 'luvlog/k/in2.json', INBOX3 = 'luvlog/k/in3.json';
   const st = document.createElement('style'); st.textContent = CSS; document.head.append(st);
-  await Promise.all([css('caveduck/base.css?v=1'), css('caveduck/caveduck.css?v=48')]);
+  await Promise.all([css('caveduck/base.css?v=1'), css('caveduck/caveduck.css?v=49')]);
   await js('vault-core.js?v=5'); await js('ghdb.js?v=26');
   if (V.hash() === 'login') { history.replaceState(null, '', location.pathname); if (!window.ghdb.hasToken()) await window.ghdb.askToken(); draw(); }
   if (!window.ghdb.hasToken()) { H.classList.remove('lva'); return; }
@@ -327,7 +327,7 @@ export async function start(V) {
   }
   { const v = document.querySelector('meta[name=viewport]'); if (v && !/maximum-scale/.test(v.content)) v.content += ',maximum-scale=1'; }   // 관리 기기만: 글 넣는 칸 누를 때 아이폰이 확대하지 않게
   let tx0 = null; const textJs = () => tx0 || (tx0 = js('text.js?v=3'));   // 본문 그리기만 (예약 공개 · 비공개/공개 바꾸기)
-  let wr = null; const writer = () => wr || (wr = Promise.all([css('write.css?v=9'), textJs(), js('write.js?v=11')]));
+  let wr = null; const writer = () => wr || (wr = Promise.all([css('write.css?v=9'), textJs(), js('write.js?v=12')]));
   async function write(old) {
     await writer(); H.classList.add('lva-w'); let gone = '', nth = 0; CV = null;
     const im = h => h ? 'data/images/lv-' + h + W : '', today = () => { const d = new Date(), z = n => String(n).padStart(2, '0'); return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}`; };

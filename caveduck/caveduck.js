@@ -2592,7 +2592,7 @@ function memBox() {
             ed ? ICB('ltm-save', x.key, SVG.check, '저장') + ICB('ltm-cancel', x.key, SVG.x, '취소')
                : (had ? ICB('mem', x.key, s === 'on' ? SVG.check : SVG.plus, s === 'on' ? '빼기' : s === 'diff' ? '다시 넣기' : '넣기', s === 'on' ? 'on' : '') : '')
                  + ICB('ltm-go', x.key, SVG.go, '턴으로') + ICB('ltm-edit', x.key, SVG.pen, '수정') + ICB('ltm-hide', x.key, SVG.trash, '삭제', 'del'),
-            (s ? `<em class="cv-badge ${s}">${s === 'on' ? '넣음' : '바뀜'}</em>` : '') + (x.edited ? '<em class="cv-badge">고침</em>' : '') + (x.kept ? '<em class="cv-badge">예전 메모리</em>' : ''));
+            (s ? `<em class="cv-badge ${s}">${s === 'on' ? '넣음' : '바뀜'}</em>` : '') + (x.edited ? '<em class="cv-badge">고침</em>' : ''));
     };
     // 이 달(채팅한 달) 턴들의 이야기 날짜에 해당하는 메모리만 · 맞는 턴이 없는 날은 날짜의 달로
     const inM = new Set(), anyD = new Set();
@@ -2608,11 +2608,11 @@ function memBox() {
             ed ? ICB('had-save', x.key, SVG.check, '저장') + ICB('ltm-cancel', x.key, SVG.x, '취소')
                : ICB('had-go', x.key, SVG.go, '턴으로') + ICB('had-edit', x.key, SVG.pen, '수정') + ICB('mem-del', x.key, SVG.trash, '빼기', 'del')); };
     const hid = (st.data.ltmHide || []).length, last = (st.memHist || [])[st.memHist ? st.memHist.length - 1 : 0];
-    return `<details class="cv-box cv-mems"${st.memOpen ? ' open' : ''}><summary>시온 기억 <span class="cv-hint">· 고른 것만 갠홈 시온이가 기억해요</span></summary>
-        <div class="cv-mtop">${last ? `<button class="cv-undo" data-act="mem-undo">${SVG.undo}<span>실행취소 · ${esc(last.label)}</span></button>` : `<span class="cv-hint">${st.msel ? '줄을 누르면 골라져요 · 날짜 꾹 = 그날 전부' : '줄을 누르면 메뉴가 나와요'}</span>`}</div>
+    return `<details class="cv-box cv-mems"${st.memOpen ? ' open' : ''}><summary>시온 기억</summary>
+        ${last ? `<div class="cv-mtop"><button class="cv-undo" data-act="mem-undo">${SVG.undo}<span>실행취소 · ${esc(last.label)}</span></button></div>` : ''}
         ${had ? '' : '<p class="cv-hint">불러오는 중…</p>'}
-        ${items.length || hid ? `<div class="cv-mh"><b>케덕 메모리</b><span>시간마다 · 글을 꾹 눌러 드래그하면 고른 부분만${hid ? ` · 지운 것 ${hid}개 <a href="#" data-act="ltm-unhide">다시 보기</a>` : ''}</span></div>${ltm}` : ''}
-        <div class="cv-mh"><b>턴 고르기</b><span>턴을 골라 넣으면 시온이는 제목만 늘 알고, 그 얘기가 나올 때만 원문을 읽어요</span></div>
+        ${items.length || hid ? `<div class="cv-mh"><b>케덕 메모리</b></div>${ltm}${hid ? `<p class="cv-hint cv-unhide"><a href="#" data-act="ltm-unhide">지운 줄 ${hid}개 되살리기</a></p>` : ''}` : ''}
+        <div class="cv-mh"><b>턴 고르기</b></div>
         <div class="cv-btns"><button class="sub" data-act="msel">${st.msel ? '턴 고르기 그만' : '+ 턴 골라서 넣기'}</button></div>
         ${list.length ? `<div class="cv-mh"><b>넣은 기억 ${list.length}개</b></div>` + list.map(hadRow).join('') : ''}
     </details>`;

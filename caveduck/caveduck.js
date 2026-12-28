@@ -1957,11 +1957,12 @@ function markDays() {
     if (on) root.querySelectorAll('#cv-main .cv-day').forEach(d => {
         const ids = dayIds(d), n = ids.filter(i => sel.has(i)).length, h = ids.filter(i => had.has(i)).length, seen = new Set();
         if (h) d.querySelectorAll(':scope > .cv-t[data-tid]').forEach(x => { const i = x.dataset.tid; if (!had.has(i)) return; x.classList.add('had'); if (!seen.has(i)) { seen.add(i); x.insertAdjacentHTML('afterbegin', `<span class="cv-had"><b>이미 넣음</b> ${esc(had.get(i))}</span>`); } });
-        const b = (n || h) && d.querySelector(':scope > summary > b'); if (b) b.insertAdjacentHTML('afterend', `<em class="cv-dn">${n ? `<i class="on">${n === ids.length ? '✓ 전부' : n + '턴'} 고름</i>` : ''}${h ? `<i>${h}턴 이미 넣음</i>` : ''}</em>`);
+        const b = (n || h) && d.querySelector(':scope > summary > b'); if (b) b.insertAdjacentHTML('afterend', `<em class="cv-dn">${n ? `<i class="on">${n === ids.length || (st.msel && n + ids.filter(i => had.has(i) && !sel.has(i)).length === ids.length) ? '✓ 전부' : n + '턴'} 고름</i>` : ''}${h ? `<i>${h}턴 이미 넣음</i>` : ''}</em>`);
     });
     if (k && k.top < 200) qTo(k);   // 표시가 붙고 빠져도 보던 줄 그대로
 }
-function pickDay(d) {   // 날짜 꾹: 그날 전부 고르기 · 다 골라져 있으면 전부 빼기 · 에피소드는 그날 처음 ~ 끝 (다른 날 꾹 = 거기까지)
+function pickDay(d) {
+    if (d.matches('.cv-mem')) return pickLines([...d.querySelectorAll('[data-row]')].map(lineKey), true);   // 날짜 꾹: 그날 전부 고르기 · 다 골라져 있으면 전부 빼기 · 에피소드는 그날 처음 ~ 끝 (다른 날 꾹 = 거기까지)
     const ids = dayIds(d); if (!ids.length) return;
     if (st.pick) {
         const ts = ids.map(i => st.data.turns.find(t => String(t.id) === i)).filter(Boolean).sort((a, b) => tKey(a) < tKey(b) ? -1 : 1), a = ts[0], b = ts[ts.length - 1], p = st.pick, f = p.from && st.data.turns.find(t => String(t.id) === p.from);
@@ -1971,16 +1972,17 @@ function pickDay(d) {   // 날짜 꾹: 그날 전부 고르기 · 다 골라져 
         return markPick();
     }
     const S = st.mvs, set = st.msel || (S && S.ids); if (!set || (S && S.busy)) return;
-    const all = ids.every(i => set.has(i)); ids.forEach(i => all ? set.delete(i) : set.add(i)); if (S) S.a = null;
+    const had = st.msel ? hadMap() : new Map(), xs = ids.filter(i => !had.has(i)); if (!xs.length) return note('이 날은 이미 다 넣었어요');   // 시온 기억: 이미 넣은 턴은 빼고
+    const all = xs.every(i => set.has(i)); xs.forEach(i => all ? set.delete(i) : set.add(i)); if (S) S.a = null;
     st.msel ? markSel() : markMv();
 }
 function dayPress() {
-    let tm = 0, x0 = 0, y0 = 0, fired = 0; const at = e => picking() && !e.target.closest('button') && e.target.closest('#cv-main .cv-day > summary'), stop = () => { clearTimeout(tm); tm = 0; };
+    let tm = 0, x0 = 0, y0 = 0, fired = 0; const at = e => picking() && !e.target.closest('button') && (e.target.closest('#cv-main .cv-day > summary') || (st.msel && e.target.closest('.cv-mems .cv-mem > summary'))), stop = () => { clearTimeout(tm); tm = 0; };
     root.addEventListener('pointerdown', e => { stop(); fired = 0; const s = at(e); if (!s || e.button) return; x0 = e.clientX; y0 = e.clientY; tm = setTimeout(() => { tm = 0; fired = 1; try { navigator.vibrate && navigator.vibrate(12); } catch (er) {} pickDay(s.parentElement); }, 450); });
     root.addEventListener('pointermove', e => { if (tm && Math.hypot(e.clientX - x0, e.clientY - y0) > 10) stop(); });
     ['pointerup', 'pointercancel'].forEach(k => root.addEventListener(k, stop));
     root.addEventListener('contextmenu', e => { if (at(e)) e.preventDefault(); });
-    root.addEventListener('click', e => { if (fired && e.target.closest('.cv-day > summary')) { fired = 0; e.preventDefault(); e.stopImmediatePropagation(); } }, true);   // 꾹 누른 뒤 접히지 않게
+    root.addEventListener('click', e => { if (fired && e.target.closest('.cv-day > summary, .cv-mem > summary')) { fired = 0; e.preventDefault(); e.stopImmediatePropagation(); } }, true);   // 꾹 누른 뒤 접히지 않게
 }
 // 턴 범위 고르기 (에피소드 · 미분류함 화): 시작 턴 → 끝 턴 (다시 누르면 끝만 바뀜) → 아래 바 '날짜 ~ 날짜 · n턴 선택' 누르면 이름
 function pickRange() {
@@ -2607,7 +2609,7 @@ function memBox() {
                : ICB('had-go', x.key, SVG.go, '턴으로') + ICB('had-edit', x.key, SVG.pen, '수정') + ICB('mem-del', x.key, SVG.trash, '빼기', 'del')); };
     const hid = (st.data.ltmHide || []).length, last = (st.memHist || [])[st.memHist ? st.memHist.length - 1 : 0];
     return `<details class="cv-box cv-mems"${st.memOpen ? ' open' : ''}><summary>시온 기억 <span class="cv-hint">· 고른 것만 갠홈 시온이가 기억해요</span></summary>
-        <div class="cv-mtop">${last ? `<button class="cv-undo" data-act="mem-undo">${SVG.undo}<span>실행취소 · ${esc(last.label)}</span></button>` : '<span class="cv-hint">줄을 누르면 메뉴가 나와요</span>'}</div>
+        <div class="cv-mtop">${last ? `<button class="cv-undo" data-act="mem-undo">${SVG.undo}<span>실행취소 · ${esc(last.label)}</span></button>` : `<span class="cv-hint">${st.msel ? '줄을 누르면 골라져요 · 날짜 꾹 = 그날 전부' : '줄을 누르면 메뉴가 나와요'}</span>`}</div>
         ${had ? '' : '<p class="cv-hint">불러오는 중…</p>'}
         ${items.length || hid ? `<div class="cv-mh"><b>케덕 메모리</b><span>시간마다 · 글을 꾹 눌러 드래그하면 고른 부분만${hid ? ` · 지운 것 ${hid}개 <a href="#" data-act="ltm-unhide">다시 보기</a>` : ''}</span></div>${ltm}` : ''}
         <div class="cv-mh"><b>턴 고르기</b><span>턴을 골라 넣으면 시온이는 제목만 늘 알고, 그 얘기가 나올 때만 원문을 읽어요</span></div>
@@ -2699,6 +2701,7 @@ function redrawMem() {
     const nw = tmp.firstElementChild; if (!nw) return;
     old.replaceWith(nw);
     root.querySelectorAll('.cv-tmem').forEach(b => b.classList.toggle('on', tmemOn(b.dataset.v)));
+    if (st.msel) markLines();
 }
 // 케덕 메모리 글이 처음 나온 턴 (턴으로 가기)
 async function ltmTurn(text) {
@@ -2711,7 +2714,7 @@ async function ltmTurn(text) {
 async function memAct(a, b) {
     const key = b.dataset.v;
     if (a === 'mem') return work(b, '시온 기억 저장 중…', () => toggleMem(key));
-    if (a === 'mem-undo') { const h = st.memHist.pop(); if (!h) return; return work(b, '되돌리는 중…', async () => { await h.fn(); redrawMem(); note('되돌렸어요 · ' + h.label); undoBar(root, { back: [], fwd: [] }, '되돌렸어요 · ' + h.label); }); }
+    if (a === 'mem-undo') { const H = st.memHist || [], h = H[H.length - 1]; if (!h) return; return work(b, '되돌리는 중…', async () => { await h.fn(); const i = H.indexOf(h); if (i >= 0) H.splice(i, 1); redrawMem(); note('되돌렸어요 · ' + h.label); undoBar(root, { back: [], fwd: [] }, '되돌렸어요 · ' + h.label); }); }
     if (a === 'ltm-go' || a === 'had-go') {
         const x = a === 'ltm-go' ? ltmItems(true).find(y => y.key === key) : (st.cm || []).find(y => y.key === key);
         if (!x) return;
@@ -2823,7 +2826,41 @@ function markSel() {
     root.classList.toggle('cv-msel', !!st.msel); markDays();
     const bar = root.querySelector('#cv-selbar');
     bar.hidden = !st.msel;
-    if (st.msel) bar.querySelector('span').textContent = st.msel.size ? `${st.msel.size}턴 골랐어요` : '턴 누르기 · 날짜 꾹 = 하루';
+    if (!st.msel) st.mln = null;
+    markLines();
+}
+/* 케덕 메모리 줄도 같이 고르기 (턴 고르는 중 · st.mln = 고른 줄 key): 줄 누름 = 고르기/빼기 · 날짜 꾹 = 그날 줄 전부 · 이미 넣은 줄은 흐리게 (또 안 골라짐) */
+const lineIn = x => !!(st.cm && st.cm.some(y => y.key === x.key && y.text === x.text));
+const lineKey = row => row && row.dataset.row.startsWith('ltm:') ? row.dataset.row.slice(4) : '';
+function markLines() {
+    const bar = root.querySelector('#cv-selbar'), box = root.querySelector('.cv-mems'), on = st.msel && st.mln; if (!bar) return;
+    if (box) {
+        box.querySelectorAll('.cv-dn').forEach(x => x.remove());
+        const its = on ? new Map(ltmItems().map(x => [x.key, x])) : null;
+        box.querySelectorAll('.cv-mem').forEach(d => {
+            const rows = [...d.querySelectorAll('[data-row]')]; let n = 0, h = 0;
+            rows.forEach(w => { const k = lineKey(w), x = its && its.get(k), had = !!x && lineIn(x), sel = !!on && on.has(k); w.classList.toggle('had', had); w.classList.toggle('sel', sel); if (sel) n++; if (had) h++; });
+            const b = (n || h) && d.querySelector(':scope > summary > b'); if (b) b.insertAdjacentHTML('afterend', `<em class="cv-dn">${n ? `<i class="on">${n + h === rows.length ? '✓ 전부' : n + '줄'} 고름</i>` : ''}${h ? `<i>${h}줄 이미 넣음</i>` : ''}</em>`);
+        });
+    }
+    if (st.msel) { const t = st.msel.size, l = on ? on.size : 0; bar.querySelector('span').textContent = t || l ? [l ? `메모리 ${l}줄` : '', t ? `${t}턴` : ''].filter(Boolean).join(' · ') + ' 골랐어요' : '턴 · 메모리 줄 누르기 · 날짜 꾹 = 하루'; }
+}
+function pickLines(keys, day) {
+    const its = ltmItems().filter(x => keys.includes(x.key)), xs = its.filter(x => !lineIn(x)); if (!xs.length) return its.length && note('이미 시온 기억에 넣은 거예요');
+    const S = st.mln = st.mln || new Set(), all = xs.every(x => S.has(x.key)); xs.forEach(x => all ? S.delete(x.key) : S.add(x.key)); if (!day || xs.length) markLines();
+}
+// 고른 줄 한꺼번에 넣기 (커밋 하나 · 실행취소도 한 번에)
+async function putLines(keys) {
+    if (!st.cm) await loadCm();
+    if (!hasW() && !await canW()) throw new Error(noTok());
+    const xs = ltmItems().filter(x => keys.has(x.key) && !lineIn(x)); if (!xs.length) return 0;
+    const room = st.room, char = st.data.char || '', at = new Date().toISOString(), mg = partNow(), au = mg ? (mg === '_' ? '' : gName(groupsNow(), mg)) : gTag(((st.idx && st.idx.rooms) || {})[room]);
+    const was = st.cm.slice(), sort = l => l.sort((a, b) => (a.d || '9') < (b.d || '9') ? -1 : 1), t = `${xs[0].title}${xs.length > 1 ? ` 외 ${xs.length - 1}줄` : ''}`;
+    const save = async (fn, msg) => { const out = await (await R()).commit(msg, {}, { [LETTERS]: { fallback: {}, mutate: cur => { cur = cur || {}; cur.cave_mem = sort(fn(cur.cave_mem || [])); return cur; } } }); st.cm = (out[LETTERS].cave_mem || []).filter(x => x && x.room === st.room); };
+    await save(list => { xs.forEach(x => { const en = { type: 'ltm', d: x.d, title: x.title, text: x.text }, p = memPlan(list, room, x.key, en); if (p.skip) return; const dr = new Set(p.drop); list = list.filter(y => !(y && y.room === room && y.key === x.key) && !dr.has(y)); list.push(Object.assign({ room, char, key: x.key, at }, en, mg ? { mg } : {}, au ? { au } : {})); }); return list; }, `케덕 기억 넣음 ${xs.length}줄`);
+    const now = new Set(st.cm.map(x => x.key)), add = new Set(xs.map(x => x.key)), back = was.filter(x => add.has(x.key) || !now.has(x.key)), bk = new Set(back.map(x => x.key));
+    pushUndo('넣음 ' + t, () => save(list => list.filter(y => !(y && y.room === room && (add.has(y.key) || bk.has(y.key)))).concat(back), '케덕 기억 되돌림'));
+    return xs.length;
 }
 function turnsText(ts) {   // 날짜 = 상태창(이야기) 날짜 · Log · 결산이 이 '=== 날짜 ===' 로 나눔
     const days = storyDays(st.data.turns), dm = new Map(st.data.turns.map((t, i) => [t, days[i]]));
@@ -2853,24 +2890,34 @@ function kwPick(title) {
 // 제목(늘 아는 한 줄) · 떠올릴 단어(대화에 나오면 원문 읽음) 묻고 넣기
 async function putTurns(key, ts, defTitle, memo) {
     if (!ts.length) return;
+    // 중복 막기: 다른 기억에 이미 있는 턴은 빼고 넣음 (그 기억이 통째로 이번 것 안에 들면 memPlan 이 하나로 합침)
+    const want = new Set(ts.map(t => String(t.id))), dup = new Set();
+    (st.cm || []).forEach(x => { const ids = (x.ids || []).map(String); if (x.type === 'turns' && x.key !== key && !ids.every(i => want.has(i))) ids.forEach(i => { if (want.has(i)) dup.add(i); }); });
+    if (dup.size) ts = ts.filter(t => !dup.has(String(t.id)));
+    if (!ts.length) return note('고른 턴이 이미 다 시온 기억에 있어요');
     const all = storyDays(st.data.turns), dm = new Map(st.data.turns.map((t, i) => [t, all[i]]));   // 상태창 날짜 기준 (사용자 뜻 · 상태창에 날짜가 없으면 앞 턴 것 → 방에 하나도 없으면 채팅한 날)
     const ds = [...new Set(ts.map(t => dm.get(t)).filter(Boolean))].sort(), dd = d => d.replace(/-/g, '.');
-    const r = await ask({ title: '시온 기억에 넣기', msg: ds.length ? `상태창 날짜 ${dd(ds[0])}${ds.length > 1 ? ' ~ ' + dd(ds[ds.length - 1]) : ''} 로 들어가요` : '', fields: [{ label: '제목', value: defTitle || '', hint: '시온이가 늘 아는 한 줄' }, { label: '떠올릴 단어', value: (key.startsWith('ep:') || ltmLine(ts[0]) ? kwPick(defTitle) : []).join(', '), ph: '예: 바다 여행, 반지', hint: '쉼표로 · 이 중 하나가 대화에 나오면 원문을 읽어요 · 이 이야기에만 나오는 말로 두세 개면 충분 · 비우면 그 날짜 얘기할 때만' }, { label: '결산 지시사항 (넣을 때만)', value: '', ph: '안 넣으면 비워 두기', hint: NOTE_HINT }], ok: '넣기' });
+    const r = await ask({ title: '시온 기억에 넣기', msg: ds.length ? `상태창 날짜 ${dd(ds[0])}${ds.length > 1 ? ' ~ ' + dd(ds[ds.length - 1]) : ''} 로 들어가요${dup.size ? ` · 이미 넣은 ${dup.size}턴은 빼고 ${ts.length}턴` : ''}` : dup.size ? `이미 넣은 ${dup.size}턴은 빼고 ${ts.length}턴 넣어요` : '', fields: [{ label: '제목', value: defTitle || '', hint: '시온이가 늘 아는 한 줄' }, { label: '떠올릴 단어', value: (key.startsWith('ep:') || ltmLine(ts[0]) ? kwPick(defTitle) : []).join(', '), ph: '예: 바다 여행, 반지', hint: '쉼표로 · 이 중 하나가 대화에 나오면 원문을 읽어요 · 이 이야기에만 나오는 말로 두세 개면 충분 · 비우면 그 날짜 얘기할 때만' }, { label: '결산 지시사항 (넣을 때만)', value: '', ph: '안 넣으면 비워 두기', hint: NOTE_HINT }], ok: '넣기' });
     if (!r || !r[0].trim()) return; const [title, kw, nt] = r;
     await memPut(key, { type: 'turns', d: ds[0] || '', d2: ds[ds.length - 1] || '', days: ds, title: title.trim(), memo: memo || '', kw: kwOf(kw), kv: 2, note: (nt || '').trim(), n: ts.length, ids: ts.map(t => String(t.id)) }, title.trim(), turnsText(ts));
 }
 function mselOn() {   // 고르기 시작 · 이미 넣은 턴 표시하려고 기억 목록도 불러옴
-    st.msel = new Set(); markSel(); redrawMem();
+    st.msel = new Set(); st.mln = new Set(); st.rowOpen = st.rowEdit = null; markSel(); redrawMem();
     if (st.cm) return; const u = st.room;
     loadCm().then(() => { if (st.room !== u || !root.isConnected) return; const k = qAt(); redrawMem(); if (st.msel) markSel(); if (k && k.top < 200) qTo(k); }).catch(() => {});
 }
 async function mselPut() {
-    const ts = st.data.turns.filter(t => st.msel.has(String(t.id)));
-    if (!ts.length) return note('넣을 턴을 먼저 눌러 주세요');
+    const ts = st.data.turns.filter(t => st.msel.has(String(t.id))), ln = new Set(st.mln || []);
+    if (!ts.length && !ln.size) return note('넣을 턴이나 메모리 줄을 먼저 눌러 주세요');
     if (!st.cm) await loadCm();
-    const key = 't:' + Date.now().toString(36);
-    await putTurns(key, ts, turnTitle(ts[0]));
-    if (st.cm.some(x => x.key === key)) { st.msel = null; markSel(); redrawMem(); }
+    if (ts.length) {
+        const key = 't:' + Date.now().toString(36);
+        await putTurns(key, ts, turnTitle(ts[0]));
+        if (!st.cm.some(x => x.key === key)) return;   // 취소: 고른 건 그대로
+        st.msel = new Set(); markSel();
+    }
+    if (ln.size) { const n = await putLines(ln); note(`시온 기억에 넣었어요 · 메모리 ${n}줄${ts.length ? ` · ${ts.length}턴` : ''}`); }
+    st.msel = null; markSel(); redrawMem();
 }
 /* ================= (white 전용 끝) ================= */
 
@@ -3925,7 +3972,7 @@ function sbInit() {
         if (m === 'view') return POST ? POST.hooks.view() : viewSheet();
         if (m === 'mv') return mvStart();
         if (m === 'fold') return qAll();
-        if (m === 'msel') { const k = qAt(); root.querySelector('.cv-mems') && (root.querySelector('.cv-mems').open = true); if (st.pick) { st.pick = null; markPick(); } if (st.mvs) { st.mvs = null; markMv(); } mselOn(); if (k && k.top < 200) qTo(k); return note('넣을 턴을 하나씩 눌러요 (여러 개 가능 · 날짜를 꾹 누르면 그날 전부)'); }
+        if (m === 'msel') { const k = qAt(); root.querySelector('.cv-mems') && (root.querySelector('.cv-mems').open = true); if (st.pick) { st.pick = null; markPick(); } if (st.mvs) { st.mvs = null; markMv(); } mselOn(); if (k && k.top < 200) qTo(k); return note('넣을 턴이나 메모리 줄을 눌러요 (여러 개 가능 · 날짜를 꾹 누르면 그날 전부)'); }
         if (st.mvs) { st.mvs = null; markMv(); }
         if (m === 'ep') { if (st.msel) { st.msel = null; markSel(); } st.pane = 'ep'; st.pick = {}; markPick(); redrawTools(); return note('에피소드 시작 턴을 눌러요'); }
     });
@@ -4086,6 +4133,7 @@ export function init(opt) {
             if (x && ln && getSelection().isCollapsed) { st.sl = { key: xKey(x), ls: +ln.dataset.l, le: ln.dataset.e != null ? +ln.dataset.e : null }; st.sr = null; markLine(); sbMode('line'); }
             return;
         }
+        if (!b && st.msel) { const k = lineKey(e.target.closest('.cv-mem [data-row]')); if (k) { if (getSelection().isCollapsed) pickLines([k]); return; } }   // 고르는 중: 메모리 줄 여러 개
         if (!b) {   // 줄 누르면 아래 메뉴 · 다시 누르면 닫힘
             const row = e.target.closest('[data-row]');
             if (row && !e.target.closest('p.ed')) { const r = rowTap(root, e); if (r) { st.rowOpen = r.on ? r.id : null; return; } }
@@ -4108,7 +4156,7 @@ export function init(opt) {
             if (st.msel) { st.msel = null; markSel(); return redrawMem(); }
             if (st.pick) { st.pick = null; markPick(); }
             mselOn();
-            return note('넣을 턴을 하나씩 눌러요 (여러 개 가능 · 날짜를 꾹 누르면 그날 전부)');
+            return note('넣을 턴이나 메모리 줄을 눌러요 (여러 개 가능 · 날짜를 꾹 누르면 그날 전부)');
         }
         if (a === 'msel-put') return work(b, '시온 기억 저장 중…', mselPut);
         if (a === 'msel-off') { st.msel = null; markSel(); redrawMem(); return note(''); }

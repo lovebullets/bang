@@ -86,7 +86,7 @@ function layers(p, yaw) {
         seg(P(add(p.chest, rz([0, .2, .05], p.roll))), .66 * (fat + .08), P(add(p.head, rz([0, -.3, -.15], p.roll))), .66 * (fat + .08), 0)] });
     // 머리 · 귀
     const e = p.ear, wide = abs(cos(yaw + p.turn[0])), er = .4 + wide * .16, ears = [-1, 1].map(s => [H([s * .62, .42, -.06]), H([s * (.84 + e * .5), 1.56 - e * .45, -.1 - e * .5])]);
-    L.push({ d: H([0, 0, 0])[2] + .1, crease: 1, k: .16, tone: 1, segs: [
+    L.push({ head: 1, d: H([0, 0, 0])[2] + .1, crease: 1, k: .16, tone: 1, segs: [
         seg(H([-.18, .04, 0]), 1, H([.18, .04, 0]), 1), seg(H([-.3, -.18, .12]), .8, H([.3, -.18, .12]), .8),
         ...ears.map(([a, b]) => seg(a, er, b, .1))] });
     // 다리
@@ -133,11 +133,19 @@ function initGL() {
     U = Object.fromEntries(['A', 'B', 'M', 'F', 'box', 'body', 'line', 'px', 'rim'].map(n => [n, gl.getUniformLocation(pr, n)])); return true;
 }
 
+// 이 조각(끝이 둥근 막대)에 가린 자리엔 안 그려지게
+const hide = (ctx, [ax, ay, ra, bx, by, rb]) => {
+    const h = hypot(bx - ax, by - ay); ctx.beginPath(); ctx.rect(-50, -50, 100, 100);
+    if (h <= abs(ra - rb) + 1e-4) { const [x, y, r] = ra > rb ? [ax, ay, ra] : [bx, by, rb]; ctx.moveTo(x + r, y); ctx.arc(x, y, r, 0, TAU); }
+    else { const t = Math.atan2(by - ay, bx - ax), f = Math.acos((ra - rb) / h); ctx.moveTo(ax + ra * cos(t + f), ay + ra * sin(t + f)); ctx.arc(ax, ay, ra, t + f, t + TAU - f); ctx.arc(bx, by, rb, t - f, t + f); ctx.closePath(); }
+    ctx.clip('evenodd');
+};
+
 /* w · h = 캔버스 실제 픽셀, unit = 머리 반지름 픽셀, 바닥 가운데 = (w/2, h - foot) */
 export function draw(ctx, w, h, unit, yaw, p, { foot = unit * 1.25, colors = LOOK, shadow = true } = {}) {
     if (!gl && !initGL()) return;
     w = Math.round(w); h = Math.round(h); if (cv.width < w || cv.height < h) { cv.width = max(cv.width, w); cv.height = max(cv.height, h); }
-    yaw += p.yaw; const { list, H, P } = layers(p, yaw), A = [], B = [], M = [], F = [];
+    yaw += p.yaw; const { list, H, P, ears } = layers(p, yaw), A = [], B = [], M = [], F = [];
     list.forEach(g => g.segs.forEach((s, i) => { A.push(s[0], s[1], s[2]); B.push(s[3], s[4], s[5]); M.push(i === g.segs.length - 1 ? 1 : 0, g.crease * s[6], g.tone, g.k || .06); F.push(...(g.fade || [98, 99])); }));
     while (M.length < N * 4) { A.push(0, 0, 0); B.push(0, 0, 0); M.push(-1, 0, 0, 0); F.push(0, 1); }
     gl.viewport(0, 0, w, h); gl.uniform3fv(U.A, A); gl.uniform3fv(U.B, B); gl.uniform4fv(U.M, M); gl.uniform2fv(U.F, F);
@@ -160,13 +168,16 @@ export function draw(ctx, w, h, unit, yaw, p, { foot = unit * 1.25, colors = LOO
     const face = dir([0, .1, 1])[2];
     if (face > .1) {
         ctx.globalAlpha = min(1, (face - .1) * 3); ctx.fillStyle = ctx.strokeStyle = colors.inner; ctx.lineWidth = .08; ctx.lineJoin = 'round';
-        const e = p.ear;
+        const e = p.ear, hi0 = list.findIndex(g => g.head), over = list.slice(hi0 + 1).flatMap(g => g.segs), mid = H([0, 0, 0])[2];
         for (const s of [-1, 1]) {
             const side = dir([s * .75, 0, .66])[2]; if (side < .05) continue;
+            const tip = ears[s > 0 ? 1 : 0][1], out = min(...[-.18, .18].map(x => { const c = H([x, .04, 0]); return hypot(tip[0] - c[0], tip[1] - c[1]); })), show = min(1, (out - 1.05) * 8); if (show <= 0) continue;   // 귀 끝이 얼굴 밖으로 안 나오면 (귀 모양이 안 보이면) 안쪽도 안 그림
+            ctx.globalAlpha = min(1, (face - .1) * 3) * show;
             // 귀 중심선을 따라 그려서 어느 각도에서도 귀 한가운데에 맞는다
             const k = LOOK.pink, on = (f, w, z) => H([s * (.62 + .22 * f + e * .5 * f + w * .97), .42 + (1.14 - e * .45) * f - w * .2, -.08 - e * .5 * f + z - abs(w) * .3]), lo = .5, hi = lo + .3 * k, wd = .13 * k;
             const a = on(lo, -wd, .24), b = on(lo, wd, .24), t = on(hi, 0, .13), c = on(lo - .04, 0, .27);
-            ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(t[0], t[1]); ctx.lineTo(b[0], b[1]); ctx.quadraticCurveTo(c[0], c[1], a[0], a[1]); ctx.closePath(); ctx.fill(); ctx.stroke();
+            ctx.save(); for (const g of over) hide(ctx, g); if (on((lo + hi) / 2, 0, .2)[2] < mid) for (const g of list[hi0].segs.slice(0, 2)) hide(ctx, g);   // 앞에 있는 발 · 몸 · 꼬리, 귀가 뒤로 넘어갔으면 얼굴에도 가림
+            ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(t[0], t[1]); ctx.lineTo(b[0], b[1]); ctx.quadraticCurveTo(c[0], c[1], a[0], a[1]); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore();
         }
         ctx.globalAlpha = 1;
     }

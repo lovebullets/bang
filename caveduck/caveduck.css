@@ -198,7 +198,7 @@ html[data-theme="dark"] .cv .cv-kb { color: #f0f0f2; background: rgba(58,58,62,.
 .cv.cv-mb-off .cv-t.me > .cv-q1.cv-q1.cv-q1 { background: none; padding: 0 24px 0 0; margin-bottom: var(--cv-g2, 1.15em); }
 .cv-q1::after { content: ""; position: absolute; right: 13px; top: 50%; width: 6px; height: 6px; margin-top: -5px; border: solid var(--ink-2); border-width: 0 1.5px 1.5px 0; rotate: 45deg; }
 .cv.cv-qf .cv-t.qh.qo > .cv-x { cursor: pointer; }
-.cv-t.pk .cv-q1, .cv-t.sel .cv-q1 { box-shadow: inset 3px 0 0 #f06a8a; }
+.cv-t.pk .cv-q1 { box-shadow: inset 3px 0 0 #f06a8a; } .cv-t.sel .cv-q1 { box-shadow: inset 3px 0 0 var(--ink, #111); }
 .cv-fab.on .ok { display: block; }
 html[data-theme="dark"] .cv .cv-fab, html[data-theme="dark"] .cv .cv-fabx { background: rgba(44,44,46,.55); color: #f4f4f5; box-shadow: 0 0 0 1px rgba(255,255,255,.08), 0 4px 16px rgba(0,0,0,.3); }
 /* 고치는 중: 모양은 그대로 · 누른 글만 아주 옅게 */
@@ -774,6 +774,15 @@ html[data-theme="dark"] .cv-vd-color .cv-x .t-p { color: #f3a5c3; }
 .cv .cv-selbar button { flex: none; padding: 8px 14px; border-radius: 999px; background: #111; color: #fff; font-size: .85em; }
 .cv .cv-selbar button.sub { background: var(--fill); color: var(--ink); }
 .theme-dark .cv .cv-selbar button:not(.sub) { background: #f4f4f5; color: #111; }
+/* 턴 고르는 중 (caveduck.js markDays): 이미 들어간 턴 = 이름표 + 흐리게 · 날짜 줄 = 고른 수 · 날짜 꾹 = 그날 전부 */
+.cv .cv-had { display: block; width: fit-content; max-width: 100%; margin: 0 0 6px; padding: 3px 9px; border-radius: 999px; background: #E1F9F1; color: #1d6f60; font-size: 11px; line-height: 1.5; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cv .cv-had b { font-weight: var(--cw-w-bold, 700); }
+.cv-t.had:not(.sel):not(.pk) > :is(.cv-x, .cv-q1) { opacity: .45; }
+.cv-day summary .cv-dn { flex: 1; min-width: 0; margin: 0 8px; display: flex; flex-wrap: wrap; gap: 4px; font-style: normal; font-size: 11px; line-height: 1.5; }
+.cv-dn i { font-style: normal; padding: 1px 8px; border-radius: 999px; background: #E1F9F1; color: #1d6f60; white-space: nowrap; }
+.cv-dn i.on { background: #111; color: #fff; }
+html[data-theme="dark"] :is(.cv .cv-had, .cv-dn i:not(.on)) { background: rgba(120,220,190,.16); color: #9fe0cc; } html[data-theme="dark"] .cv-dn i.on { background: #f4f4f5; color: #111; }
+:is(.cv-msel, .cv-picking) .cv-day > summary { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; touch-action: manipulation; }
 .cv-msel .cv-t { cursor: pointer; }
 .cv-msel .cv-t .cv-x { box-shadow: inset 3px 0 0 var(--line); padding-left: 8px; }
 .cv-t.sel .cv-x { box-shadow: inset 3px 0 0 #111; background-image: linear-gradient(rgba(127,127,127,.08), rgba(127,127,127,.08)); }

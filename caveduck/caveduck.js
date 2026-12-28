@@ -1940,6 +1940,48 @@ async function toggleHeart(id) {
     root.querySelectorAll(`.cv-heart[data-v="${CSS.escape(id)}"]`).forEach(b => b.classList.toggle('on', on));
     redrawTools();
 }
+/* 턴 고르는 중 (시온 기억 · 카테고리 · 에피소드 같이): 이미 들어간 턴 티 내기 · 날짜 줄에 고른 수 · 날짜 꾹 = 그날 전부
+   이미 들어간 턴 = 시온 기억 고를 땐 기억에 있는 턴 · 에피소드 고를 땐 직접 만든 에피소드에 있는 턴 (카테고리는 옮긴 턴이 이 화면에서 빠져 있어서 표시 없음) */
+function hadMap() {
+    const m = new Map();
+    if (st.msel) (st.cm || []).forEach(x => { if (x.type === 'turns') (x.ids || []).forEach(i => { if (!m.has(String(i))) m.set(String(i), '시온 기억 · ' + (x.title || '')); }); });
+    else if (st.pick && !MODE && st.data) (st.data.eps || []).forEach(ep => st.data.turns.forEach(t => { const k = tKey(t), i = String(t.id); if (k >= ep.k1 && k <= ep.k2 && !m.has(i)) m.set(i, '에피소드 · ' + ep.title); }));
+    return m;
+}
+const picking = () => !!(st.msel || st.mvs || st.pick);
+const dayIds = d => [...new Set([...d.querySelectorAll(':scope > .cv-t[data-tid]')].map(x => x.dataset.tid))];
+function markDays() {
+    const on = picking(), had = on ? hadMap() : new Map(), pr = st.pick && pickRange(), sel = st.msel || (st.mvs && st.mvs.ids) || new Set(pr ? pr.ts.map(t => String(t.id)) : []), old = root.querySelectorAll('.cv-had, .cv-dn'), k = qAt();
+    if (!on && !old.length) return;
+    old.forEach(x => x.remove()); root.querySelectorAll('.cv-t.had').forEach(x => x.classList.remove('had'));
+    if (on) root.querySelectorAll('#cv-main .cv-day').forEach(d => {
+        const ids = dayIds(d), n = ids.filter(i => sel.has(i)).length, h = ids.filter(i => had.has(i)).length, seen = new Set();
+        if (h) d.querySelectorAll(':scope > .cv-t[data-tid]').forEach(x => { const i = x.dataset.tid; if (!had.has(i)) return; x.classList.add('had'); if (!seen.has(i)) { seen.add(i); x.insertAdjacentHTML('afterbegin', `<span class="cv-had"><b>이미 넣음</b> ${esc(had.get(i))}</span>`); } });
+        const b = (n || h) && d.querySelector(':scope > summary > b'); if (b) b.insertAdjacentHTML('afterend', `<em class="cv-dn">${n ? `<i class="on">${n === ids.length ? '✓ 전부' : n + '턴'} 고름</i>` : ''}${h ? `<i>${h}턴 이미 넣음</i>` : ''}</em>`);
+    });
+    if (k && k.top < 200) qTo(k);   // 표시가 붙고 빠져도 보던 줄 그대로
+}
+function pickDay(d) {   // 날짜 꾹: 그날 전부 고르기 · 다 골라져 있으면 전부 빼기 · 에피소드는 그날 처음 ~ 끝 (다른 날 꾹 = 거기까지)
+    const ids = dayIds(d); if (!ids.length) return;
+    if (st.pick) {
+        const ts = ids.map(i => st.data.turns.find(t => String(t.id) === i)).filter(Boolean).sort((a, b) => tKey(a) < tKey(b) ? -1 : 1), a = ts[0], b = ts[ts.length - 1], p = st.pick, f = p.from && st.data.turns.find(t => String(t.id) === p.from);
+        if (!a) return;
+        const r = pickRange(); if (r && p.to && r.a === a && r.b === b) { p.from = p.to = null; return markPick(); }
+        if (!f || (tKey(f) >= tKey(a) && tKey(f) <= tKey(b))) { p.from = String(a.id); p.to = String(b.id); } else p.to = String((tKey(f) < tKey(a) ? b : a).id);
+        return markPick();
+    }
+    const S = st.mvs, set = st.msel || (S && S.ids); if (!set || (S && S.busy)) return;
+    const all = ids.every(i => set.has(i)); ids.forEach(i => all ? set.delete(i) : set.add(i)); if (S) S.a = null;
+    st.msel ? markSel() : markMv();
+}
+function dayPress() {
+    let tm = 0, x0 = 0, y0 = 0, fired = 0; const at = e => picking() && !e.target.closest('button') && e.target.closest('#cv-main .cv-day > summary'), stop = () => { clearTimeout(tm); tm = 0; };
+    root.addEventListener('pointerdown', e => { stop(); fired = 0; const s = at(e); if (!s || e.button) return; x0 = e.clientX; y0 = e.clientY; tm = setTimeout(() => { tm = 0; fired = 1; try { navigator.vibrate && navigator.vibrate(12); } catch (er) {} pickDay(s.parentElement); }, 450); });
+    root.addEventListener('pointermove', e => { if (tm && Math.hypot(e.clientX - x0, e.clientY - y0) > 10) stop(); });
+    ['pointerup', 'pointercancel'].forEach(k => root.addEventListener(k, stop));
+    root.addEventListener('contextmenu', e => { if (at(e)) e.preventDefault(); });
+    root.addEventListener('click', e => { if (fired && e.target.closest('.cv-day > summary')) { fired = 0; e.preventDefault(); e.stopImmediatePropagation(); } }, true);   // 꾹 누른 뒤 접히지 않게
+}
 // 턴 범위 고르기 (에피소드 · 미분류함 화): 시작 턴 → 끝 턴 (다시 누르면 끝만 바뀜) → 아래 바 '날짜 ~ 날짜 · n턴 선택' 누르면 이름
 function pickRange() {
     const p = st.pick; if (!p || !p.from || !st.data) return null;
@@ -1953,13 +1995,13 @@ function markPick() {
     root.querySelectorAll('.cv-t.pk').forEach(x => x.classList.remove('pk'));
     const r = pickRange();
     if (r) r.ts.forEach(t => root.querySelectorAll(`.cv-t[data-tid="${CSS.escape(String(t.id))}"]`).forEach(x => x.classList.add('pk')));
-    root.classList.toggle('cv-picking', !!st.pick);
+    root.classList.toggle('cv-picking', !!st.pick); markDays();
     let bar = root.querySelector('#cv-pickbar');
     if (!st.pick) { if (bar) bar.remove(); return; }
     if (!bar) { bar = document.createElement('div'); bar.id = 'cv-pickbar'; root.appendChild(bar); }
     const dd = t => { const d = st.sdMap && st.sdMap.get(String(t.id)); return d && d !== '날짜 없음' ? kDate(d) : ''; }, x = '<button type="button" class="x" data-act="pick-x" aria-label="고르기 취소">✕</button>';
     bar.innerHTML = r ? `<button type="button" class="go" data-act="pick-go"><b>${esc([dd(r.a), dd(r.b)].filter((v, i, l) => v && l.indexOf(v) === i).join(' ~ '))}${dd(r.a) ? ' · ' : ''}${r.ts.length}턴 선택</b><small>${st.pick.to ? '누르면 이름 정하기 · 끝 턴 다시 누르면 바뀜' : '끝 턴을 눌러요 · 한 턴이면 여기 누르기'}</small></button>${x}`
-        : `<span>시작 턴을 눌러요</span>${x}`;
+        : `<span>시작 턴을 눌러요 · 날짜 꾹 = 그날 전부</span>${x}`;
 }
 function pickTurn(id) { if (!st.pick.from) st.pick.from = String(id); else st.pick.to = String(id); markPick(); }
 async function pickGo(btn) {
@@ -2468,9 +2510,9 @@ function markMv() {
     if (!root) return;
     const bar = root.querySelector('#cv-mvbar'); if (!bar) return;
     if (!st.msel) { root.querySelectorAll('.cv-t.sel').forEach(x => x.classList.remove('sel')); root.classList.toggle('cv-msel', !!st.mvs); }
-    bar.hidden = !st.mvs; if (!st.mvs) return;
+    bar.hidden = !st.mvs; if (!st.msel && !st.pick) markDays(); if (!st.mvs) return;
     root.querySelectorAll('.cv-t[data-tid]').forEach(x => { if (st.mvs.ids.has(x.dataset.tid)) x.classList.add('sel'); });
-    bar.querySelector('span').textContent = MV.label(st.mvs);
+    bar.querySelector('span').textContent = st.mvs.ids.size ? MV.label(st.mvs) : '시작 턴 · 날짜 꾹 = 하루';
     bar.querySelector('[data-act=mv-go]').disabled = !MV.ready(st.mvs);
 }
 async function tapMv(id) {   // 고르는 규칙 = move.js (러브로그 티팟 백업과 같이)
@@ -2778,10 +2820,10 @@ async function clipPoll(prev) {
 function markSel() {
     root.querySelectorAll('.cv-t.sel').forEach(x => x.classList.remove('sel'));
     if (st.msel) st.msel.forEach(id => root.querySelectorAll(`.cv-t[data-tid="${CSS.escape(id)}"]`).forEach(x => x.classList.add('sel')));
-    root.classList.toggle('cv-msel', !!st.msel);
+    root.classList.toggle('cv-msel', !!st.msel); markDays();
     const bar = root.querySelector('#cv-selbar');
     bar.hidden = !st.msel;
-    if (st.msel) bar.querySelector('span').textContent = st.msel.size ? `${st.msel.size}턴 골랐어요` : '넣을 턴을 눌러요';
+    if (st.msel) bar.querySelector('span').textContent = st.msel.size ? `${st.msel.size}턴 골랐어요` : '턴 누르기 · 날짜 꾹 = 하루';
 }
 function turnsText(ts) {   // 날짜 = 상태창(이야기) 날짜 · Log · 결산이 이 '=== 날짜 ===' 로 나눔
     const days = storyDays(st.data.turns), dm = new Map(st.data.turns.map((t, i) => [t, days[i]]));
@@ -2817,13 +2859,18 @@ async function putTurns(key, ts, defTitle, memo) {
     if (!r || !r[0].trim()) return; const [title, kw, nt] = r;
     await memPut(key, { type: 'turns', d: ds[0] || '', d2: ds[ds.length - 1] || '', days: ds, title: title.trim(), memo: memo || '', kw: kwOf(kw), kv: 2, note: (nt || '').trim(), n: ts.length, ids: ts.map(t => String(t.id)) }, title.trim(), turnsText(ts));
 }
+function mselOn() {   // 고르기 시작 · 이미 넣은 턴 표시하려고 기억 목록도 불러옴
+    st.msel = new Set(); markSel(); redrawMem();
+    if (st.cm) return; const u = st.room;
+    loadCm().then(() => { if (st.room !== u || !root.isConnected) return; const k = qAt(); redrawMem(); if (st.msel) markSel(); if (k && k.top < 200) qTo(k); }).catch(() => {});
+}
 async function mselPut() {
     const ts = st.data.turns.filter(t => st.msel.has(String(t.id)));
     if (!ts.length) return note('넣을 턴을 먼저 눌러 주세요');
     if (!st.cm) await loadCm();
-    const before = st.cm.length;
-    await putTurns('t:' + Date.now().toString(36), ts, turnTitle(ts[0]));
-    if (st.cm.length !== before) { st.msel = null; markSel(); redrawMem(); }
+    const key = 't:' + Date.now().toString(36);
+    await putTurns(key, ts, turnTitle(ts[0]));
+    if (st.cm.some(x => x.key === key)) { st.msel = null; markSel(); redrawMem(); }
 }
 /* ================= (white 전용 끝) ================= */
 
@@ -3878,7 +3925,7 @@ function sbInit() {
         if (m === 'view') return POST ? POST.hooks.view() : viewSheet();
         if (m === 'mv') return mvStart();
         if (m === 'fold') return qAll();
-        if (m === 'msel') { root.querySelector('.cv-mems') && (root.querySelector('.cv-mems').open = true); if (st.pick) { st.pick = null; markPick(); } st.msel = new Set(); markSel(); redrawMem(); return note('넣을 턴을 하나씩 눌러요 (여러 개 가능 · 날짜 펼쳐서)'); }
+        if (m === 'msel') { const k = qAt(); root.querySelector('.cv-mems') && (root.querySelector('.cv-mems').open = true); if (st.pick) { st.pick = null; markPick(); } if (st.mvs) { st.mvs = null; markMv(); } mselOn(); if (k && k.top < 200) qTo(k); return note('넣을 턴을 하나씩 눌러요 (여러 개 가능 · 날짜를 꾹 누르면 그날 전부)'); }
         if (st.mvs) { st.mvs = null; markMv(); }
         if (m === 'ep') { if (st.msel) { st.msel = null; markSel(); } st.pane = 'ep'; st.pick = {}; markPick(); redrawTools(); return note('에피소드 시작 턴을 눌러요'); }
     });
@@ -3962,6 +4009,7 @@ export function init(opt) {
     }
     listen();
     qInit();
+    dayPress();
     kbInit();
     sbInit();
     colInit(); roomPress(); root.addEventListener('input', e => { if (e.target.matches('.cv-hfind input')) roomFilter(e.target.value); }); applyCols(); applyView(); fabScroll(); epLong(); histInit();
@@ -4059,8 +4107,8 @@ export function init(opt) {
         if (BAR.mem && a === 'msel') {
             if (st.msel) { st.msel = null; markSel(); return redrawMem(); }
             if (st.pick) { st.pick = null; markPick(); }
-            st.msel = new Set(); markSel(); redrawMem();
-            return note('넣을 턴을 하나씩 눌러요 (여러 개 가능 · 날짜 펼쳐서)');
+            mselOn();
+            return note('넣을 턴을 하나씩 눌러요 (여러 개 가능 · 날짜를 꾹 누르면 그날 전부)');
         }
         if (a === 'msel-put') return work(b, '시온 기억 저장 중…', mselPut);
         if (a === 'msel-off') { st.msel = null; markSel(); redrawMem(); return note(''); }

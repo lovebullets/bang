@@ -1945,6 +1945,11 @@ async function toggleHeart(id) {
 function hadMap() {
     const m = new Map();
     if (st.msel) (st.cm || []).forEach(x => { if (x.type === 'turns') (x.ids || []).forEach(i => { if (!m.has(String(i))) m.set(String(i), '시온 기억 · ' + (x.title || '')); }); });
+    if (st.msel && st.cm) {   // 그 시간 메모리 줄로 넣어 둔 턴 (soft = 표시만 · 톡 눌러서 또 고를 수는 있음)
+        const fit = lineFit(), its = new Map(ltmItems(true).map(x => [x.key, x])), where = lineWhere(); m.soft = new Set();
+        st.data.turns.forEach(t => { const i = String(t.id), x = !m.has(i) && its.get(fit(t)), w = x && where(x); if (w && w !== 'turn' && w !== 'part') { m.set(i, '메모리 줄로'); m.soft.add(i); } });
+        return m;
+    }
     else if (st.pick && !MODE && st.data) (st.data.eps || []).forEach(ep => st.data.turns.forEach(t => { const k = tKey(t), i = String(t.id); if (k >= ep.k1 && k <= ep.k2 && !m.has(i)) m.set(i, '에피소드 · ' + ep.title); }));
     return m;
 }
@@ -1972,7 +1977,7 @@ function pickDay(d) {
         return markPick();
     }
     const S = st.mvs, set = st.msel || (S && S.ids); if (!set || (S && S.busy)) return;
-    const had = st.msel ? hadMap() : new Map(), xs = ids.filter(i => !had.has(i)); if (!xs.length) return note('이 날은 이미 다 넣었어요');   // 시온 기억: 이미 넣은 턴은 빼고
+    const had = st.msel ? hadMap() : new Map(), xs = ((a, b) => a.length ? a : b)(ids.filter(i => !had.has(i)), ids.filter(i => had.soft && had.soft.has(i))); if (!xs.length) return note('이 날은 이미 다 넣었어요');   // 시온 기억: 이미 넣은 턴은 빼고
     const all = xs.every(i => set.has(i)); xs.forEach(i => all ? set.delete(i) : set.add(i)); if (S) S.a = null;
     st.msel ? markSel() : markMv();
 }
@@ -2620,6 +2625,7 @@ function memBox() {
 async function loadCm() {
     const L = await (await R()).readJSON(LETTERS, {}).catch(() => ({}));
     st.cm = (L.cave_mem || []).filter(x => x && x.room === st.room);
+    st.cmo = (L.cave_mem || []).filter(x => x && x.room !== st.room && x.type !== 'turns').map(x => nrm(x.text)).filter(Boolean);   // 다른 방(갈라진 방)에서 넣은 글
 }
 const bare = x => { const o = Object.assign({}, x); ['room', 'char', 'key', 'at'].forEach(k => delete o[k]); return o; };
 function pushUndo(label, fn) { (st.memHist = st.memHist || []).push({ label, fn }); if (st.memHist.length > 30) st.memHist.shift(); }
@@ -2830,24 +2836,39 @@ function markSel() {
     markLines();
 }
 /* 케덕 메모리 줄도 같이 고르기 (턴 고르는 중 · st.mln = 고른 줄 key): 줄 누름 = 고르기/빼기 · 날짜 꾹 = 그날 줄 전부 · 이미 넣은 줄은 흐리게 (또 안 골라짐) */
+// 턴 → 그 이야기 시간에 맞는 메모리 줄 key (그 줄 시간 ~ 다음 줄 시간 전)
+function lineFit() {
+    const by = {}, pad = v => v.padStart(5, '0'); ltmItems(true).forEach(x => { const m = x.d && / (\d{1,2}:\d{2})$/.exec(x.key); if (m) (by[x.d] = by[x.d] || []).push([pad(m[1]), x.key]); });
+    Object.values(by).forEach(a => a.sort((p, q) => p[0] < q[0] ? -1 : 1));
+    return t => { const a = by[st.stMap && st.stMap.get(String(t.id))], tm = a && storyTime(t); if (!tm) return ''; const f = a.filter(p => p[0] <= pad(tm)).pop(); return f ? f[1] : ''; };
+}
+/* 메모리 줄이 이미 들어 있는지: line 그 줄(또는 그걸 품은 더 긴 글) · turn 그 시간 턴 원문으로 · part 드래그한 일부만 · room 다른 방에서 같은 글로 · '' 없음 */
+const LINE_AT = { line: '이미 넣음', turn: '턴으로 넣음', part: '일부 넣음', room: '다른 방에서 넣음' };
+function lineWhere() {
+    const cm = st.cm || [], tx = cm.filter(y => y.type !== 'turns' && nrm(y.text)), ids = new Set(cm.filter(y => y.type === 'turns').flatMap(y => (y.ids || []).map(String))), byT = new Set(), left = {}, fit = lineFit();
+    st.data.turns.forEach(t => { const i = String(t.id), d = (st.stMap && st.stMap.get(i)) || '', on = ids.has(i); if (on) { const k = fit(t); if (k) byT.add(k); } if (d) left[d] = (left[d] !== false) && on; });   // left[날] = 그날 턴을 전부 넣음
+    return x => { const t = nrm(x.text); return cm.some(y => y.key === x.key && y.text === x.text) || tx.some(y => y.key !== x.key && nrm(y.text).includes(t)) ? 'line' : byT.has(x.key) || (x.d && left[x.d]) ? 'turn' : tx.some(y => String(y.key).startsWith('sel:') && t.includes(nrm(y.text))) ? 'part' : (st.cmo || []).includes(t) ? 'room' : ''; };
+}
 const lineIn = x => !!(st.cm && st.cm.some(y => y.key === x.key && y.text === x.text));
 const lineKey = row => row && row.dataset.row.startsWith('ltm:') ? row.dataset.row.slice(4) : '';
 function markLines() {
     const bar = root.querySelector('#cv-selbar'), box = root.querySelector('.cv-mems'), on = st.msel && st.mln; if (!bar) return;
     if (box) {
         box.querySelectorAll('.cv-dn').forEach(x => x.remove());
-        const its = on ? new Map(ltmItems().map(x => [x.key, x])) : null;
+        const its = on ? new Map(ltmItems().map(x => [x.key, x])) : null, where = on && st.cm ? lineWhere() : () => '';
+        box.querySelectorAll('.cv-lb').forEach(x => x.remove());
         box.querySelectorAll('.cv-mem').forEach(d => {
             const rows = [...d.querySelectorAll('[data-row]')]; let n = 0, h = 0;
-            rows.forEach(w => { const k = lineKey(w), x = its && its.get(k), had = !!x && lineIn(x), sel = !!on && on.has(k); w.classList.toggle('had', had); w.classList.toggle('sel', sel); if (sel) n++; if (had) h++; });
+            rows.forEach(w => { const k = lineKey(w), x = its && its.get(k), w0 = x ? where(x) : '', had = !!w0 && w0 !== 'part', sel = !!on && on.has(k); if (w0) w.querySelector('.cv-rb').insertAdjacentHTML('beforeend', `<em class="cv-lb">${LINE_AT[w0]}</em>`); w.classList.toggle('had', had); w.classList.toggle('sel', sel); if (sel) n++; else if (had) h++; });
             const b = (n || h) && d.querySelector(':scope > summary > b'); if (b) b.insertAdjacentHTML('afterend', `<em class="cv-dn">${n ? `<i class="on">${n + h === rows.length ? '✓ 전부' : n + '줄'} 고름</i>` : ''}${h ? `<i>${h}줄 이미 넣음</i>` : ''}</em>`);
         });
     }
     if (st.msel) { const t = st.msel.size, l = on ? on.size : 0; bar.querySelector('span').textContent = t || l ? [l ? `메모리 ${l}줄` : '', t ? `${t}턴` : ''].filter(Boolean).join(' · ') + ' 골랐어요' : '턴 · 메모리 줄 누르기 · 날짜 꾹 = 하루'; }
 }
 function pickLines(keys, day) {
-    const its = ltmItems().filter(x => keys.includes(x.key)), xs = its.filter(x => !lineIn(x)); if (!xs.length) return its.length && note('이미 시온 기억에 넣은 거예요');
-    const S = st.mln = st.mln || new Set(), all = xs.every(x => S.has(x.key)); xs.forEach(x => all ? S.delete(x.key) : S.add(x.key)); if (!day || xs.length) markLines();
+    const where = lineWhere(), its = ltmItems().filter(x => keys.includes(x.key)).map(x => [x, where(x)]), can = its.filter(([, w]) => w !== 'line'), fresh = can.filter(([, w]) => !w || w === 'part');
+    const xs = (day && fresh.length ? fresh : can).map(p => p[0]); if (!xs.length) return its.length && note('이미 시온 기억에 넣은 거예요');   // 날짜 꾹: 안 넣은 것부터
+    const S = st.mln = st.mln || new Set(), all = xs.every(x => S.has(x.key)); xs.forEach(x => all ? S.delete(x.key) : S.add(x.key)); markLines();
 }
 // 고른 줄 한꺼번에 넣기 (커밋 하나 · 실행취소도 한 번에)
 async function putLines(keys) {

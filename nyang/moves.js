@@ -44,11 +44,16 @@ const MOVES = {
         const s = ease(p / .12) * ease((1 - p) / .13), w = (.5 + .5 * sin(t * 6.4)) * ease((p - .12) / .08) * ease((.88 - p) / .06);
         to(o.chest, [0, .68, .4], s); to(o.hip, [0, .7, -.8], s); to(o.head, [0, 1.12, 1.35], s); [-1, 1].forEach((d, i) => { to(o.feet[i], [d * (1.3 + w * .5), .26, 1.15 - w * .95], s); to(o.feet[i + 2], [d * (.8 + w * .6), .26, -1.35 + w * .5], s); }); to(o.tail, [w * .9 - .45, -1.1, .12, .02], s); o.head[1] += w * .06; o.ear = .1 * s; smile(o, s > .7);
     }],
-    flop: [3.8, (p, t, o) => {   // 발라당: 옆으로 털썩 누워 배 보이고 앞발 허우적
-        const s = ease(p / .16) * ease((1 - p) / .16), w = sin(t * 5.2) * s, thud = arc((p - .12) / .1);
-        to(o.chest, [.1, .74, .45], s); to(o.hip, [-.1, .78, -.72], s); to(o.head, [.5, 1.0 - thud * .08, 1.2], s); o.turn[2] = -1.35 * s + w * .09; o.turn[0] = .15 * s; o.head[0] += w * .06;
-        to(o.feet[0], [-.25, 1.75 + w * .2, 1.15], s); to(o.feet[1], [.85, 1.5 - w * .2, .75], s); to(o.feet[2], [-.55, 1.6 - w * .1, -.75], s); to(o.feet[3], [.6, 1.4 + w * .1, -.6], s);
-        to(o.tail, [.9 + w * .5, -1.1, .12, .05], s); smile(o, s > .75);
+    flop: [5.2, (p, t, o) => {   // 발라당: 옆으로 털썩 → 배 보이며 뒹굴뒹굴 → 일어나기 (머리 · 목 · 몸통이 같이 돎)
+        const s = ease(p / .13) * ease((1 - p) / .13), q = lim((p - .16) / .68), w = sin(t * 5) * s, a = -(1.35 + .95 * (.5 - .5 * cos(q * TAU * 2))) * s, r = (x, y) => [x * cos(a) - y * sin(a), x * sin(a) + y * cos(a)];
+        o.roll = a; to(o.chest, [0, .68, .42], s); to(o.hip, [0, .7, -.62], s); to(o.head, [-sin(a) * .3, 1.02, 1.16], s); o.turn[2] = a; o.turn[1] = .12 * s; o.turn[0] = w * .06;
+        [[-.36, -1.0, .72], [.36, -1.0, .6], [-.44, -.98, -.72], [.44, -.98, -.86]].forEach(([x, y, z], i) => { const [fx, fy] = r(x, y + w * (i % 2 ? .1 : -.1)); to(o.feet[i], [fx, max(.26, .7 + fy), z + w * (i % 3 ? .1 : -.1)], s); });
+        to(o.tail, [.5 + w * .4, -1.1, .12, .06], s); smile(o, s > .75);
+    }],
+    roll: [1.35, (p, t, o) => {   // 앞구르기: 머리를 품에 넣고 공처럼 데굴
+        const s = ease(p / .2) * ease((1 - p) / .18), a = TAU * ease((p - .12) / .74);
+        to(o.chest, [0, 1.15, .02], s); to(o.hip, [0, .95, -.42], s); to(o.head, [0, 1.3, .4], s); o.turn[1] = .7 * s; to(o.feet[0], [-.5, .42, .62], s); to(o.feet[1], [.5, .42, .62], s); to(o.feet[2], [-.56, .34, .02], s); to(o.feet[3], [.56, .34, .02], s); to(o.tail, [1.35, -1, .14, .24], s);
+        const low = (v, r) => 1.1 + (v[1] - 1.1) * cos(a) - v[2] * sin(a) - r; o.pitch = a; o.lift = -min(low(o.head, 1), low(o.hip, .62), low(o.feet[2], .3)) * s; o.ear = .5 * s; if (s > .5) o.lid = 1;   // 늘 바닥에 닿게
     }],
     nuzzle: [2.8, (p, t, o) => {   // 부비부비: 앉아서 볼을 비빔
         const s = env(p, .14), w = sin(t * 4.4) * s, b = abs(cos(t * 4.4)) * s;

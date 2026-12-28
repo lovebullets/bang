@@ -3,8 +3,8 @@
    new Nyang({ size }).roam()        : 화면을 돌아다니는 뱅냥이
    좌표: 1 = 머리 반지름 · x 오른쪽 · y 위 · z 앞 · 바닥 y = 0 */
 
-import { pawPoses, LONG as LONG1 } from './paw.js?v=3';
-import { moves, LONG2, PLAY, EYES } from './moves.js?v=6';   // 놀이 모션 (점프 · 콩콩 · 인사 · 꾸벅 …)
+import { pawPoses, LONG as LONG1 } from './paw.js?v=4';
+import { moves, LONG2, PLAY, EYES } from './moves.js?v=7';   // 놀이 모션 (점프 · 콩콩 · 인사 · 꾸벅 …)
 const LONG = { ...LONG1, ...LONG2 }, any = a => a[Math.floor(Math.random() * a.length)];
 
 /* 생김새. 값을 바꾸면 바로 적용 */
@@ -19,16 +19,16 @@ const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
 
 /* ---------- 자세 ---------- */
 // chest 가슴 · hip 엉덩이 · head 머리 · turn 머리 [좌우, 숙임, 기울임] · feet 앞왼 앞오 뒤왼 뒤오
-// tail [좌우, 세움, 말림, 옆말림] · lid 눈꺼풀 (0 뜸 ~ 1 감음) · happy 웃는 눈 · ear 귀 눕힘 · lift 뜬 높이
+// tail [좌우, 세움, 말림, 옆말림] · lid 눈꺼풀 (0 뜸 ~ 1 감음) · happy 웃는 눈 · ear 귀 눕힘 · lift 뜬 높이 · roll 몸통 옆으로 돌아간 만큼 (목 · 어깨 · 엉덩이 · 꼬리 뿌리가 같이 돎)
 const stand = () => ({
     chest: [0, 1.42, .72], hip: [0, 1.4, -.92], head: [0, 2.62, 1.22], turn: [0, 0, 0],
     feet: [[-.4, .3, .85], [.4, .3, .85], [-.42, .3, -1], [.42, .3, -1]],
-    tail: [.8, .5, .2, .03], lid: .46, happy: 0, ear: 0, lift: 0, yaw: 0, pitch: 0,
+    tail: [.8, .5, .2, .03], lid: .46, happy: 0, ear: 0, lift: 0, yaw: 0, pitch: 0, roll: 0,
 });
 const sit = () => ({
     chest: [0, 1.62, .32], hip: [0, .82, -.8], head: [0, 2.95, .5], turn: [0, 0, 0],
     feet: [[-.34, .3, .78], [.34, .3, .78], [-.72, .28, .02], [.72, .28, .02]],
-    tail: [1, -1.15, .17, .05], lid: .46, happy: 0, ear: 0, lift: 0, yaw: 0, pitch: 0,
+    tail: [1, -1.15, .17, .05], lid: .46, happy: 0, ear: 0, lift: 0, yaw: 0, pitch: 0, roll: 0,
 });
 const gait = (p, u, reach, duty, high, off) => {
     p.feet.forEach((f, i) => {
@@ -73,6 +73,9 @@ const spin = (v, [yaw, pit, rol]) => {
 const MID = 1.1, tum = ([x, y, z], a) => a ? [x, y * cos(a) - z * sin(a), y * sin(a) + z * cos(a)] : [x, y, z];   // 앞구르기
 const view = (v, yaw) => { const X = v[2] * sin(yaw) + v[0] * cos(yaw), Z = v[2] * cos(yaw) - v[0] * sin(yaw); return [X, v[1] * CP - Z * SP, Z * CP + v[1] * SP]; };
 
+const rz = ([x, y, z], a) => a ? [x * cos(a) - y * sin(a), x * sin(a) + y * cos(a), z] : [x, y, z];   // 옆으로 돌기
+// 왼쪽 ↔ 오른쪽 뒤집은 자세
+const mirror = p => { const m = v => [-v[0], v[1], v[2]], [a, b, c, d] = p.feet.map(m), t = p.tail; return { ...p, chest: m(p.chest), hip: m(p.hip), head: m(p.head), turn: [-p.turn[0], p.turn[1], -p.turn[2]], feet: [b, a, d, c], tail: [-t[0], t[1], t[2], -t[3]], roll: -p.roll }; };
 function layers(p, yaw) {
     const up = [0, p.lift, 0], P = v => view(p.pitch ? add(tum([v[0], v[1] - MID, v[2]], p.pitch), [0, MID + p.lift, 0]) : add(v, up), yaw), H = v => P(add(p.head, spin(v, p.turn)));
     const seg = (a, ra, b, rb, cr = 1) => [a[0], a[1], ra, b[0], b[1], rb, cr];   // cr = 이음선 세기
@@ -80,7 +83,7 @@ function layers(p, yaw) {
     const body = P(lerp(p.chest, p.hip, .5)), fat = LOOK.fat, lg = .45 + fat * .55, lm = LOOK.limb;
     L.push({ d: body[2], crease: .5, k: .3, tone: 1, segs: [
         seg(P(p.chest), .74 * fat, P(p.hip), .78 * fat),
-        seg(P(add(p.chest, [0, .2, .05])), .66 * (fat + .08), P(add(p.head, [0, -.3, -.15])), .66 * (fat + .08), 0)] });
+        seg(P(add(p.chest, rz([0, .2, .05], p.roll))), .66 * (fat + .08), P(add(p.head, rz([0, -.3, -.15], p.roll))), .66 * (fat + .08), 0)] });
     // 머리 · 귀
     const e = p.ear, wide = abs(cos(yaw + p.turn[0])), er = .4 + wide * .16, ears = [-1, 1].map(s => [H([s * .62, .42, -.06]), H([s * (.84 + e * .5), 1.56 - e * .45, -.1 - e * .5])]);
     L.push({ d: H([0, 0, 0])[2] + .1, crease: 1, k: .16, tone: 1, segs: [
@@ -88,13 +91,13 @@ function layers(p, yaw) {
         ...ears.map(([a, b]) => seg(a, er, b, .1))] });
     // 다리
     p.feet.forEach((f, i) => {
-        const s = i % 2 ? 1 : -1, front = i < 2, root = front ? add(p.chest, [s * .34 * lg, -.28 * fat, .05]) : add(p.hip, [s * .36 * lg, -.25 * fat, 0]);
+        const s = i % 2 ? 1 : -1, front = i < 2, root = front ? add(p.chest, rz([s * .34 * lg, -.28 * fat, .05], p.roll)) : add(p.hip, rz([s * .36 * lg, -.25 * fat, 0], p.roll));
         const knee = add(lerp(root, f, .55), [0, 0, front ? 0 : -.1]);
         const dn = .3 * (lm - .89), a = P(root), k = P(knee), b = P(add(f, [0, dn, 0])), c = P(add(f, [0, dn - .02, .14])), far = b[2] < body[2] - .5 + (f[1]) * SP;
         L.push({ d: (a[2] + b[2]) / 2 + .15, crease: .55, tone: far ? .87 : 1, fade: [b[1] + (a[1] - b[1]) * .35, b[1] + (a[1] - b[1]) * .75], segs: [seg(a, .4 * lm, k, .34 * lm), seg(k, .34 * lm, b, .3 * lm), seg(b, .3 * lm, c, .3 * lm)] });
     });
     // 꼬리
-    const T = { crease: .8, tone: .97, k: .002, segs: [] }; let q = add(p.hip, [0, .28, -.5]), d = 0;   // 바닥에 가까울수록 눕혀서 꺾이지 않게
+    const T = { crease: .8, tone: .97, k: .002, segs: [] }; let q = add(p.hip, rz([0, .28, -.5], p.roll)), d = 0;   // 바닥에 가까울수록 눕혀서 꺾이지 않게
     for (let i = 0; i < 16; i++) {
         const j = i * .56, a = max(p.tail[1] + p.tail[2] * j, -Math.asin(max(0, min(1, (q[1] - .17) / .8)))), b = p.tail[0] + p.tail[3] * j;
         const n = add(q, [cos(a) * sin(b) * .196, sin(a) * .196, -cos(a) * cos(b) * .196]); n[1] = max(.17, n[1]);
@@ -168,10 +171,11 @@ export function draw(ctx, w, h, unit, yaw, p, { foot = unit * 1.25, colors = LOO
         ctx.globalAlpha = 1;
     }
     // 눈 (입 없음)
+    const top = dir([0, 1, 0]);
     ctx.fillStyle = ctx.strokeStyle = colors.eye; ctx.lineCap = 'round';
     for (const s of [-1, 1]) {
         const n = [s * .5, -.05, .86], nd = dir(n)[2]; if (nd < .12) continue;
-        const c = H([s * LOOK.eyeGap, LOOK.eyeY, .8 - (abs(LOOK.eyeGap) - .63) * .7]), ux = max(.3, dir([.87, 0, -s * .49])[0]), R = p.turn[2] * cos(yaw), cr = cos(R), sr = sin(R), r = LOOK.eyeSize * (p.eyes === 'dot' ? .62 : 1), lid = p.lid > .9 ? 1 : max(.03, min(.86, p.lid + LOOK.lid - .46));
+        const c = H([s * LOOK.eyeGap, LOOK.eyeY, .8 - (abs(LOOK.eyeGap) - .63) * .7]), ux = max(.3, dir([.87, 0, -s * .49])[0]), R = p.roll || p.pitch ? Math.atan2(-top[0], top[1]) : p.turn[2] * cos(yaw), cr = cos(R), sr = sin(R), r = LOOK.eyeSize * (p.eyes === 'dot' ? .62 : 1), lid = p.lid > .9 ? 1 : max(.03, min(.86, p.lid + LOOK.lid - .46));
         if (p.feet.some(f => { const q = P(f); return f[1] > 1 && q[2] > c[2] && hypot(q[0] - c[0], q[1] - c[1]) < .34; })) continue;   // 앞발에 가려진 눈
         ctx.save(); ctx.transform(ux * cr, ux * (sr - s * LOOK.slant), -sr, cr, c[0], c[1]);
         if (p.eyes === 'flat') { ctx.lineWidth = .1; ctx.beginPath(); ctx.moveTo(-r, .01); ctx.lineTo(r, .01); ctx.stroke(); }
@@ -189,7 +193,7 @@ export class Rig {
     set(name, dur = .35) { if (name === this.name) return; const wrap = a => a - TAU * Math.round(a / TAU); this.from = { ...this.now, yaw: wrap(this.now.yaw), pitch: wrap(this.now.pitch) }; this.k = 0; this.dur = dur; this.name = name; this.t = 0; }
     step(dt, speed = 0) {
         this.t += dt; if (this.name === 'walk') this.u += speed * dt / 1.6; if (this.name === 'run') this.u += speed * dt / 4.75; if (this.name === 'trot') this.u += speed * dt / 2.1; if (this.name === 'dash') this.u += speed * dt / 5.26; if (this.name === 'skate') this.u += speed * dt / 5.4;
-        let p = POSES[this.name](this.t, this.u);
+        let p = POSES[this.name](this.t, this.u); if (this.flip && p.roll) p = mirror(p);
         if (this.k < 1) { this.k = min(1, this.k + dt / this.dur); p = mix(this.from, p, ease(this.k)); }
         this.now = p;
         if ((this.blink -= dt) < 0) this.blink = 2.5 + Math.random() * 4;
@@ -209,7 +213,7 @@ export class Nyang {
     }
     /* size = 폰에서의 키(px). 화면이 넓으면 최대 1.8배까지 자동으로 커진다 */
     scale(size = this.size) { this.size = size; const w = min(this.parent.clientWidth, this.parent.clientHeight * 1.6), s = this.S = size / 4.3 * max(1, min(1.8, 1 + (w - 500) * .0006)); this.w = s * 8.4; this.h = s * 8; this.foot = s * 1.6; this.el.style.width = this.w + 'px'; this.el.style.height = this.h + 'px'; return this; }
-    act(n, times = 1) { this.goal = null; this.rig.set(n, .2); this.wait = LONG[n] * times + .02; }
+    act(n, times = 1) { this.goal = null; this.rig.flip = sin(this.yaw) < 0; this.rig.set(n, .2); this.wait = LONG[n] * times + .02; }
     bounds() { const s = this.S; return [s * 2.6, s * 5, this.parent.clientWidth - s * 2.6, this.parent.clientHeight - s * 1.6]; }
     go(x, y, run) { const [a, b, c, d] = this.bounds(); this.goal = [max(a, min(c, x)), max(b, min(d, y))]; this.fast = run; this.gait = !run && Math.random() < .17 ? 'skate' : Math.random() < .5 ? run ? 'dash' : 'trot' : run ? 'run' : 'walk'; this.ready = this.rig.name === 'sleep' || this.rig.name === 'loaf' ? .55 : 0; if (this.ready) this.rig.set('stretch', .4); }
     hit(x, y) { return hypot(x - this.x, y - (this.y - this.S * 1.9)) < this.S * 2.5; }

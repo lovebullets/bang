@@ -110,10 +110,6 @@ const M = {
         p.hips = V(-1.8 * w * a, 30.2 + 2.2 * a, -17.5); p.chest = V(2.2 * w * a, 20.5 - 2.6 * a + 1.8 * abs(w), 13.8); p.head = V(2 * w * a, 42.5 - 2.8 * a + 1.6 * abs(w), 23.8); p.scale = 1 - .028 * abs(w) * a; p.chestTilt = .23 * w * a; p.hipTilt = -.11 * w * a;
         p.look = V(.18 * a, .22 * a + .06 * abs(w), .18 * w * a); p.fl = V(8.8 + 1.2 * r * a, 13.5 * l * a, 21.5 + 6.2 * l * a - 1.2 * r * a); p.fr = V(-8.8 - 1.2 * l * a, 13.5 * r * a, 21.5 + 6.2 * r * a - 1.2 * l * a); p.cfl = (.18 + .8 * l) * a; p.cfr = (.18 + .8 * r) * a;
         p.bl = V(10.5, 0, -18); p.br = V(-10.5, 0, -18); tailTo(p, 1.22, .28 * w, .62, .46 * S(st * .5)); p.ripple = .18; p.wave = TAU * t * 1.5; ears(p, .2 * a, .18 * a); p.happy = .86 * a; p.open = 1 - .86 * a; p.tip = .56 * C(st * .5); return p;
-    },
-    roll(t) { // 앞구르기
-        const q = stand(); q.hips = V(0, 18, -10); q.chest = V(0, 26, 0); q.head = V(0, 21, 14); q.look.y = .56; q.fl = V(7, 3, 6); q.fr = V(-7, 3, 6); q.bl = V(9, 2, -2); q.br = V(-9, 2, -2); tailTo(q, -2.01, 0, -2.09, 0); ears(q, 1, 0); q.open = 0;
-        const p = mix(stand(), q, hold(t, 0, .2, .78, 1)); p.pitch = TAU * smooth((t - .1) / .8); return p;
     }
 };
 /* PawCursor 뼈대 → 뱅냥이 뼈대. 서기 · 앉기에서 달라진 만큼만 얹어 뱅냥이 비율을 지킨다 */
@@ -126,11 +122,11 @@ function fit(p, mine, base, calm = 1) {
     o.tail = [o.tail[0] + p.tailSide - base.tailSide, o.tail[1] + p.tailRise - base.tailRise, o.tail[2] + (p.bend - base.bend) / 9, o.tail[3] + (p.hook - base.hook) / 9];
     o.lid = L(1, o.lid, bound(p.open, 0, 1)); o.happy = p.happy; if (p.happy > .5) o.lid = 1; o.ear = bound((p.earL + p.earR) * .4, 0, .5); o.yaw = p.yaw; o.pitch = p.pitch; return o;
 }
-export const LONG = { wash: 3, knead: 3, roll: 1.15, yawn: 3 };   // 한 번 하는 데 걸리는 초
+export const LONG = { wash: 3, knead: 3, yawn: 3 };   // 한 번 하는 데 걸리는 초
 export const pawPoses = (stand0, sit0) => {
     const S0 = stand(), T0 = M.sit(0), once = (n, f, sit, calm) => t => fit(f(lim(t / LONG[n] % 1.12)), sit ? sit0 : stand0, sit ? T0 : S0, calm);
     return {
         trot: (t, u) => fit(M.stride(false, u, 40), stand0, S0), dash: (t, u) => fit(M.stride(true, u, 100), stand0, S0),
-        wash: (f => t => { const p = f(t); if (p.feet[1][1] > 1.2) { p.lid = p.happy = 1; } return p; })(once('wash', M.wash, 1, .45)), knead: once('knead', M.knead), roll: once('roll', M.roll), yawn: once('yawn', M.wake, 0, .5)
+        wash: (f => t => { const p = f(t); if (p.feet[1][1] > 1.2) { p.lid = p.happy = 1; } return p; })(once('wash', M.wash, 1, .45)), knead: once('knead', M.knead), yawn: once('yawn', M.wake, 0, .5)
     };
 };

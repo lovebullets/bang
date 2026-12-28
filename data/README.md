@@ -96,5 +96,8 @@
 ## images/ — 사진
 메타데이터 없이 새로 그린 사진 · 무작위 이름 · 암호화.
 
+## pics.json — 같은 사진 표
+`{ <올린 파일 SHA-256 앞 24자>: "data/images/….jpg" }` · 같은 사진을 다시 올리면 새로 안 만들고 이 주소 그대로 (ghdb.js `putImage` · 커밋이 저절로 적음). 러브로그는 `data/luvlog/<블로그>.json` 의 `ph {지문: 사진 이름}` (admin.js `sameAs`).
+
 ## visit.json — 방문 기록 읽기 토큰
 `{ "key": "GoatCounter API 토큰 (Read statistics)" }` · 사이트 이름은 루트 `visit.json {code}` (평문) · 숫자는 여기 안 둠 (GoatCounter 에서 바로 읽음 · visit.js)

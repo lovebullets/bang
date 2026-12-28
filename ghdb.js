@@ -109,6 +109,10 @@
         var blob = await new Promise(function (ok) { c.toBlob(ok, type, 0.92); });
         return { bytes: new Uint8Array(await blob.arrayBuffer()), ext: alpha ? 'png' : 'jpg' };
     }
+    /* 같은 사진 찾기: 파일 바이트 지문 (원래 파일 그대로 · 이름 · 날짜는 안 봄) */
+    var PICS_AT = 'data/pics.json', PICS = {}, LISTS = {};
+    async function hex(kind, bytes) { return Array.from(new Uint8Array(await crypto.subtle.digest(kind, bytes)), function (x) { return ('0' + x.toString(16)).slice(-2); }).join(''); }
+    async function fileSum(file) { return (await hex('SHA-256', await file.arrayBuffer())).slice(0, 24); }
     function randomName(ext) {
         var a = crypto.getRandomValues(new Uint8Array(10)), s = '';
         for (var i = 0; i < a.length; i++) s += ('0' + a[i].toString(16)).slice(-2);
@@ -370,15 +374,52 @@
         return out.sha;
     };
     // 사진 올리기 준비: 메타데이터 버리고 · 무작위 이름 · 암호화 → { path, sha } (commit 의 files 에 넣기)
+    //   같은 사진이면 새로 안 만들고 예전 것 그대로 (같은 주소): ① 파일 지문 → 주소 표 data/pics.json(잠김 · commit 이 저절로 적음) ② 표에 없는 예전 사진은 크기가 같은 것만 풀어서 견줌
     R.putImage = async function (file, onWait) {
-        var c = await cleanImage(file);
-        var path = randomName(c.ext);
-        return { path: path, sha: await this.putBlob(c.bytes, onWait, path) };
+        var sum = await fileSum(file).catch(function () { return ''; }), box = PICS[this.base] = PICS[this.base] || { sum: {}, path: {} };
+        if (sum && box.sum[sum]) return box.sum[sum];
+        var c = await cleanImage(file), r = null;
+        try {
+            var known = sum ? ((await this.readJSON(PICS_AT, {})) || {})[sum] : '';
+            if (known) { var sha = await this.fileSha(known); if (sha) r = { path: known, sha: sha }; else if (await this.routed(known) && await this.readBytes(known)) r = { path: known, sha: await this.putBlob(c.bytes, onWait, known) }; }
+            if (!r) r = await this.findSame('data/images', c.bytes);
+        } catch (e) { console.warn('[ghdb] 같은 사진 찾기', e); }
+        if (!r) { var path = randomName(c.ext); r = { path: path, sha: await this.putBlob(c.bytes, onWait, path) }; }
+        if (sum) { box.sum[sum] = r; box.path[r.path] = sum; }
+        return r;
     };
-    // 커밋 하나로: files = { 경로: blobSha 또는 null(삭제) }, json = { 경로: { mutate: fn(현재값)→새값, fallback } }, text = { 경로: 글자 }
+    // 폴더 안 파일 [{ path, sha, size }] (5분 기억 · 없는 폴더 = [])
+    R.listDir = function (dir, fresh) {
+        var k = this.base + '|' + dir, o = LISTS[k];
+        if (o && !fresh && Date.now() - o.at < 3e5) return o.p;
+        var p = this.api('/git/trees/' + BRANCH + ':' + dir, { allow404: true }).then(function (t) { return ((t && t.tree) || []).filter(function (x) { return x.type === 'blob'; }); });
+        LISTS[k] = { at: Date.now(), p: p }; p.catch(function () { delete LISTS[k]; });
+        return p;
+    };
+    R.fileSha = async function (path) {
+        var i = path.lastIndexOf('/'), dir = path.slice(0, i), name = path.slice(i + 1), at = function (l) { var x = l.find(function (y) { return y.path === name; }); return x ? x.sha : ''; };
+        return at(await this.listDir(dir)) || at(await this.listDir(dir, true));
+    };
+    // 그 폴더에서 내용이 똑같은 파일 → { path, sha } 또는 null · 평문은 git 지문으로, 잠근 것(크기 + 33바이트)은 풀어서
+    R.findSame = async function (dir, bytes) {
+        var l = await this.listDir(dir), n = bytes.length, head = new TextEncoder().encode('blob ' + n + '\0'), b = new Uint8Array(head.length + n), id = '';
+        for (var i = 0; i < l.length; i++) {
+            var x = l[i], hit = false;
+            if (x.size === n) { if (!id) { b.set(head); b.set(bytes, head.length); id = await hex('SHA-1', b); } hit = x.sha === id; }
+            else if (x.size === n + 33 && window.vault && window.vault.open) {
+                var o = await this.readBytes(dir + '/' + x.path).then(function (v) { return window.vault.open(v); }).catch(function () { return null; });
+                hit = !!o && o.length === n && o.every(function (v, j) { return v === bytes[j]; });
+            }
+            if (hit) return { path: dir + '/' + x.path, sha: x.sha };
+        }
+        return null;
+    };
+    // 커밋 하나로 (새 사진이 있으면 같은 사진 표도 같이): files = { 경로: blobSha 또는 null(삭제) }, json = { 경로: { mutate: fn(현재값)→새값, fallback } }, text = { 경로: 글자 }
     // 같은 저장소 커밋은 줄 세움 (동시에 하면 서로 덮음)
     R.commit = function (message, files, json, onWait, text) {
-        var self = this;
+        var self = this, box = PICS[this.base], add = {};
+        if (box) Object.keys(files || {}).forEach(function (p) { if (files[p] && box.path[p]) add[box.path[p]] = p; });
+        if (Object.keys(add).length) { var was = (json || {})[PICS_AT]; json = Object.assign({}, json); json[PICS_AT] = { fallback: {}, mutate: function (m) { return Object.assign((was ? was.mutate(m) : m) || {}, add); } }; }
         if (this.c.noStore) return this.commit0(message, files, json, onWait, text);
         return (async function () {
             files = files || {}; json = json || {}; text = text || {};
@@ -542,6 +583,7 @@
         hasToken: function () { return !!getToken(); },
         setToken: function (t) { setToken(t); updateKeyIcon(); },
         cleanImage: cleanImage,
+        fileSum: fileSum,
         askToken: askToken
     };
 })();

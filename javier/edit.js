@@ -61,5 +61,5 @@
     };
     document.body.appendChild(w); nm.focus({ preventScroll: true });
   }
-  function lib() { return window.ghdb ? Promise.resolve() : new Promise(function (res, rej) { js('../ghdb.js?v=26', res).onerror = rej; }); }
+  function lib() { return window.ghdb ? Promise.resolve() : new Promise(function (res, rej) { js('../ghdb.js?v=27', res).onerror = rej; }); }
 })();

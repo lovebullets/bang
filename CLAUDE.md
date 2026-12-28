@@ -137,7 +137,7 @@ GitHub Pages 정적 사이트 (lovebullets.github.io/bang). 빌드·테스트 �
 
 ## 보안 규칙 (반드시)
 1. **data/ 는 README.md 빼고 전부 암호화.** 잠금이 켜진 뒤(`vault.json` 있음)에는 data/ 를 git 으로 평문 커밋하지 말 것 → 기록(history)에 평문이 남음. 글·사진 추가/수정은 사이트(토큰 + 잠금 풀린 상태)에서 하거나, 사용자에게 방법을 물을 것.
-2. 글 속 사진(`data/images/`)은 저장 전에 항상 새로 그려서 **메타데이터(EXIF·GPS·기기·시각·색 프로필·주석·원래 파일 이름) 제거**, 이름은 무작위 (`ghdb.js` `putImage` · `vault.py clean_image`).
+2. 글 속 사진(`data/images/`)은 저장 전에 항상 새로 그려서 **메타데이터(EXIF·GPS·기기·시각·색 프로필·주석·원래 파일 이름) 제거**, 이름은 무작위 (`ghdb.js` `putImage` · `vault.py clean_image`) · **같은 사진(파일 지문)이면 예전 주소 그대로** (`data/pics.json` · 러브로그 = `ph` · `sameAs` · 사이트마다 따로 · 러브로그는 휴지통에 간 사진이면 새로).
    - **예외 = 사진 갤러리 '원본 보관'**: 비밀번호로만 보는 bunny 용이라 원본 바이트 그대로 (AI 정보 · 메타데이터 유지) — 대신 파일 통째로 암호화(`gallery.js seal`, 잠금 안 풀렸으면 안 올림) · 이름 · 폴더 무작위. 공개 홈에 낼 때는 메타데이터 지운 사본만.
    - 사진 저장소(`bang-img-*`)도 평문 금지: 사진 · 썸네일 묶음 전부 암호화. 목록(무엇이 어디)은 bang `data/gallery/` 에 잠김.
 3. 외부 이미지 링크도 그대로 두지 말 것: `vault.yml` 이 받아서 메타데이터 버리고 `data/images/` 로 옮겨 잠금.

@@ -52,7 +52,7 @@ export async function start(V) {
   const SD = 'data/luvlog/', SJ = SD + L.key + '.json', SS = SD + L.key + '-s.json', HJ = SD + 'hl.json', KJ = SD + 'key.json', LOCK = 'luvlog/lock.json', INBOX = 'luvlog/k/in.json', INBOX2 = 'luvlog/k/in2.json', INBOX3 = 'luvlog/k/in3.json';
   const st = document.createElement('style'); st.textContent = CSS; document.head.append(st);
   await Promise.all([css('caveduck/base.css?v=1'), css('caveduck/caveduck.css?v=51')]);
-  await js('vault-core.js?v=5'); await js('ghdb.js?v=26');
+  await js('vault-core.js?v=5'); await js('ghdb.js?v=27');
   if (V.hash() === 'login') { history.replaceState(null, '', location.pathname); if (!window.ghdb.hasToken()) await window.ghdb.askToken(); draw(); }
   if (!window.ghdb.hasToken()) { H.classList.remove('lva'); return; }
   const theme = () => { H.dataset.theme = V.LT() ? 'light' : 'dark'; penVars(H, !V.LT()); };
@@ -103,7 +103,11 @@ export async function start(V) {
     [[PUB, PB], [SEC, SJ]].forEach(([doc, path]) => { const a = JSON.stringify(doc); fn(doc, path === SJ); if (JSON.stringify(doc) !== a || must && doc === PUB) json[path] = { fallback: path === SJ ? { posts: [], gal: [], im: {} } : null, mutate: cur => { fn(cur, path === SJ); return cur; } }; });
     return json;
   }
-  const commit = (label, files, json, text, wait) => repo.commit(label, files || {}, json || {}, wait, text || {});
+  const commit = (label, files, json, text, wait) => {
+    files = files || {}; json = json || {}; const add = {}; Object.keys(files).forEach(f => { const h = (/\/img\/(\w+)\.webp$/.exec(f) || [])[1]; if (files[f] && h && SUM.s[h]) add[SUM.s[h]] = h; });
+    if (Object.keys(add).length) { const w = json[SJ]; SEC.ph = Object.assign(SEC.ph || {}, add); json[SJ] = { fallback: { posts: [], gal: [], im: {} }, mutate: d => { d = w ? w.mutate(d) : d; d.ph = Object.assign(d.ph || {}, add); return d; } }; }   // 새 사진의 지문 → 이름 (sameAs)
+    return repo.commit(label, files, json, wait, text || {});
+  };
 
   /* ---------- 비공개: 풀기 ---------- */
   const un64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
@@ -278,6 +282,13 @@ export async function start(V) {
 
   /* ---------- 글쓰기 (bang write.js 화면 그대로 · 저장만 여기로) ---------- */
   const NEW = {};   // 방금 고른 사진: 이름 → [원본, 작은 것] (메타데이터 없이 새로 그린 것)
+  // 같은 사진이면 예전 이름(주소) 그대로: SUM 이번에 고른 것(파일 지문 ↔ 이름) → SEC.ph 지문 표(잠김) → 표에 없으면 올려 둔 것과 내용 견주기 · 지금 어디선가 쓰고 있는 것만 (휴지통에 있는 건 30일 뒤 지워져서 새로 올림)
+  const SUM = { h: {}, s: {} }, inUse = async h => JSON.stringify([PUB.gal, SEC.gal, PUB.modes, PUB.posts.map(p => [p.th, p.ph]), SEC.posts.map(p => [p.th, p.ph, p.im]), SEC.keep, await uses()]).includes(h);
+  async function sameAs(sum, big) {
+    for (const h of [SUM.h[sum], (SEC.ph || {})[sum]]) if (h && (NEW[h] || await inUse(h))) return h;
+    for (const d of [DIR + 'img', SD + 'img']) { const r = await repo.findSame(d, big); if (!r) continue; const h = Object.keys(SEC.im || {}).find(k => SEC.im[k][0] === r.path) || r.path.split('/').pop().split('.')[0]; if (await inUse(h)) return h; }
+    return '';
+  }
   async function shrink(file) {
     const bmp = await createImageBitmap(file, { imageOrientation: 'from-image' }), out = [];
     for (const [mw, mh, q] of [[1800, 2600, .88], [720, 1080, .82]]) {
@@ -286,7 +297,8 @@ export async function start(V) {
       if (b.type !== 'image/webp') { const px = g.getImageData(0, 0, c.width, c.height).data; let al = false; for (let i = 3; i < px.length; i += 4) if (px[i] < 255) { al = true; break; } b = await blob(al ? 'image/png' : 'image/jpeg', .9); }   // 사파리는 webp 를 못 만듦 (이름은 .webp 여도 브라우저가 알아봄)
       out.push(new Uint8Array(await b.arrayBuffer()));
     }
-    bmp.close && bmp.close(); const h = rnd(7); NEW[h] = out; out.forEach((b, i) => setBlob(h, i, URL.createObjectURL(new Blob([b], { type: mime(b) })))); return h;
+    bmp.close && bmp.close(); const sum = await Promise.resolve().then(() => window.ghdb.fileSum(file)).catch(() => ''), old = await sameAs(sum, out[0]).catch(e => (console.warn('[luvlog] 같은 사진 찾기', e), '')), h = old || rnd(7);
+    if (!old) NEW[h] = out; if (sum) { SUM.h[sum] = h; SUM.s[h] = sum; } if (!BLOB[h]) out.forEach((b, i) => setBlob(h, i, URL.createObjectURL(new Blob([b], { type: mime(b) })))); return h;
   }
   // 사진 올리기 준비 → files 에 넣음 · 비공개면 잠가서 · 비공개였던 사진이 공개 글로 가면 풀어서
   async function sendPics(hs, hid, files, im, wait) {
@@ -379,7 +391,7 @@ export async function start(V) {
     i.onchange = async () => {
       const fs = [...i.files]; if (!fs.length) return;
       K.later(async () => {
-        const hs = []; for (const f of fs) hs.push(await shrink(f)); const base = c.x ? D.cats.find(x => x.k === 'gal' && V.mine(x) && !x.x) || c : c, rows = hs.map(h => Object.assign({ c: base.n, i: h, t: '' }, base.m ? { m: base.m } : {})), have = d => new Set(d.gal.map(gk));
+        let hs = []; for (const f of fs) hs.push(await shrink(f)); hs = [...new Set(hs)]; const base = c.x ? D.cats.find(x => x.k === 'gal' && V.mine(x) && !x.x) || c : c, rows = hs.map(h => Object.assign({ c: base.n, i: h, t: '' }, base.m ? { m: base.m } : {})), have = d => new Set(d.gal.map(gk)), H0 = have(D), dup = rows.filter(r => H0.has(gk(r))).length; if (dup === rows.length) return say(dup > 1 ? `${dup}장 다 이 갤러리에 이미 있어요.` : '이 갤러리에 이미 있는 사진이에요.');
         const json = plan((d, sec) => { if (sec) return; const s = have(d), a = d.gal.findIndex(g => g.c === base.n); d.gal.splice(a < 0 ? d.gal.length : a, 0, ...cl(rows.filter(r => !s.has(gk(r))))); }, {}); show();
         const files = {}; await sendPics(hs, false, files, {}); await commit(`luvlog: 사진 ${hs.length}장`, files, json); hs.forEach(h => delete NEW[h]);
       });

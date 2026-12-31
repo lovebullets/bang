@@ -3,6 +3,7 @@
    - 내용은 전부 잠겨 있음: data/index = 목록 · 글 · 파일 표 (json) · data/<무작위 이름> = 사진 · 파일 하나씩 (잠금 = vault-core.js · 열쇠 = vault.json · bunny 와 다른 비밀번호)
    - 사진 하나 = 세 벌: o 원본(받은 바이트 그대로 · '원본 저장' 이 이것) · d 보는 것 · t 작은 것 (webp)
    - 글은 원문 그대로 (고치거나 줄이지 말 것) · 바깥 사진 주소는 전부 여기 것으로 바꿔 둠
+   - 툴바(형광펜 · 꾸미기 · 보기 설정) = tool.js (뱅.love 공통 툴바) · 칠한 것 = data/marks (잠김)
    - 주소: # 첫 화면 · #g<번호> 가이드 · #a 글 · #l<번호> 목록 · #p<번호> 글 하나 · #m<번호> 사진 · #d 파일  (이름이 주소 · 창 제목에 안 나오게 = 방문 기록)
    ========================================================================== */
 (async function () {
@@ -25,7 +26,7 @@
         const b = await box, at = SCOPE + 'data/' + n, hit = keep && b && await b.match(at);
         if (hit) return new Uint8Array(await hit.arrayBuffer());
         for (const u of ['data/' + n, RAW + 'data/' + n]) {
-            const r = await fetch(u, n === 'index' ? { cache: 'no-cache' } : {}).catch(() => null);
+            const r = await fetch(u, /^(index|marks)$/.test(n) ? { cache: 'no-cache' } : {}).catch(() => null);
             if (!r || !r.ok) continue;
             const raw = new Uint8Array(await r.arrayBuffer()); if (!V.isSealed(raw)) continue;
             if (b && (keep || n === 'index')) b.put(at, new Response(raw)).catch(() => {});
@@ -73,7 +74,7 @@
     /* ---------------- 원문 글 그리기 ---------------- */
     const lum = c => { const m = /^#(..)(..)(..)$/.exec(c) || (/rgb\((\d+), ?(\d+), ?(\d+)/.exec(c) || []).map((x, i) => i ? (+x).toString(16) : x); return m && m[1] ? (parseInt(m[1], 16) * 3 + parseInt(m[2], 16) * 6 + parseInt(m[3], 16)) / 10 : 255; };
     const hex = c => c && typeof c === 'object' ? c.color : c;
-    const colour = c => { c = hex(c); return !c ? '' : /^#CF1515$/i.test(c) ? 'color:var(--red)' : lum(c) < 110 ? 'color:rgba(255,255,255,.5)' : `color:${esc(c)}`; };   // 흰 바탕용 짙은 글자는 검은 바탕에서 보이게
+    const colour = c => { c = hex(c); return !c ? '' : /^#CF1515$/i.test(c) ? 'color:#c8261e' : lum(c) < 110 ? 'color:rgba(255,255,255,.5)' : `color:${esc(c)}`; };   // 흰 바탕용 짙은 글자는 검은 바탕에서 보이게
     const byId = {}, gone = {};
     function href(u) {   // 글끼리 · 받아 둔 파일은 여기 것으로
         const m = /slashpage\.com\/[^/]+\/([a-z0-9]{20})/.exec(u); if (m && byId[m[1]]) return ` href="${byId[m[1]]}"`;
@@ -179,7 +180,7 @@ ${p.cf ? `<dl class="facts one">${p.cf.map(([k, v]) => `<div><dt>${esc(k)}</dt><
         $$('img[data-d]', r).forEach(e => io.observe(e)); Object.values(bg).flat().forEach(e => io.observe(e));
         $$('.cursor-pointer.justify-center', r).forEach(b => b.addEventListener('click', () => scrollTo({ top: 0, behavior: still.matches ? 'auto' : 'smooth' })));   // 원문 맨 아래 '접기'
         $('.all').onclick = e => { const L = $$('details', r), o = L.some(d => !d.open); L.forEach(d => { d.open = o; }); e.target.textContent = o ? '모두 접기' : '모두 펼치기'; };
-        $('.all').hidden = !$('details', r);
+        $('.all').hidden = !$('details', r); shown('g:' + TABS()[i], r);
     }
 
     const gallery = i => `<div class="tabs" role="tablist">${D.show.map((s, j) => `<a role="tab" href="#m${j}" aria-selected="${j === i}">${esc(s.n)}<sup>${s.s.length}</sup></a>`).join('')}</div><div class="wall">${D.show[i].s.map(([a, l], j) => { const x = D.a[a], r = x.w / x.h; return `<button data-s="${i},${j}" style="--r:${r.toFixed(3)}" aria-label="${esc(l || x.n || j + 1)}">${ph(a, 't')}${l ? `<small>${esc(l)}</small>` : ''}</button>`; }).join('')}</div>`;
@@ -200,11 +201,15 @@ ${p.cf ? `<dl class="facts one">${p.cf.map(([k, v]) => `<div><dt>${esc(k)}</dt><
         if (k === 'p' && D.g.some(g => g.k === 'c' && g.p.includes(n))) sect = '';
         const m = $('main'); m.innerHTML = html; m.className = 'v-' + (k || 'h');
         $$('.bar nav a').forEach(a => { a.dataset.k === sect ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'); });
-        wire(m); if (k === 'g') panel(n); if (k === 'a') $('#q').addEventListener('input', e => find(e.target.value));
+        wire(m); if (k === 'g') { shown(); panel(n); } else if (k === 'p' && D.p[n]) shown('p:' + D.p[n].id, $('.post', m)); else shown(); if (k === 'a') $('#q').addEventListener('input', e => find(e.target.value));
         const t = $('.tabs [aria-selected=true]'); if (t) t.parentNode.scrollLeft = t.offsetLeft - 60;
         return k === 'c' ? document.getElementById(h) : null;
     }
     let from = null, back = false;
+    // 툴바 (tool.js): 지금 보이는 글을 알려 줌 · 못 받아도 화면은 그대로
+    let tool = null, last = []; function shown(d, r) { last = [d, r]; if (tool) tool.show(d, r); }
+    const name = d => { const v = d.slice(2); if (d[0] === 'g') { const i = TABS().indexOf(v); return i < 0 ? null : [v, '#g' + i, 'GUIDE']; } const i = D.p.findIndex(p => p.id === v); return i < 0 ? null : [D.p[i].t || first(D.p[i]).slice(0, 40), '#p' + i, D.p[i].ch]; };
+    const pen = () => import('./tool.js?v=1').then(m => m.start({ C, V, key: () => K, note, esc, name, get: () => grab('marks').catch(() => null) })).then(t => { tool = t; t.show(...last); }).catch(e => console.warn('[four]', e.message));
     async function go() {
         if (cur != null) pos[cur] = scrollY; const h = location.hash; const y = back ? pos[h] || 0 : 0; back = false; cur = h;
         const put = () => { const t = render(); if (t) t.scrollIntoView(); else scrollTo(0, y); };
@@ -303,5 +308,5 @@ ${p.cf ? `<dl class="facts one">${p.cf.map(([k, v]) => `<div><dt>${esc(k)}</dt><
     app.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.dataset.z) { e.preventDefault(); e.target.click(); } });
     let tap = 0; addEventListener('click', () => { tap = Date.now(); }, true);
     addEventListener('popstate', () => { if (shut) return shut(); if (Date.now() - tap > 400) back = true; if (location.hash !== cur) go(); });
-    go();
+    go(); pen();
 })();

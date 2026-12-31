@@ -43,10 +43,9 @@ section { margin-top: 84px; } .hd { display: flex; align-items: flex-end; justif
 .rise { opacity: 0; transform: translateY(14px); } .rise.go { opacity: 1; transform: none; transition: opacity .7s var(--e) var(--w, 0ms), transform .9s var(--out) var(--w, 0ms); }
 
 /* 첫 화면 */
-.hero { margin: 0 calc(var(--g) * -1); } .hero a { position: relative; display: block; }
-.duo { position: relative; display: block; } .duo .c { position: absolute; inset: 0; } .duo .c img { transform: none; filter: none; } .duo .c.go.ok .in { transition: none; animation: duo 2.7s both; }   /* 검은 그림자가 먼저 · 위로 걷히면서 얼굴 */
-@keyframes duo { 0% { clip-path: inset(100% 0 0 0); animation-timing-function: var(--in); } 37%, 48% { clip-path: inset(0); animation-timing-function: var(--in); } 100% { clip-path: inset(0 0 100% 0); } }
-.duo::after { content: ""; position: absolute; inset: 40% 0 0; background: linear-gradient(transparent, rgba(0,0,0,.82) 72%, #000); }
+.hero { margin: 0 calc(var(--g) * -1); } .hero a { position: relative; display: block; padding-bottom: clamp(130px, 38vw, 190px); }
+.duo { position: relative; display: block; }
+.duo::after { content: ""; position: absolute; inset: 62% 0 0; background: linear-gradient(transparent, rgba(0,0,0,.82) 72%, #000); }
 .hero .star { position: absolute; top: 16px; right: var(--g); background: #fff; }
 .ht { position: absolute; left: var(--g); right: var(--g); bottom: 0; display: block; }
 .num { display: block; margin-left: -.05em; font-size: clamp(150px, 46vw, 220px); font-weight: 800; line-height: .74; letter-spacing: -.07em; }
@@ -144,14 +143,14 @@ footer { display: flex; align-items: flex-end; justify-content: space-between; m
 @media (min-width: 640px) { .ops { grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 0; } .op > b { font-size: 26px; left: 16px; top: 14px; } }
 @media (min-width: 900px) {
   :root { --g: 40px; } .bar nav { gap: 28px; } .bar nav a { font-size: 11.5px; } section { margin-top: 130px; } .hd h2 { font-size: 40px; }
-  .hero { margin: 0; } .hero a { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 600px); min-height: calc(100svh - 52px); align-items: end; } .duo { order: 2; } .duo .ph { max-height: calc(100svh - 52px); } .duo::after { inset: 70% 0 0; }
+  .hero { margin: 0; } .hero a { display: grid; grid-template-columns: minmax(0, 1fr) min(760px, 62vw, 100svh - 52px); padding-bottom: 0; min-height: calc(100svh - 52px); align-items: end; } .duo { order: 2; } .duo .ph { max-height: calc(100svh - 52px); } .duo::after { inset: 70% 0 0; }
   .ht { position: static; padding: 0 30px 56px 0; } .num { font-size: clamp(260px, 32vw, 460px); } .nm { font-size: 19px; margin-top: 34px; } .ht q { font-size: 16px; } .hero .star { right: 18px; }
   .cover { margin: 0; } .cover .star { right: 18px; } .post { padding-top: 56px; } .body { font-size: var(--r-fs, 14.5px); } .wall { margin: 0; }
 }
 ::view-transition-old(root), ::view-transition-new(root) { animation-duration: .28s; } ::view-transition-group(pic) { animation-duration: .5s; animation-timing-function: var(--e); }
 ::view-transition-old(pic), ::view-transition-new(pic) { height: 100%; width: 100%; object-fit: cover; }
 @media (prefers-reduced-motion: reduce) {
-  .duo .c { display: none; } .ph .in, .op .b { clip-path: none; opacity: 0; } .ph img, .op .b img { transform: none; filter: none; } .ph.go.ok .in, .op.lit .b, .op:hover .b { opacity: 1; transition: opacity .3s ease; clip-path: none; } .rise { transform: none; }
+  .ph .in, .op .b { clip-path: none; opacity: 0; } .ph img, .op .b img { transform: none; filter: none; } .ph.go.ok .in, .op.lit .b, .op:hover .b { opacity: 1; transition: opacity .3s ease; clip-path: none; } .rise { transform: none; }
   .lock h1, .lp, .tg[open] > div { animation: none !important; } .pm::after, .sheet .rail img { transition: none !important; }
 }
 

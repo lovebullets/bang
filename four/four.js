@@ -59,7 +59,7 @@
     // ph(사진, 't'|'d', 클래스, 속성) — ratio 를 안 주면 원래 비율
     const ph = (id, v, cls, more, ratio) => { const a = D.a[id]; return `<span class="ph ${cls || ''}" style="aspect-ratio:${ratio || a.w + '/' + a.h}"${more || ''}><span class="in"><img data-a="${id}" data-v="${v}" alt="" decoding="async"></span></span>`; };
     const got = im => im._g = im._g || pic(im.dataset.a, im.dataset.v).then(u => { im.src = u; return im.decode().catch(() => {}); });
-    const fill = im => { if (im.dataset.go) return; im.dataset.go = 1; got(im).then(async () => { const p = im.closest('.ph'), d = im.closest('.duo'); if (d) await Promise.all($$('img', d).filter(x => x !== im).map(got)); if (p) p.classList.add('ok'); }).catch(() => { delete im.dataset.go; delete im._g; }); };
+    const fill = im => { if (im.dataset.go) return; im.dataset.go = 1; got(im).then(() => { const p = im.closest('.ph'); if (p) p.classList.add('ok'); }).catch(() => { delete im.dataset.go; delete im._g; }); };
     const near = new IntersectionObserver(L => L.forEach(x => { if (x.isIntersecting) { near.unobserve(x.target); $$('img[data-a]', x.target).forEach(fill); } }), { rootMargin: '700px 200px' });
     let wave = 0, waveT = 0;
     const seen = new IntersectionObserver(L => L.forEach(x => {
@@ -125,13 +125,14 @@
     const op = i => { const p = D.p[i]; return `<a class="op" href="#p${i}">${ph(p.rp || p.cv, 't', 'a', '', '1/1.1')}${p.cv ? `<span class="b"><img data-a="${p.cv}" data-v="t" alt=""></span>` : ''}<b>${esc(p.t)}</b></a>`; };
     const lead = () => D.g[0].p[4];
 
+    const HERO = 'a242', OFF = [3];   // 대문 사진 (D.a 의 id) · 첫 화면에서 뺀 묶음 (D.g 차례 · ARCHIVE 에는 그대로)
     function home() {
-        const p = D.p[lead()], T = D.show[0].s, face = T.find(x => /^TAB4 11/.test(x[1])), sil = T.find(x => /^TAB4 12/.test(x[1]));
+        const p = D.p[lead()];
         const nm = plain(p.b[1].b[1].b[0]);
         return `<section class="hero"><a href="#p${lead()}" aria-label="${esc(p.t)}">
-<span class="duo">${ph(face[0], 'd', 'a')}${ph(sil[0], 'd', 'c')}${STAR}</span>
+<span class="duo">${ph(HERO, 'd')}${STAR}</span>
 <span class="ht"><span class="num rise">${esc(p.t)}</span><span class="nm rise">${esc(nm)}</span><span class="rule"></span><q class="rise">${esc(p.vo)}</q></span></a></section>` +
-            D.g.map((g, i) => g.k !== 'c' ? '' : `<section id="c${i}">${wh(g.n, g.p.length)}<div class="ops${D.p[g.p[0]].cv ? '' : ' po'}">${g.p.map(j => D.p[j].cv ? op(j) : `<a class="poster" href="#p${j}">${ph(D.p[j].rp, 't', '', '')}<b>${esc(D.p[j].t)}</b></a>`).join('')}</div></section>`).join('') +
+            D.g.map((g, i) => g.k !== 'c' || OFF.includes(i) ? '' : `<section id="c${i}">${wh(g.n, g.p.length)}<div class="ops${D.p[g.p[0]].cv ? '' : ' po'}">${g.p.map(j => D.p[j].cv ? op(j) : `<a class="poster" href="#p${j}">${ph(D.p[j].rp, 't', '', '')}<b>${esc(D.p[j].t)}</b></a>`).join('')}</div></section>`).join('') +
             `<section>${wh('Archive', D.nt.length + D.g.filter(g => g.k === 'l').reduce((n, g) => n + g.p.length, 0))}${rows()}</section>`;
     }
     const rows = () => D.nt.map(i => `<a class="row" href="#p${i}"><b>${esc(D.p[i].t)}</b><small></small>${ARR}</a>`).join('') + D.g.map((g, i) => g.k === 'l' ? `<a class="row" href="#l${i}"><b>${esc(g.n)}</b><small>${g.p.length}</small>${ARR}</a>` : '').join('');

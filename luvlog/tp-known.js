@@ -31,7 +31,8 @@ export function listOf(T, c, gs) {
         const w = W.get(K), j = w.p.push(id) - 1; d.k.forEach((k, i) => { w.k.push(k); w.h.push((d.h || [])[i] || ''); w.d.push(j); });
     });
     const lg = {}; Object.keys(sum).forEach(r => { const l = ((c.rooms[r] || {}).lg || []).map(y => [y[0], y[1], y[2], y[3], y[4], pathOf(gs, y[5] || ''), sum[r]]); lg[r] = l.length ? l : [['', '', 0, 0, 0, last[r], sum[r]]]; });
-    const rm = {}; Object.entries(c.rooms).forEach(([r, y]) => { if (y && y.g) rm[r] = [y.g, y.at || 0]; });
+    // rm 의 '' = 비워서 백업할 곳을 다시 고르게
+    const rm = {}; Object.entries(c.rooms).forEach(([r, y]) => { if (y && (y.g || y.at)) rm[r] = [y.g || '', y.at || 0]; });
     return { w: [...W.values()], x, lg, rm, gs: gs.filter(y => y.at > 0) };
 }
 const myKey = async T => tpKey(await key(T.repo));

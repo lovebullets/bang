@@ -12,7 +12,7 @@ import { putSec, clean } from './secret.js?v=3';
 import { page, parts, kw, esc, who, stKeys } from './tp-read.js?v=5';
 import { days as epDays } from './tp-date.js?v=1';
 import { sheet } from './settings.js?v=3';
-import * as KN from './tp-known.js?v=1';
+import * as KN from './tp-known.js?v=2';
 import { merge as mergeG, SEED_TP } from '../caveduck/groups.js?v=5';
 
 const CF = 'data/luvlog/tp.json', DIR = 'data/luvlog/tp/', CAP = 5e5, cl = o => JSON.parse(JSON.stringify(o));
@@ -173,6 +173,13 @@ export async function tidy(T, c) {
   const cfg = x => { x.v = 2; Object.keys(sd).forEach(r => { x.rooms[r] = Object.assign({}, x.rooms[r], { sd: sd[r] }); }); Object.keys(qs).forEach(i => { if (x.days[i] && !x.days[i].q) x.days[i].q = qs[i]; }); }, L = [...W.values()];
   if (!L.length) await T.repo.commit('luvlog: 티팟 날짜 맞춤', {}, { [CF]: { fallback: none(), mutate: x => { x = Object.assign(none(), x); cfg(x); return x; } } }, () => { }, {}); else for (let i = 0; i < L.length; i += 15) await flush(T, c, new Map(L.slice(i, i + 15).map(s => [s.id, s])), { label: 'luvlog: 티팟 날짜 맞춤', cfg: i + 15 >= L.length ? cfg : null }); c.v = 2; return L.length;
 }
+/* 1회용: MAIN🃏 · MAIN🌼 싹 비우기 (휴지통 없이 · 턴 기억 · 저장 기록 · 형광펜 · 백업할 곳까지) → 북마클릿이 새로 다 보냄 · 한 번 하면 tp.json wp 1 = 단추(tp-list.js) 없어짐 */
+export async function wipe(T, gs) {
+  const c = await conf(T), cat = bkCat(T), ids = Object.keys(c.days).filter(i => gs.includes(c.days[i].g || '') && inBk(T, i)), S = new Set(ids), text = {}, at = Date.now(); ids.forEach(i => { text[c.days[i].f] = null; });
+  const cfg = x => { x = Object.assign(none(), x); const rs = new Set(); Object.keys(x.days).forEach(i => { if (S.has(i)) { rs.add(x.days[i].r); delete x.days[i]; } }); Object.keys(x.rooms).forEach(r => { if (gs.includes(x.rooms[r].g)) rs.add(r); }); const left = new Set(Object.values(x.days).map(d => d.r)); rs.forEach(r => { const o = x.rooms[r] = Object.assign({}, x.rooms[r]); if (!o.g || gs.includes(o.g)) { delete o.g; o.at = at; } if (!left.has(r)) { delete o.lg; delete o.sd; } }); x.wp = 1; return x; };
+  if (ids.length) await putSec({ key: T.A.key, cat: cat.n, label: 'luvlog: 티팟 비움', posts: [], drop: ids, text, json: { [CF]: { fallback: none(), mutate: cfg }, [HL]: { fallback: {}, mutate: h => { ids.forEach(i => { if (h[T.A.key]) delete h[T.A.key][i]; }); return h; } } } }, () => { });
+  T.fresh(ids); await T.load(); T.show(); await pub(T, 1);
+}
 export const saveCfg = (T, label, fn) => T.repo.commit(label, {}, { [CF]: { fallback: none(), mutate: x => { x = Object.assign(none(), x); fn(x); return x; } } }, () => { }, {});
 
 /* ---------- 받기 (글 받기 · 진행 표시 = tp-in.js) ---------- */
@@ -188,7 +195,8 @@ export async function receive(T) {
 
 /* 지금 있는 턴 목록 (tp-known.js): 저장 답장에 같이 · 열 때마다 한 번 올림 · '저장된 턴 확인하기' 창 */
 const known = async T => { const c = await conf(T); return KN.forTp(T, c, groupsOf(c)); };
-export async function pub(T) { const c = await conf(T); if (!Object.keys(c.days).length || c.v < 2) return; await KN.ensure(T, c); await KN.pub(T, c, groupsOf(c)); }
+export async function pub(T, all) { const c = await conf(T); if (!Object.keys(c.days).length && !all && !c.wp || c.v < 2) return;   // 다 비웠으면 빈 목록도 올려야 북마클릿이 앎
+  await KN.ensure(T, c); await KN.pub(T, c, groupsOf(c)); }
 export async function give(T) { const c = await conf(T); return KN.give(T, c, groupsOf(c)); }
 
 /* ---------- 설정 ---------- */

@@ -4,6 +4,7 @@
    - 지금 있는 턴 목록 = 러브로그가 잠가서 올려 둔 것(luvlog/tp-known.js · 열쇠는 북마크 코드 · 저장 답장 · '저장된 턴 확인하기' 창) → 어느 기기든 열자마자 새 턴 수 · 겹치는 곳(+ 고른 곳만 [가져오기]) · 전에 저장한 기록 · 처음 쓰는 기기에서 북마크 3 이 끝까지 안 올라감
    - 창 모양 · 기록 줄 · 겹치는 곳 줄 = grab.js __cvdUI 공통
    - 올리는 동안 티팟 대화 속 그림 · 움직임을 잠깐 끔(LITE) · 화면을 안 움직이고 먼저 불러 봄(CALL) = 아이폰이 메모리가 모자라 새로고침되는 것 막기
+   - 읽은 턴은 이 기기 IndexedDB `cvd-tp` 에 잠깐 맡겨 둠 (stash · recall) → 꺼져도 다시 누르면 이어서 · 저장되면 지움 · 12시간
    - 티팟 서버에 따로 묻지 않음 · 쿠키 · 토큰 · 요청 머리글 · 티팟의 저장소 값은 아예 안 읽음 · 예전 턴은 화면을 위로 올려서 티팟이 스스로 불러오게 함
    - 찾는 법: 턴 줄([data-turn-key])을 그린 목록의 rows [{serverId, index, userText, response[], responseIdx, timeMs, raw.original_response}] = 티팟 지금 모양 (2026.12) → 그게 없으면 어림: 글 상자(aria-busy)를 그린 값에서 그 글이 든 메시지 하나를 찾고 → 같은 모양인 것 전부 (react 가 들고 있는 값 안에서) → 못 찾으면 화면에 보이는 글 그대로
    - 백업할 곳 = MAIN🃏 · MAIN🌼 · OOC ↳ 채팅방 · AU ↳ 채팅방 (고르는 창 = grab.js 의 __cvdPick 그대로 · 목록 cvd_groups_tp · 방마다 고른 곳 cvd_dest_tp {방:{g, at}} · 사이트가 저장 끝에 채팅방 목록 · 옮긴 곳을 돌려줌)
@@ -129,13 +130,20 @@
     }
     function list() { return Array.from(MS.values()).sort(function (a, b) { return a.at && b.at && a.at !== b.at ? (a.at < b.at ? -1 : 1) : a.n != null && b.n != null && a.n !== b.n ? a.n - b.n : (/-q$/.test(b.i) && b.i === a.i + '-q') ? 1 : (/-q$/.test(a.i) && a.i === b.i + '-q') ? -1 : a.q - b.q; }); }
     /* 도입부: 맨 위까지 올라갔을 때 첫 턴보다 위에 있는 긴 글 (목록 밖에 따로 그려지는 것) · 원문 값이 있으면 원문으로 */
-    function intro() {
+    var ITX = null;   // 조각 값 → 그 안의 긴 글들 [글, 글자만] (한 번만 뒤짐)
+    function introTexts(p) {   // 대화 목록(rows · 긴 줄)은 빼고 · 예전엔 도입부 한 줄마다 모든 턴을 뒤져서 아이폰이 메모리가 모자라 꺼졌음
+        var c = ITX.get(p); if (c) return c; ITX.set(p, c = []); var left = 400, seen = new Set();
+        (function look(o, d) { if (seen.has(o)) return; seen.add(o); Object.keys(o).slice(0, 60).forEach(function (k) { if (left <= 0 || BAD.test(k) || k === 'node' || k === 'children' || k === 'rows') return; var v; try { v = o[k]; } catch (e) { return; } if (typeof v === 'string') { if (v.length >= 8) { left--; c.push([v, norm(v)]); } } else if (d < 3 && plainObj(v) && !v.rows && !v.serverId && !v.clientKey && !(Array.isArray(v) && (v.length > 40 || v[0] && (v[0].serverId || v[0].clientKey)))) look(v, d + 1); }); })(p, 0);
+        return c;
+    }
+    function intro() { ITX = new WeakMap(); try { introFind(); } finally { ITX = null; } }
+    function introFind() {
         var ts = [].slice.call(document.querySelectorAll('[data-turn-key]')), sc = scroller(); if (!ts.length || !sc || !listProps()) return;
         var top = Math.min.apply(null, ts.map(function (e) { return e.getBoundingClientRect().top; })), first = turns()[0], out = [], fb = [], tw = document.createTreeWalker(sc, 4), n;
         while ((n = tw.nextNode())) {
             var e = n.parentElement, w = norm(n.nodeValue); if (!e || w.length < 8 || e.closest('[data-turn-key],#cvd-grab,nav,button,a,textarea,script,style') || !e.getClientRects().length || e.getBoundingClientRect().bottom > top + 2) continue;
             var sn = w.slice(0, 24); if (out.some(function (t) { return t.k.indexOf(sn) >= 0; })) continue; var best = '';
-            for (var o = e; o && o !== sc && !fiberOf(o);) o = o.parentElement; for (var f = o && fiberOf(o), i = 0; f && i < 40; i++, f = f.return) { if (f.stateNode && f.stateNode.nodeType === 1 && f.stateNode.querySelector('[data-turn-key]')) break; var p = f.memoizedProps; if (p && typeof p === 'object') strs(p, [], 0).forEach(function (x) { if (x[1].length > best.length && x[0].indexOf('node') < 0 && x[0].indexOf('children') < 0 && norm(x[1]).indexOf(sn) >= 0) best = x[1]; }); }
+            for (var o = e; o && o !== sc && !fiberOf(o);) o = o.parentElement; for (var f = o && fiberOf(o), i = 0; f && i < 40; i++, f = f.return) { if (f.stateNode && f.stateNode.nodeType === 1 && f.stateNode.querySelector('[data-turn-key]')) break; var p = f.memoizedProps; if (p && typeof p === 'object') introTexts(p).forEach(function (x) { if (x[0].length > best.length && x[1].indexOf(sn) >= 0) best = x[0]; }); }
             if (!best) { if (!fb.length || !fb[0].contains(e)) { var box = e; while (box.parentElement && box.parentElement !== sc && !box.parentElement.querySelector('[data-turn-key]') && norm(box.textContent).length < 40) box = box.parentElement; if (norm(box.textContent).length >= 40) fb.unshift(box); } continue; }   // 원문을 못 찾은 글 = 원문이 하나도 없을 때만 화면 글자로
             if (norm(best).length >= 40) out.push({ t: best.trim(), k: norm(best) + '|' + norm(new DOMParser().parseFromString(best, 'text/html').body.textContent) });   // k = 원문 + 화면 글자 (같은 글을 두 번 안 넣게)
         }
@@ -196,6 +204,24 @@
     function takes() { var o = [], had = {}; if (taking()) overlap(function (t, w, i) { if (!had[t.k] && canTake(w) && TAKE[keyOf(w)]) { had[t.k] = 1; o.push([w.p[w.d[i]], w.k[i], t]); } }); return o; }
     function seenP() { var h = new Set(turns().map(function (x) { return x.k; })); return Array.from(PEND).every(function (k) { return h.has(k); }); }
     var enough = function () { if (MODE === 'all') return false; if (MODE === 'new') { var f = fresh(); return f.stop || !taking() && !SENT.size && !HK.size && PEND.size > 0 && seenP(); } return cnt(turns()) > WANT; };
+    /* 읽던 중에 화면이 꺼져도 안 날아가게: 읽은 턴을 이 기기의 티팟 자리(IndexedDB cvd-tp)에 잠깐 둠 → 다시 누르면 이어서 · 저장됐거나 12시간 지나면 지움 · 다른 데로 안 보냄
+       KEPT = 맡아 둔 것 { ms, hi 가장 최근 번호, end 맨 위까지 봤나 } · 지금 화면에 있는 턴과 번호가 이어질 때만 합침 (사이에 빈 턴이 안 생기게) */
+    var KEPT = null, DBP = null, PUTN = new Set(), DAY5 = 432e5;
+    function db() { return DBP || (DBP = new Promise(function (ok, no) { var r = indexedDB.open('cvd-tp', 1); r.onupgradeneeded = function () { r.result.createObjectStore('r'); }; r.onsuccess = function () { ok(r.result); }; r.onerror = function () { no(r.error); }; })); }
+    async function tx(mode, fn) { var d = await db(); return new Promise(function (ok, no) { var t = d.transaction('r', mode), out = fn(t.objectStore('r')); t.oncomplete = function () { ok(out && out.result); }; t.onerror = t.onabort = function () { no(t.error); }; }); }
+    async function stash(end) {   // 새로 읽은 것만 한 묶음으로
+        if (!SIG || !SIG.rows) return; var l = Array.from(MS.values()).filter(function (m) { return PUTN.has(m.i) ? false : (PUTN.add(m.i), true); }); if (!l.length && !end) return;
+        try { await tx('readwrite', function (o) { o.put({ t: Date.now(), room: ROOM, ms: l, kw: KWS, end: !!end }, ROOM + '|' + Date.now() + '|' + Math.random().toString(36).slice(2, 7)); }); } catch (e) { console.warn('[tp] 맡기기', e && e.name); }
+    }
+    async function unstash(all) { try { await tx('readwrite', function (o) { var c = o.openCursor(); c.onsuccess = function () { var r = c.result; if (!r) return; if (r.value.room === ROOM && all || Date.now() - r.value.t > DAY5) r.delete(); r.continue(); }; }); } catch (e) {} if (all) { KEPT = null; PUTN = new Set(); } }
+    async function recall() {
+        KEPT = null; await unstash(); var l = []; try { l = await tx('readonly', function (o) { return o.getAll(IDBKeyRange.bound(ROOM + '|', ROOM + '|\uffff')); }) || []; } catch (e) { return; } if (!l.length) return;
+        var m = new Map(), end = false; l.sort(function (a, b) { return a.t - b.t; }).forEach(function (x) { x.ms.forEach(function (y) { m.set(y.i, y); }); if (x.end) end = true; Object.keys(x.kw || {}).forEach(function (k) { if (!KWS[k]) KWS[k] = x.kw[k]; }); });
+        var ns = Array.from(m.values()).map(function (y) { return y.n; }).filter(function (n) { return typeof n === 'number' && n >= 0; }), have = new Set(ns.map(function (n) { return n >> 1; })), hi = -1; have.forEach(function (n) { if (n > hi) hi = n; }); if (hi < 0) return;
+        var lo = hi; while (have.has(lo - 1)) lo--;   // 가장 최근부터 끊김 없이 이어진 데까지만
+        KEPT = { ms: Array.from(m.values()).filter(function (y) { return y.n < 0 || y.n >> 1 >= lo; }), hi: hi, end: end && lo <= 1 }; if (!KEPT.end) KEPT.ms = KEPT.ms.filter(function (y) { return y.n >= 0; });
+    }
+    function join() { if (!KEPT) return; var lo = Infinity; MS.forEach(function (m) { if (typeof m.n === 'number' && m.n >= 0) lo = Math.min(lo, m.n >> 1); }); if (lo > KEPT.hi + 1) return; KEPT.ms.forEach(function (m) { PUTN.add(m.i); if (!MS.has(m.i)) MS.set(m.i, m); }); if (KEPT.end) END = true; KEPT = null; }
     /* 예전 턴: 위로 올리면 티팟이 불러옴 → 더 안 늘 때까지 */
     function scroller() { var lp = listProps(); if (lp && lp.customScrollParent && lp.customScrollParent.scrollHeight) return lp.customScrollParent; var e = boxes()[0]; while (e && e !== document.body) { var s = getComputedStyle(e); if (/auto|scroll/.test(s.overflowY) && e.scrollHeight > e.clientHeight + 40) return e; e = e.parentElement; } return document.scrollingElement; }
     /* 지금 모양: 새 턴이 보이는 순간 바로 다음 것 (30ms 마다 봄) · 부르기 = 맨 위로 올리기 + 티팟의 onStartReached · 첫 턴까지 왔으면 오래 안 기다림 */
@@ -216,7 +242,7 @@
                 while (plan.length && Date.now() - t0 >= plan[0][0]) { var f = plan.shift()[1]; if (f && calm) { calm = false; CALL++; } if (f) f(quiet); else { var q = listProps(); if (q && typeof q.onStartReached === 'function') try { q.onStartReached(0); } catch (x) {} } }
                 await wait(30); lp = listProps(); got = !!lp && !!sig(lp) && sig(lp) !== was;
             }
-            if (scan() || got && ends(lp)[0] < e[0]) { if (calm) CALL = 0; quiet = 0; SLOW = false; } else if (!STOP) {
+            var add1 = scan(); if (add1) { join(); await stash(); if (END) return false; } if (add1 || got && ends(lp)[0] < e[0]) { if (calm) CALL = 0; quiet = 0; SLOW = false; } else if (!STOP) {
                 if (e[0] <= 1 && Date.now() - t0 >= 700) return true;
                 if (quiet === 2 && !isFinite(e[0])) return true;   // 턴 번호가 없는 모양
                 if (quiet >= 1) { try { intro(); } catch (x) {} if (MS.has('intro')) return true; SLOW = true; }
@@ -231,7 +257,7 @@
        
         if (listProps()) { var res = await fast(tell, enough, function (again) { var s = scroller(); if (!s) return; var d = again ? 600 : 60; s.scrollTop = rev ? d - s.scrollHeight : d; setTimeout(function () { s.scrollTop = rev ? -s.scrollHeight : 0; try { s.dispatchEvent(new Event('scroll', { bubbles: true })); } catch (x) {} }, again ? 200 : 40); }); STUCK = res === 'stuck'; quiet = res === true ? 6 : 0; }
         else while (!STOP && quiet < 6 && !enough()) { sc = scroller(); if (!sc) break; var h = sc.scrollHeight; sc.scrollTop = rev ? 60 - sc.scrollHeight : 60; await wait(60); sc.scrollTop = rev ? -sc.scrollHeight : 0; try { sc.dispatchEvent(new Event('scroll', { bubbles: true })); } catch (e) {} await wait(850); var n = scan(), lp = listProps(); if (!n && quiet && quiet % 2 && lp && typeof lp.onStartReached === 'function') { try { lp.onStartReached(0); } catch (e) {} await wait(900); n = scan(); } quiet = n > 0 || Math.abs(sc.scrollHeight - h) > 40 ? 0 : quiet + 1; tell(); }
-        if (quiet >= 6) { END = true; try { intro(); } catch (e) { console.warn('[tp]', e); } } if ((stay || STUCK) && !END) return;
+        if (quiet >= 6) { END = true; tell(); await wait(60); try { intro(); } catch (e) { console.warn('[tp]', e); } await stash(true); await wait(60); } if ((stay || STUCK) && !END) return;
         var end = listProps(); if (end && end.hasNewer && typeof end.onGoLatest === 'function') { try { end.onGoLatest(); return; } catch (e) {} }
         if (sc) sc.scrollTop = rev ? 0 : sc.scrollHeight - home;
     }
@@ -330,7 +356,7 @@
     }
     var RUN = false, LRUN = 'cvd_tp_run'; async function load() {   // 모드가 필요한 만큼 위로
         if (RUN || END || blind() || enough()) return draw(); RUN = true; clearTimeout(prepT); var tell = function () { draw(); keep(LRUN, { r: ROOM, n: cnt(turns()), t: Date.now() }); }; lite(true); say(''); $('wh').hidden = true; tell();   // LRUN = 읽다가 사파리가 꺼졌는지 다음에 앎
-        try { await older(tell, enough, MODE === 'recent'); } catch (e) { console.warn('[tp]', e); } RUN = false; lite(false); keep(LRUN, 0); draw();
+        try { await older(tell, enough, MODE === 'recent'); } catch (e) { console.warn('[tp]', e); } RUN = false; draw(); setTimeout(function () { if (!RUN) { lite(false); keep(LRUN, 0); } }, 1500);   // 그림은 맨 아래로 돌아온 뒤에 켬
     }
     // 복사 · 파일: 읽기 좋은 글로 (html · {{img}} 빼고)
     function transcript() {
@@ -370,14 +396,14 @@
         busy = true; ['copy', 'file', 'go'].forEach(function (x) { B(x).disabled = true; }); B('old').hidden = true; B('cx').hidden = false; $('b').hidden = false; $('b').firstChild.style.width = '4%'; say('글을 다 넘겼어요 · 이제 러브로그에서 올라가요 (이 탭은 닫아도 돼요)'); var sent = 1, n = 0;
         var end = function (h) { clearInterval(iv); window.removeEventListener('message', on); off = cut = null; busy = false; B('cx').hidden = true; $('b').hidden = true; draw(h); };
         cut = function () { try { w.postMessage({ type: 'tp-stop', rid: rid }, SITE); } catch (e) {} end('취소했어요 · 그 전에 올라간 글은 그대로 있어요'); };
-        var on = function (e) { if (e.origin !== SITE || !e.data || e.data.rid !== rid) return; var d = e.data; n = 0; if (d.type === 'tp-ready' && !(d.cap >= 2)) { try { w.close(); } catch (er) {} return end('러브로그가 아직 예전 화면이라 안 보냈어요 · 러브로그를 새로고침하고 다시 눌러 주세요'); } if (d.type === 'tp-ready' && Date.now() - sent > 4000) { sent = Date.now(); e.source.postMessage(pk, SITE); say('보내는 중…'); } if (d.type === 'tp-say') { say(esc(d.msg)); if (d.p) $('b').firstChild.style.width = d.p * 100 + '%'; } if (d.type === 'tp-ok') { pend([]); TAKE = {}; remember(l.map(function (m) { return key(m.i); }).concat(d.known || [])); if (d.dest) { if (Array.isArray(d.dest.groups)) setGroups(d.dest.groups); if (d.dest.g) setDest(d.dest.g, d.dest.at); destRow(); } if (d.kn) { setKey(d.kn.k); useKN(d.kn, 1); } } if (d.type === 'tp-ok') end('<b style="color:#111">' + esc(d.msg) + '</b>'); if (d.type === 'tp-no') end((/^취소/.test(d.msg) ? '' : '저장이 안 됐어요: ') + esc(d.msg)); };
+        var on = function (e) { if (e.origin !== SITE || !e.data || e.data.rid !== rid) return; var d = e.data; n = 0; if (d.type === 'tp-ready' && !(d.cap >= 2)) { try { w.close(); } catch (er) {} return end('러브로그가 아직 예전 화면이라 안 보냈어요 · 러브로그를 새로고침하고 다시 눌러 주세요'); } if (d.type === 'tp-ready' && Date.now() - sent > 4000) { sent = Date.now(); e.source.postMessage(pk, SITE); say('보내는 중…'); } if (d.type === 'tp-say') { say(esc(d.msg)); if (d.p) $('b').firstChild.style.width = d.p * 100 + '%'; } if (d.type === 'tp-ok') { unstash(true); pend([]); TAKE = {}; remember(l.map(function (m) { return key(m.i); }).concat(d.known || [])); if (d.dest) { if (Array.isArray(d.dest.groups)) setGroups(d.dest.groups); if (d.dest.g) setDest(d.dest.g, d.dest.at); destRow(); } if (d.kn) { setKey(d.kn.k); useKN(d.kn, 1); } } if (d.type === 'tp-ok') end('<b style="color:#111">' + esc(d.msg) + '</b>'); if (d.type === 'tp-no') end((/^취소/.test(d.msg) ? '' : '저장이 안 됐어요: ') + esc(d.msg)); };
         var iv = setInterval(function () { if (w.closed) return end(sent ? '러브로그 창이 닫혔어요 · 저장됐는지 거기서 확인해 주세요' : '러브로그 창이 닫혔어요 · 다시 눌러 주세요'); try { w.postMessage({ type: 'tp-hello', rid: rid }, SITE); } catch (e) {} if (++n === 90) say('러브로그 창에서 답이 없어요 · 그 창을 열어 잠금을 풀어 주세요'); }, 800);
         window.addEventListener('message', on); off = function () { clearInterval(iv); window.removeEventListener('message', on); };
     }
     root.addEventListener('click', async function (e) {
         var b = e.target.closest('[data-a]'), a = b && b.dataset.a; if (!b) return; if (a === 'x') { host._off(); return host.remove(); }
         if (a === 'fold' || a === 'unfold') { $('w').classList.toggle('fold', a === 'fold'); try { localStorage.setItem('cvd_grab_fold', a === 'fold' ? '1' : ''); } catch (er) {} return; }
-        if (a === 're') { if (busy) return say('보내는 중이에요 · 끝나고 눌러 주세요'); if (RUN) return say('읽는 중이에요 · 그만 불러오기를 먼저 눌러 주세요'); if (roomNow() !== ROOM) { host._off(); host.remove(); window.__cvdMode = MODE === 'recent' ? undefined : MODE; var ns = document.createElement('script'); ns.src = SITE + '/caveduck/teapot.js?' + Date.now(); return document.body.appendChild(ns); } MS.clear(); DONE = new WeakMap(); END = STUCK = false; TAKE = {}; b.classList.add('busy'); await start(); return b.classList.remove('busy'); }
+        if (a === 're') { if (busy) return say('보내는 중이에요 · 끝나고 눌러 주세요'); if (RUN) return say('읽는 중이에요 · 그만 불러오기를 먼저 눌러 주세요'); if (roomNow() !== ROOM) { host._off(); host.remove(); window.__cvdMode = MODE === 'recent' ? undefined : MODE; var ns = document.createElement('script'); ns.src = SITE + '/caveduck/teapot.js?' + Date.now(); return document.body.appendChild(ns); } MS.clear(); PUTN = new Set(); DONE = new WeakMap(); END = STUCK = false; TAKE = {}; b.classList.add('busy'); await start(); return b.classList.remove('busy'); }
         if (a === 'link') return link();
         if (a === 'take') { if (busy || RUN) return; var tw = taking(), kk = b.dataset.k; if (TAKE[kk]) delete TAKE[kk]; else TAKE[kk] = 1; return MODE === 'new' && taking() !== tw ? load() : draw(); }
         if (a === 'copy') return say((await copy(transcript())) ? '복사했어요 · ' + cnt(pickT()) + '턴' : '복사가 안 됐어요 · 다시 눌러 주세요'); if (a === 'file') return toFile();
@@ -391,10 +417,10 @@
         if (a === 'dest' && !busy) openPick();
         if (a === 'go' && !busy) send();
     });
-    var wasRun = js(LRUN, 0); keep(LRUN, 0);
+    var HADK = false, wasRun = js(LRUN, 0); keep(LRUN, 0);
     async function start() {
-        BIG('확인 중…', '저장된 턴을 보는 중이에요'); await peek(); destRow(); for (var i = 0; i < 6 && !MS.size; i++) { if (i) await wait(400); try { scan(); } catch (e) { console.warn('[tp]', e); } }
-        await load(); if (wasRun && wasRun.r === ROOM && Date.now() - wasRun.t < 864e5) { if (!T.textContent) say('지난번에 ' + wasRun.n + '턴까지 읽다가 화면이 새로고침됐어요 · 또 그러면 그 전에 그만 불러오기를 누르고 거기까지만 보내 주세요'); wasRun = 0; }
+        BIG('확인 중…', '저장된 턴을 보는 중이에요'); await Promise.all([peek(), recall()]); HADK = !!KEPT; destRow(); for (var i = 0; i < 6 && !MS.size; i++) { if (i) await wait(400); try { scan(); } catch (e) { console.warn('[tp]', e); } }
+        join(); await stash(); await load(); if (wasRun && wasRun.r === ROOM && Date.now() - wasRun.t < 864e5) { if (!T.textContent) say('지난번에 ' + wasRun.n + '턴까지 읽다가 화면이 새로고침됐어요 · ' + (HADK ? '그때 읽은 턴은 남아 있어서 이어서 했어요' : '또 그러면 그 전에 그만 불러오기를 누르고 거기까지만 보내 주세요')); wasRun = 0; }
     }
     useKN(mem(LKN)); destRow(); start();
 })();

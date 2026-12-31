@@ -235,6 +235,8 @@
         if (LITE) { LITE.remove(); LITE = null; } if (!on) return;
         LITE = document.createElement('style'); LITE.textContent = 'img,video,picture,iframe,canvas{display:none!important}[data-turn-key],[data-turn-key] *{background-image:none!important;animation:none!important;transition:none!important;filter:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;box-shadow:none!important}'; document.head.appendChild(LITE);
     }
+    // 그림 다시 켜기: 적게 읽었을 때만 · 많이 읽은 뒤에 켜면 그 턴들 그림이 한꺼번에 떠서 아이폰이 꺼짐 (634턴 · 켜자마자 꺼졌음) → 티팟을 새로고침하면 돌아옴
+    function unlite() { var p = listProps(); if (LITE && (p ? p.rows.length : cnt(turns())) <= 60) lite(false); }
     async function fast(tell, enough, up) {
         for (var quiet = 0, lp; !STOP && !enough();) {
             if (!(lp = await listWait())) return STOP ? false : 'stuck';
@@ -354,11 +356,11 @@
         $('n').hidden = MODE !== 'recent' || !n; $('n').innerHTML = '<span>최근 ' + n + '턴</span>' + (n > 10 ? '<button data-a="less">−10</button>' : '') + (STUCK ? '<button data-a="old">이어서</button>' : END && n <= WANT ? '<span>여기가 처음이에요</span>' : '<button data-a="more" class="on">+10 더보기</button>');
         B('link').hidden = !bl || !MS.size; B('old').hidden = MODE === 'recent' || !MS.size || END || !!(f && f.stop && !gap()); B('old').textContent = bl ? '확인 없이 처음까지 불러오기' : f && f.stop ? '앞쪽 남은 턴도 불러오기' : '이어서 불러오기';
         var can = !bl && (t.length > 0 || tk > 0); B('copy').disabled = B('file').disabled = bl || !t.length; B('go').disabled = !can || busy; B('sw').hidden = !n || !l.some(function (m) { return m.r; }); B('ct').hidden = !can;
-        drawHist(); if (bl) $('wh').hidden = true; else drawWhere(); say(msg || (!bl && MS.size && !can ? '보낼 새 턴이 없어요 · 이미 다 저장돼 있어요' : can && !busy ? '보내기를 누르면 ' + (destG() ? '<b style="color:#111">' + esc(destG().name) + '</b>에 들어가요 · 러브로그가 열리고 거기서 올라가는 게 보여요' : '어디에 넣을지 먼저 물어봐요') : '')); if (can) prep();
+        drawHist(); if (bl) $('wh').hidden = true; else drawWhere(); say(msg || (!bl && MS.size && !can ? '보낼 새 턴이 없어요 · 이미 다 저장돼 있어요' : can && !busy ? '보내기를 누르면 ' + (destG() ? '<b style="color:#111">' + esc(destG().name) + '</b>에 들어가요 · 러브로그가 열리고 거기서 올라가는 게 보여요' : '어디에 넣을지 먼저 물어봐요') + (LITE && cnt(turns()) > 60 ? '<br>티팟 그림은 꺼 뒀어요 · 새로고침하면 다시 보여요' : '') : '')); if (can) prep();
     }
     var RUN = false, LRUN = 'cvd_tp_run'; async function load() {   // 모드가 필요한 만큼 위로
         if (RUN || END || blind() || enough()) return draw(); RUN = true; clearTimeout(prepT); var tell = function () { draw(); keep(LRUN, { r: ROOM, n: cnt(turns()), t: Date.now() }); }; lite(true); say(''); $('wh').hidden = true; tell();   // LRUN = 읽다가 사파리가 꺼졌는지 다음에 앎
-        try { await older(tell, enough, MODE === 'recent'); } catch (e) { console.warn('[tp]', e); } RUN = false; draw(); setTimeout(function () { if (!RUN) { lite(false); keep(LRUN, 0); } }, 1500);   // 그림은 맨 아래로 돌아온 뒤에 켬
+        try { await older(tell, enough, MODE === 'recent'); } catch (e) { console.warn('[tp]', e); } RUN = false; draw(); setTimeout(function () { if (!RUN) { unlite(); keep(LRUN, 0); } }, 1500);
     }
     // 복사 · 파일: 읽기 좋은 글로 (html · {{img}} 빼고)
     function transcript() {
@@ -376,7 +378,7 @@
         var on = function (e) { if (e.origin !== SITE || !e.data || e.data.rid !== rid || e.data.type !== 'tp-key') return; try { e.source.postMessage({ type: 'tp-got', rid: rid }, SITE); } catch (er) {} unlink(); setKey(e.data.k); useKN(e.data, 1); say(''); destRow(); load(); };
         unlink = function () { window.removeEventListener('message', on); unlink = null; }; window.addEventListener('message', on); say('러브로그 창에서 확인하는 중이에요 · 잠금이 걸려 있으면 풀어 주세요');
     }
-    var off = null, cut = null; host._off = function () { STOP = true; lite(false); keep(LRUN, 0); if (off) off(); if (unlink) unlink(); };
+    var off = null, cut = null; host._off = function () { STOP = true; unlite(); keep(LRUN, 0); if (off) off(); if (unlink) unlink(); };
     /* 넘기기: 티팟에서 다 모아서 잠깐 줄여 두고(prep) → 보내기를 누르면 러브로그 창을 열면서 주소 # 뒤에 통째로 실어 보냄
        창 이름에도 똑같이 실음 (주소가 너무 길거나 브라우저가 # 뒤를 버려도) · (# 뒤는 서버로 안 감 · 러브로그가 읽자마자 둘 다 지움) → 창이 열린 뒤 티팟 탭이 잠들거나 새로고침돼도 상관없음
        다 담기 전엔 보내기가 안 눌림 (ready) · 그래도 안 넘어오면 '글 복사' → 러브로그 카드 '붙여넣어 받기' */
@@ -423,7 +425,8 @@
     var HADK = false, wasRun = js(LRUN, 0); keep(LRUN, 0);
     async function start() {
         BIG('확인 중…', '저장된 턴을 보는 중이에요'); await Promise.all([peek(), recall()]); HADK = !!KEPT; destRow(); for (var i = 0; i < 6 && !MS.size; i++) { if (i) await wait(400); try { scan(); } catch (e) { console.warn('[tp]', e); } }
-        join(); await stash(); var off1 = wasRun && wasRun.r === ROOM && Date.now() - wasRun.t < 864e5, n1 = cnt(turns()), wn = wasRun && wasRun.n; wasRun = 0; NOIN = HADK && END && !MS.has('intro');
+        join(); if (HADK && !KEPT) ALLIN = true;   // 읽어 둔 게 있으면 '저장된 턴 확인하기'부터 안 물음
+        await stash(); var off1 = wasRun && wasRun.r === ROOM && Date.now() - wasRun.t < 864e5, n1 = cnt(turns()), wn = wasRun && wasRun.n; wasRun = 0; NOIN = HADK && END && !MS.has('intro');
         if (off1 && HADK && !KEPT && cnt((ALLIN = true, pickT()))) { STOP = ALLIN = true; return draw(goHint('지난번에 읽다가 꺼졌지만 읽은 <b style="color:#111">' + n1 + '턴</b>은 그대로 있어요 · ' + (END ? NOIN ? '도입부만 못 읽었어요' : '처음까지 다 읽었어요' : '더 앞쪽은 이어서 불러오기'))); }   // 저절로 또 읽지 않음 (또 꺼지면 영영 못 보냄)
         await load(); if (off1 && !HADK) draw('지난번에 ' + wn + '턴까지 읽다가 화면이 새로고침됐어요 · 또 그러면 그 전에 여기까지만 읽기를 누르고 거기까지만 보내 주세요');
     }

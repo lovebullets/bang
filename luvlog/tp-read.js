@@ -1,7 +1,7 @@
 /* 티팟 글 → 러브로그 본문 html (white editor/luvlogjavier · luvlog1 변환기와 같은 규칙)
    parts(글) = [{t:'d' 대사 n l tr} {t:'n' 나레이션 · 문단 l tr} {t:'im' k|u} {t:'st' 상태창} {t:'html' 글 안 html}] · draw(글, 설정) = html
    설정 { people:[{n 보일 이름, al:[글에 나오는 이름], c 번역 색, z 번역 크기}], imgs:{키워드:{u 주소 | h 올린 사진}} } · 원문은 따로 두니까 설정이 바뀌면 다시 그림 */
-import { status } from './tp-status.js?v=1';
+import { status, PG_IMG } from './tp-status.js?v=2';
 export const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 export const kw = k => String(k || '').trim().toLowerCase();
 export const PAL = ['#d7b8f5', '#ffc6d9', '#f6dd8f', '#a9dfe8', '#ffb3c6', '#d9cbb8'];   // 등록 안 한 인물 (초록은 마테오 것이라 뺌)
@@ -56,6 +56,17 @@ export function inline(s) {
 export const who = (n, cfg) => { const x = n.toLowerCase(); return (cfg.people || []).find(p => [p.n, ...(p.al || [])].some(a => a && a.toLowerCase() === x)) || (cfg.people || []).find(p => (p.al || []).some(a => a && a.length > 1 && x.includes(a.toLowerCase()))); };
 export const image = (k, cfg, u) => { const v = u ? { u } : (cfg.imgs || {})[kw(k)], src = v && (v.h ? 'IMG/' + v.h + '.webp' : /^https?:\/\//.test(v.u || '') ? v.u : ''), at = k ? ` data-kw="${esc(kw(k))}"` : ''; return src ? `<p class="tp-im"${at} style="text-align:center"><img src="${esc(src)}" alt="" loading="lazy"></p>` : `<p class="tp-im"${at} style="text-align:center;opacity:.45;font-size:11px">{{img::${esc(k)}}}</p>`; };
 const trans = (t, c, z) => `<br><span style="font-size:${z || 12}px"><span style="color:${c}"><b>${inline(t).replace(/<\/?b>/g, '')}</b></span></span>`;
+/* 상태창 사진 칸(Petalglass img · npcAvatar · pcAvatar): 키워드 · {{img::키워드}} → 그 그림 링크 (주소는 그대로 · 모르는 키워드는 기본 사진 + data-kw 를 남겨서 나중에 등록하면 바뀜) */
+const SIM = ['img', 'npcAvatar', 'pcAvatar'], bare = v => String(v || '').trim().replace(/^\{\{\s*img\s*::\s*([\s\S]*?)\s*\}\}$/i, '$1').trim(), isU = v => /^(https?:|data:|blob:|IMG\/)/i.test(v);
+function look(v, cfg) { const I = cfg.imgs || {}, k = kw(v), e = I[k] ? k : kw(v.split(/[?#]/)[0].split('/').pop().replace(/\.\w{2,5}$/, '')), x = I[e]; return { k: x ? e : k, u: x ? x.h ? 'IMG/' + x.h + '.webp' : /^https?:\/\//.test(x.u || '') ? x.u : '' : '' }; }
+function stPics(d, cfg) { d = Object.assign({}, d, { _k: {} }); SIM.forEach(n => { const v = bare(d[n]); if (!v || isU(v)) { d[n] = v; return; } const r = look(v, cfg); d[n] = r.u; d._k[n] = r.k; }); return d; }
+export const stKeys = t => [...String(t || '').matchAll(/<Petalglass\b(?:"[^"]*"|[^">])*>/gi)].flatMap(m => [...m[0].matchAll(/\b(?:img|npcAvatar|pcAvatar)="([^"]*)"/g)]).map(m => bare(m[1])).filter(v => v && !isU(v)).map(v => kw(v.split(/[?#]/)[0].split('/').pop().replace(/\.\w{2,5}$/, '')));
+/* 예전에 만든 본문의 상태창 사진: 볼 때 지금 키워드 표로 맞춤 (저장된 글은 안 바꿈 · admin.js X.pg) */
+export function stFix(b, cfg) {
+  const d = new DOMParser().parseFromString(b, 'text/html'); let n = 0;
+  d.querySelectorAll('.pg').forEach(g => g.querySelectorAll('img').forEach((e, i) => { const s = bare(e.getAttribute('src')), v = e.dataset.kw || (isU(s) ? '' : s); if (!v) return; const r = look(v, cfg), u = r.u || (isU(s) ? s : PG_IMG + ['default', 'npc', 'pc'][Math.min(i, 2)] + '.jpg'); if (u !== e.getAttribute('src')) { e.setAttribute('src', u); n++; } }));
+  return n ? d.head.innerHTML + d.body.innerHTML : b;
+}
 let SC = 0;
 /* 글 안 html: 그 덩어리 안에만 먹게 (style 은 @scope · html/body 규칙이 화면을 못 건드림) */
 export function block(h, cfg) {
@@ -70,7 +81,7 @@ export function draw(src, cfg, st) {
     if (b.t === 'd') { const p = color(b.n); return `<p><b>${esc(cfg.asIs ? b.n : p.n)}</b> | ${inline(b.l)}${b.tr != null ? trans(b.tr, p.c, p.z || z) : ''}</p>`; }
     if (b.t === 'n') return `<p>${inline(b.l)}${b.tr != null ? trans(b.tr, cfg.asIs && /^["“]/.test(b.l) ? color('Javier').c : cfg.nc || '#86868b', z) : ''}</p>`;
     if (b.t === 'im') return image(b.k, cfg, b.u);
-    if (b.t === 'st') { const h = status(b), m = /^<style>[\s\S]*?<\/style>/.exec(h); if (!m) return `<div class="html-block">${h}</div>`; const had = st.css.has(m[0]); st.css.add(m[0]); return `<div class="html-block">${had ? h.slice(m[0].length) : h}</div>`; }
+    if (b.t === 'st') { const h = status(b.g ? Object.assign({}, b, { d: stPics(b.d, cfg) }) : b), m = /^<style>[\s\S]*?<\/style>/.exec(h); if (!m) return `<div class="html-block">${h}</div>`; const had = st.css.has(m[0]); st.css.add(m[0]); return `<div class="html-block">${had ? h.slice(m[0].length) : h}</div>`; }
     if (b.t === 'tag') return `<div class="html-block"><details style="border:1px solid color-mix(in srgb,currentColor 18%,transparent);border-radius:14px;padding:10px 14px;font-size:12px;line-height:1.6"><summary style="cursor:pointer;font-weight:600">${esc(b.n)}</summary>${b.d.map(([k, v]) => `<div style="margin-top:8px"><div style="opacity:.5;font-size:10px">${esc(k)}</div>${inline(v.replace(/&#10;/g, '\n')).replace(/\n/g, '<br>')}</div>`).join('')}</details></div>`;
     if (b.t === 'html') return block(b.s, cfg);
     if (b.t === 'code') return /<\w+[\s\S]*>/.test(b.s) ? block(b.s, cfg) : `<pre style="white-space:pre-wrap;font-size:12px">${esc(b.s.trim())}</pre>`;

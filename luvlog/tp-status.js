@@ -166,11 +166,11 @@ function statusHtmlP(s){
 }
 
 /* ───────── 상태창 4 (<Petalglass />) : JSX → JS 없이 동작하는 HTML ───────── */
-const PG_IMG='https://raw.githubusercontent.com/usagiarchiving/white/main/data/images/petal/';
+export const PG_IMG='https://raw.githubusercontent.com/usagiarchiving/white/main/data/images/petal/';
 function statusHtmlG(s){
   const nl=x=>String(x||'').replace(/&#10;|&#x0*a;/gi,'\n').replace(/<br\s*\/?>/gi,'\n').replace(/\\n/g,'\n');
   const t=k=>E(nl(s[k]).trim()).replace(/\n/g,'<br>');
-  const im=(k,d)=>E((s[k]||'').trim()||PG_IMG+d+'.jpg');
+  const im=(k,d)=>E((s[k]||'').trim()||PG_IMG+d+'.jpg')+(s._k&&s._k[k]?'" data-kw="'+E(s._k[k]):'');   // _k = 사진 칸에 쓴 키워드 (tp-read.js stPics)
   const id=s._id||(s._id='pg'+Date.now().toString(36)+Math.random().toString(36).slice(2,6));
   const P='overflow-wrap:anywhere;',Q='margin-top:4px;padding-left:10px;border-left:2px solid #d1d1d6;color:#8e8e93;';
   const T=(i,ic,l,c)=>`<details name="${id}" style="display:block"><summary style="position:absolute;top:5px;left:calc(5px + (100% - 10px)/4*${i});width:calc((100% - 10px)/4);height:28px;display:flex;align-items:center;justify-content:center;border-radius:8px;color:#8e8e93;font:7px monospace;cursor:pointer;list-style:none"><span style="margin-right:3px;opacity:.65">${ic}</span>${l}</summary><div style="margin-top:12px">${c}</div></details>`;

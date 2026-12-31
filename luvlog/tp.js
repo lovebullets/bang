@@ -9,7 +9,7 @@
    data/luvlog/tp/<무작위>.json (잠김) { ms:[{i, r, t, at, h?}] } = 그 글의 원문 → 설정이 바뀌면 여기서 다시 그림 (글 모양 = tp-read.js · 날짜 = tp-date.js)
    지킬 것: 이미 있는 턴은 다시 안 넣음(어디로 옮겨 뒀든) · 사람이 고친 글(본문 지문이 다름)은 새 턴만 끝에 붙이고 손대지 않음 · 지운 글은 되살리지 않음 · ♥ 밖으로 옮긴 글은 안 건드림 */
 import { putSec, clean } from './secret.js?v=3';
-import { page, parts, kw, esc, who } from './tp-read.js?v=4';
+import { page, parts, kw, esc, who, stKeys } from './tp-read.js?v=5';
 import { days as epDays } from './tp-date.js?v=1';
 import { sheet } from './settings.js?v=3';
 import * as KN from './tp-known.js?v=1';
@@ -23,7 +23,7 @@ const none = () => ({ v: 2, people: null, imgs: {}, z: 12, nc: '#86868b', groups
 export const groupsOf = c => mergeG(SEED_TP, (c && c.groups) || []);
 export const base = KN.base, tkey = KN.tkey;
 const bodyHash = b => hash(b.replace(/tp-s\w+|\b(apl|apg|pg)[a-z0-9]{10,}/g, ''));
-const useK = ms => [...new Set(ms.flatMap(m => m.h ? [] : [...m.t.matchAll(/\{\{\s*img\s*::\s*([^{}]+?)\s*\}\}/gi)].map(x => kw(x[1])).filter(k => !/^https?:/.test(k))))];
+const useK = ms => [...new Set(ms.flatMap(m => m.h ? [] : [...m.t.matchAll(/\{\{\s*img\s*::\s*([^{}]+?)\s*\}\}/gi)].map(x => kw(x[1])).filter(k => !/^https?:/.test(k)).concat(stKeys(m.t))))];
 
 /* 기본값 = 변환기 것 (white editor/luvlog1 · 처음 한 번 읽어서 잠긴 설정에 담음) */
 const RAW = ['https://raw.githubusercontent.com/usagiarchiving/white/main/editor/luvlog1/', 'https://hasion.love/editor/luvlog1/'];

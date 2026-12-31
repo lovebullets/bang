@@ -125,7 +125,7 @@
     const op = i => { const p = D.p[i]; return `<a class="op" href="#p${i}">${ph(p.rp || p.cv, 't', 'a', '', '1/1.1')}${p.cv ? `<span class="b"><img data-a="${p.cv}" data-v="t" alt=""></span>` : ''}<b>${esc(p.t)}</b></a>`; };
     const lead = () => D.g[0].p[4];
 
-    const HERO = 'a242', OFF = [3];   // 대문 사진 (D.a 의 id) · 첫 화면에서 뺀 묶음 (D.g 차례 · ARCHIVE 에는 그대로)
+    const HERO = 'a242', COVER = 'a249', OFF = [3];   // 대문 사진 · 4 글 맨 위 사진 (D.a 의 id) · 첫 화면에서 뺀 묶음 (D.g 차례 · ARCHIVE 에는 그대로)
     function home() {
         const p = D.p[lead()];
         const nm = plain(p.b[1].b[1].b[0]);
@@ -151,12 +151,12 @@
 
     const star = t => esc(t).replace(/\*([^*]+)\*/g, '<i>$1</i>');   // *지문* = 기울임 (티팟에서 보이는 대로)
     function post(i) {
-        const p = D.p[i], g = D.g.findIndex(x => x.p.includes(i)), L = g < 0 ? D.nt : D.g[g].p, at = L.indexOf(i), a = L[at - 1], z = L[at + 1], ch = g >= 0 && D.g[g].k === 'c';
+        const p = D.p[i], g = D.g.findIndex(x => x.p.includes(i)), L = g < 0 ? D.nt : D.g[g].p, at = L.indexOf(i), a = L[at - 1], z = L[at + 1], ch = g >= 0 && D.g[g].k === 'c', cv = i === lead() ? COVER : p.cv;
         const nm = j => D.p[j].t || first(D.p[j]);
         const more = i !== lead() ? '' : `<section>${wh('Prologue', D.four.start.length)}${D.four.start.map(([n, t]) => `<details class="tg pro"><summary><span>${esc(n)}</span>${PM}</summary><div><p>${star(t)}</p></div></details>`).join('')}</section>
 <section class="tongue">${D.four.one.map(([l, t]) => `<p lang="${l}"><small>${l}</small>${esc(t)}</p>`).join('')}</section>
 <section>${D.pan.map((x, j) => `<a class="row" href="#g${j}"><b>${esc(x.k)}</b><small>GUIDE</small>${ARR}</a>`).join('')}${D.show.slice(0, 2).map((x, j) => `<a class="row" href="#m${j}"><b>${esc(x.n)}</b><small>${x.s.length}</small>${ARR}</a>`).join('')}</section>`;
-        return (p.cv ? `<div class="cover">${ph(p.cv, 'd', 'z', ` data-z="${p.cv}" role="button" tabindex="0" aria-label="크게 보기"`)}${STAR}</div>` : '') +
+        return (cv ? `<div class="cover">${ph(cv, 'd', 'z', ` data-z="${cv}" role="button" tabindex="0" aria-label="크게 보기"`)}${STAR}</div>` : '') +
             `<article class="post${p.cv ? ' cov' : ''}"><header>${p.ic ? `<span class="ic">${ph(p.ic, 't', '', '', '1/1')}</span>` : ''}<a class="kick" href="${g < 0 ? '#a' : gh(g)}">${esc(p.ch)} ${ARR}</a>${p.t ? `<h1 class="rise${p.t.length < 9 ? ' xl' : ''}">${esc(p.t)}</h1>` : ''}
 ${p.vo ? `<span class="rule"></span><q class="rise">${esc(p.vo)}</q>` : ''}</header>
 <div class="body">${p.b.map(blk).join('')}</div>

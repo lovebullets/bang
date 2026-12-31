@@ -48,7 +48,7 @@ function group(refs) {
     });
     return [...by.values()].sort((a, b) => b.n - a.n);
 }
-const PLACE = { 'bang/home': '첫 화면', 'bang/prompt': '프롬프트', 'bang/javier': '하비에르 대문', 'bang/javier/luvlog': '하비에르 러브로그', 'bang/luvlog': '러브로그', 'white/s': '공유 글' };
+const PLACE = { 'bang/home': '첫 화면', 'bang/prompt': '프롬프트', 'bang/javier': '하비에르 대문', 'bang/javier/luvlog': '하비에르 러브로그', 'bang/luvlog': '러브로그', 'bang/four': 'four', 'white/s': '공유 글' };
 function place(h) {   // 화면 이름 · 작은 글씨 · 주소
     const m = /^\/((bang|white)\/([^#]*))(?:#(.*))?$/.exec(h.path); if (!m) return null;
     const base = PLACE[m[1]] || m[3], hs = m[4] || '', cat = /^c=(.*)$/.exec(hs), at = (m[2] === 'white' ? 'https://hasion.love/' : 'https://xn--oi3b.love/') + (m[3] === 'home' ? '' : m[3] + '/') + (hs ? '#' + encodeURIComponent(hs).replace(/%2F/g, '/').replace(/%3D/g, '=') : '');

@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#000000">
+<title>four</title>
+<!-- 뱅.love/four — 비밀번호로 여는 캐릭터 모음 (이 폴더만으로 다 됨 · 설명은 four.js 머리)
+     다른 저장소 · 도메인으로 옮길 때: 이 폴더를 통째로 옮기고 바로 아래 FOUR 만 바꿈 (저장소 맨 위에 두면 dir: '') → 같은 비밀번호로 열림 -->
+<script>
+window.FOUR = { owner: 'lovebullets', repo: 'bang', dir: 'four/' };
+window.VAULT_SITE = { id: 'four', owner: FOUR.owner, repo: FOUR.repo, private: [FOUR.dir + 'data/'] };   // id 는 바꾸지 말 것 (모든 기기가 비밀번호를 다시 물음)
+</script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard-dynamic-subset.min.css"><!-- 티팟 html 본문은 Pretendard 라는 이름으로 부름 -->
+<link rel="stylesheet" href="four.css?v=1">
+</head>
+<body>
+<div id="app"></div>
+<div id="note" role="status" aria-live="polite"></div>
+<script src="https://xn--oi3b.love/vault-core.js?v=5"></script>
+<script src="four.js?v=1"></script>
+<script src="https://xn--oi3b.love/hit.js?v=2" async></script>
+</body>
+</html>

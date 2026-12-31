@@ -77,6 +77,65 @@
         '.pc{position:relative}.px{position:absolute;top:14px;right:12px}.dq{flex:1;padding:9px 12px}.dq p{margin:0 0 8px;color:#111;font-size:12px}.dq div{display:flex;justify-content:flex-end}';
     PK.merge = mergeG; PK.icons = { pen: '<svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>', bin: '<svg viewBox="0 0 24 24"><path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 12.5h9l1-12.5"/></svg>', ok: '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>', plus: '<svg viewBox="0 0 24 24"><path d="M12 6v12M6 12h12"/></svg>', x: '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>', down: '<svg viewBox="0 0 24 24"><path d="M6 9.5l6 6 6-6"/></svg>' };
     window.__cvdPick = PK;   // teapot.js 가 씀
+    /* 케덕 · 티팟(teapot.js)이 같이 쓰는 창 모양: ico 아이콘 · css · hist(기록 줄) 전에 저장한 방 · where(줄, 고른 턴 수) 겹치는 곳
+       기록 줄 = [언제(UTC 분), 북마크, 새로, 바뀐, 가져온, 자리, 지금 방 턴 수] · 겹치는 곳 줄 = { n 경로, c 턴 수, u 여는 주소, k 가져오기 열쇠(없으면 단추 없음), on } */
+    var ESC = function (s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+    var UI = window.__cvdUI = { ico: Object.assign({}, PK.icons, {
+        copy: '<svg viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg>',
+        send: '<svg viewBox="0 0 24 24"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M12 19v-7M9 15l3-3 3 3"/></svg>',
+        file: '<svg viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5"/><path d="M5 19h14"/></svg>',
+        probe: '<svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/></svg>',
+        re: '<svg viewBox="0 0 24 24"><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3L19.5 9M19.5 4.5V9H15"/></svg>',
+        fold: '<svg viewBox="0 0 24 24"><path d="M6 12h12"/></svg>'
+    }), css:
+        ':host{all:initial}*{box-sizing:border-box;font-family:Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo",sans-serif;letter-spacing:-.01em}' +
+        'button{appearance:none;border:0;background:none;color:inherit;padding:0;margin:0;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:transform .14s cubic-bezier(.23,1,.32,1)}button:active{transform:scale(.92)}' +
+        '.p{width:min(288px,calc(100vw - 20px));background:#fff;color:#111;border-radius:22px;box-shadow:0 0 0 1px rgba(0,0,0,.06),0 6px 20px rgba(0,0,0,.10);padding:14px;font-size:13px;line-height:1.4;animation:in .26s cubic-bezier(.23,1,.32,1)}' +
+        '@keyframes in{from{opacity:.4;transform:scale(.94)}}' +
+        '.h{display:flex;align-items:center;gap:6px;margin:-14px -14px 0;padding:14px 14px 10px;cursor:grab}.h:active{cursor:grabbing}.h b{flex:1;font-size:14px;font-weight:700}' +
+        '.r{width:26px;height:26px;padding:5px;border-radius:50%;color:#8a8a8e}.r:active{background:rgba(127,127,127,.12)}' +
+        '.lg{border:0;margin:0 0 10px;padding:8px 10px;border-radius:10px;background:rgba(127,127,127,.1);font-size:11px;line-height:1.5;color:#6b6b70}.lg[hidden]{display:none}.lg summary{color:inherit;cursor:pointer;padding:0;margin:0;font-size:11px}.lg b{color:#111;font-weight:600}.lg div{margin-top:6px;padding-top:6px;border-top:1px solid rgba(127,127,127,.18);overflow-wrap:anywhere}' +
+        '.wh{display:flex;flex-direction:column;gap:4px;max-height:200px;overflow-y:auto;overscroll-behavior:contain;margin:0 0 10px;font-size:11px;color:#8a8a8e}.wh[hidden]{display:none}.wh span{padding:0 2px}.wh div{flex:none;display:flex;gap:4px}.wh button{flex:none;border:0;border-radius:10px;padding:0 10px;font:inherit;font-size:11px;font-weight:600;background:rgba(127,127,127,.1);color:#111;cursor:pointer}.wh button.on{background:#111;color:#fff}.wh a{flex:1;min-width:0;display:flex;align-items:center;gap:8px;padding:7px 10px;border-radius:10px;background:rgba(127,127,127,.1);color:inherit;text-decoration:none}.wh b{flex:1;min-width:0;color:#111;font-size:12px;font-weight:600;overflow-wrap:anywhere}.wh em{flex:none;font-style:normal}' +
+        '.st{padding:0 2px 10px}.st b{font-size:20px;font-weight:700;letter-spacing:-.02em}.st small{display:block;color:#8a8a8e;font-size:11px;margin-top:1px}' +
+        '.ch{display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin:-4px 0 10px}.ch button{padding:4px 10px;border-radius:99px;background:rgba(127,127,127,.12);color:#111;font-size:11.5px;font-weight:600}.ch button.on{background:#111;color:#fff}.ch[hidden]{display:none}.ch span{font-size:11px;color:#8a8a8e;padding-left:4px}.ch button.busy{opacity:.5}' +
+        '.ic{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:6px}.ic button{display:flex;flex-direction:column;align-items:center;gap:5px;font-size:10.5px;color:#111}' +
+        '.ic i{display:flex;align-items:center;justify-content:center;width:44px;height:44px;border-radius:50%;background:rgba(127,127,127,.12)}.ic .main i{background:#111;color:#fff}' +
+        'svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;display:block}' +
+        '.m{display:inline-block;background:#111;color:#fff;border-radius:999px;padding:6px 12px;font-size:11.5px;font-weight:600;margin-top:8px}' +
+        '.pg{height:4px;margin:2px 2px 6px;border-radius:4px;background:rgba(127,127,127,.18);overflow:hidden}.pg[hidden]{display:none}.pg i{display:block;height:100%;width:0;border-radius:4px;background:#111;transition:width .3s ease}.pg.err i{background:#E5484D}' +
+        '.msg{font-size:11.5px;color:#8a8a8e;min-height:16px;padding:4px 2px;word-break:keep-all}.msg .m{margin:4px 0}' +
+        'details{border-top:1px solid rgba(0,0,0,.06);margin-top:4px;padding-top:6px}details summary{font-size:12px;color:#8a8a8e;padding:4px 2px;list-style:none;cursor:pointer}details summary::-webkit-details-marker{display:none}details[open] summary{color:#111}' +
+        'label{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 2px;font-size:12.5px}' +
+        'input[type=text]{width:56%;border:0;border-radius:10px;background:rgba(127,127,127,.12);padding:7px 9px;font-size:16px;color:#111;outline:none}' +
+        'input[type=checkbox]{appearance:none;-webkit-appearance:none;flex:none;width:36px;height:22px;border-radius:99px;background:rgba(127,127,127,.25);position:relative;transition:background .2s;margin:0}' +
+        'input[type=checkbox]::after{content:"";position:absolute;top:2px;left:2px;width:18px;height:18px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.2);transition:transform .2s cubic-bezier(.23,1,.32,1)}' +
+        'input[type=checkbox]:checked{background:#111}input[type=checkbox]:checked::after{transform:translateX(14px)}' +
+        'code{background:rgba(127,127,127,.12);border-radius:5px;padding:0 4px;font-size:11px;font-family:ui-monospace,monospace}' +
+        '.dot{display:none;position:relative;width:52px;height:52px;border-radius:50%;background:#111;color:#fff;box-shadow:0 0 0 1px rgba(0,0,0,.06),0 6px 20px rgba(0,0,0,.18);align-items:center;justify-content:center;animation:in .26s cubic-bezier(.23,1,.32,1)}' +
+        '.dot svg{width:22px;height:22px}.dot em{position:absolute;right:-4px;top:-4px;min-width:20px;height:20px;padding:0 5px;border-radius:99px;background:#fff;color:#111;font:700 10.5px/20px Pretendard,-apple-system,sans-serif;font-style:normal;box-shadow:0 0 0 1px rgba(0,0,0,.08)}' +
+        '.r svg{width:16px;height:16px}.re.busy svg{animation:sp .8s linear infinite}' +
+        '.fold .p{display:none}.fold .dot{display:flex}' +
+        '.busy button:not(.busy):not(.r):not(.dot):not(.cx){opacity:.45}.cx{margin:2px 0 8px;background:rgba(127,127,127,.14);color:#111}.cx[hidden]{display:none}.ic button.busy i{position:relative}.ic button.busy i svg{opacity:0}' +
+        '.ic button.busy i::after,.m.busy::after,.dot::before{content:"";position:absolute;width:18px;height:18px;border-radius:50%;border:2px solid rgba(127,127,127,.3);border-top-color:currentColor;animation:sp .7s linear infinite}' +
+        '.dot::before{display:none;width:58px;height:58px;left:-3px;top:-3px;border-color:transparent;border-top-color:#111}.busy .dot::before{display:block}' +
+        '.m.busy{position:relative;color:transparent}.m.busy::after{left:50%;top:50%;margin:-9px 0 0 -9px;border-top-color:#fff}' +
+        '@keyframes sp{to{transform:rotate(360deg)}}' +
+        '.ds{display:flex;align-items:center;width:100%;gap:8px;padding:9px 12px;margin:0 0 10px;border-radius:12px;background:rgba(127,127,127,.1);font-size:12.5px;text-align:left}.ds:active{transform:scale(.98)}.ds span{color:#8a8a8e}.ds b{flex:1;text-align:right;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ds svg{width:14px;height:14px;color:#8a8a8e;flex:none}' +
+        PK.css };
+    UI.hist = function (l) {
+        var when = function (t) { if (!t) return ''; var d = new Date(Date.parse(t + 'Z') + 9 * 36e5), x = d.toISOString(); return (x.slice(0, 4) === new Date(Date.now() + 9 * 36e5).toISOString().slice(0, 4) ? '' : x.slice(0, 4) + '.') + +x.slice(5, 7) + '.' + +x.slice(8, 10) + ' (' + '일월화수목금토'[d.getUTCDay()] + ') ' + x.slice(11, 16); };
+        var how = function (x) { return [x[2] ? '새로 ' + x[2] + '턴' : '', x[4] ? '가져온 ' + x[4] + '턴' : '', x[3] ? '바뀐 ' + x[3] + '턴' : ''].filter(Boolean).join(' · ') || x[6] + '턴 있음'; };
+        var by = { r: '북마크 1', a: '북마크 2', n: '북마크 3', p: '붙여넣기' };
+        return '<summary><b>전에 저장한 방이에요</b> ' + [ESC(when(l[0][0])), how(l[0])].filter(Boolean).join(' · ') + (l.length > 1 ? ' · 모두 ' + l.length + '번 저장' : '') + '</summary>' +
+            l.map(function (x) { return '<div>' + (x[0] ? '<b>' + ESC(when(x[0])) + '</b> ' : '') + ESC([by[String(x[1])[0]] || '', how(x), x[5]].filter(Boolean).join(' · ')) + '</div>'; }).join('');
+    };
+    UI.where = function (ks, tk) {
+        return '<span>겹치는 곳' + (ks.length > 1 ? ' ' + ks.length + '군데' : '') + '</span>' + ks.map(function (k) {
+            var x = '<b>' + ESC(k.n) + '</b><em>' + k.c + '턴</em>';
+            return '<div>' + (k.u ? '<a href="' + ESC(k.u) + '" target="_blank" rel="noopener">' + x + '</a>' : '<a>' + x + '</a>') +
+                (k.k ? '<button data-a="take" data-k="' + ESC(k.k) + '" aria-pressed="' + !!k.on + '"' + (k.on ? ' class="on"' : '') + '>' + (k.on ? '✓ ' : '') + '가져오기</button>' : '') + '</div>';
+        }).join('') + (tk ? '<span>보내면 고른 ' + tk + '턴이 이 방으로 옮겨져요 · 원래 방에선 빠져요</span>' : '');
+    };
     /* 패널 끌어서 옮기기 (마우스 · 손가락 같이 · 케덕 · 티팟 공통): grips = 잡는 곳 (머리 줄 · 접은 동그라미)
        자리는 이 기기에 기억 — 가까운 쪽 벽(왼 · 오른)에서 잰 거리라 접고 펴도 그쪽에 붙어 있음 · 화면 밖으로는 안 나감 */
     function DRAG(host, grips) {
@@ -664,50 +723,10 @@
     var host = document.createElement('div'); host.id = 'cvd-grab';
     host.style.cssText = 'position:fixed;top:10px;right:10px;z-index:2147483647;';
     var root = host.attachShadow ? host.attachShadow({ mode: 'open' }) : host;
-    var I = Object.assign({}, PK.icons, {
-        copy: '<svg viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg>',
-        send: '<svg viewBox="0 0 24 24"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M12 19v-7M9 15l3-3 3 3"/></svg>',
-        file: '<svg viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5"/><path d="M5 19h14"/></svg>',
-        probe: '<svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/></svg>',
-        re: '<svg viewBox="0 0 24 24"><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3L19.5 9M19.5 4.5V9H15"/></svg>',
-        fold: '<svg viewBox="0 0 24 24"><path d="M6 12h12"/></svg>'
-    });
+    var I = UI.ico;
     // 브금 창처럼: 하얀 카드 · 검은 알약 버튼 · 접으면 동그라미 (누르면 다시 펼침)
     root.innerHTML = '<style>' +
-        ':host{all:initial}*{box-sizing:border-box;font-family:Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo",sans-serif;letter-spacing:-.01em}' +
-        'button{appearance:none;border:0;background:none;color:inherit;padding:0;margin:0;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:transform .14s cubic-bezier(.23,1,.32,1)}button:active{transform:scale(.92)}' +
-        '.p{width:min(288px,calc(100vw - 20px));background:#fff;color:#111;border-radius:22px;box-shadow:0 0 0 1px rgba(0,0,0,.06),0 6px 20px rgba(0,0,0,.10);padding:14px;font-size:13px;line-height:1.4;animation:in .26s cubic-bezier(.23,1,.32,1)}' +
-        '@keyframes in{from{opacity:.4;transform:scale(.94)}}' +
-        '.h{display:flex;align-items:center;gap:6px;margin:-14px -14px 0;padding:14px 14px 10px;cursor:grab}.h:active{cursor:grabbing}.h b{flex:1;font-size:14px;font-weight:700}' +
-        '.r{width:26px;height:26px;padding:5px;border-radius:50%;color:#8a8a8e}.r:active{background:rgba(127,127,127,.12)}' +
-        '.lg{border:0;margin:0 0 10px;padding:8px 10px;border-radius:10px;background:rgba(127,127,127,.1);font-size:11px;line-height:1.5;color:#6b6b70}.lg[hidden]{display:none}.lg summary{color:inherit;cursor:pointer;padding:0;margin:0;font-size:11px}.lg b{color:#111;font-weight:600}.lg div{margin-top:6px;padding-top:6px;border-top:1px solid rgba(127,127,127,.18);overflow-wrap:anywhere}' +
-        '.wh{display:flex;flex-direction:column;gap:4px;max-height:200px;overflow-y:auto;overscroll-behavior:contain;margin:0 0 10px;font-size:11px;color:#8a8a8e}.wh[hidden]{display:none}.wh span{padding:0 2px}.wh div{flex:none;display:flex;gap:4px}.wh button{flex:none;border:0;border-radius:10px;padding:0 10px;font:inherit;font-size:11px;font-weight:600;background:rgba(127,127,127,.1);color:#111;cursor:pointer}.wh button.on{background:#111;color:#fff}.wh a{flex:1;min-width:0;display:flex;align-items:center;gap:8px;padding:7px 10px;border-radius:10px;background:rgba(127,127,127,.1);color:inherit;text-decoration:none}.wh b{flex:1;min-width:0;color:#111;font-size:12px;font-weight:600;overflow-wrap:anywhere}.wh em{flex:none;font-style:normal}' +
-        '.st{padding:0 2px 10px}.st b{font-size:20px;font-weight:700;letter-spacing:-.02em}.st small{display:block;color:#8a8a8e;font-size:11px;margin-top:1px}' +
-        '.ch{display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin:-4px 0 10px}.ch button{padding:4px 10px;border-radius:99px;background:rgba(127,127,127,.12);color:#111;font-size:11.5px;font-weight:600}.ch button.on{background:#111;color:#fff}.ch[hidden]{display:none}.ch span{font-size:11px;color:#8a8a8e;padding-left:4px}.ch button.busy{opacity:.5}' +
-        '.ic{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:6px}.ic button{display:flex;flex-direction:column;align-items:center;gap:5px;font-size:10.5px;color:#111}' +
-        '.ic i{display:flex;align-items:center;justify-content:center;width:44px;height:44px;border-radius:50%;background:rgba(127,127,127,.12)}.ic .main i{background:#111;color:#fff}' +
-        'svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;display:block}' +
-        '.m{display:inline-block;background:#111;color:#fff;border-radius:999px;padding:6px 12px;font-size:11.5px;font-weight:600;margin-top:8px}' +
-        '.pg{height:4px;margin:2px 2px 6px;border-radius:4px;background:rgba(127,127,127,.18);overflow:hidden}.pg[hidden]{display:none}.pg i{display:block;height:100%;width:0;border-radius:4px;background:#111;transition:width .3s ease}.pg.err i{background:#E5484D}' +
-        '.msg{font-size:11.5px;color:#8a8a8e;min-height:16px;padding:4px 2px;word-break:keep-all}.msg .m{margin:4px 0}' +
-        'details{border-top:1px solid rgba(0,0,0,.06);margin-top:4px;padding-top:6px}details summary{font-size:12px;color:#8a8a8e;padding:4px 2px;list-style:none;cursor:pointer}details summary::-webkit-details-marker{display:none}details[open] summary{color:#111}' +
-        'label{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 2px;font-size:12.5px}' +
-        'input[type=text]{width:56%;border:0;border-radius:10px;background:rgba(127,127,127,.12);padding:7px 9px;font-size:16px;color:#111;outline:none}' +
-        'input[type=checkbox]{appearance:none;-webkit-appearance:none;flex:none;width:36px;height:22px;border-radius:99px;background:rgba(127,127,127,.25);position:relative;transition:background .2s;margin:0}' +
-        'input[type=checkbox]::after{content:"";position:absolute;top:2px;left:2px;width:18px;height:18px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.2);transition:transform .2s cubic-bezier(.23,1,.32,1)}' +
-        'input[type=checkbox]:checked{background:#111}input[type=checkbox]:checked::after{transform:translateX(14px)}' +
-        'code{background:rgba(127,127,127,.12);border-radius:5px;padding:0 4px;font-size:11px;font-family:ui-monospace,monospace}' +
-        '.dot{display:none;position:relative;width:52px;height:52px;border-radius:50%;background:#111;color:#fff;box-shadow:0 0 0 1px rgba(0,0,0,.06),0 6px 20px rgba(0,0,0,.18);align-items:center;justify-content:center;animation:in .26s cubic-bezier(.23,1,.32,1)}' +
-        '.dot svg{width:22px;height:22px}.dot em{position:absolute;right:-4px;top:-4px;min-width:20px;height:20px;padding:0 5px;border-radius:99px;background:#fff;color:#111;font:700 10.5px/20px Pretendard,-apple-system,sans-serif;font-style:normal;box-shadow:0 0 0 1px rgba(0,0,0,.08)}' +
-        '.r svg{width:16px;height:16px}.re.busy svg{animation:sp .8s linear infinite}' +
-        '.fold .p{display:none}.fold .dot{display:flex}' +
-        '.busy button:not(.busy):not(.r):not(.dot):not(.cx){opacity:.45}.cx{margin:2px 0 8px;background:rgba(127,127,127,.14);color:#111}.cx[hidden]{display:none}.ic button.busy i{position:relative}.ic button.busy i svg{opacity:0}' +
-        '.ic button.busy i::after,.m.busy::after,.dot::before{content:"";position:absolute;width:18px;height:18px;border-radius:50%;border:2px solid rgba(127,127,127,.3);border-top-color:currentColor;animation:sp .7s linear infinite}' +
-        '.dot::before{display:none;width:58px;height:58px;left:-3px;top:-3px;border-color:transparent;border-top-color:#111}.busy .dot::before{display:block}' +
-        '.m.busy{position:relative;color:transparent}.m.busy::after{left:50%;top:50%;margin:-9px 0 0 -9px;border-top-color:#fff}' +
-        '@keyframes sp{to{transform:rotate(360deg)}}' +
-        '.ds{display:flex;align-items:center;width:100%;gap:8px;padding:9px 12px;margin:0 0 10px;border-radius:12px;background:rgba(127,127,127,.1);font-size:12.5px;text-align:left}.ds:active{transform:scale(.98)}.ds span{color:#8a8a8e}.ds b{flex:1;text-align:right;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ds svg{width:14px;height:14px;color:#8a8a8e;flex:none}' +
-        PK.css +
+        UI.css +
         '</style><div class="w" id="w"><button class="dot" data-a="unfold" aria-label="케덕 백업 펼치기">' + I.send + '<em id="cnt">…</em></button><div class="p">' +
         '<div class="h"><b>케덕 백업</b><button class="r re" data-a="re" aria-label="새로고침 (새 턴 다시 읽기)">' + I.re + '</button><button class="r" data-a="fold" aria-label="접기">' + I.fold + '</button><button class="r" data-a="x" aria-label="닫기">' + I.x + '</button></div>' +
         '<button class="ds" id="ds" data-a="dest"></button><div class="st" id="st">준비 중…</div><details class="lg" id="lg" hidden></details><div class="wh" id="wh" hidden></div><div class="ch" id="ch" hidden></div>' +
@@ -796,21 +815,13 @@
     }
     function drawHist() {
         var el = $('lg'); if (!el) return; var l = hist(); el.hidden = !l.length; if (!l.length) return;
-        var when = function (t) { var d = new Date(Date.parse(t + 'Z') + 9 * 36e5), x = d.toISOString(); return (x.slice(0, 4) === new Date(Date.now() + 9 * 36e5).toISOString().slice(0, 4) ? '' : x.slice(0, 4) + '.') + +x.slice(5, 7) + '.' + +x.slice(8, 10) + ' (' + '일월화수목금토'[d.getUTCDay()] + ') ' + x.slice(11, 16); };
-        var how = function (x) { return [x[2] ? '새로 ' + x[2] + '턴' : '', x[4] ? '가져온 ' + x[4] + '턴' : '', x[3] ? '바뀐 ' + x[3] + '턴' : ''].filter(Boolean).join(' · ') || x[6] + '턴 있음'; };
-        var by = { r: '북마크 1', a: '북마크 2', n: '북마크 3', p: '붙여넣기' };
-        el.innerHTML = '<summary><b>전에 저장한 방이에요</b> ' + esc(when(l[0][0])) + ' · ' + how(l[0]) + (l.length > 1 ? ' · 모두 ' + l.length + '번 저장' : '') + '</summary>' +
-            l.map(function (x) { return '<div><b>' + esc(when(x[0])) + '</b> ' + esc([by[String(x[1])[0]] || '', how(x), x[5]].filter(Boolean).join(' · ')) + '</div>'; }).join('');
+        el.innerHTML = UI.hist(l);
     }
     function drawWhere() {
         var el = $('wh'); if (!el) return;
         var hit = function () {}, ks = overlap(hit).p, tk = takes().length;
         el.hidden = !ks.length; if (!ks.length) return;
-        el.innerHTML = '<span>겹치는 곳' + (ks.length > 1 ? ' ' + ks.length + '군데' : '') + '</span>' + ks.map(function (k, i) {
-            var p = KP[hit.k[i]], on = canTake(p) && S.take[keyOf(p)], x = '<b>' + esc(k[0]) + '</b><em>' + k[1] + '턴</em>';
-            return '<div>' + (k[2] ? '<a href="' + esc(HOME.replace(/#.*/, '#cvt=' + k[2])) + '" target="_blank" rel="noopener">' + x + '</a>' : '<a>' + x + '</a>') +
-                (canTake(p) ? '<button data-a="take" data-k="' + esc(keyOf(p)) + '" aria-pressed="' + !!on + '"' + (on ? ' class="on"' : '') + '>' + (on ? '✓ ' : '') + '가져오기</button>' : '') + '</div>';
-        }).join('') + (tk ? '<span>보내면 고른 ' + tk + '턴이 이 방으로 옮겨져요 · 원래 방에선 빠져요</span>' : '');
+        el.innerHTML = UI.where(ks.map(function (k, i) { var p = KP[hit.k[i]], can = canTake(p); return { n: k[0], c: k[1], u: k[2] ? HOME.replace(/#.*/, '#cvt=' + k[2]) : '', k: can ? keyOf(p) : '', on: can && !!S.take[keyOf(p)] }; }), tk);
     }
     function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
     root.querySelectorAll('[data-o]').forEach(function (el) {

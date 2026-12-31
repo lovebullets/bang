@@ -525,7 +525,7 @@ async function extSigs(uuid, onProg) {
     return o;
 }
 /* 북마크 3 이 열리자마자 새 턴 수를 보이게: 지금 있는 턴 목록을 잠가서 올려 둠 (known.js · 드림홈만) · 저장 · 지우기 뒤와 케덕 화면을 열었을 때 뒤에서 · 바뀐 게 없으면 안 올림 */
-const KN = () => import('./known.js?v=3');
+const KN = () => import('./known.js?v=4');
 let KEYC = null, pubRun = null, pubMore = false;   // KEYC = 목록 열쇠 (북마크 코드에 넣을 것 · null = 아직)
 async function knownKey() { if (HOST) return ''; return KEYC = await (await KN()).key(await LR()); }
 // add = 방금 저장한 턴 (GitHub 은 저장 직후 몇 초는 옛 파일을 줄 수 있어서 바로 더해 올리고, 9초 뒤 진짜 파일로 다시 맞춤) · 지운 뒤엔 add 없이 9초 뒤 것만

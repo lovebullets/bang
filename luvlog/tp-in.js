@@ -9,7 +9,7 @@ const S = { m: '티팟에서 받는 중…', p: .04, k: '', act: null, t1: 0, tu
 const tell = () => { if (src) try { src.postMessage(S.end ? Object.assign({ rid }, S.end) : { type: 'tp-say', rid, msg: S.m, p: S.p }, org); } catch (e) { } };
 export const data = () => box;
 export function say(m, p) { S.k = ''; S.end = S.act = null; S.t1 = 0; S.tu = Date.now(); S.slow = false; S.m = m; if (p != null) S.p = p; paint(); tell(); }
-export function ok(m, known, dest) { forget(); S.quit = null; S.k = 'ok'; S.m = m; S.p = 1; S.t1 = Date.now(); S.end = { type: 'tp-ok', msg: m, known, dest };   // dest = 이 방이 간 곳 · 채팅방 목록 → 북마클릿 '백업할 곳'도 같게
+export function ok(m, known, dest, kn) { forget(); S.quit = null; S.k = 'ok'; S.m = m; S.p = 1; S.t1 = Date.now(); S.end = { type: 'tp-ok', msg: m, known, dest, kn };   // kn = 지금 있는 턴 목록 (tp-known.js) · dest = 이 방이 간 곳 · 채팅방 목록 → 북마클릿 '백업할 곳'도 같게
   paint(); tell(); }
 export function no(m, act) { S.quit = null; S.slow = false; S.k = 'no'; S.m = m; S.act = act || null; S.t1 = Date.now(); S.shut = false; S.end = { type: 'tp-no', msg: m }; paint(); tell(); }
 const KEY = 'tp_in_' + rid, SS = { get: () => { try { return sessionStorage.getItem(KEY); } catch (e) { return null; } }, set: v => { try { sessionStorage.setItem(KEY, v); return true; } catch (e) { return false; } }, del: () => { try { sessionStorage.removeItem(KEY); } catch (e) { } } };

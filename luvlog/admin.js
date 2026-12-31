@@ -90,7 +90,7 @@ export async function start(V) {
     if (i < 0) { for (let k = list.length - 1; k >= 0; k--) if (same(list[k])) { i = k + 1; break; } if (i < 0) i = list.length; }
     list.splice(i, 0, r);
   };
-  let CFG = null, TL = null;   // 티팟 백업: 채팅방 · 날짜 표(data/luvlog/tp.json) · 목록 화면(tp-list.js)
+  let pubT = 0, CFG = null, TL = null;   // 티팟 백업: 채팅방 · 날짜 표(data/luvlog/tp.json) · 목록 화면(tp-list.js)
   const merge = () => {
     const put = (l, s) => { const out = l.slice(); (s || []).slice().reverse().forEach(r => place1(out, Object.assign({}, r, { k: 1 }))); return out; };
     D.posts = put(PUB.posts, SEC.posts); D.gal = put(PUB.gal, SEC.gal); D.cats = PUB.cats; D.modes = PUB.modes; if (TL) TL.mark(CFG, D.posts, isBk);
@@ -404,7 +404,8 @@ export async function start(V) {
   async function dups() { const m = await import('./dups.js?v=5'); while (!ready) await new Promise(r => setTimeout(r, 200)); await m.open({ D, DIR, repo, gk, pic, strip, remove, sea: X.sea }); }
 
   /* 티팟 백업 = tp.js (받기 #tp · 인물 · 이미지 키워드 설정) · pics: 올린 사진을 잠가서 넣고 SEC.keep 에 적음 (글을 지워도 안 지움) */
-  const TP = { A, K, repo, load, show, line: line1, get cfg() { return CFG; }, mod: () => import('./tp.js?v=10'), has: i => SEC.posts.some(p => p.id === i), at: () => { const h = V.hash(); return { h, p: D.posts.find(x => x.id === h), sub: h.startsWith('c=') ? V.part(h.slice(2))[1] : '' }; }, goto: g => { const c = D.cats.find(x => x.k === 'bk'); if (c) history.replaceState(null, '', '#c=' + encodeURIComponent(c.n) + (g ? '/' + g : '')); V.redo(); }, fresh: l => l.forEach(i => { delete FRESH[i]; touch(i); }), penOf, url: h => X.url(h), pics: async (label, hs, json, pen) => { const files = {}, im = {}; await sendPics(hs, true, files, im); if (hs.length || pen) json[SJ] = { fallback: { posts: [], gal: [], im: {} }, mutate: d => { if (pen) d.pen = pen; if (!hs.length) return d; d.im = Object.assign(d.im || {}, im); d.keep = [...new Set([...(d.keep || []), ...hs])]; return d; } }; await commit(label, files, json); hs.forEach(h => delete NEW[h]); await load(); } };
+  const TP = { A, K, repo, load, show, line: line1, get cfg() { return CFG; }, mod: () => import('./tp.js?v=11'), has: i => SEC.posts.some(p => p.id === i), at: () => { const h = V.hash(); return { h, p: D.posts.find(x => x.id === h), sub: h.startsWith('c=') ? V.part(h.slice(2))[1] : '' }; }, goto: g => { const c = D.cats.find(x => x.k === 'bk'); if (c) history.replaceState(null, '', '#c=' + encodeURIComponent(c.n) + (g ? '/' + g : '')); V.redo(); }, fresh: l => l.forEach(i => { delete FRESH[i]; touch(i); }), penOf, url: h => X.url(h), pics: async (label, hs, json, pen) => { const files = {}, im = {}; await sendPics(hs, true, files, im); if (hs.length || pen) json[SJ] = { fallback: { posts: [], gal: [], im: {} }, mutate: d => { if (pen) d.pen = pen; if (!hs.length) return d; d.im = Object.assign(d.im || {}, im); d.keep = [...new Set([...(d.keep || []), ...hs])]; return d; } }; await commit(label, files, json); hs.forEach(h => delete NEW[h]); await load(); } };
+  const jvK = () => L.key === 'javier' && /[?&]tpk=\w/.test(location.search);
   const tp = async f => { const m = await TP.mod(); while (!ready) await new Promise(r => setTimeout(r, 200)); return m[f](TP); };
 
   /* 턴 골라 옮기기 (티팟 백업 글): 시작 턴 → 끝 턴 · 고르는 규칙과 갈 곳 창 = caveduck/move.js (드림홈 '카테고리 바꾸기'와 같이) */
@@ -444,7 +445,7 @@ export async function start(V) {
     load().then(show, say);
   });
   async function load() {
-    const jv = L.key === 'javier', [b, s, h, t, tl] = await Promise.all([repo.readJSON(PB, null), repo.readJSON(SJ, null), repo.readJSON(HJ, {}), jv ? repo.readJSON(SD + 'tp.json', null) : null, jv ? TL || import('./tp-list.js?v=3').catch(e => { console.warn('[luvlog] 목록', e); return null; }) : null]); if (jv) { TL = tl; if (!tl) delete X.bk; CFG = Object.assign({ v: 2, covers: {}, groups: [], rooms: {}, days: {} }, t || {}); }
+    const jv = L.key === 'javier', [b, s, h, t, tl] = await Promise.all([repo.readJSON(PB, null), repo.readJSON(SJ, null), repo.readJSON(HJ, {}), jv ? repo.readJSON(SD + 'tp.json', null) : null, jv ? TL || import('./tp-list.js?v=3').catch(e => { console.warn('[luvlog] 목록', e); return null; }) : null]); if (jv) { TL = tl; if (!tl) delete X.bk; CFG = Object.assign({ v: 2, covers: {}, groups: [], rooms: {}, days: {} }, t || {}); clearTimeout(pubT); if (t) pubT = setTimeout(() => tp('pub').catch(e => console.warn('[tp] 목록', e && e.name)), 6000); }   // 티팟 북마클릿이 볼 '지금 있는 턴' 목록 (바뀌었을 때만 올라감)
     if (b) PUB = { posts: b.posts, gal: b.gal, cats: b.cats, modes: b.modes }; SEC = Object.assign({ posts: [], gal: [], im: {} }, s || {}); HL = h || {}; if (SEC.pen) { penSet(SEC.pen); theme(); }
   }
   /* 되살린 것 자리 잡기: 휴지통에서 돌아온 줄(b 본문 · nx 원래 자리) → p/ · 찾기 · 원래 순서로 */
@@ -486,6 +487,7 @@ export async function start(V) {
     if (tr.length) Object.assign(json, part(tr)); await commit('luvlog: 열쇠', { [file]: null }, json);
   }
   X.sec = true; X.drawn(); await Promise.all([load(), sets().then(m => { TH = m.thread(A); }).catch(e => console.warn('[luvlog] 설정', e))]); ready = true; merge(); V.skin(); V.redo(); if (!V.tp && CFG && CFG.v < 2 && Object.keys(CFG.days).length) K.later(() => line1(async () => { const m = await TP.mod(); if (await m.tidy(TP)) { await load(); show(); } }));   // 예전 백업 글 → 채팅 속 날짜로 (처음 한 번)
+  if (jvK()) tp('give').catch(e => console.warn('[tp] 확인', e && e.name));   // 티팟 북마클릿 '저장된 턴 확인하기'
   if (V.tp) tp('receive').catch(async e => { const m = await V.tp; if (m) m.no((e && e.message) || String(e)); });
   await keys().then(got => { if (got || SEC.posts.length || SEC.gal.length) show(); }).catch(e => console.warn('[luvlog] 열쇠', e)); await tidy().then(() => {}, e => console.warn('[luvlog] 정리', e));
   { const m = /[?&]hl=([^&#]+)/.exec(location.search); if (m) { const h = { id: decodeURIComponent(m[1]), p: V.hash() }; history.replaceState(history.state, '', location.pathname + location.hash); goMark(h); } }   // bunny 형광펜 모음에서 옴 (/luvlog/?hl=<형광펜>#<글>)

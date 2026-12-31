@@ -18,16 +18,18 @@ export async function seal(k, o) {
     const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, ck, new TextEncoder().encode(JSON.stringify(o)))), all = new Uint8Array(12 + ct.length); all.set(iv); all.set(ct, 12);
     return TAG + b64(all);
 }
-// 바뀌었을 때만 올림 (마지막에 올린 것의 지문을 이 기기에 기억)
-const MARK = 'bang_known_pub';
-export async function put(repo, w, lg) {   // w = [{ n 경로, r 주소 앞부분, h, i }] (caveduck.js placesOf) · lg = 대화방마다 전에 저장한 기록 (histOf)
-    const s = JSON.stringify([w, lg]), d = b64(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s))));
-    try { if (localStorage.getItem(MARK) === d) return false; } catch (e) {}
-    const content = await seal(await key(repo), { v: 2, t: Date.now(), w, lg });
-    const post = (p, body, method) => repo.api('/git/' + p, { method: method || 'POST', body });
-    const tree = await post('trees', { tree: [{ path: FILE, mode: '100644', type: 'blob', content }] }), c = await post('commits', { message: '저장', tree: tree.sha, parents: [] });
-    try { await post('refs/heads/' + REF, { sha: c.sha, force: true }, 'PATCH'); }
-    catch (e) { if (e.status !== 422 && e.status !== 404) throw e; await post('refs', { ref: 'refs/heads/' + REF, sha: c.sha }); }   // 처음 = 가지 만들기
-    try { localStorage.setItem(MARK, d); } catch (e) {}
+// 바뀌었을 때만 올림 (마지막에 올린 것의 지문을 이 기기에 기억) · to = { ref 가지, file, mark, k 열쇠 } · o = 목록 (글 없음)
+export async function post(repo, to, o) {
+    const d = b64(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify(o)))));
+    try { if (localStorage.getItem(to.mark) === d) return false; } catch (e) {}
+    const content = await seal(to.k, Object.assign({ v: 2, t: Date.now() }, o)), git = (p, body, method) => repo.api('/git/' + p, { method: method || 'POST', body });
+    const tree = await git('trees', { tree: [{ path: to.file, mode: '100644', type: 'blob', content }] }), c = await git('commits', { message: '저장', tree: tree.sha, parents: [] });
+    try { await git('refs/heads/' + to.ref, { sha: c.sha, force: true }, 'PATCH'); }
+    catch (e) { if (e.status !== 422 && e.status !== 404) throw e; await git('refs', { ref: 'refs/heads/' + to.ref, sha: c.sha }); }   // 처음 = 가지 만들기
+    try { localStorage.setItem(to.mark, d); } catch (e) {}
     return true;
 }
+// 케덕: w = [{ n 경로, r 주소 앞부분, h, i }] (caveduck.js placesOf) · lg = 대화방마다 전에 저장한 기록 (histOf)
+export const put = async (repo, w, lg) => post(repo, { ref: REF, file: FILE, mark: 'bang_known_pub', k: await key(repo) }, { w, lg });
+// 티팟 (luvlog/tp-known.js): 다른 가지 · 열쇠는 케덕 것에서 만든 딴 열쇠 → 티팟 창엔 티팟 목록만 풀리는 열쇠가 감
+export const tpKey = async k => b64(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(k + '|tp'))));

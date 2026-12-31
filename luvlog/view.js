@@ -15,7 +15,7 @@
   const ls = { get: k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) { } } };
   const js = async p => { const r = await fetch(at(p), { cache: 'no-cache' }); if (!r.ok) throw Error(r.status); return r.json(); };
   const tpq = L.key === 'javier' && /[?&]tp=\w/.test(location.search); if (tpq) { const nm = /^tp:(\w+):([\s\S]+)$/.exec(window.name || ''); if (nm) { window.name = ''; if (location.search.includes('tp=' + nm[1])) window.__tpRaw2 = nm[2]; } if (/^#tp=/.test(location.hash)) { window.__tpRaw = location.hash.slice(4); history.replaceState(null, '', location.pathname + location.search + '#tp'); } }   // 글이 주소(#) · 창 이름에 실려 옴 → 읽고 바로 지움
-  const TP = tpq ? import(new URL('tp-in.js?v=4', ME)).catch(e => { console.error('[tp]', e); return null; }) : null; window.__tpIn = TP;   // 티팟 백업을 받으러 열린 창
+  const TP = tpq ? import(new URL('tp-in.js?v=5', ME)).catch(e => { console.error('[tp]', e); return null; }) : null; window.__tpIn = TP;   // 티팟 백업을 받으러 열린 창
   const D = await js('blog.json'), MK = 'lv_mode_' + L.key, PH = matchMedia('(max-width:820px)');
   let ORD = D.order || Object.keys(D.modes), next = m => ORD[(ORD.indexOf(m) + 1) % ORD.length], mode = D.modes[ls.get(MK)] ? ls.get(MK) : D.start || 'a', M, sea, lastList = '', tag = '';
   const LOCK = '<svg class="lk" viewBox="0 0 24 24" aria-label="비공개"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>', CLOCK = '<svg class="lk" viewBox="0 0 24 24" aria-label="시간 지정"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>', lock = p => p.k ? p.at ? CLOCK : LOCK : '';
@@ -221,7 +221,7 @@
     }; wear();
     return async () => {
       if (document.querySelector('.cv-vw')) return; H.dataset.theme = LT() ? 'light' : 'dark'; const css = h => document.querySelector(`link[href*="${h}"]`) ? 0 : new Promise(ok => { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = new URL('../' + h + '?v=lv2', ME); l.onload = l.onerror = ok; document.head.append(l); });
-      const none = !window.ghdb && (window.ghdb = { repo: () => ({ readJSON: async (a, f) => f }), makeRepo: () => ({}), hasToken: () => false }), [m] = await Promise.all([import(new URL('../caveduck/caveduck.js?v=lv97', ME)), css('caveduck/base.css'), css('caveduck/caveduck.css')]); if (none && window.ghdb === none) delete window.ghdb;
+      const none = !window.ghdb && (window.ghdb = { repo: () => ({ readJSON: async (a, f) => f }), makeRepo: () => ({}), hasToken: () => false }), [m] = await Promise.all([import(new URL('../caveduck/caveduck.js?v=lv98', ME)), css('caveduck/base.css'), css('caveduck/caveduck.css')]); if (none && window.ghdb === none) delete window.ghdb;
       if (!own) return m.readView({ title: '보기 설정', sub: '이 블로그 글 전부 · 이 기기에만', def, v: base, done: d => { base = d; v = Object.assign({}, base, only); if (Object.keys(d).length) ls.set(RV, JSON.stringify(d)); else ls.set(RV, ''); wear(); } });
       // 이 글만 ↔ 기본: 단추로 오가는 동안 바꾼 것은 둘 다 들고 있다가 저장 누르면 같이 저장
       const now = { post: only, base }, open = k => { const eq = (a, b) => JSON.stringify(a) === JSON.stringify(b); m.readView({ title: k === 'post' ? '이 글 보기 설정' : '기본 보기 설정', sub: k === 'post' ? '이 글만 · 다른 글은 기본 그대로' : p.c + ' 글 전부 · 이 글만 따로 바꾼 칸은 그대로', tabs: [['post', '이 글만', k === 'post'], ['base', '기본', k === 'base']], def: k === 'post' ? Object.assign({}, def, now.base) : def, v: now[k],
@@ -260,7 +260,7 @@
   }
   skin(); addEventListener('hashchange', () => draw()); PH.addEventListener('change', () => { extra(); draw(true); }); draw();
   /* 관리: 이 기기에 bang 토큰이 있을 때만 (#login = 토큰 넣기) */
-  const boss = () => import(new URL('admin.js?v=40', ME)).then(m => m.start({ X, tp: TP, D, L, at, js, esc, ls, draw, has, up, mine, cat, part, hash, skin, IC, LT, ava, hOf, get M() { return M; }, get last() { return lastList; }, redo: () => { sea = null; draw(true); } })).catch(e => { console.error('[luvlog]', e); if (TP) TP.then(m => m && m.no('러브로그를 못 열었어요 · ' + (e && e.message || e), { b: '새로고침', f: () => location.reload() })); });
+  const boss = () => import(new URL('admin.js?v=41', ME)).then(m => m.start({ X, tp: TP, D, L, at, js, esc, ls, draw, has, up, mine, cat, part, hash, skin, IC, LT, ava, hOf, get M() { return M; }, get last() { return lastList; }, redo: () => { sea = null; draw(true); } })).catch(e => { console.error('[luvlog]', e); if (TP) TP.then(m => m && m.no('러브로그를 못 열었어요 · ' + (e && e.message || e), { b: '새로고침', f: () => location.reload() })); });
   { const s = document.createElement('script'); s.src = new URL('../scroll-hide.js?v=2', ME); document.head.append(s); }   // 아래 줄(#dock)도 스크롤 내리면 숨김
   { const s = document.createElement('script'); s.src = new URL('../hit.js?v=2', ME); document.head.append(s); }   // 방문 기록 (주인 기기는 안 셈)
   if (ls.get('bang_gh_token') || hash() === 'login') boss(); else { if (TP) TP.then(m => m && m.no('이 기기는 러브로그 로그인이 안 돼 있어요', { b: '로그인', f: () => { location.hash = 'login'; } })); addEventListener('hashchange', function f() { if (hash() === 'login') { removeEventListener('hashchange', f); boss(); } }); }

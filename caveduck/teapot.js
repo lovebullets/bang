@@ -1,6 +1,9 @@
 /* 티팟(teapotchat.com) 대화방 — 북마클릿 (같은 북마크 · grab.js 가 티팟 주소면 이 파일을 불러옴)
    하는 일: 화면이 이미 들고 있는 이 방의 대화만 읽음 → 하비에르 러브로그(♥ 비밀 카테고리)로 보냄 (받는 쪽 = luvlog/tp.js · 글 모양은 거기서)
    - 케덕 북마클릿(grab.js)과 같은 규칙: 1턴 = 내 말 + 답 한 세트 (맨 위 도입부는 따로 · 턴으로 안 셈) · 북마크 1 = 최근 턴 (기본 10 · +10 더보기) / 2 = 대화 전부 (window.__cvdMode='all') / 3 = 새 턴만 ('new' · 보낸 적 있는 턴이 5턴 연속이면 그 위는 안 읽음 · 보낸 기억 = 이 기기 localStorage cvd_tp_sent 에 턴 지문만)
+   - 지금 있는 턴 목록 = 러브로그가 잠가서 올려 둔 것(luvlog/tp-known.js · 열쇠는 북마크 코드 · 저장 답장 · '저장된 턴 확인하기' 창) → 어느 기기든 열자마자 새 턴 수 · 겹치는 곳(+ 고른 곳만 [가져오기]) · 전에 저장한 기록 · 처음 쓰는 기기에서 북마크 3 이 끝까지 안 올라감
+   - 창 모양 · 기록 줄 · 겹치는 곳 줄 = grab.js __cvdUI 공통
+   - 올리는 동안 티팟 대화 속 그림 · 움직임을 잠깐 끔(LITE) · 화면을 안 움직이고 먼저 불러 봄(CALL) = 아이폰이 메모리가 모자라 새로고침되는 것 막기
    - 티팟 서버에 따로 묻지 않음 · 쿠키 · 토큰 · 요청 머리글 · 티팟의 저장소 값은 아예 안 읽음 · 예전 턴은 화면을 위로 올려서 티팟이 스스로 불러오게 함
    - 찾는 법: 턴 줄([data-turn-key])을 그린 목록의 rows [{serverId, index, userText, response[], responseIdx, timeMs, raw.original_response}] = 티팟 지금 모양 (2026.12) → 그게 없으면 어림: 글 상자(aria-busy)를 그린 값에서 그 글이 든 메시지 하나를 찾고 → 같은 모양인 것 전부 (react 가 들고 있는 값 안에서) → 못 찾으면 화면에 보이는 글 그대로
    - 백업할 곳 = MAIN🃏 · MAIN🌼 · OOC ↳ 채팅방 · AU ↳ 채팅방 (고르는 창 = grab.js 의 __cvdPick 그대로 · 목록 cvd_groups_tp · 방마다 고른 곳 cvd_dest_tp {방:{g, at}} · 사이트가 저장 끝에 채팅방 목록 · 옮긴 곳을 돌려줌)
@@ -8,7 +11,11 @@
 (function () {
     'use strict';
     var old = document.getElementById('cvd-grab'); if (old) { if (old._off) old._off(); old.remove(); }
-    if (!window.__cvdPick) { alert('북마클릿이 예전 것이에요 · 이 화면을 새로고침하고 다시 눌러 주세요'); return; }
+    if (!window.__cvdPick || !window.__cvdUI) {   // 예전 [전체 코드] 북마크: 창 모양이 든 새 grab.js 를 한 번 불러옴 (거기서 이 파일을 다시 부름)
+        if (window.__cvdTpRe) { alert('북마클릿이 예전 것이에요 · 이 화면을 새로고침하고 다시 눌러 주세요'); return; }
+        window.__cvdTpRe = 1; var gj = document.createElement('script'); gj.src = 'https://xn--oi3b.love/caveduck/grab.js?' + Date.now(); gj.onerror = function () { alert('티팟이 막아서 못 불러왔어요.'); }; document.body.appendChild(gj); return;
+    }
+    window.__cvdTpRe = undefined;
     var MODE = window.__cvdMode === 'all' ? 'all' : window.__cvdMode === 'new' ? 'new' : 'recent', WANT = 10, STOP_RUN = 5, END = false; window.__cvdMode = undefined;
     var SITE = 'https://xn--oi3b.love', PAGE = SITE + '/javier/luvlog/';
     /* ---------- 읽기 ---------- */
@@ -78,7 +85,7 @@
         var fs = new WeakSet(), st = roots.slice(), n = 0; while (st.length && n++ < 200000) { var f = st.pop(); if (!f || fs.has(f)) continue; fs.add(f); vals(f).forEach(function (v) { look(v, 0); }); if (f.child) st.push(f.child); if (f.sibling) st.push(f.sibling); if (f.current && f.current !== f) st.push(f.current); }
     }
     var hash = function (s) { var h = 5381, g = 52711; for (var i = 0; i < s.length; i++) { var c = s.charCodeAt(i); h = (h * 33 ^ c) >>> 0; g = (g * 31 + c) >>> 0; } return h.toString(36) + g.toString(36); };
-    var MS = new Map(), KWS = {}, SEQ = 0, ROOM = (location.pathname.match(/\/chat(?:s|room)?\/([^/?#]+)/) || [])[1] || location.pathname;
+    var MS = new Map(), KWS = {}, SEQ = 0, roomNow = function () { return (location.pathname.match(/\/chat(?:s|room)?\/([^/?#]+)/) || [])[1] || location.pathname; }, ROOM = roomNow();
     function add(o, path, role) {
         if (o.isDeleted === true || o.deleted === true || o.deletedAt) return 0; var t = at(o, path); if (typeof t !== 'string' || !t.trim()) return 0; var r = role || roleOf(o); if (r === 'sys') return 0;
         var i = (idOf(o) || 'h' + hash(t)) + (role === 'me' ? '-q' : ''), was = MS.get(i), num = ['order', 'index', 'seq', 'turn', 'sequence', 'number'].map(function (k) { return o[k]; }).find(function (x) { return typeof x === 'number'; });
@@ -91,11 +98,12 @@
     }
     var IMG = /\{\{\s*img\s*::\s*([^{}]+?)\s*\}\}/gi, imgsOf = function (t) { return (String(t).match(IMG) || []).map(function (x) { return x.replace(/^\{\{\s*img\s*::\s*|\s*\}\}$/gi, ''); }); };
     function put(i, r, t, ms, n) { if (typeof t !== 'string' || !t.trim()) return 0; var was = MS.get(i); MS.set(i, { i: i, r: r, t: t, at: ms ? new Date(ms).toISOString() : '', n: n, q: was ? was.q : SEQ++ }); return was ? 0 : 1; }
+    var DONE = new WeakMap();   // 이미 읽은 줄 (값이 바뀌면 티팟이 새 줄로 바꿔 줌)
     function rows(p) {
         var add = 0; p.rows.forEach(function (o) {
-            if (!o || typeof o !== 'object') return; var raw = o.raw || {}, id = o.serverId || raw.id || o.clientKey, k = +o.responseIdx || 0, n = +o.index || 0, ms = +o.timeMs || Date.parse(timeOf(raw) || timeOf({ time: raw.time_created })) || 0; if (!id || raw.is_deleted) return;
+            if (!o || typeof o !== 'object' || DONE.get(o) === (+o.responseIdx || 0)) return; var raw = o.raw || {}, id = o.serverId || raw.id || o.clientKey, k = +o.responseIdx || 0, n = +o.index || 0, ms = +o.timeMs || Date.parse(timeOf(raw) || timeOf({ time: raw.time_created })) || 0; if (!id || raw.is_deleted) return;
             var a = Array.isArray(o.response) ? o.response[k] != null ? o.response[k] : o.response[0] : o.response, org = (raw.original_response || [])[k]; org = org && org.response;
-            add += put(id + '-q', 'me', o.userText != null ? o.userText : raw.user_chat, ms, n * 2); if (o.status && /^(pending|loading|streaming|sending|error|failed)$/i.test(o.status)) return; add += put(id, 'ai', a, ms, n * 2 + 1);
+            add += put(id + '-q', 'me', o.userText != null ? o.userText : raw.user_chat, ms, n * 2); if (o.status && /^(pending|loading|streaming|sending|error|failed)$/i.test(o.status)) return; add += put(id, 'ai', a, ms, n * 2 + 1); if (typeof a === 'string' && a.trim()) DONE.set(o, k);
             var u = imgsOf(a || ''), w = imgsOf(org || ''); if (u.length && u.length === w.length) u.forEach(function (x, i) { if (/^https:\/\//.test(x) && !/^https?:/.test(w[i])) KWS[w[i].toLowerCase()] = x; });
         }); return add;
     }
@@ -134,20 +142,60 @@
         if (!out.length) out = fb.reverse().map(function (b) { return { t: b.innerText.trim() }; });
         if (out.length && first) put('intro', 'ai', out.map(function (x) { return x.t; }).join('\n\n'), first.ms[0].at ? Date.parse(first.ms[0].at) - 1 : 0, -1);
     }
+    /* 지금 있는 턴 목록 (어느 기기든): KN = 마지막으로 받은 것 { t, w:[{n 경로, g, r 방, p [글], k, h, d, o}], x, lg } · HK 이 방 턴 지문 → [[자리, 번호]…] · HH 글 지문 → 같음 · XK 러브로그에서 지운 턴 */
+    var LKN = 'cvd_tp_kn', LKY = 'cvd_tp_key', LAT = 'cvd_tp_at', KN = {}, HK = new Map(), HH = new Map(), XK = new Set(), TAKE = {};
+    var U8 = function (x) { return Uint8Array.from(atob(x), function (c) { return c.charCodeAt(0); }); }, B64 = function (b) { return btoa(String.fromCharCode.apply(null, new Uint8Array(b))); };
+    function useKN(d, save) {
+        if (!d || !Array.isArray(d.w) || (KN.t || 0) > (d.t || 0)) return; KN = { t: d.t, w: d.w, x: d.x || {}, lg: d.lg || {} }; if (Array.isArray(d.gs)) setGroups(d.gs); var rm = (d.rm || {})[ROOM]; if (rm && rm[1] > (DEST ? DEST.at || 0 : -1)) setDest(rm[0], rm[1]);   // 다른 기기에서 고른 곳도 같게
+        HK = new Map(); HH = new Map(); XK = new Set(KN.x[ROOM] || []);
+        KN.w.forEach(function (w, n) { var to = function (m, k, i) { var a = m.get(k); if (a) a.push([n, i]); else m.set(k, [[n, i]]); }; w.k.forEach(function (k, i) { if (w.r === ROOM) to(HK, k, i); if (w.h[i]) to(HH, w.h[i], i); }); });
+        if (save) try { localStorage.setItem(LKN, JSON.stringify(KN)); } catch (e) {}
+        if (KN.t > (mem(LAT)[ROOM] || 0)) SENT = new Set();   // 목록이 더 새것이면 이 기기 기억 말고 목록대로 (러브로그에서 지운 턴을 다시 보낼 수 있게)
+    }
+    function setKey(k) { if (typeof k === 'string' && k) try { localStorage.setItem(LKY, k); } catch (e) {} }
+    async function peek() {   // 잠겨 올라가 있는 목록 읽기 (못 읽으면 이 기기에 남은 것으로)
+        var k = ''; try { k = localStorage.getItem(LKY) || ''; } catch (e) {}
+        if (window.__cvdKey) try { k = B64(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(window.__cvdKey + '|tp'))); setKey(k); } catch (e) {} window.__cvdKey = undefined;
+        if (!k) return; var ac = new AbortController(), tm = setTimeout(function () { ac.abort(); }, 8000);
+        try {
+            var r = await fetch('https://raw.githubusercontent.com/lovebullets/bang/cvd-tp/tp.txt?t=' + Date.now(), { cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer', signal: ac.signal }); if (!r.ok) return;
+            var x = U8((await r.text()).trim().replace(/^CVDK1\./, '')), ck = await crypto.subtle.importKey('raw', U8(k), 'AES-GCM', false, ['decrypt']);
+            useKN(JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: x.subarray(0, 12) }, ck, x.subarray(12)))), 1);
+        } catch (e) { console.warn('[tp] 목록', e && e.name); } finally { clearTimeout(tm); }
+    }
+    var SIGS = new WeakMap(), isQ = function (m) { return /-q$/.test(m.i); };
+    function tsig(ms) {   // 글 지문 (luvlog/tp-known.js tsig 와 같게)
+        var z = ms[ms.length - 1], c = SIGS.get(z); if (c && c.n === ms.length && c.a === ms[0]) return c.h; var h = '';
+        if (!ms.some(function (m) { return m.h || m.i === 'intro'; }) && ms.some(isQ) && !ms.every(isQ)) { var t = ms.filter(isQ).concat(ms.filter(function (m) { return !isQ(m); })).map(function (m) { return m.t; }).join('').replace(/\{\{[^{}]*\}\}/g, '').replace(/\s+/g, ''); if (t.length >= 20) h = hash(t); }
+        SIGS.set(z, { n: ms.length, a: ms[0], h: h }); return h;
+    }
+    function spotsOf(t) { var a = (HK.get(t.k) || []).slice(), h = !t.g && HH.size ? tsig(t.ms) : ''; if (h) (HH.get(h) || []).forEach(function (v) { if (!a.some(function (y) { return y[0] === v[0] && y[1] === v[1]; })) a.push(v); }); return a; }
+    function has(t) { return SENT.has(t.k) || HK.has(t.k) || XK.has(t.k) || !t.g && HH.size > 0 && HH.has(tsig(t.ms)); }   // 이미 있는 턴: 이 방 것(턴 지문) 또는 어느 방이든 똑같은 글
     /* 턴 = 내 말 + 답 한 세트 (옛날 → 최근) · 보낸 기억 = 턴 지문 (받는 쪽 tp.js 와 같은 지문) */
-    var base = function (i) { return i.replace(/-q$/, ''); }, key = function (i) { return hash(base(i)).slice(0, 9); };
+    var base = function (i) { return i.replace(/-q$/, ''); }, KC = {}, key = function (i) { i = base(i); return KC[i] || (KC[i] = hash(i).slice(0, 9)); };
     function turns() { var o = [], m = {}; list().forEach(function (x) { var b = base(x.i); if (!m[b]) o.push(m[b] = { i: b, k: key(b), ms: [] }); m[b].ms.push(x); }); if (o.length && (o[0].i === 'intro' || END && SIG && SIG.rows && !o[0].ms.some(function (x) { return /-q$/.test(x.i); }))) o[0].g = 1; return o; }   // g = 도입부 (턴으로 안 셈)
     var cnt = function (t) { return t.filter(function (x) { return !x.g; }).length; };
     var LS = 'cvd_tp_sent', LP = 'cvd_tp_pend', mem = function (k) { try { return JSON.parse(localStorage.getItem(k || LS)) || {}; } catch (e) { return {}; } }, SENT = new Set(mem()[ROOM] || []);
     /* 넘겼지만 '저장됐어요' 답을 못 받은 턴 (티팟이 새로고침되면 답을 못 들음): 보낸 걸로 치지는 않고 다시 같이 보냄(러브로그가 중복은 뺌) · 어디까지 읽을지만 이걸로 앎 */
     var PEND = new Set(mem(LP)[ROOM] || []); function pend(ks) { ks.forEach(function (k) { PEND.add(k); }); var m = mem(LP); if (ks.length) m[ROOM] = Array.from(PEND); else { PEND.clear(); delete m[ROOM]; } try { localStorage.setItem(LP, JSON.stringify(m)); } catch (e) {} }
-    function remember(ks) { ks.forEach(function (k) { SENT.add(k); }); var m = mem(); m[ROOM] = Array.from(SENT); try { localStorage.setItem(LS, JSON.stringify(m)); } catch (e) {} }
-    function fresh() {   // 새 턴만: 최근부터 보다가 보낸 턴이 5턴 연속이면 거기서 멈춤
-        var t = turns(), run = 0, out = [], stop = false; for (var i = t.length - 1; i >= 0 && !stop; i--) { if (t[i].g) { if (!SENT.has(t[i].k)) out.unshift(t[i]); } else if (SENT.has(t[i].k)) { if (++run >= STOP_RUN) stop = true; } else { run = 0; out.unshift(t[i]); } } return { t: out, stop: stop, all: cnt(t) };
+    function remember(ks) { ks.forEach(function (k) { SENT.add(k); }); var m = mem(); m[ROOM] = Array.from(SENT); try { localStorage.setItem(LS, JSON.stringify(m)); m = mem(LAT); m[ROOM] = Date.now(); localStorage.setItem(LAT, JSON.stringify(m)); } catch (e) {} }
+    function taking() { return Object.keys(TAKE).length > 0; }
+    function fresh() {   // 새 턴만: 최근부터 보다가 이미 있는 턴이 5턴 연속이면 거기서 멈춤 (가져올 곳을 골랐으면 끝까지) · dup = 읽다가 만난 이미 있는 턴
+        var t = turns(), run = 0, out = [], dup = [], stop = false, all = taking();
+        for (var i = t.length - 1; i >= 0 && !(stop && !all); i--) { if (t[i].g) { if (!has(t[i])) out.unshift(t[i]); } else if (has(t[i])) { dup.unshift(t[i]); if (++run >= STOP_RUN) stop = true; } else { run = 0; out.unshift(t[i]); } }
+        return { t: out, dup: dup, stop: stop && !all, all: cnt(t) };
     }
     function pickT() { return MODE === 'all' ? turns() : MODE === 'new' ? fresh().t : (function (t) { return cnt(t) > WANT ? t.slice(-WANT) : t; })(turns()); }
+    /* 겹치는 곳: 어느 묶음 · 어느 달에 이미 있나 · hits(턴, 자리 번호, 그 자리 안 번호) */
+    function overlap(hits) {
+        var by = {}; (MODE === 'new' ? fresh().dup : pickT().filter(function (t) { return !t.g; })).forEach(function (t) { var got = {}; spotsOf(t).forEach(function (v) { if (got[v[0]]) return; got[v[0]] = 1; (by[v[0]] = by[v[0]] || { n: 0, i: v[1] }).n++; if (hits) hits(t, KN.w[v[0]], v[1]); }); });
+        return Object.keys(by).sort(function (a, b) { return by[b].n - by[a].n; }).map(function (k) { var w = KN.w[k]; return { w: w, n: by[k].n, u: PAGE + '#' + w.p[w.d[by[k].i]] }; });
+    }
+    var keyOf = function (w) { return w.r + '|' + w.n; };
+    function canTake(w) { return !w.o && !(w.r === ROOM && (!destG() || w.g === DEST.g)); }   // ♥ 밖으로 옮긴 글 · 지금 이 방은 못 고름
+    function takes() { var o = [], had = {}; if (taking()) overlap(function (t, w, i) { if (!had[t.k] && canTake(w) && TAKE[keyOf(w)]) { had[t.k] = 1; o.push([w.p[w.d[i]], w.k[i], t]); } }); return o; }
     function seenP() { var h = new Set(turns().map(function (x) { return x.k; })); return Array.from(PEND).every(function (k) { return h.has(k); }); }
-    var enough = function () { if (MODE === 'all') return false; if (MODE === 'new') { var f = fresh(); return f.stop || !SENT.size && PEND.size > 0 && seenP(); } return cnt(turns()) > WANT; };
+    var enough = function () { if (MODE === 'all') return false; if (MODE === 'new') { var f = fresh(); return f.stop || !taking() && !SENT.size && !HK.size && PEND.size > 0 && seenP(); } return cnt(turns()) > WANT; };
     /* 예전 턴: 위로 올리면 티팟이 불러옴 → 더 안 늘 때까지 */
     function scroller() { var lp = listProps(); if (lp && lp.customScrollParent && lp.customScrollParent.scrollHeight) return lp.customScrollParent; var e = boxes()[0]; while (e && e !== document.body) { var s = getComputedStyle(e); if (/auto|scroll/.test(s.overflowY) && e.scrollHeight > e.clientHeight + 40) return e; e = e.parentElement; } return document.scrollingElement; }
     /* 지금 모양: 새 턴이 보이는 순간 바로 다음 것 (30ms 마다 봄) · 부르기 = 맨 위로 올리기 + 티팟의 onStartReached · 첫 턴까지 왔으면 오래 안 기다림 */
@@ -155,15 +203,20 @@
     var ends = function (p) { return p.rows.reduce(function (a, o) { return o && typeof o.index === 'number' ? [Math.min(a[0], o.index), Math.max(a[1], o.index)] : a; }, [Infinity, 0]); };
     // 돌려줌: true = 맨 위까지 옴 · false = 그만 눌렀거나 충분함 · 'stuck' = 첫 턴이 아닌데 오래 답이 없음 (끝이라고 안 함)
     var LOW = Infinity, SLOW = false, listWait = async function () { for (var i = 0, p; i < 100 && !STOP; i++) { if ((p = listProps()) && p.rows.length) return p; await wait(50); } return null; };   // 올리는 동안 목록이 잠깐 비는 것도 기다림
+    /* CALL = 화면을 맨 위로 안 올리고 티팟에게 불러오라고만 함 (그림이 안 그려져서 가볍고 빠름) · 두 번 답이 없으면 예전처럼 올림 */
+    var CALL = 0, LITE = null; function lite(on) {
+        if (LITE) { LITE.remove(); LITE = null; } if (!on) return;
+        LITE = document.createElement('style'); LITE.textContent = '[data-turn-key] :is(img,video,picture,iframe,canvas){display:none!important}[data-turn-key],[data-turn-key] *{background-image:none!important;animation:none!important;transition:none!important;filter:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;box-shadow:none!important}'; document.head.appendChild(LITE);
+    }
     async function fast(tell, enough, up) {
         for (var quiet = 0, lp; !STOP && !enough();) {
             if (!(lp = await listWait())) return STOP ? false : 'stuck';
-            var was = sig(lp), e = ends(lp), t0 = Date.now(), got = false, plan = [[0, up], [180, 0], [800, up], [980, 0], [1900, up], [2100, 0], [3300, up], [3500, 0]], lim = e[0] <= 1 ? 700 : [1500, 2500, 4000, 5000, 6000, 6000][quiet]; TOT = Math.max(TOT, e[1]); LOW = Math.min(LOW, e[0]);
+            var was = sig(lp), e = ends(lp), t0 = Date.now(), got = false, calm = CALL < 2 && typeof lp.onStartReached === 'function' && e[0] > 1, plan = calm ? [[0, 0], [900, up], [1100, 0], [1900, up], [2100, 0], [3300, up], [3500, 0]] : [[0, up], [180, 0], [800, up], [980, 0], [1900, up], [2100, 0], [3300, up], [3500, 0]], lim = e[0] <= 1 ? 700 : [1500, 2500, 4000, 5000, 6000, 6000][quiet]; TOT = Math.max(TOT, e[1]); LOW = Math.min(LOW, e[0]);
             while (!STOP && !got && Date.now() - t0 < lim) {
-                while (plan.length && Date.now() - t0 >= plan[0][0]) { var f = plan.shift()[1]; if (f) f(quiet); else { var q = listProps(); if (q && typeof q.onStartReached === 'function') try { q.onStartReached(0); } catch (x) {} } }
+                while (plan.length && Date.now() - t0 >= plan[0][0]) { var f = plan.shift()[1]; if (f && calm) { calm = false; CALL++; } if (f) f(quiet); else { var q = listProps(); if (q && typeof q.onStartReached === 'function') try { q.onStartReached(0); } catch (x) {} } }
                 await wait(30); lp = listProps(); got = !!lp && !!sig(lp) && sig(lp) !== was;
             }
-            if (scan() || got && ends(lp)[0] < e[0]) { quiet = 0; SLOW = false; } else if (!STOP) {
+            if (scan() || got && ends(lp)[0] < e[0]) { if (calm) CALL = 0; quiet = 0; SLOW = false; } else if (!STOP) {
                 if (e[0] <= 1 && Date.now() - t0 >= 700) return true;
                 if (quiet === 2 && !isFinite(e[0])) return true;   // 턴 번호가 없는 모양
                 if (quiet >= 1) { try { intro(); } catch (x) {} if (MS.has('intro')) return true; SLOW = true; }
@@ -174,12 +227,13 @@
         return false;
     }
     async function older(tell, enough, stay) {
-        STOP = STUCK = SLOW = false; var quiet = 0, sc = scroller(), rev = sc && getComputedStyle(sc).flexDirection === 'column-reverse', home = sc ? sc.scrollTop : 0;
+        STOP = STUCK = SLOW = false; var quiet = 0, sc = scroller(), rev = sc && getComputedStyle(sc).flexDirection === 'column-reverse', home = sc ? sc.scrollHeight - sc.scrollTop : 0;   // 맨 아래에서 잰 거리 (위에 턴이 늘어도 보던 자리로)
+       
         if (listProps()) { var res = await fast(tell, enough, function (again) { var s = scroller(); if (!s) return; var d = again ? 600 : 60; s.scrollTop = rev ? d - s.scrollHeight : d; setTimeout(function () { s.scrollTop = rev ? -s.scrollHeight : 0; try { s.dispatchEvent(new Event('scroll', { bubbles: true })); } catch (x) {} }, again ? 200 : 40); }); STUCK = res === 'stuck'; quiet = res === true ? 6 : 0; }
         else while (!STOP && quiet < 6 && !enough()) { sc = scroller(); if (!sc) break; var h = sc.scrollHeight; sc.scrollTop = rev ? 60 - sc.scrollHeight : 60; await wait(60); sc.scrollTop = rev ? -sc.scrollHeight : 0; try { sc.dispatchEvent(new Event('scroll', { bubbles: true })); } catch (e) {} await wait(850); var n = scan(), lp = listProps(); if (!n && quiet && quiet % 2 && lp && typeof lp.onStartReached === 'function') { try { lp.onStartReached(0); } catch (e) {} await wait(900); n = scan(); } quiet = n > 0 || Math.abs(sc.scrollHeight - h) > 40 ? 0 : quiet + 1; tell(); }
         if (quiet >= 6) { END = true; try { intro(); } catch (e) { console.warn('[tp]', e); } } if ((stay || STUCK) && !END) return;
         var end = listProps(); if (end && end.hasNewer && typeof end.onGoLatest === 'function') { try { end.onGoLatest(); return; } catch (e) {} }
-        if (sc) sc.scrollTop = rev ? 0 : home || sc.scrollHeight;
+        if (sc) sc.scrollTop = rev ? 0 : sc.scrollHeight - home;
     }
     var wait = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
     /* ---------- 구조 복사 (모양만) ---------- */
@@ -234,48 +288,75 @@
     function setGroups(l) { GROUPS = PK.merge(GROUPS, l); keep(LSG, GROUPS); }
     function setDest(g, at) { DEST = g ? { g: g, at: at || Date.now() } : null; var m = js(LSD, {}); if (DEST) m[ROOM] = DEST; else delete m[ROOM]; keep(LSD, m); }
     function destG() { var g = DEST && GROUPS.find(function (x) { return x.id === DEST.g; }); return g && !g.del ? g : null; }
-    function destRow() { var g = destG(), k = g && g.k && g.k !== g.id && GROUPS.find(function (x) { return x.id === g.k; }); $('ds').innerHTML = '<span>백업할 곳</span><b>' + (g ? (k ? esc(k.name) + ' › ' : '') + esc(g.name) : '고르기') + '</b>' + PK.icons.down; }
+    function destRow() { var g = destG(), k = g && g.k && g.k !== g.id && GROUPS.find(function (x) { return x.id === g.k; }); $('ds').innerHTML = '<span>백업할 곳</span><b>' + (g ? (k ? esc(k.name) + ' › ' : '') + esc(g.name) : '고르기') + '</b>' + PK.icons.down; drawWhere(); if (taking() && !RUN && !busy) prep(); }
 
     /* ---------- 창 ---------- */
     var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
-    var host = document.createElement('div'); host.id = 'cvd-grab'; host.style.cssText = 'position:fixed;top:10px;right:10px;z-index:2147483647;';
+    var UI = window.__cvdUI, I = UI.ico, host = document.createElement('div'); host.id = 'cvd-grab'; host.style.cssText = 'position:fixed;top:10px;right:10px;z-index:2147483647;';
     var root = host.attachShadow({ mode: 'open' }), $ = function (i) { return root.getElementById(i); };
-    root.innerHTML = '<style>:host{all:initial}*{box-sizing:border-box;font-family:Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo",sans-serif;letter-spacing:-.01em}button{appearance:none;border:0;background:none;color:inherit;padding:0;margin:0;cursor:pointer;font-size:13px;-webkit-tap-highlight-color:transparent}' +
-        '.p{width:min(300px,calc(100vw - 20px));background:#fff;color:#111;border-radius:22px;box-shadow:0 0 0 1px rgba(0,0,0,.06),0 6px 20px rgba(0,0,0,.10);padding:14px;font-size:13px;line-height:1.5;animation:in .26s cubic-bezier(.23,1,.32,1)}@keyframes in{from{opacity:.4;transform:scale(.94)}}' +
-        '.h{display:flex;align-items:center;margin:-14px -14px 0;padding:14px 14px 6px;cursor:grab}.h:active{cursor:grabbing}.h b{flex:1;font-size:14px}.r{width:26px;height:26px;color:#8a8a8e;font-size:15px}.s{margin:0 2px 10px;color:#8a8a8e;font-size:12px;word-break:keep-all}' +
-        '.v{border-radius:14px;background:#f6f6f8;padding:4px 12px;margin-bottom:10px}.v div{display:flex;gap:8px;padding:6px 0;font-size:12px}.v div+div{border-top:1px solid #ececef}.v i{flex:none;width:38px;font-style:normal;color:#8a8a8e;white-space:nowrap}.v span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' +
-        '.h small{font-size:11.5px;font-weight:400;color:#8a8a8e;margin-left:3px}.n{display:flex;align-items:center;gap:6px;padding:0 4px 10px;font-size:12px;color:#8a8a8e}.n span:first-child{flex:1}.n button{padding:5px 10px;border-radius:99px;background:#f2f2f5;color:#333;font-size:11.5px}' +
-        '.o{display:flex;justify-content:space-between;padding:2px 4px 10px;font-size:12px;color:#8a8a8e}.o b{color:#111;font-weight:600}.m,.g{display:block;width:100%;border-radius:999px;padding:11px;font-size:13px;font-weight:600}.m{background:#111;color:#fff}.g{background:#f2f2f5;color:#333;margin-bottom:7px}.m:active,.g:active{transform:scale(.98)}.m:disabled,.g:disabled{opacity:.4}.l{display:flex;justify-content:center;gap:16px;margin-top:9px;color:#a0a0a5}.l button{font-size:11.5px;padding:3px}' +
-        '.b{height:3px;border-radius:3px;background:#ececef;overflow:hidden;margin:0 2px 10px}.b i{display:block;height:100%;width:0;background:#111;transition:width .3s}[hidden]{display:none!important}' +
-        '.ds{display:flex;align-items:center;width:100%;gap:8px;padding:10px 12px;margin:0 0 10px;border-radius:12px;background:#f2f2f5;font-size:12.5px;text-align:left}.ds:active{transform:scale(.98)}.ds span{color:#8a8a8e}.ds b{flex:1;text-align:right;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}.ds svg{width:14px;height:14px;color:#8a8a8e;flex:none}input[type=text]{border:0;border-radius:10px;background:rgba(127,127,127,.12);color:#111;outline:none}.pk{letter-spacing:-.01em}.r svg{width:14px;height:14px}' + PK.css + '</style>' +
-        '<div class="p"><div class="h"><b>티팟 백업 <small>' + { recent: '최근 턴', all: '대화 전부', 'new': '새 턴만' }[MODE] + '</small></b><button class="r" data-a="x" aria-label="닫기">✕</button></div><div class="s" id="t"></div><div class="v" id="v" hidden></div><div class="n" id="n" hidden></div><div class="b" id="b" hidden><i></i></div><button class="ds" id="ds" data-a="dest" hidden></button><button class="g" data-a="old" hidden>그만 불러오기</button><button class="m" data-a="go" hidden>보내기</button><button class="g" data-a="cx" hidden style="margin:0">취소</button><div class="l"><button data-a="sw" hidden>나 ↔ 상대 바꾸기</button><button data-a="ct" hidden>글 복사</button><button data-a="cp">구조 복사</button></div></div><div id="pk" class="pk" hidden style="display:none"></div>';
-    document.body.appendChild(host); if (window.__cvdDrag) window.__cvdDrag(host, [root.querySelector('.h')]); destRow();   // 끌어서 옮기기 = grab.js DRAG 공통
+    root.innerHTML = '<style>' + UI.css + '.v{border-radius:10px;background:rgba(127,127,127,.1);padding:3px 10px;margin-bottom:10px}.v div{display:flex;gap:8px;padding:5px 0;font-size:11.5px}.v div+div{border-top:1px solid rgba(127,127,127,.18)}.v i{flex:none;width:34px;font-style:normal;color:#8a8a8e;white-space:nowrap}.v span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' +
+        '.g{display:block;width:100%;border-radius:999px;padding:9px;margin:0 0 8px;font-size:12px;font-weight:600;background:rgba(127,127,127,.12);color:#111}.g.k{background:#111;color:#fff}.ic button:disabled{opacity:.4}.l{display:flex;flex-wrap:wrap;gap:4px 14px;padding:4px 2px;font-size:11.5px;color:#8a8a8e}.l button{padding:3px 0;font-size:11.5px}[hidden]{display:none!important}</style>' +
+        '<div class="w" id="w"><button class="dot" data-a="unfold" aria-label="티팟 백업 펼치기">' + I.send + '<em id="cnt">…</em></button><div class="p"><div class="h"><b>티팟 백업</b><button class="r re" data-a="re" aria-label="새로고침 (새 턴 다시 읽기)">' + I.re + '</button><button class="r" data-a="fold" aria-label="접기">' + I.fold + '</button><button class="r" data-a="x" aria-label="닫기">' + I.x + '</button></div>' +
+        '<button class="ds" id="ds" data-a="dest"></button><div class="st" id="st"></div><details class="lg" id="lg" hidden></details><div class="wh" id="wh" hidden></div><div class="v" id="v" hidden></div><div class="ch" id="n" hidden></div><button class="g k" data-a="link" hidden>저장된 턴 확인하기</button><button class="g" data-a="old" hidden>그만 불러오기</button>' +
+        '<div class="ic"><button data-a="copy" disabled><i>' + I.copy + '</i>복사</button><button data-a="go" class="main" disabled><i>' + I.send + '</i><span id="gt">러브로그 보내기</span></button><button data-a="file" disabled><i>' + I.file + '</i>파일</button><button data-a="cp"><i>' + I.probe + '</i>구조 확인</button></div>' +
+        '<div class="msg" id="t"></div><div class="pg" id="b" hidden><i></i></div><button class="g" data-a="cx" hidden>취소</button><details><summary>옵션 ›</summary><label>유저 이름<input type="text" data-o="me" placeholder="나"></label><label>캐릭터 이름<input type="text" data-o="ai" placeholder="상대"></label><label>도입부 포함<input type="checkbox" data-o="intro"></label><small style="display:block;color:#8a8a8e;font-size:10.5px;padding:2px">옵션은 복사·파일에만 · 러브로그에는 원본 그대로</small><div class="l"><button data-a="sw" hidden>나 ↔ 상대 바꾸기</button><button data-a="ct" hidden>글 복사 (안 넘어갈 때 붙여넣기용)</button></div></details></div></div><div id="pk" class="pk" hidden style="display:none"></div>';
+    try { if (localStorage.getItem('cvd_grab_fold')) $('w').classList.add('fold'); } catch (e) {}
+    ['keydown', 'keyup', 'keypress'].forEach(function (t) { root.addEventListener(t, function (e) { e.stopPropagation(); }); });
+    var OP = Object.assign({ me: '', ai: '', intro: true }, js('cvd_tp_opts', {})); root.querySelectorAll('[data-o]').forEach(function (el) { var k = el.dataset.o, c = el.type === 'checkbox'; if (c) el.checked = !!OP[k]; else el.value = OP[k] || ''; el.addEventListener(c ? 'change' : 'input', function () { OP[k] = c ? el.checked : el.value; keep('cvd_tp_opts', OP); }); });
+    document.body.appendChild(host); if (window.__cvdDrag) window.__cvdDrag(host, [root.querySelector('.h'), root.querySelector('.dot')]);   // 끌어서 옮기기 = grab.js DRAG 공통
     var openPick = PK({ box: $('pk'), I: PK.icons, name: '러브로그', flat: ['main1', 'main2'], deep: 1, sub: '채팅방', groups: function () { return GROUPS; }, set: setGroups, cur: function () { var g = destG(); return g ? g.id : null; }, draw: destRow,
         gone: function (v) { if (DEST && DEST.g === v) setDest(''); destRow(); }, go: function (v, then) { setDest(v); destRow(); if (then) then(); } }).open;
     var T = $('t'), B = function (a) { return root.querySelector('[data-a=' + a + ']'); }, busy = false, SWAP = false, say = function (h) { T.innerHTML = h; };
     var rOf = function (m) { return SWAP && m.r ? (m.r === 'me' ? 'ai' : 'me') : m.r; }, day = function (s) { if (!s) return ''; var d = new Date(s); return (d.getMonth() + 1) + '월 ' + d.getDate() + '일'; };
     var plain = function (s) { return String(s).replace(/<style[\s\S]*?<\/style>/gi, '').replace(/<[^>]+>/g, ' ').replace(/\{\{[^{}]*\}\}|[*#_]/g, '').replace(/\s+/g, ' ').trim(); };
+    function drawWhere() { var el = $('wh'), l = busy ? [] : overlap(), n = l.length ? takes().length : 0; if (busy) return; el.hidden = !l.length; if (l.length) el.innerHTML = UI.where(l.map(function (x) { var c = canTake(x.w), k = keyOf(x.w); return { n: x.w.n, c: x.n, u: x.u, k: c ? k : '', on: c && !!TAKE[k] }; }), n); }
+    function drawHist() { var l = (KN.lg || {})[ROOM] || [], el = $('lg'); el.hidden = !l.length; if (l.length) el.innerHTML = UI.hist(l); }
+    // 처음 쓰는 기기 (목록도 기억도 없음): 북마크 3 이 무턱대고 끝까지 안 올라가게 먼저 확인
+    var ALLIN = false, blind = function () { return MODE === 'new' && !KN.t && !SENT.size && !PEND.size && !ALLIN; };
+    var BIG = function (b, small) { $('st').innerHTML = '<b>' + b + '</b><small>' + small + '</small>'; };
     function draw(msg) {
-        var t = pickT(), n = cnt(t), g = t.length > n, l = t.length ? t[0].ms.concat(t.length > 1 ? t[t.length - 1].ms : []) : [], dom = l.length && l[0].h, a = l[0], z = l[l.length - 1], f = MODE === 'new' ? fresh() : null;
-        var how = STUCK ? '티팟이 여기서 더 안 불러와요 · 이어서 불러오기를 누르면 이 위부터 다시 해요' : MODE === 'recent' ? '최근 ' + n + '턴' : MODE === 'all' ? (END ? '대화 전부' : STOP ? '여기까지만 불러왔어요' : '지금까지 불러온 만큼') : f.stop ? '새 턴만 · 보낸 데서 멈췄어요' : END ? '새 턴만 · 처음까지 봤어요' : PEND.size && !SENT.size && seenP() ? '새 턴 + 지난번에 넘긴 턴 · 이미 저장된 건 러브로그에서 빠져요' : '새 턴만 · 아직 처음까지 못 갔어요 · 최근 ' + f.all + '턴까지 봤어요';
-        say(msg || (t.length ? '<b style="color:#111">' + (g ? '도입부' + (n ? ' + ' : '') : '') + (n ? n + '턴' : '') + '</b>' + (a.at ? ' · ' + day(a.at) + (day(a.at) === day(z.at) ? '' : ' ~ ' + day(z.at)) : '') + '<br>' + (dom ? '화면에 보이는 글만 읽혔어요 · 보내기 전에 구조 복사도 Claude 한테 주세요' : how) : MS.size ? '보낼 새 턴이 없어요 · 이미 다 보냈어요' : '대화 글을 못 찾았어요. 대화방을 연 채로 구조 복사를 눌러서 Claude 한테 붙여넣어 주세요.'));
-        $('v').hidden = !t.length; if (t.length) $('v').innerHTML = [a].concat(l.length > 1 ? [z] : []).map(function (m) { return '<div><i>' + (g && t[0].ms[0] === m ? '도입부' : { me: '나', ai: '상대' }[rOf(m)] || '?') + '</i><span>' + esc(plain(m.t).slice(0, 80) || '(그림 · 상태창)') + '</span></div>'; }).join('');
-        $('n').hidden = MODE !== 'recent' || !n; $('n').innerHTML = '<span>최근 ' + n + '턴</span>' + (n > 10 ? '<button data-a="less">−10</button>' : '') + (STUCK ? '<button data-a="old">이어서</button>' : END && n <= WANT ? '<span>여기가 처음이에요</span>' : '<button data-a="more">+10 더보기</button>');
-        B('old').hidden = MODE === 'recent' ? !RUN : !MS.size || !RUN && (END || f && f.stop); B('go').hidden = $('ds').hidden = !t.length; B('sw').hidden = !n || !l.some(function (m) { return m.r; }); B('ct').hidden = !t.length; if (t.length && !RUN) prep();
+        if (RUN) { var c0 = cnt(turns()); $('cnt').textContent = c0; BIG(c0 + '턴', (MODE === 'new' && KN.t ? '이미 있는 턴이 나올 때까지 위로 읽는 중' : '위로 올리며 불러오는 중') + (TOT > c0 && MODE === 'all' ? ' · 전체 ' + TOT + '턴쯤' : '') + (SLOW ? '<br>티팟 답이 늦어서 기다리는 중이에요' : '')); B('old').hidden = false; B('old').textContent = '그만 불러오기'; B('link').hidden = $('v').hidden = $('n').hidden = true; ['copy', 'file', 'go'].forEach(function (x) { B(x).disabled = true; }); if (msg) say(msg); return; }   // 올리는 동안은 숫자만 (가볍게)
+        var t = pickT(), n = cnt(t), g = t.length > n, l = t.length ? t[0].ms.concat(t.length > 1 ? t[t.length - 1].ms : []) : [], dom = l.length && l[0].h, a = l[0], z = l[l.length - 1], f = MODE === 'new' ? fresh() : null, tk = takes().length, bl = blind();
+        var how = STUCK ? '티팟이 여기서 더 안 불러와요 · 이어서 불러오기를 누르면 이 위부터 다시 해요' : MODE === 'recent' ? '최근 턴' : MODE === 'all' ? (END ? '대화 전부' : STOP ? '여기까지만 불러왔어요' : '지금까지 불러온 만큼') : f.stop ? '새 턴만 · 이미 있는 데서 멈췄어요' : END ? '새 턴만 · 처음까지 봤어요' : PEND.size && !SENT.size && !HK.size && seenP() ? '새 턴 + 지난번에 넘긴 턴 · 이미 저장된 건 러브로그에서 빠져요' : '새 턴만 · 아직 처음까지 못 갔어요 · 최근 ' + f.all + '턴까지 봤어요';
+        $('cnt').textContent = bl ? '?' : n;
+        if (bl) BIG('새 턴만 보내기', '이 기기는 처음이라 뭐가 저장돼 있는지 몰라요 · 아래를 한 번 누르면 그다음부턴 저절로 알아요');
+        else if (!MS.size) BIG('0턴', '대화 글을 못 찾았어요 · 대화방을 연 채로 구조 확인을 눌러서 Claude 한테 붙여넣어 주세요');
+        else BIG((g ? '도입부' + (n ? ' + ' : '') : '') + (n || !g ? n + '턴' : ''), (t.length && a.at ? day(a.at) + (day(a.at) === day(z.at) ? '' : ' ~ ' + day(z.at)) + ' · ' : '') + (dom ? '화면에 보이는 글만 읽혔어요 · 보내기 전에 구조 확인도 Claude 한테 주세요' : how));
+        $('v').hidden = bl || !t.length; if (t.length) $('v').innerHTML = [a].concat(l.length > 1 ? [z] : []).map(function (m) { return '<div><i>' + (g && t[0].ms[0] === m ? '도입부' : { me: '나', ai: '상대' }[rOf(m)] || '?') + '</i><span>' + esc(plain(m.t.slice(0, 4000)).slice(0, 80) || '(그림 · 상태창)') + '</span></div>'; }).join('');
+        $('n').hidden = MODE !== 'recent' || !n; $('n').innerHTML = '<span>최근 ' + n + '턴</span>' + (n > 10 ? '<button data-a="less">−10</button>' : '') + (STUCK ? '<button data-a="old">이어서</button>' : END && n <= WANT ? '<span>여기가 처음이에요</span>' : '<button data-a="more" class="on">+10 더보기</button>');
+        B('link').hidden = !bl || !MS.size; B('old').hidden = MODE === 'recent' || !MS.size || END || !!(f && f.stop); B('old').textContent = bl ? '확인 없이 처음까지 불러오기' : '이어서 불러오기';
+        var can = !bl && (t.length > 0 || tk > 0); B('copy').disabled = B('file').disabled = bl || !t.length; B('go').disabled = !can || busy; B('sw').hidden = !n || !l.some(function (m) { return m.r; }); B('ct').hidden = !can;
+        drawHist(); if (bl) $('wh').hidden = true; else drawWhere(); say(msg || (!bl && MS.size && !can ? '보낼 새 턴이 없어요 · 이미 다 저장돼 있어요' : '')); if (can) prep();
     }
-    var RUN = false; async function load() {   // 모드가 필요한 만큼 위로
-        if (RUN || END || enough()) return draw(); RUN = true; B('old').textContent = '그만 불러오기'; B('go').disabled = true; var tell = function () { draw('위로 올리며 불러오는 중… <b style="color:#111">' + cnt(turns()) + '턴</b>' + (TOT > cnt(turns()) && MODE === 'all' ? ' / 전체 ' + TOT + '턴쯤' : '') + (SLOW ? '<br>티팟 답이 늦어서 기다리는 중이에요' : '')); }; tell();
-        try { await older(tell, enough, MODE === 'recent'); } catch (e) { console.warn('[tp]', e); } RUN = false; B('old').textContent = '이어서 불러오기'; B('go').disabled = false; draw();
+    var RUN = false, LRUN = 'cvd_tp_run'; async function load() {   // 모드가 필요한 만큼 위로
+        if (RUN || END || blind() || enough()) return draw(); RUN = true; clearTimeout(prepT); var tell = function () { draw(); keep(LRUN, { r: ROOM, n: cnt(turns()), t: Date.now() }); }; lite(true); say(''); $('wh').hidden = true; tell();   // LRUN = 읽다가 사파리가 꺼졌는지 다음에 앎
+        try { await older(tell, enough, MODE === 'recent'); } catch (e) { console.warn('[tp]', e); } RUN = false; lite(false); keep(LRUN, 0); draw();
     }
-    var off = null, cut = null; host._off = function () { STOP = true; if (off) off(); };
+    // 복사 · 파일: 읽기 좋은 글로 (html · {{img}} 빼고)
+    function transcript() {
+        var nm = { me: OP.me || '나', ai: OP.ai || '상대' }, txt = function (m) { var b = m.t.replace(/<style[\s\S]*?<\/style>/gi, '').replace(/<br[^>]*>|<\/(p|div|h\d|li)>/gi, '\n').replace(/\{\{\s*img\s*::[^{}]*\}\}/gi, ''); return (/<[a-z!/]/i.test(b) ? new DOMParser().parseFromString(b.replace(/\n/g, '<br>'), 'text/html').body.innerHTML.replace(/<br>/g, '\n').replace(/<[^>]+>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&') : b).replace(/\n[ \t]+\n/g, '\n\n').replace(/\n{3,}/g, '\n\n').trim(); };
+        return pickT().filter(function (t) { return !t.g || OP.intro; }).map(function (t) { return t.ms.map(function (m) { return (t.g ? '' : (nm[rOf(m)] || '?') + '\n') + txt(m); }).join('\n\n'); }).join('\n\n----------\n\n');
+    }
+    async function toFile() {
+        var t = transcript(), name = 'teapot_' + new Date(Date.now() + 9 * 36e5).toISOString().slice(0, 10) + '_' + cnt(pickT()) + '.txt', fl = new File([t], name, { type: 'text/plain' });
+        if (navigator.canShare && navigator.canShare({ files: [fl] })) try { await navigator.share({ files: [fl], title: name }); return say('내보냈어요'); } catch (e) { if (e && e.name === 'AbortError') return say(''); }
+        var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + t], { type: 'text/plain;charset=utf-8' })); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 5000); say('파일로 저장했어요');
+    }
+    // 저장된 턴 확인하기 (처음 쓰는 기기에서 한 번): 러브로그 창이 목록과 열쇠를 이 창에만 건네고 닫힘 (tp-known.js give)
+    var unlink = null; function link() {
+        var rid = Date.now().toString(36) + Math.random().toString(36).slice(2, 8), w = window.open(PAGE + '?tpk=' + rid + '&o=' + encodeURIComponent(location.origin) + '#tpk', 'tpk' + rid); if (!w) return say('창이 막혔어요 · 한 번 더 눌러 주세요'); if (unlink) unlink();
+        var on = function (e) { if (e.origin !== SITE || !e.data || e.data.rid !== rid || e.data.type !== 'tp-key') return; try { e.source.postMessage({ type: 'tp-got', rid: rid }, SITE); } catch (er) {} unlink(); setKey(e.data.k); useKN(e.data, 1); say(''); destRow(); load(); };
+        unlink = function () { window.removeEventListener('message', on); unlink = null; }; window.addEventListener('message', on); say('러브로그 창에서 확인하는 중이에요 · 잠금이 걸려 있으면 풀어 주세요');
+    }
+    var off = null, cut = null; host._off = function () { STOP = true; lite(false); keep(LRUN, 0); if (off) off(); if (unlink) unlink(); };
     /* 넘기기: 티팟에서 다 모아서 잠깐 줄여 두고(prep) → 보내기를 누르면 러브로그 창을 열면서 주소 # 뒤에 통째로 실어 보냄
        창 이름에도 똑같이 실음 (주소가 너무 길거나 브라우저가 # 뒤를 버려도) · (# 뒤는 서버로 안 감 · 러브로그가 읽자마자 둘 다 지움) → 창이 열린 뒤 티팟 탭이 잠들거나 새로고침돼도 상관없음
        다 담기 전엔 보내기가 안 눌림 (ready) · 그래도 안 넘어오면 '글 복사' → 러브로그 카드 '붙여넣어 받기' */
     var HMAX = 800000, PACK = { k: null, z: '' }, READYK = null, prepT = 0, TODAY = new Date().toISOString();
     var b64 = function (u) { var s = ''; for (var i = 0; i < u.length; i += 32768) s += String.fromCharCode.apply(null, u.subarray(i, i + 32768)); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
-    function goods() { var pt = pickT(), gi = pt.length && pt[0].g ? pt[0].i : '', l = pt.reduce(function (a, t) { return a.concat(t.ms); }, []); return { l: l, o: { v: 1, room: ROOM, imgs: KWS, ms: l.map(function (m) { var o = { i: m.i, r: rOf(m), t: m.t, at: m.at || TODAY }; if (!m.at) o.na = 1; if (m.h) o.h = 1; if (m.i === gi) o.g = 1; return o; }) } }; }
+    function goods() { var tk = takes(), pt = pickT(); if (tk.length) { var ad = new Set(pt.concat(tk.map(function (x) { return x[2]; })).map(function (x) { return x.i; })); pt = turns().filter(function (x) { return ad.has(x.i); }); } var gi = pt.length && pt[0].g ? pt[0].i : '', l = pt.reduce(function (a, t) { return a.concat(t.ms); }, []); return { l: l, o: { v: 1, room: ROOM, imgs: KWS, md: MODE, take: tk.length ? tk.map(function (x) { return [x[0], x[1], x[2].i]; }) : undefined, ms: l.map(function (m) { var o = { i: m.i, r: rOf(m), t: m.t, at: m.at || TODAY }; if (!m.at) o.na = 1; if (m.h) o.h = 1; if (m.i === gi) o.g = 1; return o; }) } }; }
     async function pack(k) { READYK = k; var u = new TextEncoder().encode(k), z; try { z = 'z' + b64(new Uint8Array(await new Response(new Blob([u]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer())); } catch (e) { z = 'j' + b64(u); } PACK = { k: k, z: z }; }
-    function ready(on) { B('go').disabled = !on; B('go').textContent = on ? '보내기' : '글 담는 중…'; }
+    function ready(on) { B('go').disabled = !on; $('gt').textContent = on ? '러브로그 보내기' : '글 담는 중…'; }
     function prep() { clearTimeout(prepT); if (RUN || busy) return; ready(false); prepT = setTimeout(function () { if (RUN || busy || !host.isConnected) return; var k = JSON.stringify(goods().o); if (k === PACK.k) return ready(true); pack(k).catch(function () {}).then(function () { if (!RUN && !busy && READYK === k) ready(true); }); }, 60); }
     function meta() { return { g: DEST.g, gat: DEST.at, groups: GROUPS.filter(function (x) { return x.at > 0; }), n: PACK.z.length }; }
     function load1(to) { return b64(new TextEncoder().encode(JSON.stringify(to))) + '.' + PACK.z; }
@@ -286,24 +367,34 @@
         var rid = Date.now().toString(36) + Math.random().toString(36).slice(2, 8), to = meta(), all = load1(to), big = PACK.z.length > HMAX, pk = Object.assign({ type: 'tp-data', rid: rid }, gd.o, to);
         var w = window.open(PAGE + '?tp=' + rid + '#tp' + (big ? '' : '=' + all), 'tp:' + rid + ':' + all); if (!w) return say('준비 다 됐어요 · 보내기를 한 번 더 눌러 주세요');
         pend(l.map(function (m) { return key(m.i); }));
-        busy = true; B('go').hidden = B('old').hidden = true; B('cx').hidden = false; $('b').hidden = false; $('b').firstChild.style.width = '4%'; say('글을 다 넘겼어요 · 이제 러브로그에서 올라가요 (이 탭은 닫아도 돼요)'); var sent = 1, n = 0;
+        busy = true; ['copy', 'file', 'go'].forEach(function (x) { B(x).disabled = true; }); B('old').hidden = true; B('cx').hidden = false; $('b').hidden = false; $('b').firstChild.style.width = '4%'; say('글을 다 넘겼어요 · 이제 러브로그에서 올라가요 (이 탭은 닫아도 돼요)'); var sent = 1, n = 0;
         var end = function (h) { clearInterval(iv); window.removeEventListener('message', on); off = cut = null; busy = false; B('cx').hidden = true; $('b').hidden = true; draw(h); };
         cut = function () { try { w.postMessage({ type: 'tp-stop', rid: rid }, SITE); } catch (e) {} end('취소했어요 · 그 전에 올라간 글은 그대로 있어요'); };
-        var on = function (e) { if (e.origin !== SITE || !e.data || e.data.rid !== rid) return; var d = e.data; n = 0; if (d.type === 'tp-ready' && !(d.cap >= 2)) { try { w.close(); } catch (er) {} return end('러브로그가 아직 예전 화면이라 안 보냈어요 · 러브로그를 새로고침하고 다시 눌러 주세요'); } if (d.type === 'tp-ready' && Date.now() - sent > 4000) { sent = Date.now(); e.source.postMessage(pk, SITE); say('보내는 중…'); } if (d.type === 'tp-say') { say(esc(d.msg)); if (d.p) $('b').firstChild.style.width = d.p * 100 + '%'; } if (d.type === 'tp-ok') { pend([]); remember(l.map(function (m) { return key(m.i); }).concat(d.known || [])); if (d.dest) { if (Array.isArray(d.dest.groups)) setGroups(d.dest.groups); if (d.dest.g) setDest(d.dest.g, d.dest.at); destRow(); } } if (d.type === 'tp-ok') end('<b style="color:#111">' + esc(d.msg) + '</b>'); if (d.type === 'tp-no') end((/^취소/.test(d.msg) ? '' : '저장이 안 됐어요: ') + esc(d.msg)); };
+        var on = function (e) { if (e.origin !== SITE || !e.data || e.data.rid !== rid) return; var d = e.data; n = 0; if (d.type === 'tp-ready' && !(d.cap >= 2)) { try { w.close(); } catch (er) {} return end('러브로그가 아직 예전 화면이라 안 보냈어요 · 러브로그를 새로고침하고 다시 눌러 주세요'); } if (d.type === 'tp-ready' && Date.now() - sent > 4000) { sent = Date.now(); e.source.postMessage(pk, SITE); say('보내는 중…'); } if (d.type === 'tp-say') { say(esc(d.msg)); if (d.p) $('b').firstChild.style.width = d.p * 100 + '%'; } if (d.type === 'tp-ok') { pend([]); TAKE = {}; remember(l.map(function (m) { return key(m.i); }).concat(d.known || [])); if (d.dest) { if (Array.isArray(d.dest.groups)) setGroups(d.dest.groups); if (d.dest.g) setDest(d.dest.g, d.dest.at); destRow(); } if (d.kn) { setKey(d.kn.k); useKN(d.kn, 1); } } if (d.type === 'tp-ok') end('<b style="color:#111">' + esc(d.msg) + '</b>'); if (d.type === 'tp-no') end((/^취소/.test(d.msg) ? '' : '저장이 안 됐어요: ') + esc(d.msg)); };
         var iv = setInterval(function () { if (w.closed) return end(sent ? '러브로그 창이 닫혔어요 · 저장됐는지 거기서 확인해 주세요' : '러브로그 창이 닫혔어요 · 다시 눌러 주세요'); try { w.postMessage({ type: 'tp-hello', rid: rid }, SITE); } catch (e) {} if (++n === 90) say('러브로그 창에서 답이 없어요 · 그 창을 열어 잠금을 풀어 주세요'); }, 800);
         window.addEventListener('message', on); off = function () { clearInterval(iv); window.removeEventListener('message', on); };
     }
     root.addEventListener('click', async function (e) {
         var b = e.target.closest('[data-a]'), a = b && b.dataset.a; if (!b) return; if (a === 'x') { host._off(); return host.remove(); }
+        if (a === 'fold' || a === 'unfold') { $('w').classList.toggle('fold', a === 'fold'); try { localStorage.setItem('cvd_grab_fold', a === 'fold' ? '1' : ''); } catch (er) {} return; }
+        if (a === 're') { if (busy) return say('보내는 중이에요 · 끝나고 눌러 주세요'); if (RUN) return say('읽는 중이에요 · 그만 불러오기를 먼저 눌러 주세요'); if (roomNow() !== ROOM) { host._off(); host.remove(); window.__cvdMode = MODE === 'recent' ? undefined : MODE; var ns = document.createElement('script'); ns.src = SITE + '/caveduck/teapot.js?' + Date.now(); return document.body.appendChild(ns); } MS.clear(); DONE = new WeakMap(); END = STUCK = false; TAKE = {}; b.classList.add('busy'); await start(); return b.classList.remove('busy'); }
+        if (a === 'link') return link();
+        if (a === 'take') { if (busy || RUN) return; var tw = taking(), kk = b.dataset.k; if (TAKE[kk]) delete TAKE[kk]; else TAKE[kk] = 1; return MODE === 'new' && taking() !== tw ? load() : draw(); }
+        if (a === 'copy') return say((await copy(transcript())) ? '복사했어요 · ' + cnt(pickT()) + '턴' : '복사가 안 됐어요 · 다시 눌러 주세요'); if (a === 'file') return toFile();
+        if ((a === 'go' || a === 'ct' || a === 'dest') && roomNow() !== ROOM) return say('다른 화면으로 옮겼어요 · 보낼 대화방에서 위 ↻ 를 눌러 주세요');
         if (a === 'cp') { var s; try { s = probe({ ms: list(), sig: SIG, raw: RAW }); } catch (er) { return say('못 읽었어요: ' + esc(er && er.message || er)); } return say((await copy(s)) ? '복사했어요 (' + Math.ceil(s.length / 1000) + '천 자) · 글은 가려졌어요 · Claude 한테 붙여넣어 주세요' : '복사가 안 됐어요 · 다시 눌러 주세요'); }
         if (a === 'cx') return cut && cut();
         if (a === 'ct') { if (!destG()) return openPick(function () { draw('백업할 곳을 골랐어요 · 글 복사를 한 번 더 눌러 주세요'); }); if (B('go').disabled && !busy) return say('글 담는 중이에요 · 잠깐만요'); return say((await copy('TP1:' + load1(meta()))) ? '글을 복사했어요 · 러브로그 카드에서 <b style="color:#111">붙여넣어 받기</b>를 눌러 주세요' : '복사가 안 됐어요 · 다시 눌러 주세요'); }
         if (a === 'sw') { SWAP = !SWAP; return draw(); }
-        if (a === 'old') { if (RUN) { STOP = true; return; } return load(); }
+        if (a === 'old') { if (RUN) { STOP = true; return; } ALLIN = true; return load(); }
         if ((a === 'more' || a === 'less') && !RUN && !busy) { WANT = Math.max(10, a === 'more' ? Math.max(WANT, 10) + 10 : Math.min(WANT, cnt(turns())) - 10); return load(); }
         if (a === 'dest' && !busy) openPick();
         if (a === 'go' && !busy) send();
     });
-    var go = function () { try { scan(); } catch (e) { console.warn('[tp]', e); } if (MS.size) load(); else draw(); };
-    go(); if (!MS.size) setTimeout(go, 1200);
+    var wasRun = js(LRUN, 0); keep(LRUN, 0);
+    async function start() {
+        BIG('확인 중…', '저장된 턴을 보는 중이에요'); await peek(); destRow(); for (var i = 0; i < 6 && !MS.size; i++) { if (i) await wait(400); try { scan(); } catch (e) { console.warn('[tp]', e); } }
+        await load(); if (wasRun && wasRun.r === ROOM && Date.now() - wasRun.t < 864e5) { if (!T.textContent) say('지난번에 ' + wasRun.n + '턴까지 읽다가 화면이 새로고침됐어요 · 또 그러면 그 전에 그만 불러오기를 누르고 거기까지만 보내 주세요'); wasRun = 0; }
+    }
+    useKN(mem(LKN)); destRow(); start();
 })();

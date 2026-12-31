@@ -2,8 +2,10 @@
    - 글은 주소 # 뒤와 창 이름에 통째로 실려 옴 (view.js 가 읽고 지움 → window.__tpRaw · __tpRaw2) → 티팟 탭이 잠들거나 새로고침돼도 상관없음 · 끝날 때까지 이 탭(sessionStorage)에 둬서 새로고침해도 이어서
      안 실려 왔으면 창끼리 주고받기 → 6초 안에 안 되면 멈추고 '붙여넣어 받기' → 저장은 tp.js receive
    - 취소 = 언제든 · 1분 동안 그대로면 알려 주고 '다시 하기' · arm() = 한 번 해 보기 { say, run(약속) } — 취소하면 run 이 바로 끝나고 say.stop() 이 true (ghdb 가 저장 단계마다 봄)
+   - 어디로 가는지: 카드 제목 = 백업할 곳 이름(MAIN🃏 …) · ♥ 목록의 그 칸에도 올리는 동안만 '올리는 중 N%' (spot)
    - 진행 = 위 카드(톡 = 닫기) + ♥ 목록 맨 위 줄(카드를 닫으면 나옴 · · 다른 데 갔다 와도 끝날 때까지 그대로) · 실패하면 '다시 하기' (받은 글로 다시)
    say(글자, 0~1) · ok(글자, 아는 지문, 간 곳) · no(글자, {b 단추, f 할 일}) · data() = 받은 것 · at(♥ 이름) */
+import { merge, SEED_TP } from '../caveduck/groups.js?v=5';
 const OK = /^https:\/\/([\w-]+\.)?teapotchat\.com$/, rid = new URLSearchParams(location.search).get('tp') || '', op = window.opener, T0 = Date.now();
 const S = { m: '티팟에서 받는 중…', p: .04, k: '', act: null, t1: 0, tu: Date.now(), quit: null, cut: false, slow: false, cat: '', shut: false, seen: null, end: null }; let src = null, org = '', got = null, wake = null; const box = new Promise(r => { wake = r; });
 const tell = () => { if (src) try { src.postMessage(S.end ? Object.assign({ rid }, S.end) : { type: 'tp-say', rid, msg: S.m, p: S.p }, org); } catch (e) { } };
@@ -33,9 +35,16 @@ const st = document.createElement('style'); st.textContent = `.tp-rc{position:fi
 const make = c => { const e = document.createElement('div'); e.className = c; e.innerHTML = '<div class="tp-h"><i></i><b></b><em></em></div><p class="tp-m"></p><div class="tp-b"><u></u></div><div class="tp-a"><button type="button" data-b="0"></button><button type="button" data-b="1"></button></div>'; e.onclick = x => { const n = x.target.dataset.b; if (n) { const a = btns()[n]; if (a) a.f(); } else if (c === 'tp-rc') { S.shut = true; e.remove(); } }; return e; };
 const btns = () => S.k === 'ok' ? [] : S.k === 'no' ? [S.act, S.act && S.act.f === close ? null : { b: '닫기', f: close }].filter(Boolean) : S.slow ? [{ b: '다시 하기', f: () => location.reload() }, { b: '취소', f: cancel }] : [{ b: '취소', f: cancel }];
 const card = make('tp-rc'), line = make('tp-ln');
+let sp = null;   // ♥ 목록의 그 칸 (MAIN🃏 · 채팅방 줄): 올리는 동안만 · 끝나면 원래 글자로
+function spot() {
+  const on = S.g && got && !S.k && !S.gone, r = on && [...document.querySelectorAll('.tpd,.rw')].find(e => e.dataset.r === S.g), e = r && r.querySelector('.chip,div>span');
+  if (sp && sp[0] !== e) { if (sp[0].textContent === sp[2]) sp[0].textContent = sp[1]; sp = null; } if (!e) return;
+  if (!sp) sp = [e, e.textContent, '']; const t = '올리는 중 ' + Math.round(S.p * 100) + '%'; if (e.textContent !== t) e.textContent = t; sp[2] = t;
+}
 function paint() {
+  spot();
   const n = Math.round(((S.t1 || Date.now()) - T0) / 1000), sec = n < 60 ? n + '초' : Math.floor(n / 60) + '분 ' + n % 60 + '초', old = S.t1 && Date.now() - S.t1;
-  for (const e of [card, line]) { const q = s => e.querySelector(s); e.classList.toggle('ok', S.k === 'ok'); e.classList.toggle('no', S.k === 'no'); q('b').textContent = S.k === 'ok' ? '✓ 티팟 백업 끝' : S.k === 'no' ? /^취소/.test(S.m) ? '티팟 백업 취소' : '티팟 백업이 멈췄어요' : S.cat ? S.cat + '에 올리는 중' : '티팟 백업 받는 중'; q('em').textContent = sec; if (q('.tp-m').textContent !== S.m) q('.tp-m').textContent = S.m; q('u').style.width = Math.max(4, S.p * 100) + '%'; const bs = btns(); e.querySelectorAll('button').forEach((b, i) => { b.hidden = !bs[i]; if (bs[i] && b.textContent !== bs[i].b) b.textContent = bs[i].b; }); }
+  for (const e of [card, line]) { const q = s => e.querySelector(s); e.classList.toggle('ok', S.k === 'ok'); e.classList.toggle('no', S.k === 'no'); q('b').textContent = S.k === 'ok' ? '✓ 티팟 백업 끝' : S.k === 'no' ? /^취소/.test(S.m) ? '티팟 백업 취소' : '티팟 백업이 멈췄어요' : S.to || S.cat ? (S.to || S.cat) + '에 올리는 중' : '티팟 백업 받는 중'; q('em').textContent = sec; if (q('.tp-m').textContent !== S.m) q('.tp-m').textContent = S.m; q('u').style.width = Math.max(4, S.p * 100) + '%'; const bs = btns(); e.querySelectorAll('button').forEach((b, i) => { b.hidden = !bs[i]; if (bs[i] && b.textContent !== bs[i].b) b.textContent = bs[i].b; }); }
   if (S.gone) { card.remove(); line.remove(); return; }
   if (S.shut || S.k === 'ok' && old > 7000) card.remove(); else if (!card.isConnected && document.body) document.body.append(card);
   let h = ''; try { h = decodeURIComponent(location.hash.slice(1)); } catch (e) { }
@@ -46,7 +55,7 @@ addEventListener('message', e => {
   if (d.type === 'tp-stop') return S.k === 'ok' || S.gone ? tell() : cancel(); if (d.type === 'tp-hello') return got || raw ? tell() : src.postMessage({ type: 'tp-ready', rid, cap: 2 }, org);
   if (d.type !== 'tp-data' || got || !Array.isArray(d.ms)) return; take(d);
 });
-function take(d) { got = d; const n = new Set(d.ms.filter(m => m && !m.g).map(m => String(m.i).replace(/-q$/, ''))).size; say(`티팟에서 ${n ? n + '턴' : '도입부'} 받았어요 · 여는 중…`, .1); wake(d); }
+function take(d) { got = d; const g = merge(SEED_TP, Array.isArray(d.groups) ? d.groups : []).find(x => x.id === d.g && !x.del); if (g) { S.g = g.id; S.to = g.name; } const n = new Set(d.ms.filter(m => m && !m.g).map(m => String(m.i).replace(/-q$/, ''))).size; say(`티팟에서 ${n ? n + '턴' : '도입부'} 받았어요 · 여는 중…`, .1); wake(d); }
 // 주소에 실려 온 글 풀기: <어디로 · 길이>.<z 줄인 것 | j 그냥>
 const un = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
 async function unpack(s) {

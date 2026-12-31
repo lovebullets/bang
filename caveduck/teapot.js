@@ -188,8 +188,9 @@
     var PEND = new Set(mem(LP)[ROOM] || []); function pend(ks) { ks.forEach(function (k) { PEND.add(k); }); var m = mem(LP); if (ks.length) m[ROOM] = Array.from(PEND); else { PEND.clear(); delete m[ROOM]; } try { localStorage.setItem(LP, JSON.stringify(m)); } catch (e) {} }
     function remember(ks) { ks.forEach(function (k) { SENT.add(k); }); var m = mem(); m[ROOM] = Array.from(SENT); try { localStorage.setItem(LS, JSON.stringify(m)); m = mem(LAT); m[ROOM] = Date.now(); localStorage.setItem(LAT, JSON.stringify(m)); } catch (e) {} }
     function taking() { return Object.keys(TAKE).length > 0; }
+    var LGP = 'cvd_tp_gap', FRONT = false, gap = function (on) { var m = mem(LGP); if (on === undefined) return !!m[ROOM]; if (on) m[ROOM] = 1; else delete m[ROOM]; try { localStorage.setItem(LGP, JSON.stringify(m)); } catch (e) {} };   // 앞쪽을 다 못 읽고 보낸 방 → 북마크 3 이 '앞쪽 남은 턴도 불러오기'를 보여 줌 (FRONT = 눌렀음 · 처음까지 읽음)
     function fresh() {   // 새 턴만: 최근부터 보다가 이미 있는 턴이 5턴 연속이면 거기서 멈춤 (가져올 곳을 골랐으면 끝까지) · dup = 읽다가 만난 이미 있는 턴
-        var t = turns(), run = 0, out = [], dup = [], stop = false, all = taking();
+        var t = turns(), run = 0, out = [], dup = [], stop = false, all = taking() || FRONT;
         for (var i = t.length - 1; i >= 0 && !(stop && !all); i--) { if (t[i].g) { if (!has(t[i])) out.unshift(t[i]); } else if (has(t[i])) { dup.unshift(t[i]); if (++run >= STOP_RUN) stop = true; } else { run = 0; out.unshift(t[i]); } }
         return { t: out, dup: dup, stop: stop && !all, all: cnt(t) };
     }
@@ -206,12 +207,12 @@
     var enough = function () { if (MODE === 'all') return false; if (MODE === 'new') { var f = fresh(); return f.stop || !taking() && !SENT.size && !HK.size && PEND.size > 0 && seenP(); } return cnt(turns()) > WANT; };
     /* 읽던 중에 화면이 꺼져도 안 날아가게: 읽은 턴을 이 기기의 티팟 자리(IndexedDB cvd-tp)에 잠깐 둠 → 다시 누르면 이어서 · 저장됐거나 12시간 지나면 지움 · 다른 데로 안 보냄
        KEPT = 맡아 둔 것 { ms, hi 가장 최근 번호, end 맨 위까지 봤나 } · 지금 화면에 있는 턴과 번호가 이어질 때만 합침 (사이에 빈 턴이 안 생기게) */
-    var KEPT = null, DBP = null, PUTN = new Set(), DAY5 = 432e5;
+    var KEPT = null, DBP = null, PUTN = new Set(), DAY5 = 432e5, SAFE = 0;   // SAFE 1 남겨 뒀음 · -1 이 기기엔 못 남김
     function db() { return DBP || (DBP = new Promise(function (ok, no) { var r = indexedDB.open('cvd-tp', 1); r.onupgradeneeded = function () { r.result.createObjectStore('r'); }; r.onsuccess = function () { ok(r.result); }; r.onerror = function () { no(r.error); }; })); }
     async function tx(mode, fn) { var d = await db(); return new Promise(function (ok, no) { var t = d.transaction('r', mode), out = fn(t.objectStore('r')); t.oncomplete = function () { ok(out && out.result); }; t.onerror = t.onabort = function () { no(t.error); }; }); }
     async function stash(end) {   // 새로 읽은 것만 한 묶음으로
         if (!SIG || !SIG.rows) return; var l = Array.from(MS.values()).filter(function (m) { return PUTN.has(m.i) ? false : (PUTN.add(m.i), true); }); if (!l.length && !end) return;
-        try { await tx('readwrite', function (o) { o.put({ t: Date.now(), room: ROOM, ms: l, kw: KWS, end: !!end }, ROOM + '|' + Date.now() + '|' + Math.random().toString(36).slice(2, 7)); }); } catch (e) { console.warn('[tp] 맡기기', e && e.name); }
+        try { await tx('readwrite', function (o) { o.put({ t: Date.now(), room: ROOM, ms: l, kw: KWS, end: !!end }, ROOM + '|' + Date.now() + '|' + Math.random().toString(36).slice(2, 7)); }); SAFE = 1; } catch (e) { SAFE = -1; console.warn('[tp] 맡기기', e && e.name); }
     }
     async function unstash(all) { try { await tx('readwrite', function (o) { var c = o.openCursor(); c.onsuccess = function () { var r = c.result; if (!r) return; if (r.value.room === ROOM && all || Date.now() - r.value.t > DAY5) r.delete(); r.continue(); }; }); } catch (e) {} if (all) { KEPT = null; PUTN = new Set(); } }
     async function recall() {
@@ -232,18 +233,19 @@
     /* CALL = 화면을 맨 위로 안 올리고 티팟에게 불러오라고만 함 (그림이 안 그려져서 가볍고 빠름) · 두 번 답이 없으면 예전처럼 올림 */
     var CALL = 0, LITE = null; function lite(on) {
         if (LITE) { LITE.remove(); LITE = null; } if (!on) return;
-        LITE = document.createElement('style'); LITE.textContent = '[data-turn-key] :is(img,video,picture,iframe,canvas){display:none!important}[data-turn-key],[data-turn-key] *{background-image:none!important;animation:none!important;transition:none!important;filter:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;box-shadow:none!important}'; document.head.appendChild(LITE);
+        LITE = document.createElement('style'); LITE.textContent = 'img,video,picture,iframe,canvas{display:none!important}[data-turn-key],[data-turn-key] *{background-image:none!important;animation:none!important;transition:none!important;filter:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;box-shadow:none!important}'; document.head.appendChild(LITE);
     }
     async function fast(tell, enough, up) {
         for (var quiet = 0, lp; !STOP && !enough();) {
             if (!(lp = await listWait())) return STOP ? false : 'stuck';
-            var was = sig(lp), e = ends(lp), t0 = Date.now(), got = false, calm = CALL < 2 && typeof lp.onStartReached === 'function' && e[0] > 1, plan = calm ? [[0, 0], [900, up], [1100, 0], [1900, up], [2100, 0], [3300, up], [3500, 0]] : [[0, up], [180, 0], [800, up], [980, 0], [1900, up], [2100, 0], [3300, up], [3500, 0]], lim = e[0] <= 1 ? 700 : [1500, 2500, 4000, 5000, 6000, 6000][quiet]; TOT = Math.max(TOT, e[1]); LOW = Math.min(LOW, e[0]);
+            var was = sig(lp), e = ends(lp), t0 = Date.now(), got = false, calm = CALL < 2 && typeof lp.onStartReached === 'function' && e[0] > 1, plan = e[0] <= 1 ? [[0, 0]] : calm ? [[0, 0], [2200, 0], [3500, up], [3700, 0], [5000, up], [5200, 0]] : [[0, up], [180, 0], [800, up], [980, 0], [1900, up], [2100, 0], [3300, up], [3500, 0]], lim = e[0] <= 1 ? 1200 : calm ? 6500 : [1500, 2500, 4000, 5000, 6000, 6000][quiet];   // 답은 보통 1초쯤 · 너무 빨리 화면을 올리면 맨 위 글을 매번 새로 그려서 무거움
+            TOT = Math.max(TOT, e[1]); LOW = Math.min(LOW, e[0]);
             while (!STOP && !got && Date.now() - t0 < lim) {
                 while (plan.length && Date.now() - t0 >= plan[0][0]) { var f = plan.shift()[1]; if (f && calm) { calm = false; CALL++; } if (f) f(quiet); else { var q = listProps(); if (q && typeof q.onStartReached === 'function') try { q.onStartReached(0); } catch (x) {} } }
                 await wait(30); lp = listProps(); got = !!lp && !!sig(lp) && sig(lp) !== was;
             }
             var add1 = scan(); if (add1) { join(); await stash(); if (END) return false; } if (add1 || got && ends(lp)[0] < e[0]) { if (calm) CALL = 0; quiet = 0; SLOW = false; } else if (!STOP) {
-                if (e[0] <= 1 && Date.now() - t0 >= 700) return true;
+                if (e[0] <= 1 && Date.now() - t0 >= 700) { await stash(true); tell(); await wait(60); up(0); await wait(600); return true; }   // 다 읽은 걸 먼저 남겨 두고 → 도입부를 보러 맨 위로 (여기서 꺼져도 턴은 다 있음)
                 if (quiet === 2 && !isFinite(e[0])) return true;   // 턴 번호가 없는 모양
                 if (quiet >= 1) { try { intro(); } catch (x) {} if (MS.has('intro')) return true; SLOW = true; }
                 if (++quiet > 5) { SLOW = false; return 'stuck'; }
@@ -324,7 +326,7 @@
         '.g{display:block;width:100%;border-radius:999px;padding:9px;margin:0 0 8px;font-size:12px;font-weight:600;background:rgba(127,127,127,.12);color:#111}.g.k{background:#111;color:#fff}.ic button:disabled{opacity:.4}.l{display:flex;flex-wrap:wrap;gap:4px 14px;padding:4px 2px;font-size:11.5px;color:#8a8a8e}.l button{padding:3px 0;font-size:11.5px}[hidden]{display:none!important}</style>' +
         '<div class="w" id="w"><button class="dot" data-a="unfold" aria-label="티팟 백업 펼치기">' + I.send + '<em id="cnt">…</em></button><div class="p"><div class="h"><b>티팟 백업</b><button class="r re" data-a="re" aria-label="새로고침 (새 턴 다시 읽기)">' + I.re + '</button><button class="r" data-a="fold" aria-label="접기">' + I.fold + '</button><button class="r" data-a="x" aria-label="닫기">' + I.x + '</button></div>' +
         '<button class="ds" id="ds" data-a="dest"></button><div class="st" id="st"></div><details class="lg" id="lg" hidden></details><div class="wh" id="wh" hidden></div><div class="v" id="v" hidden></div><div class="ch" id="n" hidden></div><button class="g k" data-a="link" hidden>저장된 턴 확인하기</button><button class="g" data-a="old" hidden>그만 불러오기</button>' +
-        '<div class="ic"><button data-a="copy" disabled><i>' + I.copy + '</i>복사</button><button data-a="go" class="main" disabled><i>' + I.send + '</i><span id="gt">러브로그 보내기</span></button><button data-a="file" disabled><i>' + I.file + '</i>파일</button><button data-a="cp"><i>' + I.probe + '</i>구조 확인</button></div>' +
+        '<div class="ic"><button data-a="copy" disabled><i>' + I.copy + '</i>복사</button><button data-a="go" class="main" disabled><i>' + I.send + '</i><span id="gt">보내기</span></button><button data-a="file" disabled><i>' + I.file + '</i>파일</button><button data-a="cp"><i>' + I.probe + '</i>구조 확인</button></div>' +
         '<div class="msg" id="t"></div><div class="pg" id="b" hidden><i></i></div><button class="g" data-a="cx" hidden>취소</button><details><summary>옵션 ›</summary><label>유저 이름<input type="text" data-o="me" placeholder="나"></label><label>캐릭터 이름<input type="text" data-o="ai" placeholder="상대"></label><label>도입부 포함<input type="checkbox" data-o="intro"></label><small style="display:block;color:#8a8a8e;font-size:10.5px;padding:2px">옵션은 복사·파일에만 · 러브로그에는 원본 그대로</small><div class="l"><button data-a="sw" hidden>나 ↔ 상대 바꾸기</button><button data-a="ct" hidden>글 복사 (안 넘어갈 때 붙여넣기용)</button></div></details></div></div><div id="pk" class="pk" hidden style="display:none"></div>';
     try { if (localStorage.getItem('cvd_grab_fold')) $('w').classList.add('fold'); } catch (e) {}
     ['keydown', 'keyup', 'keypress'].forEach(function (t) { root.addEventListener(t, function (e) { e.stopPropagation(); }); });
@@ -341,18 +343,18 @@
     var ALLIN = false, blind = function () { return MODE === 'new' && !KN.t && !SENT.size && !PEND.size && !ALLIN; };
     var BIG = function (b, small) { $('st').innerHTML = '<b>' + b + '</b><small>' + small + '</small>'; };
     function draw(msg) {
-        if (RUN) { var c0 = cnt(turns()); $('cnt').textContent = c0; BIG(c0 + '턴', (MODE === 'new' && KN.t ? '이미 있는 턴이 나올 때까지 위로 읽는 중' : '위로 올리며 불러오는 중') + (TOT > c0 && MODE === 'all' ? ' · 전체 ' + TOT + '턴쯤' : '') + (SLOW ? '<br>티팟 답이 늦어서 기다리는 중이에요' : '')); B('old').hidden = false; B('old').textContent = '그만 불러오기'; B('link').hidden = $('v').hidden = $('n').hidden = true; ['copy', 'file', 'go'].forEach(function (x) { B(x).disabled = true; }); if (msg) say(msg); return; }   // 올리는 동안은 숫자만 (가볍게)
+        if (RUN) { var c0 = cnt(turns()); $('cnt').textContent = c0; BIG(c0 + '턴', (MODE === 'new' && KN.t ? '이미 있는 턴이 나올 때까지 위로 읽는 중' : '위로 올리며 불러오는 중') + (TOT > c0 && MODE === 'all' ? ' · 전체 ' + TOT + '턴쯤' : '') + (SLOW ? '<br>티팟 답이 늦어서 기다리는 중이에요' : '') + '<br>다 읽으면 보내기를 눌러 주세요' + (destG() ? ' · ' + esc(destG().name) + '에 들어가요' : '') + (SAFE > 0 ? '<br>읽은 턴은 이 기기에 남겨 두고 있어요 · 꺼져도 괜찮아요' : SAFE < 0 ? '<br>이 기기엔 읽은 턴을 못 남겨 둬요 · 꺼지면 처음부터예요' : '')); B('old').hidden = false; B('old').textContent = '여기까지만 읽기'; B('link').hidden = $('v').hidden = $('n').hidden = true; ['copy', 'file', 'go'].forEach(function (x) { B(x).disabled = true; }); if (msg) say(msg); return; }   // 올리는 동안은 숫자만 (가볍게)
         var t = pickT(), n = cnt(t), g = t.length > n, l = t.length ? t[0].ms.concat(t.length > 1 ? t[t.length - 1].ms : []) : [], dom = l.length && l[0].h, a = l[0], z = l[l.length - 1], f = MODE === 'new' ? fresh() : null, tk = takes().length, bl = blind();
-        var how = STUCK ? '티팟이 여기서 더 안 불러와요 · 이어서 불러오기를 누르면 이 위부터 다시 해요' : MODE === 'recent' ? '최근 턴' : MODE === 'all' ? (END ? '대화 전부' : STOP ? '여기까지만 불러왔어요' : '지금까지 불러온 만큼') : f.stop ? '새 턴만 · 이미 있는 데서 멈췄어요' : END ? '새 턴만 · 처음까지 봤어요' : PEND.size && !SENT.size && !HK.size && seenP() ? '새 턴 + 지난번에 넘긴 턴 · 이미 저장된 건 러브로그에서 빠져요' : '새 턴만 · 아직 처음까지 못 갔어요 · 최근 ' + f.all + '턴까지 봤어요';
+        var how = STUCK ? '티팟이 여기서 더 안 불러와요 · 이어서 불러오기를 누르면 이 위부터 다시 해요' : MODE === 'recent' ? '최근 턴' : MODE === 'all' ? (END ? '대화 전부' : STOP ? '여기까지만 불러왔어요' : '지금까지 불러온 만큼') : f.stop ? '새 턴만 · 이미 있는 데서 멈췄어요' + (gap() ? ' · 이 방은 맨 앞쪽이 아직 덜 들어갔어요' : '') : END ? '새 턴만 · 처음까지 봤어요' : PEND.size && !SENT.size && !HK.size && seenP() ? '새 턴 + 지난번에 넘긴 턴 · 이미 저장된 건 러브로그에서 빠져요' : '새 턴만 · 아직 처음까지 못 갔어요 · 최근 ' + f.all + '턴까지 봤어요';
         $('cnt').textContent = bl ? '?' : n;
         if (bl) BIG('새 턴만 보내기', '이 기기는 처음이라 뭐가 저장돼 있는지 몰라요 · 아래를 한 번 누르면 그다음부턴 저절로 알아요');
         else if (!MS.size) BIG('0턴', '대화 글을 못 찾았어요 · 대화방을 연 채로 구조 확인을 눌러서 Claude 한테 붙여넣어 주세요');
         else BIG((g ? '도입부' + (n ? ' + ' : '') : '') + (n || !g ? n + '턴' : ''), (t.length && a.at ? day(a.at) + (day(a.at) === day(z.at) ? '' : ' ~ ' + day(z.at)) + ' · ' : '') + (dom ? '화면에 보이는 글만 읽혔어요 · 보내기 전에 구조 확인도 Claude 한테 주세요' : how));
         $('v').hidden = bl || !t.length; if (t.length) $('v').innerHTML = [a].concat(l.length > 1 ? [z] : []).map(function (m) { return '<div><i>' + (g && t[0].ms[0] === m ? '도입부' : { me: '나', ai: '상대' }[rOf(m)] || '?') + '</i><span>' + esc(plain(m.t.slice(0, 4000)).slice(0, 80) || '(그림 · 상태창)') + '</span></div>'; }).join('');
         $('n').hidden = MODE !== 'recent' || !n; $('n').innerHTML = '<span>최근 ' + n + '턴</span>' + (n > 10 ? '<button data-a="less">−10</button>' : '') + (STUCK ? '<button data-a="old">이어서</button>' : END && n <= WANT ? '<span>여기가 처음이에요</span>' : '<button data-a="more" class="on">+10 더보기</button>');
-        B('link').hidden = !bl || !MS.size; B('old').hidden = MODE === 'recent' || !MS.size || END || !!(f && f.stop); B('old').textContent = bl ? '확인 없이 처음까지 불러오기' : '이어서 불러오기';
+        B('link').hidden = !bl || !MS.size; B('old').hidden = MODE === 'recent' || !MS.size || END || !!(f && f.stop && !gap()); B('old').textContent = bl ? '확인 없이 처음까지 불러오기' : f && f.stop ? '앞쪽 남은 턴도 불러오기' : '이어서 불러오기';
         var can = !bl && (t.length > 0 || tk > 0); B('copy').disabled = B('file').disabled = bl || !t.length; B('go').disabled = !can || busy; B('sw').hidden = !n || !l.some(function (m) { return m.r; }); B('ct').hidden = !can;
-        drawHist(); if (bl) $('wh').hidden = true; else drawWhere(); say(msg || (!bl && MS.size && !can ? '보낼 새 턴이 없어요 · 이미 다 저장돼 있어요' : '')); if (can) prep();
+        drawHist(); if (bl) $('wh').hidden = true; else drawWhere(); say(msg || (!bl && MS.size && !can ? '보낼 새 턴이 없어요 · 이미 다 저장돼 있어요' : can && !busy ? '보내기를 누르면 ' + (destG() ? '<b style="color:#111">' + esc(destG().name) + '</b>에 들어가요 · 러브로그가 열리고 거기서 올라가는 게 보여요' : '어디에 넣을지 먼저 물어봐요') : '')); if (can) prep();
     }
     var RUN = false, LRUN = 'cvd_tp_run'; async function load() {   // 모드가 필요한 만큼 위로
         if (RUN || END || blind() || enough()) return draw(); RUN = true; clearTimeout(prepT); var tell = function () { draw(); keep(LRUN, { r: ROOM, n: cnt(turns()), t: Date.now() }); }; lite(true); say(''); $('wh').hidden = true; tell();   // LRUN = 읽다가 사파리가 꺼졌는지 다음에 앎
@@ -382,7 +384,7 @@
     var b64 = function (u) { var s = ''; for (var i = 0; i < u.length; i += 32768) s += String.fromCharCode.apply(null, u.subarray(i, i + 32768)); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
     function goods() { var tk = takes(), pt = pickT(); if (tk.length) { var ad = new Set(pt.concat(tk.map(function (x) { return x[2]; })).map(function (x) { return x.i; })); pt = turns().filter(function (x) { return ad.has(x.i); }); } var gi = pt.length && pt[0].g ? pt[0].i : '', l = pt.reduce(function (a, t) { return a.concat(t.ms); }, []); return { l: l, o: { v: 1, room: ROOM, imgs: KWS, md: MODE, take: tk.length ? tk.map(function (x) { return [x[0], x[1], x[2].i]; }) : undefined, ms: l.map(function (m) { var o = { i: m.i, r: rOf(m), t: m.t, at: m.at || TODAY }; if (!m.at) o.na = 1; if (m.h) o.h = 1; if (m.i === gi) o.g = 1; return o; }) } }; }
     async function pack(k) { READYK = k; var u = new TextEncoder().encode(k), z; try { z = 'z' + b64(new Uint8Array(await new Response(new Blob([u]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer())); } catch (e) { z = 'j' + b64(u); } PACK = { k: k, z: z }; }
-    function ready(on) { B('go').disabled = !on; $('gt').textContent = on ? '러브로그 보내기' : '글 담는 중…'; }
+    function ready(on) { B('go').disabled = !on; $('gt').textContent = on ? '보내기' : '담는 중…'; }
     function prep() { clearTimeout(prepT); if (RUN || busy) return; ready(false); prepT = setTimeout(function () { if (RUN || busy || !host.isConnected) return; var k = JSON.stringify(goods().o); if (k === PACK.k) return ready(true); pack(k).catch(function () {}).then(function () { if (!RUN && !busy && READYK === k) ready(true); }); }, 60); }
     function meta() { return { g: DEST.g, gat: DEST.at, groups: GROUPS.filter(function (x) { return x.at > 0; }), n: PACK.z.length }; }
     function load1(to) { return b64(new TextEncoder().encode(JSON.stringify(to))) + '.' + PACK.z; }
@@ -392,18 +394,18 @@
         if (PACK.k !== k) { say('보낼 준비 하는 중…'); return pack(k).then(send); }
         var rid = Date.now().toString(36) + Math.random().toString(36).slice(2, 8), to = meta(), all = load1(to), big = PACK.z.length > HMAX, pk = Object.assign({ type: 'tp-data', rid: rid }, gd.o, to);
         var w = window.open(PAGE + '?tp=' + rid + '#tp' + (big ? '' : '=' + all), 'tp:' + rid + ':' + all); if (!w) return say('준비 다 됐어요 · 보내기를 한 번 더 눌러 주세요');
-        pend(l.map(function (m) { return key(m.i); }));
+        pend(l.map(function (m) { return key(m.i); })); var part = MODE === 'recent' ? null : END ? !l.some(function (m) { return m.i === 'intro'; }) && NOIN : MODE === 'new' && fresh().stop ? null : true;
         busy = true; ['copy', 'file', 'go'].forEach(function (x) { B(x).disabled = true; }); B('old').hidden = true; B('cx').hidden = false; $('b').hidden = false; $('b').firstChild.style.width = '4%'; say('글을 다 넘겼어요 · 이제 러브로그에서 올라가요 (이 탭은 닫아도 돼요)'); var sent = 1, n = 0;
         var end = function (h) { clearInterval(iv); window.removeEventListener('message', on); off = cut = null; busy = false; B('cx').hidden = true; $('b').hidden = true; draw(h); };
         cut = function () { try { w.postMessage({ type: 'tp-stop', rid: rid }, SITE); } catch (e) {} end('취소했어요 · 그 전에 올라간 글은 그대로 있어요'); };
-        var on = function (e) { if (e.origin !== SITE || !e.data || e.data.rid !== rid) return; var d = e.data; n = 0; if (d.type === 'tp-ready' && !(d.cap >= 2)) { try { w.close(); } catch (er) {} return end('러브로그가 아직 예전 화면이라 안 보냈어요 · 러브로그를 새로고침하고 다시 눌러 주세요'); } if (d.type === 'tp-ready' && Date.now() - sent > 4000) { sent = Date.now(); e.source.postMessage(pk, SITE); say('보내는 중…'); } if (d.type === 'tp-say') { say(esc(d.msg)); if (d.p) $('b').firstChild.style.width = d.p * 100 + '%'; } if (d.type === 'tp-ok') { unstash(true); pend([]); TAKE = {}; remember(l.map(function (m) { return key(m.i); }).concat(d.known || [])); if (d.dest) { if (Array.isArray(d.dest.groups)) setGroups(d.dest.groups); if (d.dest.g) setDest(d.dest.g, d.dest.at); destRow(); } if (d.kn) { setKey(d.kn.k); useKN(d.kn, 1); } } if (d.type === 'tp-ok') end('<b style="color:#111">' + esc(d.msg) + '</b>'); if (d.type === 'tp-no') end((/^취소/.test(d.msg) ? '' : '저장이 안 됐어요: ') + esc(d.msg)); };
+        var on = function (e) { if (e.origin !== SITE || !e.data || e.data.rid !== rid) return; var d = e.data; n = 0; if (d.type === 'tp-ready' && !(d.cap >= 2)) { try { w.close(); } catch (er) {} return end('러브로그가 아직 예전 화면이라 안 보냈어요 · 러브로그를 새로고침하고 다시 눌러 주세요'); } if (d.type === 'tp-ready' && Date.now() - sent > 4000) { sent = Date.now(); e.source.postMessage(pk, SITE); say('보내는 중…'); } if (d.type === 'tp-say') { say(esc(d.msg)); if (d.p) $('b').firstChild.style.width = d.p * 100 + '%'; } if (d.type === 'tp-ok') { unstash(true); if (part !== null) gap(part); pend([]); TAKE = {}; remember(l.map(function (m) { return key(m.i); }).concat(d.known || [])); if (d.dest) { if (Array.isArray(d.dest.groups)) setGroups(d.dest.groups); if (d.dest.g) setDest(d.dest.g, d.dest.at); destRow(); } if (d.kn) { setKey(d.kn.k); useKN(d.kn, 1); } } if (d.type === 'tp-ok') end('<b style="color:#111">' + esc(d.msg) + '</b>'); if (d.type === 'tp-no') end((/^취소/.test(d.msg) ? '' : '저장이 안 됐어요: ') + esc(d.msg)); };
         var iv = setInterval(function () { if (w.closed) return end(sent ? '러브로그 창이 닫혔어요 · 저장됐는지 거기서 확인해 주세요' : '러브로그 창이 닫혔어요 · 다시 눌러 주세요'); try { w.postMessage({ type: 'tp-hello', rid: rid }, SITE); } catch (e) {} if (++n === 90) say('러브로그 창에서 답이 없어요 · 그 창을 열어 잠금을 풀어 주세요'); }, 800);
         window.addEventListener('message', on); off = function () { clearInterval(iv); window.removeEventListener('message', on); };
     }
     root.addEventListener('click', async function (e) {
         var b = e.target.closest('[data-a]'), a = b && b.dataset.a; if (!b) return; if (a === 'x') { host._off(); return host.remove(); }
         if (a === 'fold' || a === 'unfold') { $('w').classList.toggle('fold', a === 'fold'); try { localStorage.setItem('cvd_grab_fold', a === 'fold' ? '1' : ''); } catch (er) {} return; }
-        if (a === 're') { if (busy) return say('보내는 중이에요 · 끝나고 눌러 주세요'); if (RUN) return say('읽는 중이에요 · 그만 불러오기를 먼저 눌러 주세요'); if (roomNow() !== ROOM) { host._off(); host.remove(); window.__cvdMode = MODE === 'recent' ? undefined : MODE; var ns = document.createElement('script'); ns.src = SITE + '/caveduck/teapot.js?' + Date.now(); return document.body.appendChild(ns); } MS.clear(); PUTN = new Set(); DONE = new WeakMap(); END = STUCK = false; TAKE = {}; b.classList.add('busy'); await start(); return b.classList.remove('busy'); }
+        if (a === 're') { if (busy) return say('보내는 중이에요 · 끝나고 눌러 주세요'); if (RUN) return say('읽는 중이에요 · 여기까지만 읽기를 먼저 눌러 주세요'); if (roomNow() !== ROOM) { host._off(); host.remove(); window.__cvdMode = MODE === 'recent' ? undefined : MODE; var ns = document.createElement('script'); ns.src = SITE + '/caveduck/teapot.js?' + Date.now(); return document.body.appendChild(ns); } MS.clear(); PUTN = new Set(); DONE = new WeakMap(); END = STUCK = FRONT = false; TAKE = {}; b.classList.add('busy'); await start(); return b.classList.remove('busy'); }
         if (a === 'link') return link();
         if (a === 'take') { if (busy || RUN) return; var tw = taking(), kk = b.dataset.k; if (TAKE[kk]) delete TAKE[kk]; else TAKE[kk] = 1; return MODE === 'new' && taking() !== tw ? load() : draw(); }
         if (a === 'copy') return say((await copy(transcript())) ? '복사했어요 · ' + cnt(pickT()) + '턴' : '복사가 안 됐어요 · 다시 눌러 주세요'); if (a === 'file') return toFile();
@@ -412,15 +414,18 @@
         if (a === 'cx') return cut && cut();
         if (a === 'ct') { if (!destG()) return openPick(function () { draw('백업할 곳을 골랐어요 · 글 복사를 한 번 더 눌러 주세요'); }); if (B('go').disabled && !busy) return say('글 담는 중이에요 · 잠깐만요'); return say((await copy('TP1:' + load1(meta()))) ? '글을 복사했어요 · 러브로그 카드에서 <b style="color:#111">붙여넣어 받기</b>를 눌러 주세요' : '복사가 안 됐어요 · 다시 눌러 주세요'); }
         if (a === 'sw') { SWAP = !SWAP; return draw(); }
-        if (a === 'old') { if (RUN) { STOP = true; return; } ALLIN = true; return load(); }
+        if (a === 'old') { if (RUN) { STOP = true; return; } if (MODE === 'new' && gap() && fresh().stop) FRONT = true; ALLIN = true; return load(); }
         if ((a === 'more' || a === 'less') && !RUN && !busy) { WANT = Math.max(10, a === 'more' ? Math.max(WANT, 10) + 10 : Math.min(WANT, cnt(turns())) - 10); return load(); }
         if (a === 'dest' && !busy) openPick();
         if (a === 'go' && !busy) send();
     });
+    var NOIN = false, goHint = function (h) { return h + (destG() && cnt(pickT()) ? '<br>보내기를 누르면 <b style="color:#111">' + esc(destG().name) + '</b>에 들어가요' : ''); };
     var HADK = false, wasRun = js(LRUN, 0); keep(LRUN, 0);
     async function start() {
         BIG('확인 중…', '저장된 턴을 보는 중이에요'); await Promise.all([peek(), recall()]); HADK = !!KEPT; destRow(); for (var i = 0; i < 6 && !MS.size; i++) { if (i) await wait(400); try { scan(); } catch (e) { console.warn('[tp]', e); } }
-        join(); await stash(); await load(); if (wasRun && wasRun.r === ROOM && Date.now() - wasRun.t < 864e5) { if (!T.textContent) say('지난번에 ' + wasRun.n + '턴까지 읽다가 화면이 새로고침됐어요 · ' + (HADK ? '그때 읽은 턴은 남아 있어서 이어서 했어요' : '또 그러면 그 전에 그만 불러오기를 누르고 거기까지만 보내 주세요')); wasRun = 0; }
+        join(); await stash(); var off1 = wasRun && wasRun.r === ROOM && Date.now() - wasRun.t < 864e5, n1 = cnt(turns()), wn = wasRun && wasRun.n; wasRun = 0; NOIN = HADK && END && !MS.has('intro');
+        if (off1 && HADK && !KEPT && cnt((ALLIN = true, pickT()))) { STOP = ALLIN = true; return draw(goHint('지난번에 읽다가 꺼졌지만 읽은 <b style="color:#111">' + n1 + '턴</b>은 그대로 있어요 · ' + (END ? NOIN ? '도입부만 못 읽었어요' : '처음까지 다 읽었어요' : '더 앞쪽은 이어서 불러오기'))); }   // 저절로 또 읽지 않음 (또 꺼지면 영영 못 보냄)
+        await load(); if (off1 && !HADK) draw('지난번에 ' + wn + '턴까지 읽다가 화면이 새로고침됐어요 · 또 그러면 그 전에 여기까지만 읽기를 누르고 거기까지만 보내 주세요');
     }
     useKN(mem(LKN)); destRow(); start();
 })();

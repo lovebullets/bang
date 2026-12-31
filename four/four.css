@@ -104,6 +104,8 @@ q { quotes: none; }
 html[data-theme="dark"]:root { --cw-color-primary: var(--pt); --color-bg: #161616; --color-font: #f0f0f0; --color-font-sub: #b5b3b3; }
 #ft { height: 0; min-height: 0; padding: 0; margin: 0; max-width: none; --cv-sbh: 0px; } #ft.ft-bar:not(:has(.cv-near)) .cv-fab { bottom: calc(var(--cv-sbh) + 20px + env(safe-area-inset-bottom)); } #ft.ft-bar:not(:has(.cv-near)) .cv-fabx { bottom: calc(var(--cv-sbh) + 72px + env(safe-area-inset-bottom)); }
 html.lock-y #ft { visibility: hidden; } .emb-sh { color: #f0f0f0; } .ft-prev .body { max-height: 150px; overflow: hidden; } .ft-prev.cv-vprev { background: #000; color: #fff; } .ft-prev p { white-space: pre-wrap; } ::selection { background: rgba(76,207,196,.38); }
+.ft-nil { display: none !important; } .ft-ed [contenteditable] { outline: none; pointer-events: auto; -webkit-user-select: text; user-select: text; cursor: text; border-radius: 4px; transition: background .15s; min-width: 1ch; min-height: 1em; }
+.ft-ed [contenteditable].ft-nil { display: block !important; min-height: 1.6em; background: rgba(127,127,127,.12); } .ft-ed [contenteditable]:hover { background: rgba(127,127,127,.1); } .ft-ed [contenteditable]:focus { background: rgba(127,127,127,.16); box-shadow: 0 0 0 4px rgba(127,127,127,.16); }
 .ft-flash { animation: flash .6s ease 3 alternate; } @keyframes flash { to { outline: 2px solid var(--pt); outline-offset: 2px; } }
 
 /* 가이드 · 사진 · 파일 */

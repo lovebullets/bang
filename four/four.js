@@ -3,7 +3,7 @@
    - 내용은 전부 잠겨 있음: data/index = 목록 · 글 · 파일 표 (json) · data/<무작위 이름> = 사진 · 파일 하나씩 (잠금 = vault-core.js · 열쇠 = vault.json · bunny 와 다른 비밀번호)
    - 사진 하나 = 세 벌: o 원본(받은 바이트 그대로 · '원본 저장' 이 이것) · d 보는 것 · t 작은 것 (webp)
    - 글은 원문 그대로 (고치거나 줄이지 말 것) · 바깥 사진 주소는 전부 여기 것으로 바꿔 둠
-   - 툴바(형광펜 · 꾸미기 · 보기 설정) = tool.js (뱅.love 공통 툴바) · 칠한 것 = data/marks (잠김)
+   - 툴바(형광펜 · 꾸미기 · 글 고치기 · 보기 설정) = tool.js (뱅.love 공통 툴바) · 칠한 것 · 고친 글 = data/marks (잠김)
    - 주소: # 첫 화면 · #g<번호> 가이드 · #a 글 · #l<번호> 목록 · #p<번호> 글 하나 · #m<번호> 사진 · #d 파일  (이름이 주소 · 창 제목에 안 나오게 = 방문 기록)
    ========================================================================== */
 (async function () {
@@ -157,7 +157,7 @@
 <section class="tongue">${D.four.one.map(([l, t]) => `<p lang="${l}"><small>${l}</small>${esc(t)}</p>`).join('')}</section>
 <section>${D.pan.map((x, j) => `<a class="row" href="#g${j}"><b>${esc(x.k)}</b><small>GUIDE</small>${ARR}</a>`).join('')}${D.show.slice(0, 2).map((x, j) => `<a class="row" href="#m${j}"><b>${esc(x.n)}</b><small>${x.s.length}</small>${ARR}</a>`).join('')}</section>`;
         return (cv ? `<div class="cover">${ph(cv, 'd', 'z', ` data-z="${cv}" role="button" tabindex="0" aria-label="크게 보기"`)}${STAR}</div>` : '') +
-            `<article class="post${p.cv ? ' cov' : ''}"><header>${p.ic ? `<span class="ic">${ph(p.ic, 't', '', '', '1/1')}</span>` : ''}<a class="kick" href="${g < 0 ? '#a' : gh(g)}">${esc(p.ch)} ${ARR}</a>${p.t ? `<h1 class="rise${p.t.length < 9 ? ' xl' : ''}">${esc(p.t)}</h1>` : ''}
+            `<article class="post${p.cv ? ' cov' : ''}"><header>${p.ic ? `<span class="ic">${ph(p.ic, 't', '', '', '1/1')}</span>` : ''}<a class="kick" href="${g < 0 ? '#a' : gh(g)}">${esc(p.ch)} ${ARR}</a>${p.t ? `<h1 class="rise${p.t.length < 9 ? ' xl' : ''}">${esc(p.t0 || p.t)}</h1>` : ''}
 ${p.vo ? `<span class="rule"></span><q class="rise">${esc(p.vo)}</q>` : ''}</header>
 <div class="body">${p.b.map(blk).join('')}</div>
 ${p.cf ? `<dl class="facts one">${p.cf.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${v.map(esc).join(', ')}</dd></div>`).join('')}</dl>` : ''}
@@ -210,7 +210,8 @@ ${p.cf ? `<dl class="facts one">${p.cf.map(([k, v]) => `<div><dt>${esc(k)}</dt><
     // 툴바 (tool.js): 지금 보이는 글을 알려 줌 · 못 받아도 화면은 그대로
     let tool = null, last = []; function shown(d, r) { last = [d, r]; if (tool) tool.show(d, r); }
     const name = d => { const v = d.slice(2); if (d[0] === 'g') { const i = TABS().indexOf(v); return i < 0 ? null : [v, '#g' + i, 'GUIDE']; } const i = D.p.findIndex(p => p.id === v); return i < 0 ? null : [D.p[i].t || first(D.p[i]).slice(0, 40), '#p' + i, D.p[i].ch]; };
-    const pen = () => import('./tool.js?v=2').then(m => m.start({ C, V, key: () => K, note, esc, name, get: () => grab('marks').catch(() => null) })).then(t => { tool = t; t.show(...last); }).catch(e => console.warn('[four]', e.message));
+    const title = (d, t) => { const p = D.p.find(x => x.id === d.slice(2)); if (p) { p.t0 = p.t0 || p.t; p.t = t || p.t0; } };   // 고친 제목 = 목록에도
+    const pen = () => import('./tool.js?v=3').then(m => m.start({ C, V, key: () => K, note, esc, name, title, get: () => grab('marks').catch(() => null) })).then(t => { tool = t; t.show(...last); }).catch(e => console.warn('[four]', e.message));
     async function go() {
         if (cur != null) pos[cur] = scrollY; const h = location.hash; const y = back ? pos[h] || 0 : 0; back = false; cur = h;
         const put = () => { const t = render(); if (t) t.scrollIntoView(); else scrollTo(0, y); };

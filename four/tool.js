@@ -1,7 +1,8 @@
 /* ==========================================================================
    tool.js — four 툴바 (four.js 가 비밀번호를 푼 뒤에 부름)
    - 툴바는 뱅.love 것 그대로: 동그라미 · 메뉴 · 드래그 바 · 꾸미기 바 · 형광펜 모음 · 보기 설정 카드 · 되돌리기 = caveduck/kit.js · caveduck.css · 칠하기 = luvlog/marks.js (여기는 메뉴와 저장만 · 모양을 고칠 땐 kit.js 에서)
-   - 원문은 안 바꿈: 칠한 자리만 따로 기억 { v:1, mk:{ 글: [칠한 것] }, x:{ 지운 id: 때 }, vw:{ at, v:{ fs lh ls gp sx ff ta nc = 글 · gz = 가이드 크기(%) } } } · 글 = 'p:<글 id>' · 'g:<탭 이름>'
+   - 원문은 안 바꿈: 칠한 자리만 따로 기억 { v:1, mk:{ 글: [칠한 것] }, x:{ 지운 id: 때 }, vw:{ at, v:{ fs lh ls gp sx ff ta nc } } } · 글 = 'p:<글 id>' · 'g:<탭 이름>'
+   - 보기 설정은 글에만 · 가이드(티팟 html 소개글)는 html 그대로라 보기 설정이 없음 (사용자 뜻)
    - 저장: 늘 이 기기에(four 열쇠로 잠가 localStorage four_marks) + 토큰이 있는 기기는 data/marks 에도(잠김 · 잠깐 모아 커밋 하나) → 다른 기기와 맞춤 (id 마다 늦게 고친 쪽 · merge)
    ========================================================================== */
 import * as K from 'https://xn--oi3b.love/caveduck/kit.js?v=14';
@@ -114,23 +115,23 @@ export async function start(F) {   // F = four.js 가 넘기는 것 { C, V, key,
     }
 
     /* ---------- 보기 설정 ---------- */
-    const wide = matchMedia('(min-width: 900px)'), def = () => ({ fs: wide.matches ? 14.5 : 13.5, lh: 1.8, ls: -.01, gp: 1, sx: 0, ff: 'sans', ta: 'left', nc: '', gz: 100 });
+    const wide = matchMedia('(min-width: 900px)'), def = () => ({ fs: wide.matches ? 14.5 : 13.5, lh: 1.8, ls: -.01, gp: 1, sx: 0, ff: 'sans', ta: 'left', nc: '' });
     function dress(e, v) {   // 글 (값이 있는 칸만)
         const s = (k, x) => x == null || x === '' ? e.style.removeProperty(k) : e.style.setProperty(k, x), u = (k, t) => v[k] == null || v[k] === '' ? '' : v[k] + t;
         s('--r-fs', u('fs', 'px')); s('--r-lh', u('lh', '')); s('--r-ls', u('ls', 'em')); s('--r-gp', u('gp', 'em')); s('--r-sx', u('sx', 'px')); s('--r-ta', v.ta); s('--r-nc', v.nc); const f = v.ff && v.ff !== 'sans' && K.FONTS[v.ff]; if (f) K.fontLoad(v.ff); s('--r-ff', f ? f[1] : '');
     }
-    const wear = () => { const m = document.querySelector('main'), v = S.vw.v || {}; if (!m) return; dress(m, v); if (v.gz) m.style.setProperty('--r-gz', v.gz / 100); else m.style.removeProperty('--r-gz'); };
+    const wear = () => { const m = document.querySelector('main'), v = S.vw.v || {}; if (!m) return; dress(m, v); };
     function setV(v) { S.vw = { at: iso(), v }; wear(); save(); }
     function view() {
-        const g = CUR && CUR.d[0] === 'g', was = cl(S.vw.v || {}), mine = g ? ['gz'] : ['fs', 'lh', 'ls', 'gp', 'sx', 'ff', 'ta', 'nc'], v = {}; mine.forEach(k => { if (was[k] != null) v[k] = was[k]; });
-        const p = CUR && ([...CUR.root.querySelectorAll(g ? 'p' : '.body p:not(.gap), .pro p')].find(x => x.textContent.trim().length > 20 && !x.closest('.song')) || CUR.root.querySelector('header q')), t = ((p && p.textContent.trim()) || 'four').slice(0, 90);
-        K.viewCard({ title: '보기 설정', sub: g ? '가이드 전부 · 저장 눌러야 반영' : '글 전부 · 저장 눌러야 반영', v, def: def(), prevCls: 'ft-prev', prev: `<div class="body"><p>${esc(t)}</p><p>${esc(t)}</p></div>`, apply: g ? (e, x) => { e.firstElementChild.style.zoom = (x.gz || 100) / 100; } : dress,
-            rows: g ? [['rng', 'gz', '크기', 80, 150, 5, '%']] : [['h', '글자'], ['rng', 'fs', '크기', 11, 21, .5, 'px'], ['seg', 'ff', '글꼴', Object.entries(K.FONTS).map(([k, x]) => [k, x[0]])], ['seg', 'ta', '정렬', [['left', '왼쪽'], ['justify', '양쪽']]], ['sw', 'nc', '색', ['#ffffff', '#d6d6d6', '#a8a8ad', '#4ccfc4', '#ffd9a0']], ['h', '간격'], ['rng', 'lh', '행간', 1.2, 2.4, .05], ['rng', 'ls', '자간', -.08, .12, .01, 'em'], ['rng', 'gp', '문단 사이', 0, 3, .05, 'em'], ['rng', 'sx', '양옆 여백', 0, 36, 1, 'px']],
-            save: x => { const n = cl(was); mine.forEach(k => { if (x[k] == null) delete n[k]; else n[k] = x[k]; }); if (same(n, was)) return; setV(n); H.rec('보기 설정', () => setV(cl(was)), () => setV(cl(n))); } });
+        const was = cl(S.vw.v || {});
+        const p = CUR && ([...CUR.root.querySelectorAll('.body p:not(.gap), .pro p')].find(x => x.textContent.trim().length > 20 && !x.closest('.song')) || CUR.root.querySelector('header q')), t = ((p && p.textContent.trim()) || 'four').slice(0, 90);
+        K.viewCard({ title: '보기 설정', sub: '글 전부 · 저장 눌러야 반영', v: was, def: def(), prevCls: 'ft-prev', prev: `<div class="body"><p>${esc(t)}</p><p>${esc(t)}</p></div>`, apply: dress,
+            rows: [['h', '글자'], ['rng', 'fs', '크기', 11, 21, .5, 'px'], ['seg', 'ff', '글꼴', Object.entries(K.FONTS).map(([k, x]) => [k, x[0]])], ['seg', 'ta', '정렬', [['left', '왼쪽'], ['justify', '양쪽']]], ['sw', 'nc', '색', ['#ffffff', '#d6d6d6', '#a8a8ad', '#4ccfc4', '#ffd9a0']], ['h', '간격'], ['rng', 'lh', '행간', 1.2, 2.4, .05], ['rng', 'ls', '자간', -.08, .12, .01, 'em'], ['rng', 'gp', '문단 사이', 0, 3, .05, 'em'], ['rng', 'sx', '양옆 여백', 0, 36, 1, 'px']],
+            save: x => { const n = cl(x); if (same(n, was)) return; setV(n); H.rec('보기 설정', () => setV(cl(was)), () => setV(cl(n))); } });
     }
 
     /* ---------- ✎ 메뉴 ---------- */
-    const menu = () => K.menuHtml([...(CUR ? [['style', '꾸미기', '드래그 → 색 · 형광 · 굵게']] : []), ['hls', '형광펜 모음', all().length + '개'], ['view', '보기 설정', '글자 · 행간 · 간격 · 미리보기'], ...(H.back.length ? [['undo', '되돌리기', esc(H.back[H.back.length - 1].label)]] : []), ...(H.fwd.length ? [['redo', '다시하기', esc(H.fwd[H.fwd.length - 1].label)]] : []), ...(tok() ? [] : [['tok', '다른 기기와 맞추기', '지금은 이 기기에만 저장돼요']])]);
+    const menu = () => K.menuHtml([...(CUR ? [['style', '꾸미기', '드래그 → 색 · 형광 · 굵게']] : []), ['hls', '형광펜 모음', all().length + '개'], ...(CUR && CUR.d[0] === 'g' ? [] : [['view', '보기 설정', '글자 · 행간 · 간격 · 미리보기']]), ...(H.back.length ? [['undo', '되돌리기', esc(H.back[H.back.length - 1].label)]] : []), ...(H.fwd.length ? [['redo', '다시하기', esc(H.fwd[H.fwd.length - 1].label)]] : []), ...(tok() ? [] : [['tok', '다른 기기와 맞추기', '지금은 이 기기에만 저장돼요']])]);
     FAB.addEventListener('click', () => { if (ST) return done(true); if (MENU.hidden) MENU.innerHTML = menu(); MENU.hidden = !MENU.hidden; }); FABX.addEventListener('click', () => done(false));
     MENU.addEventListener('click', e => {
         const b = e.target.closest('[data-mode]'), k = b && b.dataset.mode; if (!k) return; MENU.hidden = true;

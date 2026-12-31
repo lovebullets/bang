@@ -100,7 +100,7 @@ q { quotes: none; }
 
 /* 보기 설정 (tool.js 가 main 에 값을 넣음 · 없으면 원래대로) */
 .body, .pro p, .tongue p { font-size: var(--r-fs, inherit); line-height: var(--r-lh, inherit); letter-spacing: var(--r-ls, inherit); text-align: var(--r-ta, inherit); font-family: var(--r-ff, inherit); color: var(--r-nc, inherit); } .post > .body, .pro > div, .tongue { padding-left: var(--r-sx, 0px); padding-right: var(--r-sx, 0px); }
-.body > * + *, .body aside > * + *, .cols > div > * + * { margin-top: var(--r-gp, 14px); } #pan { zoom: var(--r-gz, 1); }
+.body > * + *, .body aside > * + *, .cols > div > * + * { margin-top: var(--r-gp, 14px); }
 /* 툴바 (뱅.love 공통 · 모양은 caveduck.css) — 자리만 */
 html[data-theme="dark"]:root { --cw-color-primary: var(--pt); --color-bg: #161616; --color-font: #f0f0f0; --color-font-sub: #b5b3b3; }
 #ft { height: 0; min-height: 0; padding: 0; margin: 0; max-width: none; --cv-sbh: 0px; } #ft.ft-bar:not(:has(.cv-near)) .cv-fab { bottom: calc(var(--cv-sbh) + 20px + env(safe-area-inset-bottom)); } #ft.ft-bar:not(:has(.cv-near)) .cv-fabx { bottom: calc(var(--cv-sbh) + 72px + env(safe-area-inset-bottom)); }

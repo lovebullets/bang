@@ -209,7 +209,7 @@ ${p.cf ? `<dl class="facts one">${p.cf.map(([k, v]) => `<div><dt>${esc(k)}</dt><
     // 툴바 (tool.js): 지금 보이는 글을 알려 줌 · 못 받아도 화면은 그대로
     let tool = null, last = []; function shown(d, r) { last = [d, r]; if (tool) tool.show(d, r); }
     const name = d => { const v = d.slice(2); if (d[0] === 'g') { const i = TABS().indexOf(v); return i < 0 ? null : [v, '#g' + i, 'GUIDE']; } const i = D.p.findIndex(p => p.id === v); return i < 0 ? null : [D.p[i].t || first(D.p[i]).slice(0, 40), '#p' + i, D.p[i].ch]; };
-    const pen = () => import('./tool.js?v=1').then(m => m.start({ C, V, key: () => K, note, esc, name, get: () => grab('marks').catch(() => null) })).then(t => { tool = t; t.show(...last); }).catch(e => console.warn('[four]', e.message));
+    const pen = () => import('./tool.js?v=2').then(m => m.start({ C, V, key: () => K, note, esc, name, get: () => grab('marks').catch(() => null) })).then(t => { tool = t; t.show(...last); }).catch(e => console.warn('[four]', e.message));
     async function go() {
         if (cur != null) pos[cur] = scrollY; const h = location.hash; const y = back ? pos[h] || 0 : 0; back = false; cur = h;
         const put = () => { const t = render(); if (t) t.scrollIntoView(); else scrollTo(0, y); };

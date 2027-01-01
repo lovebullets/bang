@@ -94,20 +94,47 @@
     /* ---------------- 사진: 메타데이터 버리기 ----------------
        픽셀만 캔버스에 다시 그려서 새 파일로 → EXIF·GPS·기기·촬영 시각·색 프로필·주석이 하나도 안 남음
        (회전은 브라우저가 그릴 때 반영). 투명한 사진은 PNG, 나머지는 JPEG */
+    /* NovelAI 는 프롬프트를 투명도(또는 색)의 끝자리에 숨김 → 다시 그려도, 손실 webp 로 바꿔도 투명도에는 그대로 남음
+       noHide = 그린 캔버스에서 그 자리를 지움 (눈에는 안 보이는 차이) · 진짜 투명한 곳이 있으면 true, 없으면 흰 바탕을 깔고 false */
+    function noHide(g, w, h) {
+        var im = g.getImageData(0, 0, w, h), px = im.data, i, a, alpha = false;
+        for (i = 3; i < px.length; i += 4) if (px[i] < 250) { alpha = true; break; }
+        if (!alpha) { g.globalCompositeOperation = 'destination-over'; g.fillStyle = '#fff'; g.fillRect(0, 0, w, h); g.globalCompositeOperation = 'source-over'; return false; }
+        for (i = 0; i < px.length; i += 4) { a = px[i + 3]; a = px[i + 3] = a > 249 ? 255 : a & 252; if (a) { px[i] |= 1; px[i + 1] |= 1; px[i + 2] |= 1; } else px[i] = px[i + 1] = px[i + 2] = 0; }
+        g.putImageData(im, 0, 0); return true;
+    }
+    /* 그림 파일에서 그림 아닌 칸을 전부 뺌 (사파리가 새로 적는 Exif 까지) · JPG = APP1~15(Adobe 색 표시만 남김) · 주석 / PNG = 꼭 필요한 칸만 / WEBP = EXIF · XMP · ICCP */
+    function pure(b) {
+        var out = [], v = new DataView(b.buffer, b.byteOffset, b.length), i = 2, n, t, p = 0, z, name = function (k) { return String.fromCharCode(b[k], b[k + 1], b[k + 2], b[k + 3]); };
+        if (b[0] === 0x89 && b[1] === 0x50) { out.push(b.subarray(0, 8)); for (i = 8; i + 12 <= b.length; i += n) { n = v.getUint32(i) + 12; if (/^(IHDR|PLTE|tRNS|IDAT|IEND)$/.test(name(i + 4))) out.push(b.subarray(i, i + n)); } }
+        else if (b[0] === 0xff && b[1] === 0xd8) { out.push(b.subarray(0, 2)); while (i + 4 <= b.length && b[i] === 0xff && b[i + 1] !== 0xda) { t = b[i + 1]; n = v.getUint16(i + 2) + 2; if (!(t > 0xe0 && t <= 0xef && t !== 0xee || t === 0xfe)) out.push(b.subarray(i, i + n)); i += n; } out.push(b.subarray(i)); }
+        else if (name(0) === 'RIFF' && name(8) === 'WEBP') { out.push(b.slice(0, 12)); for (i = 12; i + 8 <= b.length; i += n) { n = v.getUint32(i + 4, true); n += 8 + (n & 1); t = name(i); if (/^(EXIF|XMP |ICCP)$/.test(t)) continue; z = b.slice(i, i + n); if (t === 'VP8X') z[8] &= 0x12; out.push(z); } }
+        else return b;
+        z = new Uint8Array(out.reduce(function (a, x) { return a + x.length; }, 0)); out.forEach(function (x) { z.set(x, p); p += x.length; }); if (name(0) === 'RIFF') new DataView(z.buffer).setUint32(4, z.length - 8, true); return z;
+    }
+    /* 이미 만든 그림 바이트 → 공개해도 되는 바이트 (투명도가 든 것만 새로 그림 · 움직이는 그림은 칸만 뺌) */
+    async function wash(b) {
+        var s = '', i; for (i = 0; i < Math.min(b.length, 64); i++) s += String.fromCharCode(b[i]);
+        if (!(b[0] === 0x89 && b[25] !== 2 || /^RIFF/.test(s) && /ALPH|VP8L|VP8X/.test(s) && !/ANIM/.test(s))) return pure(b);
+        var bmp = await createImageBitmap(new Blob([b])), c = document.createElement('canvas'), g = c.getContext('2d'); c.width = bmp.width; c.height = bmp.height; g.drawImage(bmp, 0, 0); if (bmp.close) bmp.close();
+        return new Uint8Array(await (await encode(c, noHide(g, c.width, c.height), .97)).arrayBuffer());
+    }
+    async function encode(c, alpha, q) {   // webp → 못 만드는 기기(사파리)는 투명하면 PNG, 아니면 JPEG
+        var f = function (t) { return new Promise(function (ok) { c.toBlob(ok, t, q); }); }, b = await f('image/webp'); if (!b || b.type !== 'image/webp') b = await f(alpha ? 'image/png' : 'image/jpeg');
+        return new Blob([pure(new Uint8Array(await b.arrayBuffer()))], { type: b.type });
+    }
     async function cleanImage(file) {
         var bmp = await createImageBitmap(file, { imageOrientation: 'from-image' });
         var c = document.createElement('canvas');
         c.width = bmp.width; c.height = bmp.height;
         var g = c.getContext('2d');
         g.drawImage(bmp, 0, 0);
-        var px = g.getImageData(0, 0, c.width, c.height).data, alpha = false;
         // 눈에 안 보이는 투명도(NovelAI 그림은 255 · 254 로 글자를 숨겨 둠)는 투명으로 안 침 → 큰 PNG 대신 JPEG (용량 1/5 · 숨은 글자도 없어짐)
-        for (var i = 3; i < px.length; i += 4) if (px[i] < 250) { alpha = true; break; }
-        if (!alpha) { g.globalCompositeOperation = 'destination-over'; g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); }
+        var alpha = noHide(g, c.width, c.height);
         if (bmp.close) bmp.close();
         var type = alpha ? 'image/png' : 'image/jpeg';
-        var blob = await new Promise(function (ok) { c.toBlob(ok, type, 0.92); });
-        return { bytes: new Uint8Array(await blob.arrayBuffer()), ext: alpha ? 'png' : 'jpg' };
+        var blob = await new Promise(function (ok) { c.toBlob(ok, type, 0.97); });   // 97 = 원본과 눈에 띄는 차이 0%
+        return { bytes: pure(new Uint8Array(await blob.arrayBuffer())), ext: alpha ? 'png' : 'jpg' };
     }
     /* 같은 사진 찾기: 파일 바이트 지문 (원래 파일 그대로 · 이름 · 날짜는 안 봄) */
     var PICS_AT = 'data/pics.json', PICS = {}, LISTS = {};
@@ -582,7 +609,7 @@
         getToken: getToken, updateKey: updateKeyIcon, nfetch: nfetch, saved: saved,   // white ghdb.js 가 얹어 쓰는 것
         hasToken: function () { return !!getToken(); },
         setToken: function (t) { setToken(t); updateKeyIcon(); },
-        cleanImage: cleanImage,
+        cleanImage: cleanImage, noHide: noHide, pure: pure, wash: wash, encode: encode,
         fileSum: fileSum,
         askToken: askToken
     };

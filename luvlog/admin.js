@@ -52,7 +52,7 @@ export async function start(V) {
   const SD = 'data/luvlog/', SJ = SD + L.key + '.json', SS = SD + L.key + '-s.json', HJ = SD + 'hl.json', KJ = SD + 'key.json', LOCK = 'luvlog/lock.json', INBOX = 'luvlog/k/in.json', INBOX2 = 'luvlog/k/in2.json', INBOX3 = 'luvlog/k/in3.json';
   const st = document.createElement('style'); st.textContent = CSS; document.head.append(st);
   await Promise.all([css('caveduck/base.css?v=1'), css('caveduck/caveduck.css?v=54')]);
-  await js('vault-core.js?v=5'); await js('ghdb.js?v=27');
+  await js('vault-core.js?v=5'); await js('ghdb.js?v=28');
   if (V.hash() === 'login') { history.replaceState(null, '', location.pathname); if (!window.ghdb.hasToken()) await window.ghdb.askToken(); draw(); }
   if (!window.ghdb.hasToken()) { H.classList.remove('lva'); return; }
   const theme = () => { H.dataset.theme = V.LT() ? 'light' : 'dark'; penVars(H, !V.LT()); };
@@ -292,10 +292,9 @@ export async function start(V) {
   }
   async function shrink(file) {
     const bmp = await createImageBitmap(file, { imageOrientation: 'from-image' }), out = [];
-    for (const [mw, mh, q] of [[1800, 2600, .88], [720, 1080, .82]]) {
+    for (const [mw, mh, q] of [[1800, 2600, .95], [720, 1080, .82]]) {
       const k = Math.min(1, mw / bmp.width, mh / bmp.height), c = document.createElement('canvas'); c.width = Math.max(1, Math.round(bmp.width * k)); c.height = Math.max(1, Math.round(bmp.height * k)); const g = c.getContext('2d'); g.drawImage(bmp, 0, 0, c.width, c.height);
-      const blob = (t, q) => new Promise(ok => c.toBlob(ok, t, q)); let b = await blob('image/webp', q);
-      if (b.type !== 'image/webp') { const px = g.getImageData(0, 0, c.width, c.height).data; let al = false; for (let i = 3; i < px.length; i += 4) if (px[i] < 255) { al = true; break; } b = await blob(al ? 'image/png' : 'image/jpeg', .9); }   // 사파리는 webp 를 못 만듦 (이름은 .webp 여도 브라우저가 알아봄)
+      const b = await window.ghdb.encode(c, window.ghdb.noHide(g, c.width, c.height), q);   // 숨긴 AI 정보 · 메타데이터 없이 (사파리는 webp 를 못 만듦 = 이름은 .webp 여도 브라우저가 알아봄)
       out.push(new Uint8Array(await b.arrayBuffer()));
     }
     bmp.close && bmp.close(); const sum = await Promise.resolve().then(() => window.ghdb.fileSum(file)).catch(() => ''), old = await sameAs(sum, out[0]).catch(e => (console.warn('[luvlog] 같은 사진 찾기', e), '')), h = old || rnd(7);
@@ -306,7 +305,7 @@ export async function start(V) {
     for (const h of hs) {
       const was = SEC.im[h]; if (!NEW[h] && (!was || hid)) continue;
       const bs = NEW[h] || await Promise.all(was.map(secret)), ps = hid ? [SD + 'img/' + h + W, SD + 'img/' + h + T] : [DIR + 'img/' + h + W, DIR + 'img/' + h + T];
-      for (let i = 0; i < 2; i++) files[ps[i]] = await repo.putBlob(bs[i] || bs[0], wait, ps[i]); if (hid) im[h] = ps;
+      for (let i = 0; i < 2; i++) { const b = bs[i] || bs[0]; files[ps[i]] = await repo.putBlob(hid || NEW[h] ? b : await window.ghdb.wash(b), wait, ps[i]); } if (hid) im[h] = ps;
     }
   }
   const toHtml = (src, chars) => { const r = window.bangText.render(src, { chars: chars || {} }); return '<div class="tx">' + r.html.replace(/<div class="tx-html" data-b="(\d+)"><\/div>/g, (m, i) => '<div class="tx-html">' + r.blocks[i] + '</div>').replace(/data-src="/g, 'loading="lazy" src="').replace(/data-bg="([^"]*)"/g, (m, u) => `style="background-image:url('${u}')"`) + '</div>'; };

@@ -53,35 +53,11 @@ async function plainImage(path) {
     let blob;
     if (window.vault && window.vault.enabled() && (!window.vault.isPrivatePath || window.vault.isPrivatePath(path))) blob = await (await fetch(await window.vault.pageUrl(path))).blob();
     else { const r = await fetch(new URL(path, document.baseURI)); if (!r.ok) throw new Error(r.status); blob = await r.blob(); }
-    const c = await window.ghdb.cleanImage(blob), bytes = stripMeta(c.bytes, c.ext);
+    const c = await window.ghdb.cleanImage(blob), bytes = stripMeta(c.bytes);
     return { path: 'pub/img/' + (await sha(bytes)).slice(0, 20) + '.' + c.ext, bytes };
 }
-// 새로 그린 사진도 브라우저가 붙이는 덩어리가 있음 (사파리 JPEG Exif · Photoshop) → 그림에 필요한 것만 남김
-export function stripMeta(b, ext) {
-    if (ext === 'jpg' && b[0] === 0xFF && b[1] === 0xD8) {
-        const out = [b.subarray(0, 2)]; let i = 2;
-        while (i + 4 <= b.length && b[i] === 0xFF) {
-            const m = b[i + 1];
-            if (m === 0xDA) { out.push(b.subarray(i)); break; }   // 그림 자료부터는 그대로
-            const len = (b[i + 2] << 8) | b[i + 3], seg = b.subarray(i, i + 2 + len);
-            const drop = (m >= 0xE1 && m <= 0xEF) || m === 0xFE;   // APP1~15 (Exif · XMP · ICC · Photoshop …) · 주석 · APP0(JFIF)은 남김
-            if (!drop) out.push(seg);
-            i += 2 + len;
-        }
-        return join(out);
-    }
-    if (ext === 'png' && b[0] === 0x89 && b[1] === 0x50) {
-        const KEEP = ['IHDR', 'PLTE', 'tRNS', 'IDAT', 'IEND', 'sRGB', 'gAMA'], out = [b.subarray(0, 8)]; let i = 8;
-        while (i + 12 <= b.length) {
-            const len = ((b[i] << 24) | (b[i + 1] << 16) | (b[i + 2] << 8) | b[i + 3]) >>> 0, type = String.fromCharCode(b[i + 4], b[i + 5], b[i + 6], b[i + 7]);
-            if (KEEP.indexOf(type) > -1) out.push(b.subarray(i, i + 12 + len));
-            i += 12 + len; if (type === 'IEND') break;
-        }
-        return join(out);
-    }
-    return b;
-}
-function join(parts) { const n = parts.reduce((a, x) => a + x.length, 0), o = new Uint8Array(n); let k = 0; parts.forEach(x => { o.set(x, k); k += x.length; }); return o; }
+// 새로 그린 사진도 브라우저가 붙이는 덩어리가 있음 (사파리 JPEG Exif · Photoshop) → 그림에 필요한 것만 남김 (ghdb.js pure)
+export const stripMeta = b => window.ghdb.pure(b);
 function swapPaths(snap, map) {
     const abs = p => new URL(map[p], document.baseURI).href;   // 공개 화면의 그림 칸은 https 주소만 사진으로 그림
     const fix = s => typeof s === 'string' ? s.replace(IMG, m => map[m] ? abs(m) : m) : s;

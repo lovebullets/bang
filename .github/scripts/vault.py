@@ -165,10 +165,13 @@ def clean_image(data):
             im, alpha = Image.alpha_composite(bg, im), False
     clean = Image.new('RGBA' if alpha else 'RGB', im.size)
     clean.paste(im.convert('RGBA' if alpha else 'RGB'))     # 픽셀만 옮김 (info 는 안 따라옴)
+    if alpha:   # 투명도 · 색의 끝자리에 숨긴 AI 정보 지우기 (ghdb.js noHide 와 같게)
+        r, g, b, a = clean.split()
+        clean = Image.merge('RGBA', [c.point(lambda v: v | 1) for c in (r, g, b)] + [a.point(lambda v: 255 if v > 249 else v & 252)])
     if alpha:
         clean.save(out, 'PNG', optimize=True)
         return out.getvalue(), 'png'
-    clean.save(out, 'JPEG', quality=92, optimize=True, progressive=True)
+    clean.save(out, 'JPEG', quality=97, optimize=True, progressive=True)
     return out.getvalue(), 'jpg'
 
 

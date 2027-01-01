@@ -44,7 +44,7 @@ export async function start(F) {   // F = four.js 가 넘기는 것 { C, V, key,
     try { const t = localStorage.getItem(LS); if (t) S = merge(await unseal(V.unb64(t)), null); } catch (e) {}
     let wr = Promise.resolve(); const keep = () => { wr = wr.then(async () => { const b = await V.sealBytes(key(), new TextEncoder().encode(JSON.stringify(S))); try { localStorage.setItem(LS, V.b64(b)); } catch (e) { note('이 기기에 저장할 자리가 없어요'); } }).catch(() => note('저장하지 못했어요')); return wr; };
     let REPO = null; async function repo() {
-        if (!window.ghdb) await load('script', { src: ENG + 'ghdb.js?v=27' });
+        if (!window.ghdb) await load('script', { src: ENG + 'ghdb.js?v=28' });
         if (!window.ghdb) throw new Error('저장 엔진을 못 불러왔어요');
         return REPO = REPO || window.ghdb.makeRepo({ owner: C.owner, name: C.repo, label: C.repo, noStore: true, token: tok, onBadToken: () => window.ghdb.setToken(''), openText: async b => td.decode(await V.open(key(), b)),
             seal: (p, t) => V.sealText(key(), t), sealBytes: (p, b) => V.sealBytes(key(), b), guard() { if (!tok()) throw new Error('토큰이 없어요'); } });   // 무엇이든 늘 four 열쇠로 잠가서만

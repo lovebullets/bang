@@ -942,9 +942,9 @@
             btn.disabled = true; btn.textContent = '올리는 중…';
             try {
                 var bmp = await createImageBitmap(f), z = Math.min(bmp.width, bmp.height), c = document.createElement('canvas'); c.width = c.height = 512;
-                c.getContext('2d').drawImage(bmp, (bmp.width - z) / 2, (bmp.height - z) / 2, z, z, 0, 0, 512, 512);
+                c.getContext('2d').drawImage(bmp, (bmp.width - z) / 2, (bmp.height - z) / 2, z, z, 0, 0, 512, 512); ghdb.noHide(c.getContext('2d'), 512, 512);
                 var blob = await new Promise(function (ok) { c.toBlob(ok, 'image/png'); });
-                var sha = await repo.putBlob(new Uint8Array(await blob.arrayBuffer()), null, 'bunny/icon.png');
+                var sha = await repo.putBlob(ghdb.pure(new Uint8Array(await blob.arrayBuffer())), null, 'bunny/icon.png');
                 await repo.commit('사이트: 웹앱 아이콘', { 'bunny/icon.png': sha }, {}, null, {});
                 var im = $('#cats-icon-img'); if (im) { im.src = URL.createObjectURL(blob); im.style.visibility = ''; }
                 btn.textContent = '바꿨어요 ✓';
@@ -964,7 +964,7 @@
                 var cx = c.getContext('2d'); cx.fillStyle = '#fff'; cx.fillRect(0, 0, 512, 512);
                 cx.drawImage(bmp, (bmp.width - z) / 2, (bmp.height - z) / 2, z, z, 0, 0, 512, 512);
                 var blob = await new Promise(function (ok) { c.toBlob(ok, 'image/jpeg', 0.9); });
-                done({ bytes: new Uint8Array(await blob.arrayBuffer()), url: URL.createObjectURL(blob) });
+                done({ bytes: ghdb.pure(new Uint8Array(await blob.arrayBuffer())), url: URL.createObjectURL(blob) });
             } catch (er) { bangAsk.say('사진을 못 읽었어요'); }
         };
         inp.click();
@@ -1173,7 +1173,7 @@
     }
     // 공개글 공유 (공통 엔진 share.js · 공개 화면 share-view.js): 글 화면 보기 설정 옆 버튼
     //   bang → 뱅.love/#카테고리/고유번호 · 다른 사이트(white) → 그 사이트 s/#카테고리/고유번호 (BANG_SITE.share.path 로 바꿈)
-    var SHARE_V = 5, SHARE = null;
+    var SHARE_V = 6, SHARE = null;
     function shareMod() {
         return SHARE || (SHARE = import(ENG + 'share.js?v=' + SHARE_V).then(function (S) {
             var BV = window.BANG_V || {};

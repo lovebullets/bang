@@ -67,9 +67,9 @@
         const t = performance.now(); wave = t - waveT < 90 ? Math.min(wave + 1, 7) : 0; waveT = t;
         x.target.style.setProperty('--w', wave * 60 + 'ms'); x.target.classList.add('go');
     }), { rootMargin: '0px 0px -8% 0px' });
-    // 화면 가운데를 지나는 줄만 저절로 색이 걷힘 (폰 · PC 같이 · 사용자 뜻) · 위로 나갔다 되돌아오면 위에서 아래로(.up) · PC 는 커서를 대도 됨
+    // 색 그림이 쓸어 올려지며 바뀌는 때: PC = 마우스를 올렸을 때만 (css · 스크롤로는 안 바뀜 · 사용자 뜻) · 손으로 넘기는 기기 = 화면 가운데를 지날 때 · 위로 나갔다 되돌아오면 위에서 아래로(.up)
     const mid = new IntersectionObserver(L => L.forEach(x => { const o = x.target; if (!x.isIntersecting && o.classList.contains('lit')) o.classList.toggle('up', x.boundingClientRect.top < innerHeight / 2); o.classList.toggle('lit', x.isIntersecting); }), { rootMargin: matchMedia('(min-width: 640px)').matches ? '-46% 0px -46% 0px' : '-36% 0px -36% 0px' });
-    const wire = r => { $$('.ph', r).forEach(p => { near.observe(p); seen.observe(p); }); $$('.rise', r).forEach(p => seen.observe(p)); $$('.op', r).forEach(p => near.observe(p)); $$('.ops', r).forEach(g => [...g.children].forEach((o, i) => o.style.setProperty('--c', i % (innerWidth < 640 ? 2 : 4) * 70 + 'ms'))); $$('.op', r).forEach(p => mid.observe(p)); };
+    const wire = r => { $$('.ph', r).forEach(p => { near.observe(p); seen.observe(p); }); $$('.rise', r).forEach(p => seen.observe(p)); $$('.op', r).forEach(p => near.observe(p)); $$('.ops', r).forEach(g => [...g.children].forEach((o, i) => o.style.setProperty('--c', i % (innerWidth < 640 ? 2 : 4) * 70 + 'ms'))); if (touch.matches) $$('.op', r).forEach(p => mid.observe(p)); };
 
     /* ---------------- 원문 글 그리기 ---------------- */
     const lum = c => { const m = /^#(..)(..)(..)$/.exec(c) || (/rgb\((\d+), ?(\d+), ?(\d+)/.exec(c) || []).map((x, i) => i ? (+x).toString(16) : x); return m && m[1] ? (parseInt(m[1], 16) * 3 + parseInt(m[2], 16) * 6 + parseInt(m[3], 16)) / 10 : 255; };

@@ -53,11 +53,11 @@ section { margin-top: 84px; } .hd { display: flex; align-items: flex-end; justif
 q { quotes: none; }
 .ops { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px; margin: 0 calc(var(--g) * -1); }
 .op { position: relative; display: block; overflow: hidden; background: #0a0a0a; }
-.op .b { position: absolute; inset: 0; clip-path: inset(100% 0 0 0); transition: clip-path .62s var(--in) var(--c, 0ms); } .op.up .b { clip-path: inset(0 0 100% 0); } .op .b img { width: 100%; height: 100%; object-fit: cover; transform: scale(1.08); transition: transform 1s var(--out) var(--c, 0ms); }
+.op .b { position: absolute; inset: 0; clip-path: inset(100% 0 0 0); transition: clip-path .62s var(--in); } .op .b img { width: 100%; height: 100%; object-fit: cover; transform: scale(1.08); transition: transform 1s var(--out); }
 .op > b { position: absolute; left: 12px; top: 10px; font-size: 22px; font-weight: 800; line-height: 1; letter-spacing: -.045em; }
 .op::after { content: ""; position: absolute; inset: 0; background: linear-gradient(rgba(0,0,0,.6), transparent 36%); } .op > b { z-index: 1; }
 .op.lit .b { clip-path: inset(0); } .op.lit .b img { transform: none; }
-@media (hover: hover) { .op:hover .b, .op:focus-visible .b { clip-path: inset(0); transition-delay: 0ms; } .op:hover .b img { transform: none; } }
+@media (hover: hover) { .op:hover .b, .op:focus-visible .b { clip-path: inset(0); } .op:hover .b img { transform: none; } }
 .op q { display: none; }
 /* PC 에서 커서를 대면 아래 검정 그라데이션 + 대사 한 줄 */
 @media (hover: hover) and (min-width: 640px) {

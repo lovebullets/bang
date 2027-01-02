@@ -53,11 +53,19 @@ section { margin-top: 84px; } .hd { display: flex; align-items: flex-end; justif
 q { quotes: none; }
 .ops { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px; margin: 0 calc(var(--g) * -1); }
 .op { position: relative; display: block; overflow: hidden; background: #0a0a0a; }
-.op .b { position: absolute; inset: 0; clip-path: inset(100% 0 0 0); transition: clip-path .62s var(--in); } .op .b img { width: 100%; height: 100%; object-fit: cover; transform: scale(1.08); transition: transform 1s var(--out); }
+.op .b { position: absolute; inset: 0; clip-path: inset(100% 0 0 0); transition: clip-path .62s var(--in) var(--c, 0ms); } .op.up .b { clip-path: inset(0 0 100% 0); } .op .b img { width: 100%; height: 100%; object-fit: cover; transform: scale(1.08); transition: transform 1s var(--out) var(--c, 0ms); }
 .op > b { position: absolute; left: 12px; top: 10px; font-size: 22px; font-weight: 800; line-height: 1; letter-spacing: -.045em; }
 .op::after { content: ""; position: absolute; inset: 0; background: linear-gradient(rgba(0,0,0,.6), transparent 36%); } .op > b { z-index: 1; }
 .op.lit .b { clip-path: inset(0); } .op.lit .b img { transform: none; }
-@media (hover: hover) { .op:hover .b, .op:focus-visible .b { clip-path: inset(0); } .op:hover .b img { transform: none; } }
+@media (hover: hover) { .op:hover .b, .op:focus-visible .b { clip-path: inset(0); transition-delay: 0ms; } .op:hover .b img { transform: none; } }
+.op q { display: none; }
+/* PC 에서 커서를 대면 아래 검정 그라데이션 + 대사 한 줄 */
+@media (hover: hover) and (min-width: 640px) {
+  .op::before { content: ""; position: absolute; z-index: 1; inset: 52% 0 0; background: linear-gradient(transparent, rgba(0,0,0,.62) 55%, rgba(0,0,0,.92)); opacity: 0; transition: opacity .32s var(--e); }
+  .op q { display: block; position: absolute; z-index: 2; left: 16px; right: 16px; bottom: 15px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 13px; font-weight: 600; line-height: 1.4; letter-spacing: -.03em; opacity: 0; transform: translateY(6px); transition: opacity .32s var(--e), transform .45s var(--out); }
+  .op:hover::before, .op:focus-visible::before, .op:hover q, .op:focus-visible q { opacity: 1; transform: none; }
+}
+.op .b img { object-position: var(--at, 50%) 50%; }
 .ops.po { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 0; max-width: 820px; } .poster b { display: block; margin-top: 10px; font-size: 12px; font-weight: 600; line-height: 1.45; }
 .row { display: flex; align-items: baseline; gap: 10px; padding: 17px 0; border-top: 1px solid var(--l); } .row:last-child { border-bottom: 1px solid var(--l); }
 .row b { font-size: 19px; font-weight: 700; line-height: 1.2; letter-spacing: -.035em; } .row .arr { margin-left: auto; transition: transform .26s var(--e), color .16s; }

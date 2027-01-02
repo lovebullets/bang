@@ -67,9 +67,9 @@
         const t = performance.now(); wave = t - waveT < 90 ? Math.min(wave + 1, 7) : 0; waveT = t;
         x.target.style.setProperty('--w', wave * 60 + 'ms'); x.target.classList.add('go');
     }), { rootMargin: '0px 0px -8% 0px' });
-    // 손으로 넘기는 기기: 화면 가운데를 지나는 카드만 색이 켜짐
-    const mid = new IntersectionObserver(L => L.forEach(x => x.target.classList.toggle('lit', x.isIntersecting)), { rootMargin: '-36% 0px -36% 0px' });
-    const wire = r => { $$('.ph', r).forEach(p => { near.observe(p); seen.observe(p); }); $$('.rise', r).forEach(p => seen.observe(p)); $$('.op', r).forEach(p => near.observe(p)); if (touch.matches) $$('.op', r).forEach(p => mid.observe(p)); };
+    // 화면 가운데를 지나는 줄만 저절로 색이 걷힘 (폰 · PC 같이 · 사용자 뜻) · 위로 나갔다 되돌아오면 위에서 아래로(.up) · PC 는 커서를 대도 됨
+    const mid = new IntersectionObserver(L => L.forEach(x => { const o = x.target; if (!x.isIntersecting && o.classList.contains('lit')) o.classList.toggle('up', x.boundingClientRect.top < innerHeight / 2); o.classList.toggle('lit', x.isIntersecting); }), { rootMargin: matchMedia('(min-width: 640px)').matches ? '-46% 0px -46% 0px' : '-36% 0px -36% 0px' });
+    const wire = r => { $$('.ph', r).forEach(p => { near.observe(p); seen.observe(p); }); $$('.rise', r).forEach(p => seen.observe(p)); $$('.op', r).forEach(p => near.observe(p)); $$('.ops', r).forEach(g => [...g.children].forEach((o, i) => o.style.setProperty('--c', i % (innerWidth < 640 ? 2 : 4) * 70 + 'ms'))); $$('.op', r).forEach(p => mid.observe(p)); };
 
     /* ---------------- 원문 글 그리기 ---------------- */
     const lum = c => { const m = /^#(..)(..)(..)$/.exec(c) || (/rgb\((\d+), ?(\d+), ?(\d+)/.exec(c) || []).map((x, i) => i ? (+x).toString(16) : x); return m && m[1] ? (parseInt(m[1], 16) * 3 + parseInt(m[2], 16) * 6 + parseInt(m[3], 16)) / 10 : 255; };
@@ -122,7 +122,9 @@
     /* ---------------- 화면 ---------------- */
     const NAV = [['', 'INDEX'], ['g', 'GUIDE'], ['a', 'ARCHIVE'], ['m', 'GALLERY'], ['d', 'DATA']];
     const wh = (t, s) => `<div class="hd rise"><h2>${esc(t)}</h2><small>${s}</small></div>`;
-    const op = i => { const p = D.p[i]; return `<a class="op" href="#p${i}">${ph(p.rp || p.cv, 't', 'a', '', '1/1.1')}${p.cv ? `<span class="b"><img data-a="${p.cv}" data-v="t" alt=""></span>` : ''}<b>${esc(p.t)}</b></a>`; };
+    // 색 그림에서 얼굴이 있는 가로 자리(%) = 글 차례대로 · 칸이 좁아도 얼굴이 안 잘리게
+    const FACE = [57,43,20,57,35,53,39,48,46,63,42,80,50,37,50,57,58,58,55,38,49,33,56,58,42,45,47,50], at = i => Math.max(0, Math.min(100, Math.round(((FACE[i] == null ? 50 : FACE[i]) / 100 - .23) / .54 * 100)));
+    const op = i => { const p = D.p[i]; return `<a class="op" href="#p${i}">${ph(p.rp || p.cv, 't', 'a', '', '1/1.1')}${p.cv ? `<span class="b" style="--at:${at(i)}%"><img data-a="${p.cv}" data-v="t" alt=""></span>` : ''}<b>${esc(p.t)}</b>${p.vo ? `<q>${esc(p.vo)}</q>` : ''}</a>`; };
     const lead = () => D.g[0].p[4];
 
     const HERO = 'a242', COVER = 'a249', OFF = [3];   // 대문 사진 · 4 글 맨 위 사진 (D.a 의 id) · 첫 화면에서 뺀 묶음 (D.g 차례 · ARCHIVE 에는 그대로)
